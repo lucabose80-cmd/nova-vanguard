@@ -4,6 +4,7 @@ import {
   MARKET_SIZE, MARKET_REFRESH, WORLD, ENEMY_TYPES, ATTACKS, ZONES_PER_REGION, ZONES_PER_SECTION, WAVES_PER_ZONE,
   findRegion, regionOrdinal,
 } from './data.js';
+import { prestigeBonus, mentorMult, advanceWar, marketDiscount, offlineBonusHours, isGarrisoned, newWar, newCommand } from './war.js';
 
 export const SAVE_VERSION = 4;
 export const SPAWN_DELAY = 1.2; // Sekunden bis zum nächsten Gegner
@@ -134,9 +135,14 @@ export function teamStats(state) {
   const syn = synergyBonuses(members);
   const vb = vehicleBonus(state);
   for (const [k, v] of Object.entries(vb)) syn[k] = (syn[k] ?? 0) + v;
+  // Galaxiekrieg (Herrschaftsboni) und Kommando-Baum
+  for (const [k, v] of Object.entries(prestigeBonus(state))) syn[k] = (syn[k] ?? 0) + v;
   let atk = 0, bossAtk = 0, hp = 0, heal = 0, pierceAtk = 0;
   for (const c of members) {
     const s = charStats(c);
+    // Ausbilder im Ruhestand stärken ihre Klasse
+    const mm = state.command ? mentorMult(state, c.classId) : 1;
+    if (mm !== 1) { s.atk *= mm; s.drone *= mm; s.hp *= mm; }
     // Drohnen/Geschütze profitieren von der Techniker-Synergie
     const a = s.atk + s.drone * syn.drone;
     atk += a;
@@ -434,6 +440,8 @@ export function newGame(now = Date.now()) {
     battle: null,
     stats: { kills: 0, bossKills: 0 },
     vehicles: { owned: {}, active: null },
+    war: newWar(),
+    command: newCommand(),
     lastTick: now,
   };
   state = { ...state, market: rollMarket(state) };
@@ -481,6 +489,14 @@ export function tick(state, dt, rng = Math.random) {
     } else {
       s.market = { ...s.market, refreshIn };
     }
+  }
+
+  // Galaxiekrieg läuft nebenher (Operationen, KI-Angriffe)
+  if (s.war?.joined) {
+    const w = advanceWar(s, dt, rng);
+    s.war = w.state.war;
+    s.credits = w.state.credits;
+    events.war = w.events;
   }
 
   if (ts.atk <= 0) return { state: s, events };
@@ -598,7 +614,8 @@ export function tick(state, dt, rng = Math.random) {
 
 /** Offline-Fortschritt: Simulation in 1-Sekunden-Schritten (nur normale Gegner). */
 export function simulateOffline(state, seconds) {
-  const total = Math.min(Math.max(0, Math.floor(seconds)), OFFLINE_CAP);
+  const cap = OFFLINE_CAP + offlineBonusHours(state) * 3600;
+  const total = Math.min(Math.max(0, Math.floor(seconds)), cap);
   let s = state;
   if (s.battle.enemy.boss) s = resetBattle(s, false);
   const before = { credits: s.credits, kills: s.stats.kills };
@@ -685,7 +702,7 @@ export function rollMarket(state, rng = Math.random) {
 }
 
 export function offerPrice(state, offer) {
-  return Math.ceil(40 * RARITIES[offer.rarity].price * Math.pow(1.5, state.roster.length - 1));
+  return Math.ceil(40 * RARITIES[offer.rarity].price * Math.pow(1.5, state.roster.length - 1) * (1 - marketDiscount(state)));
 }
 
 export function rerollCost(state) {
@@ -733,7 +750,7 @@ export function dismissRefund(c) {
 
 /** Entlässt ein Crewmitglied, das nicht im Team ist (schafft Platz im Kader). */
 export function dismiss(state, charId) {
-  if (state.team.includes(charId) || state.roster.length <= 1) return state;
+  if (state.team.includes(charId) || state.roster.length <= 1 || isGarrisoned(state, charId)) return state;
   const c = state.roster.find((x) => x.id === charId);
   if (!c) return state;
   const stats = { ...state.stats, dismissed: (state.stats?.dismissed ?? 0) + 1 };
@@ -862,7 +879,7 @@ export function toggleTeam(state, charId) {
     team = state.team.filter((id) => id !== charId);
   } else {
     const c = state.roster.find((x) => x.id === charId);
-    if (!c || !canJoinTeam(state, c)) return state;
+    if (!c || !canJoinTeam(state, c) || isGarrisoned(state, charId)) return state;
     team = [...state.team, charId];
   }
   return withTeamHpScaled(state, { ...state, team });
