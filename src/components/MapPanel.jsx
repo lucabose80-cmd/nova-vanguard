@@ -122,7 +122,7 @@ export default function MapPanel({ game, actions }) {
 
       <label className="auto-toggle warmap-auto">
         <input type="checkbox" checked={game.autoAdvance !== false} onChange={(e) => actions.setAutoAdvance(e.target.checked)} />
-        Automatisch zur nächsten Zone vorrücken
+        ⏩ Auto-Vorrücken
       </label>
     </div>
   );

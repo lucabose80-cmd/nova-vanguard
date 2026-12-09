@@ -1,14 +1,24 @@
-export const APP_VERSION = '0.9.14';
+export const APP_VERSION = '0.9.15';
 
 export const CHANGELOG = [
   {
-    version: '0.9.14',
+    version: '0.9.15',
     date: '2026-12-09',
     changes: [
       'Kriegskämpfe sind jetzt echte Gefechte: Teamwerte, Konter, Synergien und Fahrzeuge zählen wie im Planetenkampf',
       'Jede Fraktion hat ihren Kampfstil (Rostklingen: Salven und Sturmangriff, Schwarm: Säure und Gift, Eisenkonzern: Raketen, Panzerung und Orbitalschlag). Die Planetenkarte zeigt ihn an',
       'Ein passend aufgestellter Trupp gewinnt deutlich öfter als ein gleich starker ohne Konter. Garnisonen verteidigen mit denselben Regeln',
       'Maut durch fremde Tore: jetzt die Hälfte der Beute pro Operation (vorher kaum spürbar)',
+    ],
+  },
+  {
+    version: '0.9.14',
+    date: '2026-12-09',
+    changes: [
+      'Handy: neuer Tab Kampf mit großer Szene; in den anderen Tabs nur ein schmaler Kampfstreifen oben',
+      'Crew und Markt als Kacheln mit Porträt, Stufe und Preis; Details, Team und Entlassen im Steckbrief auf Tippen',
+      'Synergien, Hangar und Synergie-Übersicht als kleine Knöpfe mit Fenster statt langer Listen',
+      'Optionen kompakt, Changelog zeigt nur die neueste Version',
     ],
   },
   {
