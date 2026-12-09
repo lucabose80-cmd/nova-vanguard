@@ -588,3 +588,59 @@ describe('Rekrutieren nach dem Entlassen', () => {
     expect(G.buyBlock({ ...s, market: { ...s.market, offers: [null] } }, 0)).toBe('Schon rekrutiert');
   });
 });
+
+describe('Softlock-Schutz: Rückzug bei Auto-Weiter', () => {
+  // Starter-Team (Level 1) in Zone 19 von Gebiet 1: chancenlos, verdient dort nichts
+  function stuckState() {
+    let s = G.newGame(0);
+    const zones = { ...s.zones };
+    for (let i = 1; i <= 18; i++) zones[G.zoneKey('p1', 'r1', i)] = { kills: 15, cleared: true };
+    s = { ...s, zones, location: { planet: 'p1', region: 'r1', zone: 'z19', zoneIndex: 19 } };
+    return G.resetBattle(s);
+  }
+  const play = (s, sec) => {
+    const seen = { retreated: 0, retried: 0 };
+    for (let t = 0; t < sec; t += 0.5) {
+      const before = s.location.zoneIndex;
+      const r = G.tick(s, 0.5, () => 0.5);
+      if (r.events.retreated) seen.retreated++;
+      if (r.events.advanced && r.state.location.zoneIndex > before) seen.retried++;
+      s = r.state;
+    }
+    return { s, seen };
+  };
+
+  it('geht nach Niederlagen ohne Abschuss zurück, bis das Team wieder verdient', () => {
+    const { s, seen } = play(stuckState(), 3600);
+    expect(seen.retreated).toBeGreaterThan(0);
+    expect(s.location.zoneIndex).toBeLessThan(19);
+    expect(s.credits).toBeGreaterThan(0);
+    expect(s.stats.kills).toBeGreaterThan(0);
+  });
+
+  it('versucht es nach dem Farmen erneut eine Zone weiter', () => {
+    const { s, seen } = play(stuckState(), 3600);
+    expect(seen.retried).toBeGreaterThan(0);
+    expect(s.battle.log.join(' ')).toMatch(/Rückzug|Neuer Versuch/);
+  });
+
+  it('zieht sich ohne Auto-Weiter nicht zurück', () => {
+    const { s, seen } = play({ ...stuckState(), autoAdvance: false }, 120);
+    expect(seen.retreated).toBe(0);
+    expect(s.location.zoneIndex).toBe(19);
+  });
+
+  it('Boss-Niederlagen lösen keinen Rückzug aus', () => {
+    let s = G.newGame(0);
+    const zones = { ...s.zones };
+    for (let i = 1; i <= 19; i++) zones[G.zoneKey('p1', 'r1', i)] = { kills: 15, cleared: true };
+    zones[G.zoneKey('p1', 'r1', 20)] = { kills: 15, cleared: false };
+    s = G.resetBattle({ ...s, zones, location: { planet: 'p1', region: 'r1', zone: 'z20', zoneIndex: 20 } });
+    for (let k = 0; k < 4; k++) {
+      s = G.challengeBoss(s);
+      for (let t = 0; t < 200 && !s.battle.recoverIn; t += 0.5) s = G.tick(s, 0.5, () => 0.5).state;
+      expect(s.location.zoneIndex).toBe(20);
+      for (let t = 0; t < 6; t += 0.5) s = G.tick(s, 0.5, () => 0.5).state;
+    }
+  });
+});

@@ -1,13 +1,22 @@
-export const APP_VERSION = '0.9.1';
+export const APP_VERSION = '0.9.2';
 
 export const CHANGELOG = [
   {
-    version: '0.9.1',
+    version: '0.9.2',
     date: '2026-12-09',
     changes: [
       'Schild neu: leuchtender Viertelkreis von oben links bis vor das vorderste Teammitglied, mit Lichtreflex und Trefferwelle',
       'Schadensboni als warmes Glühen mit Funken unter den Füßen statt Streifen',
       'Herrschafts- und Kommandoboni aus dem Galaxiekrieg erscheinen in der Bonus-Leiste und als Effekte im Kampf',
+    ],
+  },
+  {
+    version: '0.9.1',
+    date: '2026-12-09',
+    changes: [
+      'Auto-Weiter kann dich nicht mehr festsetzen: Verliert dein Team 3-mal hintereinander ohne Abschuss, zieht es sich eine Zone zurück, farmt dort und versucht es nach 15 Abschüssen erneut (auch offline)',
+      'Team-Leben springt nach gewonnenen oder verlorenen Planeten im Krieg nicht mehr kurz über das Maximum',
+      'Intern: automatischer Playtest mit vier Bot-Spielern (npm run playtest), findet Hänger, kaputte Spielstände und Balancing-Ausreißer',
     ],
   },
   {
