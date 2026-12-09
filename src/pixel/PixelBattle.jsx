@@ -257,6 +257,7 @@ export default function PixelBattle({ game }) {
           const kind = pattern[(en.seq ?? 0) % pattern.length];
           en.seq = (en.seq ?? 0) + 1;
           const dmg = b.enemy.atk * period * damageShare(kind);
+          en.lastKind = kind;
           en.cur = { kind, t: 0, windup: windupOf(kind, boss), dmg, fired: false, tx: kind === 'area' ? team[Math.max(0, team.length - 2)]?.x ?? front.x : front.x };
           if (boss && calloutRef.current) {
             const el = calloutRef.current;
@@ -485,8 +486,8 @@ export default function PixelBattle({ game }) {
         let f;
         if (traveling) f = frameAt(enemyRig, 'walk', vs.t, 12);
         else if (en.hurtT > 0 && !boss) f = frameAt(enemyRig, 'hurt', 0.18 - en.hurtT, 10, false);
-        else if (en.attackT < 0.4) f = frameAt(enemyRig, 'attack', en.attackT, 10, false);
-        else if (en.aim) f = enemyRig.attack[0];
+        else if (en.attackT < 0.4) f = frameAt(enemyRig, boss && en.lastKind && en.lastKind !== 'shot' && en.lastKind !== 'burst' ? 'special' : 'attack', en.attackT, 10, false);
+        else if (en.aim) f = en.aim.t / en.aim.windup > 0.35 ? frameAt(enemyRig, 'charge', vs.t, 12) : enemyRig.attack[0];
         else f = frameAt(enemyRig, 'idle', vs.t, 4);
         const lx = ex - en.lunge;
         shadow(ctx, lx, ey, (boss ? 14 : 10) * eScale);

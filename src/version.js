@@ -14,6 +14,11 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: '0.6.2',
+    date: '2026-12-09',
+    changes: ['Alle Figuren haben eine Ladepose und einen Spezialangriff; Bosse holen sichtbar aus, bevor sie zuschlagen'],
+  },
+  {
     version: '0.6.1',
     date: '2026-12-09',
     changes: [
