@@ -1,3 +1,4 @@
+import { glow, glowArc, rgba } from './softFx.js';
 // Sichtbare Boni in der Kampfszene. Jede Bonusquelle (Eigenschaften, Synergien,
 // Fraktionen, Fahrzeug, später Herrschaft/Kommando) liefert Werte mit denselben
 // Schlüsseln wie teamStats (atk, armor, regen, heal, credits, boss, drone, weaken, hpPct).
@@ -90,94 +91,51 @@ function synergyIcon(s) {
 // ---------- Zeichnen ----------
 
 // Schild als Viertelkreis: Mittelpunkt unten links am Boden, Bogen von oben links
-// bis zum Boden vor dem vordersten Teammitglied. Das statische Bild wird einmal
-// pro Größe vorberechnet, Lichtreflexe und Treffer kommen live dazu.
-const shieldCache = { key: '', canvas: null };
-
-function hexRgb(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-
-function buildShield(R, ry, color) {
-  const c = document.createElement('canvas');
-  c.width = R + 2;
-  c.height = ry + 2;
-  const g = c.getContext('2d');
-  const img = g.createImageData(c.width, c.height);
-  const [r, gr, bl] = hexRgb(color);
-  const put = (x, y, rr, gg, bb, a) => {
-    const i = (y * c.width + x) * 4;
-    img.data[i] = rr; img.data[i + 1] = gg; img.data[i + 2] = bb; img.data[i + 3] = a;
-  };
-  for (let y = 0; y < c.height; y++) {
-    for (let x = 0; x < c.width; x++) {
-      const dx = x / R;
-      const dy = (c.height - 1 - y) / ry;
-      const d = Math.sqrt(dx * dx + dy * dy);
-      if (d > 1.0) continue;
-      // Abstand zum Rand in Pixeln (ungefähr)
-      const edge = (1 - d) * Math.min(R, ry);
-      if (edge < 1) put(x, y, 255, 255, 255, 235); // heller Innenrand
-      else if (edge < 2) put(x, y, Math.min(255, r + 70), Math.min(255, gr + 70), Math.min(255, bl + 70), 220);
-      else if (edge < 3.2) put(x, y, r, gr, bl, 170);
-      else {
-        // Energiefeld: nach innen auslaufend, mit Wabenmuster nahe am Rand
-        const fade = Math.max(0, 1 - edge / 26);
-        let a = 18 + fade * 55;
-        const hx = x + (Math.floor(y / 4) % 2) * 3;
-        if (edge < 22 && (hx % 6 === 0 || y % 4 === 0) && (hx % 6 === 0) !== (y % 4 === 0)) a += 22 * fade + 4;
-        put(x, y, r, gr, bl, Math.round(a));
-      }
-    }
-  }
-  g.putImageData(img, 0, 0);
-  return c;
-}
-
+// bis zum Boden vor dem vordersten Teammitglied. Weich und halbtransparent gezeichnet
+// (volle Geräteauflösung), damit er sich nicht mit den Pixel-Figuren beißt.
 /** Schild-Viertelkreis über dem Team. strength 0..1, flash 0..0.35 nach Treffern. */
-export function drawShield(ctx, R, groundY, t, strength, flash, color = '#6ec8ff', hitY = null) {
-  R = Math.round(Math.max(30, R));
-  const ry = Math.round(Math.max(40, groundY - 6));
-  const key = `${R}|${ry}|${color}`;
-  if (shieldCache.key !== key) {
-    shieldCache.key = key;
-    shieldCache.canvas = buildShield(R, ry, color);
+export function drawShield(ctx, R, groundY, t, strength, flash, color = '#6ec8ff', hitY = null, dim = 1) {
+  R = Math.max(30, R);
+  const ry = Math.max(40, groundY - 6);
+  const k = (0.55 + strength * 0.45) * dim;
+  ctx.save();
+  // Energiefeld: innen fast durchsichtig, zum Rand hin dichter
+  ctx.save();
+  ctx.translate(0, groundY);
+  ctx.scale(R, ry);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+  g.addColorStop(0, rgba(color, 0));
+  g.addColorStop(0.62, rgba(color, 0.05 * k));
+  g.addColorStop(0.9, rgba(color, 0.16 * k + flash * 0.3));
+  g.addColorStop(1, rgba(color, 0.32 * k + flash * 0.5));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.arc(0, 0, 1, -Math.PI / 2, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  // Feine Innenringe statt Pixelwaben
+  for (const f of [0.93, 0.84]) glowArc(ctx, 0, groundY, R * f, ry * f, -Math.PI / 2, 0, color, 0.12 * k, 0.4);
+  // Heller Rand
+  glowArc(ctx, 0, groundY, R, ry, -Math.PI / 2, 0, '#dff4ff', 0.75 * k + flash, 0.9);
+  // Wandernde Lichtreflexe
+  for (let i = 0; i < 2; i++) {
+    const pos = (t * 0.18 + i * 0.5) % 1;
+    const th = -Math.PI / 2 + pos * (Math.PI / 2);
+    glowArc(ctx, 0, groundY, R, ry, Math.max(-Math.PI / 2, th - 0.08), Math.min(0, th + 0.08), '#ffffff', 0.8 * k, 1.3);
   }
-  const top = groundY - ry - 1;
-  ctx.globalAlpha = Math.min(1, 0.55 + strength * 0.35 + flash);
-  ctx.drawImage(shieldCache.canvas, 0, top);
-  // Wandernder Lichtreflex entlang des Bogens
-  const pts = Math.round((R + ry) * 1.6);
-  for (let k = 0; k < 2; k++) {
-    const pos = ((t * 0.18 + k * 0.5) % 1);
-    for (let i = -6; i <= 6; i++) {
-      const th = (pos + i / pts) * (Math.PI / 2);
-      if (th < 0 || th > Math.PI / 2) continue;
-      const x = Math.round(Math.cos(th) * (R - 1));
-      const y = Math.round(groundY - Math.sin(th) * (ry - 1));
-      ctx.globalAlpha = (1 - Math.abs(i) / 7) * 0.9;
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(x - 1, y, 2, 1);
-    }
-  }
-  // Treffer: Welle am Bogen auf Höhe des Treffers
+  // Treffer: Ring breitet sich an der Einschlagstelle aus
   if (flash > 0 && hitY != null) {
     const sy = Math.max(0, Math.min(1, (groundY - hitY) / ry));
     const th = Math.asin(sy);
     const hx = Math.cos(th) * R;
-    const rr = 3 + (0.35 - flash) * 30;
-    ctx.globalAlpha = Math.min(1, flash * 3);
-    ctx.fillStyle = '#ffffff';
-    for (let a = -1.2; a <= 1.2; a += 0.12) {
-      const tt = th + a * (rr / Math.max(R, ry));
-      if (tt < 0 || tt > Math.PI / 2) continue;
-      ctx.fillRect(Math.round(Math.cos(tt) * R), Math.round(groundY - Math.sin(tt) * ry), 1, 1);
-    }
-    ctx.fillStyle = color;
-    ctx.fillRect(Math.round(hx) - 2, Math.round(hitY) - 2, 4, 4);
+    const hy = groundY - Math.sin(th) * ry;
+    const p = 1 - flash / 0.35;
+    glowArc(ctx, hx, hy, 2 + p * 9, 3 + p * 14, 0, Math.PI * 2, '#ffffff', Math.min(1, flash * 3), 0.7);
+    glow(ctx, hx, hy, 6, color, flash * 2.4);
   }
-  ctx.globalAlpha = 1;
+  ctx.restore();
 }
 
 /** Warmes Glühen unter den Füßen bei Schadensboni, dazu aufsteigende Funken. */
@@ -214,11 +172,23 @@ export function drawReticle(ctx, x, y, r, t, color) {
   }
 }
 
-/** Stern über dem Anführer. */
-export function drawStar(ctx, x, y, t) {
-  const c = Math.sin(t * 3) > 0 ? '#ffd24d' : '#fff1a8';
-  ctx.fillStyle = c;
-  ctx.fillRect(x, y - 2, 1, 5);
-  ctx.fillRect(x - 2, y, 5, 1);
-  ctx.fillRect(x - 1, y - 1, 3, 3);
+/** Stern über dem Anführer (weich gezeichnet). */
+export function drawStar(ctx, x, y, t, a = 1) {
+  const r = 2.8 + Math.sin(t * 3) * 0.25;
+  glow(ctx, x, y, 6, '#ffd24d', 0.35 * a);
+  ctx.save();
+  ctx.globalAlpha *= a;
+  ctx.fillStyle = '#ffd24d';
+  ctx.strokeStyle = '#7a5a10';
+  ctx.lineWidth = 0.4;
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const rr = i % 2 ? r * 0.45 : r;
+    const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+    ctx.lineTo(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
 }

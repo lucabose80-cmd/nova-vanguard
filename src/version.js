@@ -1,12 +1,51 @@
-export const APP_VERSION = '0.9.9';
+export const APP_VERSION = '0.9.13';
 
 export const CHANGELOG = [
   {
-    version: '0.9.9',
+    version: '0.9.13',
     date: '2026-12-09',
     changes: [
       'Neu: Spielstand exportieren und importieren (Optionen > Spielstand). Der Code lässt sich sichern oder auf ein anderes Gerät mitnehmen',
       'Große Zahlen: nach T (Billionen) geht es mit Qa, Qi, Sx … weiter statt mit „2400T“, ganz große Werte in e-Schreibweise',
+    ],
+  },
+  {
+    version: '0.9.12',
+    date: '2026-12-09',
+    changes: [
+      'Kriegsdoktrin: Piraten, Androiden und Xeno bekommen im Galaxiekrieg einen Ausgleich, weil ihre Boni teils Beute statt Kampfkraft bringen. Im Bot-Test gewinnen jetzt alle Fraktionen etwa gleich oft (vorher Piraten 22 %, Legion 71 %)',
+      'Sturmsoldaten-Spam abgeschwächt: Techniker-Geschütze und Bollwerke stoppen Sturmangriffe stärker, ein gemischter Trupp ist wieder überlegen',
+    ],
+  },
+  {
+    version: '0.9.11',
+    date: '2026-12-09',
+    changes: [
+      'Bonus-Effekte weich und in voller Auflösung statt grober Pixel: Schild, Barriere-Blasen, Strahlen, Ranken, Banner, Fadenkreuz',
+      'Überlappungen aufgeräumt: Symbole über dem Kopf in einer festen Leiste (max. 3), Bodenglühen teilt sich ein Band, Gegner-Markierungen an getrennten Plätzen',
+      'Viele Boni gleichzeitig: Dauer-Effekte werden automatisch zurückhaltender, Barriere-Blasen unter dem großen Schild leiser',
+      'Neue Kampf-Ereignisse sichtbar: Barriere-Treffer, Barriere gebrochen, Sturmangriff',
+    ],
+  },
+  {
+    version: '0.9.10',
+    date: '2026-12-09',
+    changes: [
+      'Gefechtsvorteile im Galaxiekrieg: Fraktionen schlagen sich im Ring (Legion > Xeno > Androiden > Piraten > Legion), bis ±20 %',
+      'Klassen kontern sich gegenseitig: Scharfschützen durchschlagen Bollwerke, Soldaten überrennen Scharfschützen, Bollwerke halten Soldaten auf, Jäger erwischen Techniker, bis ±35 %',
+      'Reines Bollwerk-Spam oder eine andere Monokultur hat immer einen klaren Konter, und ein gemischtes Team hält gegen jede Monokultur mit',
+      'Die Planetenkarte zeigt deinen Vorteil gegen jede Fraktion samt Grund, auch Garnisonen profitieren davon',
+    ],
+  },
+  {
+    version: '0.9.9',
+    date: '2026-12-09',
+    changes: [
+      'Galaxiekrieg: Jeder Planet hat ein 🏛️ Hauptquartier. Angreifbar erst, wenn du die Mehrheit der Gebiete hältst, und doppelt so stark verteidigt',
+      'Wer das HQ hält, besitzt den Planeten. Der Bonus kommt zur Hälfte vom HQ, der Rest anteilig pro Gebiet (auch ohne HQ gibt es schon Teilboni)',
+      'Siegchance weicher: gleich stark = 50 %, deutlich stärker = fast sicher. Kein Würfelpech mehr bei knappen Kämpfen',
+      'Tor-Kontrolle: Wer ein Sprungtor baut, freikämpft oder besetzt, reist frei. Alle anderen zahlen Maut (10 % der Torkosten) und brauchen 50 % länger',
+      'Fremde Tore kannst du besetzen. Die Fraktionen besetzen deine Tore, wenn ihnen ein Endplanet gehört und dort keine starke Garnison steht. Tore am Heimatplaneten bleiben immer deins',
     ],
   },
   {

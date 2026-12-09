@@ -135,6 +135,7 @@ export default function App() {
     buySkill: act(W.buySkill),
     buildGate: act(W.buildGate),
     startBreach: act(W.startBreach),
+    startSeize: act(W.startSeize),
     toggleDev,
     exportSave: () => exportCode(gameRef.current),
     // Gibt true zurück, wenn der Code gültig war; der Stand läuft ab jetzt weiter (keine doppelte Offline-Zeit)

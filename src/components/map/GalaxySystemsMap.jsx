@@ -111,14 +111,26 @@ function JumpInfo({ game, jump, power, actions }) {
   const cost = W.gateCost(jump.id);
   const side = W.hasPresence(game, jump.from) || W.hasPresence(game, jump.to);
   const f = FACTIONS[jump.faction];
+  const ctl = W.gateOwner(game, jump.id);
+  const ctlF = FACTIONS[ctl];
+  const seizeDef = W.seizePower(game, jump.id);
   return (
     <>
       <div className="rm-info-head">
-        <span className={`rm-badge ${open ? 'cleared' : 'locked'}`}>{open ? (war.jumps[jump.id] === 'gate' ? 'Tor gebaut' : 'Freigekämpft') : 'Blockiert'}</span>
+        <span className={`rm-badge ${open ? 'cleared' : 'locked'}`}>{open ? (W.gateKind(game, jump.id) === 'gate' ? 'Tor gebaut' : 'Freigekämpft') : 'Blockiert'}</span>
         <b>⛩ {jump.name}</b>
       </div>
       <p className="muted">{a.name} ↔ {b.name}</p>
       {open && <p className="muted">Der Weg ist offen. Achtung: Feinde kommen jetzt auch zu dir.</p>}
+      {open && ctl === PLAYER && <p className="muted">⛩ Du kontrollierst das Tor und reist frei. Andere zahlen Maut ({fmt(W.tollCost(jump.id))}) und brauchen {pct(WAR.toll.delay - 1)} länger. Halte eine Garnison an einem Ende, sonst besetzen es die Fraktionen.</p>}
+      {open && ctl !== PLAYER && (
+        <>
+          <p className="muted">{ctlF?.icon} {ctlF?.name ?? 'Fremde'} kontrollieren das Tor. Durchreise kostet 💰 {fmt(W.tollCost(jump.id))} pro Operation und dauert {pct(WAR.toll.delay - 1)} länger.</p>
+          <button className="btn btn-primary rm-go" disabled={!W.canSeize(game, jump.id)} onClick={() => actions.startSeize(jump.id)}>
+            ⛩ Tor besetzen <small>{pct(W.winChance(power, seizeDef))} · {fmtDuration(WAR.opBaseTime * jump.tier)}</small>
+          </button>
+        </>
+      )}
       {!open && (
         <>
           <p className="muted">{f?.icon} {f?.name} blockieren den Sprung (Abwehr {fmt(def)}).</p>
