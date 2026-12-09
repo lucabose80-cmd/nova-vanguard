@@ -692,9 +692,18 @@ export function rerollCost(state) {
   return Math.ceil(15 * Math.pow(1.5, state.roster.length - 1));
 }
 
-export function canBuy(state, index) {
+/** Warum ein Kandidat gerade nicht angeheuert werden kann (null = geht). */
+export function buyBlock(state, index) {
   const offer = state.market?.offers[index];
-  return !!offer && state.roster.length < rosterCapacity(state) && hiresLeft(state) > 0 && state.credits >= offerPrice(state, offer);
+  if (!offer) return 'Schon rekrutiert';
+  if (state.roster.length >= rosterCapacity(state)) return 'Kader voll';
+  if (hiresLeft(state) <= 0) return 'Kontingent leer';
+  if (state.credits < offerPrice(state, offer)) return 'Zu wenig Credits';
+  return null;
+}
+
+export function canBuy(state, index) {
+  return !buyBlock(state, index);
 }
 
 export function buyOffer(state, index) {
@@ -737,7 +746,10 @@ export function dismiss(state, charId) {
   const c = state.roster.find((x) => x.id === charId);
   if (!c) return state;
   const stats = { ...state.stats, dismissed: (state.stats?.dismissed ?? 0) + 1 };
-  return { ...state, credits: state.credits + dismissRefund(c), roster: state.roster.filter((x) => x.id !== charId), stats };
+  // Der frei gewordene Platz darf in dieser Runde wieder besetzt werden: eine Anwerbung kommt zurück.
+  // Gegen endloses Würfeln schützen weiter die begrenzten Kandidaten und Neuauswahlen pro Runde.
+  const market = state.market ? { ...state.market, hires: Math.max(0, (state.market.hires ?? 0) - 1) } : state.market;
+  return { ...state, credits: state.credits + dismissRefund(c), roster: state.roster.filter((x) => x.id !== charId), stats, market };
 }
 
 /**

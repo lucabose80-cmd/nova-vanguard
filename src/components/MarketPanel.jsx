@@ -43,14 +43,15 @@ export default function MarketPanel({ game, actions }) {
         <span>📝 Anwerbungen diese Runde: {hires}/{MARKET_HIRES}</span>
         <span>👥 Kader: {game.roster.length}/{cap}</span>
       </div>
-      {full && <p className="muted hint">Kader voll. Entlasse jemanden in der Crew oder erobere ein Gebiet für mehr Plätze.</p>}
-      {!full && hires <= 0 && <p className="muted hint">Kontingent dieser Runde aufgebraucht. Neue Anwerbungen in {fmtDuration(game.market.refreshIn)}.</p>}
+      {full && <p className="muted hint">Kader voll. Entlasse jemanden in der Crew (gibt auch eine Anwerbung zurück) oder erobere ein Gebiet für mehr Plätze.</p>}
+      {hires <= 0 && <p className="muted hint">Kontingent dieser Runde aufgebraucht. Neue Anwerbungen in {fmtDuration(game.market.refreshIn)}.</p>}
 
       <ul className="offers">
         {game.market.offers.map((o, i) => {
           if (!o) return <li key={`sold-${i}`} className="card offer sold">Rekrutiert ✔</li>;
           const price = G.offerPrice(game, o);
           const hint = synergyHint(game, o);
+          const block = G.buyBlock(game, i);
           const s = G.charStats(o);
           return (
             <li key={o.id} className={`card offer rarity-${o.rarity}`}>
@@ -71,8 +72,8 @@ export default function MarketPanel({ game, actions }) {
               <CharTags c={o} />
               <TraitList c={o} />
               {hint && <div className={hint.good ? 'syn-hint good' : 'syn-hint'}>🔗 {hint.text}</div>}
-              <button className="btn btn-primary" disabled={!G.canBuy(game, i)} onClick={() => actions.buyOffer(i)}>
-                Anheuern <small>💰 {fmt(price)}</small>
+              <button className="btn btn-primary" disabled={!!block} onClick={() => actions.buyOffer(i)}>
+                {block && block !== 'Zu wenig Credits' ? block : 'Anheuern'} <small>💰 {fmt(price)}</small>
               </button>
             </li>
           );
