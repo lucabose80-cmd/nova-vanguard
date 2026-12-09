@@ -150,6 +150,18 @@ p { margin: 4px 0; }
   border-bottom: 1px solid var(--panel-border);
 }
 .pixel-scene { position: absolute; inset: 0; }
+.boss-callout {
+  position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%) scale(0.9);
+  font-weight: 800; font-size: 0.85rem; letter-spacing: 0.06em; text-transform: uppercase;
+  color: #ffcf3d; text-shadow: 0 0 6px #ff3d3d, 0 1px 2px #000; opacity: 0; pointer-events: none; white-space: nowrap;
+}
+.boss-callout.show { animation: callout 1.3s ease-out forwards; }
+@keyframes callout {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(1.4); }
+  15% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -60%) scale(1); }
+}
 .pixel-scene canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 .scene-hud {
   position: absolute; top: 8px; right: 10px; width: 46%; max-width: 240px;
