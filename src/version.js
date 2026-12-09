@@ -16,6 +16,15 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: '0.5.2',
+    date: '2026-12-09',
+    changes: [
+      'Jedes Gebiet hat eigenen Himmel, Landschaft, Boden, Wetter und Gefechtsfarben: Rostwüste, Kristallebene, Säuresümpfe, Ascheberge, Fabrikruinen',
+      'Alle 5 Zonen wird es später am Tag, rauchiger und heftiger; Zone 20 bekommt einen roten Bosshimmel',
+      '20 neue Gegnerfiguren (4 pro Gebiet) und 5 Gebietsbosse',
+    ],
+  },
+  {
     version: '0.5.1',
     date: '2026-12-09',
     changes: ['Fahrzeuge in der Kampfszene: Truppentransporter, Kampfläufer, Sanitätsgleiter und Kanonenboot fahren, schweben und feuern mit'],
