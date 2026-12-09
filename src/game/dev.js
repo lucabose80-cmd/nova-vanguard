@@ -165,7 +165,7 @@ export function claimPlanet(state, pid) {
   const war = { ...W.getWar(state), joined: true };
   const sp = war.sector[pid];
   war.seq = (war.seq ?? 0) + 1;
-  war.sector = { ...war.sector, [pid]: { ...sp, owners: sp.owners.map(() => W.PLAYER_ID), claimed: true, claimSeq: war.seq, held: 0, shield: 0, cooldown: 0 } };
+  war.sector = { ...war.sector, [pid]: { ...sp, owners: sp.owners.map(() => W.PLAYER_ID), hq: W.PLAYER_ID, claimed: true, claimSeq: war.seq, held: 0, shield: 0, cooldown: 0 } };
   return { ...state, war };
 }
 

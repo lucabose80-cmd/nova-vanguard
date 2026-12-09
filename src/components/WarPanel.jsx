@@ -78,7 +78,7 @@ export function WarLog({ game }) {
 
 function OpStatus({ war, onCancel }) {
   const p = war.op.planet && W.planetDef(war.op.planet);
-  const label = p ? `${p.regions[war.op.idx]} (${p.name})` : `Blockade ${JUMPS[war.op.jump]?.name ?? ''}`;
+  const label = p ? `${war.op.idx === W.HQ ? 'Hauptquartier' : p.regions[war.op.idx]} (${p.name})` : `${war.op.seize ? 'Torwache' : 'Blockade'} ${JUMPS[war.op.jump]?.name ?? ''}`;
   const done = 1 - war.op.left / war.op.total;
   return (
     <div className="war-op">
@@ -118,17 +118,37 @@ export function PlanetCard({ game, pid, actions, power }) {
   const mine = W.playerRegions(war, pid);
   const garrison = W.garrisonOf(game, pid);
   const pts = W.abandonPoints(game, pid);
+  const hqO = W.hqOwner(sp);
+  const hqDef = W.defensePower(game, pid, W.HQ);
+  const majority = W.holdsMajority(sp, PLAYER);
+  const route = war.joined ? W.routeTo(game, pid) : { ok: false, toll: null };
+  const holdsAny = mine > 0 || hqO === PLAYER;
 
   return (
     <div className="card planet-card">
       <h3>{p.icon} {p.name} <span className="muted">Stufe {p.tier}</span></h3>
-      <div className="muted">Bonus bei voller Eroberung: <b>{W.formatBonus(p.bonus)}</b>{sp.fort > 0 && ` · Befestigt +${pct(sp.fort)}`}</div>
+      <div className="muted">Bonus mit HQ und allen Gebieten: <b>{W.formatBonus(p.bonus)}</b> (HQ {pct(WAR.hqShare)}, Rest anteilig pro Gebiet){sp.fort > 0 && ` · Befestigt +${pct(sp.fort)}`}</div>
       {sp.shield > 0 && <div className="muted">🛡️ Schutz nach Eroberung noch {fmtDuration(sp.shield)}</div>}
       {sp.cooldown > 0 && <div className="muted">⏳ Aufgegeben, angreifbar in {fmtDuration(sp.cooldown)}</div>}
       {!war.joined && <div className="muted">🔒 Erst dem Krieg beitreten (nach ganz Kepler-7).</div>}
       {war.joined && !W.reachable(game, pid) && <div className="muted">🔒 Außer Reichweite: Erobere erst einen Nachbarplaneten oder öffne den Sprungpunkt.</div>}
-      <EdgeLine game={game} owners={sp.owners} />
+      {route.toll && <div className="muted">💸 Anreise nur durch fremdes Tor ({FACTIONS[W.gateOwner(game, route.toll)]?.name ?? 'Torherr'}): Maut 💰 {fmt(W.tollCost(route.toll))} pro Operation, {pct(WAR.toll.delay - 1)} länger. Besetze das Tor, um frei zu reisen.</div>}
+      <EdgeLine game={game} owners={[hqO, ...sp.owners]} />
       <ul className="war-regions">
+        <li key="hq" className="wr-hq">
+          <span className="wr-dot" style={{ background: ownerColor(hqO) }} />
+          <div className="wr-info">
+            <b>🏛️ Hauptquartier</b>
+            <div className="muted">{ownerName(hqO)} · {hqO === PLAYER && hqDef <= 0 ? '⚠️ ohne Garnison' : `Abwehr ${fmt(hqDef)} (x${WAR.hqMult})`}</div>
+            {hqO !== PLAYER && !majority && <div className="muted">🔒 Erst die Mehrheit der Gebiete erobern ({Math.floor(p.regions.length / 2) + 1} von {p.regions.length}).</div>}
+            {hqO === PLAYER && <div className="muted">👑 Planet gehört dir. Verlierst du die Mehrheit, kann das HQ angegriffen werden.</div>}
+          </div>
+          {hqO !== PLAYER && (
+            <button className="btn btn-small btn-primary" disabled={!W.canAttack(game, pid, W.HQ)} onClick={() => actions.startOperation(pid, W.HQ)}>
+              Angreifen <small>{pct(W.winChance(power, hqDef))}</small>
+            </button>
+          )}
+        </li>
         {p.regions.map((name, idx) => {
           const owner = sp.owners[idx];
           const def = W.defensePower(game, pid, idx);
@@ -151,7 +171,7 @@ export function PlanetCard({ game, pid, actions, power }) {
       </ul>
       <div className="muted">Operation dauert {fmtDuration(W.opDuration(game, pid))} · Beute bis 💰 {fmt(W.captureLoot(pid))} pro Gebiet (weniger, wenn du viel stärker bist)</div>
 
-      {mine > 0 && (
+      {holdsAny && (
         <div className="garrison">
           <h4>🏰 Garnison <span className="muted">{garrison.length}/{WAR.garrisonSize} · Stärke {fmt(W.playerGarrisonPower(game, pid))}</span></h4>
           <p className="muted">Wer hier steht, kämpft nicht im Einsatzteam. Ohne Garnison holen sich die Fraktionen deine Gebiete zurück.</p>
