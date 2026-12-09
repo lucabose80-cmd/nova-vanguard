@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as G from './game/engine.js';
-import { loadGame, saveGame, deleteSave } from './game/save.js';
+import { loadGame, saveGame, deleteSave, exportCode, importCode } from './game/save.js';
 import BattlePanel from './components/BattlePanel.jsx';
 import CrewPanel from './components/CrewPanel.jsx';
 import MarketPanel from './components/MarketPanel.jsx';
@@ -136,6 +136,16 @@ export default function App() {
     buildGate: act(W.buildGate),
     startBreach: act(W.startBreach),
     toggleDev,
+    exportSave: () => exportCode(gameRef.current),
+    // Gibt true zurück, wenn der Code gültig war; der Stand läuft ab jetzt weiter (keine doppelte Offline-Zeit)
+    importSave: (text) => {
+      const s = importCode(text);
+      if (!s) return false;
+      const next = { ...s, lastTick: Date.now() };
+      saveGame(next);
+      setGame(next);
+      return true;
+    },
     reset: () => {
       deleteSave();
       setGame(G.newGame());
