@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
-import { getSprites, drawSprite, drawText, shortNum } from './sprites.js';
+import { drawText, shortNum } from './sprites.js';
+import { getRig, frameAt } from './rig/rig.js';
 import { charStats, teamMembers, SPAWN_DELAY } from '../game/engine.js';
 
 // Logische Höhe der Szene in Pixelart-Pixeln. Die Breite ergibt sich aus dem Platz.
-const LOGICAL_H = 84;
+const LOGICAL_H = 112;
 
 const ATTACK = {
   soldier: { period: 0.7, kind: 'shot', color: '#ffe066', speed: 220 },
@@ -104,6 +105,24 @@ function shadow(ctx, cx, y, w) {
   ctx.fillRect(Math.round(cx - w / 2 + 1), Math.round(y - 1), Math.round(w - 2), 1);
 }
 
+
+function drawFrame(ctx, f, x, y, { flip = false, scale = 1, white = false, alpha = 1 } = {}) {
+  const img = white ? f.white : f.img;
+  const w = f.w * scale;
+  const h = f.h * scale;
+  const dy = Math.round(y - f.ay * scale);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  if (flip) {
+    ctx.translate(Math.round(x + f.ax * scale), dy);
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, 0, 0, w, h);
+  } else {
+    ctx.drawImage(img, Math.round(x - f.ax * scale), dy, w, h);
+  }
+  ctx.restore();
+}
+
 export default function PixelBattle({ game }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
@@ -114,7 +133,6 @@ export default function PixelBattle({ game }) {
     const canvas = canvasRef.current;
     const wrap = wrapRef.current;
     const ctx = canvas.getContext('2d');
-    const sprites = getSprites();
     let W = 200;
     let H = LOGICAL_H;
     let px = 2;
@@ -124,7 +142,7 @@ export default function PixelBattle({ game }) {
       const rect = wrap.getBoundingClientRect();
       const dw = Math.max(1, Math.round(rect.width * dpr));
       const dh = Math.max(1, Math.round(rect.height * dpr));
-      px = Math.max(1, Math.round(dh / LOGICAL_H));
+      px = Math.max(1, Math.floor(dh / LOGICAL_H));
       W = Math.ceil(dw / px);
       H = Math.ceil(dh / px);
       canvas.width = W * px;
@@ -141,14 +159,13 @@ export default function PixelBattle({ game }) {
       projectiles: [],
       particles: [],
       numbers: [],
-      enemyFlash: 0,
-      enemyLunge: 0,
-      enemyAtkT: 0,
+      corpses: [],
+      enemy: { flash: 0, atkT: 0, attackT: 9, hurtT: 0 },
       shake: 0,
       lastKills: null,
       lastBossKills: null,
       lastBoss: false,
-      enemyPos: { x: 0, y: 0, w: 12, h: 12 },
+      enemyPos: { x: 0, y: 0, w: 12, h: 12, rig: null, boss: false },
     };
 
     const addNumber = (x, y, text, color) => vs.numbers.push({ x, y, text, color, life: 0.9 });
@@ -158,6 +175,15 @@ export default function PixelBattle({ game }) {
         const s = speed * (0.4 + Math.random());
         vs.particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 20, life: 0.4 + Math.random() * 0.4, color: colors[i % colors.length], g: 120 });
       }
+    };
+    const hitEnemy = (x, y, dmg, color) => {
+      if (vs.t - (vs.enemy.lastFlash ?? 0) > 0.25) {
+        vs.enemy.flash = 0.05;
+        vs.enemy.lastFlash = vs.t;
+      }
+      vs.enemy.hurtT = 0.18;
+      addNumber(vs.enemyPos.x + (Math.random() * 6 - 3), vs.enemyPos.y - vs.enemyPos.h - 3, shortNum(dmg), color);
+      burst(x, y, [color, '#ffffff'], 4, 35);
     };
 
     let last = performance.now();
@@ -169,127 +195,126 @@ export default function PixelBattle({ game }) {
       vs.t += dt;
       const g = gameRef.current;
       const b = g.battle;
-      const groundY = H - 18;
+      const groundY = H - 16;
       const recovering = b.recoverIn > 0;
       const traveling = !recovering && b.spawnIn > 0;
       const fighting = !recovering && !traveling && b.enemy.hp > 0;
       const boss = b.enemy.boss;
+      const enemyRigId = boss ? 'raider' : 'scrapbot';
+      const enemyRig = getRig(enemyRigId);
+      const eScale = boss ? 2 : 1;
 
-      // Kills erkennen -> Explosion und Münzen
+      // Kills erkennen -> Gegner fällt um, Funken und Münzen
       const kills = g.stats.kills;
       const bossKills = g.stats.bossKills;
       if (vs.lastKills !== null && (kills > vs.lastKills || bossKills > vs.lastBossKills)) {
         const e = vs.enemyPos;
-        burst(e.x + e.w / 2, e.y + e.h / 2, ['#ffffff', '#ffd24d', '#ff8a3d', '#8d96b5'], bossKills > vs.lastBossKills ? 40 : 14, bossKills > vs.lastBossKills ? 70 : 45);
-        if (bossKills > vs.lastBossKills) vs.shake = 0.5;
+        const wasBoss = bossKills > vs.lastBossKills;
+        vs.corpses.push({ rig: e.rig, x: e.x, y: e.y, scale: e.scale, t: 0 });
+        burst(e.x, e.y - e.h / 2, ['#ffffff', '#ffd24d', '#ff8a3d', '#8d96b5'], wasBoss ? 40 : 12, wasBoss ? 70 : 40);
+        for (let i = 0; i < (wasBoss ? 8 : 3); i++) vs.particles.push({ x: e.x, y: e.y - 6, vx: (Math.random() - 0.5) * 30, vy: -50 - Math.random() * 30, life: 0.8, color: '#ffcf5c', g: 160, size: 2 });
+        if (wasBoss) vs.shake = 0.5;
       }
       vs.lastKills = kills;
       vs.lastBossKills = bossKills;
       if (boss && !vs.lastBoss) vs.shake = 0.4;
       vs.lastBoss = boss;
 
-      if (traveling) vs.scroll += 55 * dt;
+      if (traveling) vs.scroll += 40 * dt;
 
-      // Team-Positionen
+      // Team-Positionen (Wächter vorne)
       const members = [...teamMembers(g)].sort((a, c) => FRONT_ORDER[c.classId] - FRONT_ORDER[a.classId]);
-      const spacing = 17;
-      const startX = Math.max(4, Math.min(16, W * 0.08));
-      const team = members.map((c, i) => {
-        const x = startX + i * spacing;
-        const y = groundY - 14 - (i % 2 ? 0 : 2);
-        return { c, x, y, front: i === members.length - 1 };
-      });
+      const spacing = Math.min(28, Math.max(18, (W * 0.55) / Math.max(1, members.length)));
+      const startX = Math.max(9, W * 0.06);
+      const team = members.map((c, i) => ({ c, x: startX + i * spacing, y: groundY - (i % 2 ? 0 : 2), rig: getRig(c.classId) }));
       const front = team[team.length - 1];
 
       // Gegner-Position
-      const eSprite = boss ? sprites.boss.frames[0] : sprites.drone;
-      const eScale = boss ? 2 : 1;
-      const eW = eSprite.w * eScale;
-      const eH = eSprite.h * eScale;
-      const spot = Math.max((front ? front.x + 30 : 60), W - eW - 14);
+      const eW = 14 * eScale;
+      const eH = 30 * eScale;
+      const spot = Math.max(front ? front.x + 28 + eW / 2 : 60, W - eW - 8);
       const enter = traveling ? b.spawnIn / SPAWN_DELAY : 0;
-      const ex = spot + enter * (W + 10 - spot) - vs.enemyLunge * 6;
-      const ey = boss ? groundY - eH + 1 : groundY - 22 + Math.sin(vs.t * 4) * 2;
-      vs.enemyPos = { x: ex, y: ey, w: eW, h: eH };
+      const ex = spot + enter * (W + 20 - spot);
+      const ey = groundY;
+      vs.enemyPos = { x: ex, y: ey, w: eW, h: eH, rig: enemyRig, scale: eScale };
 
       // Angriffe des Teams
       for (const m of team) {
-        const ms = (vs.members[m.c.id] ??= { atkT: Math.random(), lunge: 0, flash: 0 });
-        ms.lunge = Math.max(0, ms.lunge - dt * 5);
+        const ms = (vs.members[m.c.id] ??= { atkT: Math.random(), attackT: 9, hurtT: 0, flash: 0 });
+        ms.attackT += dt;
+        ms.hurtT = Math.max(0, ms.hurtT - dt);
         ms.flash = Math.max(0, ms.flash - dt);
         if (!fighting) continue;
         const a = ATTACK[m.c.classId];
         ms.atkT += dt;
         if (ms.atkT < a.period) continue;
         ms.atkT = 0;
+        ms.attackT = 0;
         const st = charStats(m.c);
         const dmg = st.atk * a.period;
-        const hx = m.x + 14;
-        const hy = m.y + 10;
+        const mz = m.rig.attack[1].muzzle ?? [8, -16];
+        const hx = m.x + mz[0];
+        const hy = m.y + mz[1];
         if (a.kind === 'shot') {
-          vs.projectiles.push({ x: hx, y: hy, tx: ex + 2, color: a.color, speed: a.speed, dmg });
-          vs.particles.push({ x: hx, y: hy - 1, vx: 0, vy: 0, life: 0.06, color: '#ffffff', g: 0, size: 2 });
+          vs.projectiles.push({ x: hx, y: hy, delay: 0.1, color: a.color, speed: a.speed, dmg });
         } else if (a.kind === 'beam') {
-          vs.projectiles.push({ x: hx + 2, y: hy - 1, tx: ex + 2, color: a.color, beam: 0.15, dmg, hit: false });
+          vs.projectiles.push({ x: hx, y: hy, delay: 0.1, color: a.color, beam: 0.18, dmg, hit: false });
         } else if (a.kind === 'melee') {
-          ms.lunge = 1;
-          vs.enemyFlash = 0.08;
-          addNumber(ex + eW / 2, ey - 2, shortNum(dmg), '#ffffff');
-          burst(ex + 2, ey + eH / 2, ['#bfe3ff', '#ffffff'], 5, 30);
+          vs.projectiles.push({ melee: true, delay: 0.12, dmg, x: ex - eW / 2, y: ey - eH / 2 });
         } else if (a.kind === 'heal') {
-          const st2 = charStats(m.c);
-          for (const o of team) {
-            vs.particles.push({ x: o.x + 6, y: o.y, vx: (Math.random() - 0.5) * 8, vy: -18, life: 0.7, color: '#5dff8f', g: 0, plus: true });
-          }
-          if (st2.heal > 0) addNumber(m.x + 6, m.y - 4, `+${shortNum(st2.heal * a.period)}`, '#5dff8f');
+          vs.projectiles.push({ x: hx, y: hy, delay: 0.1, color: '#ffe066', speed: 180, dmg });
+          for (const o of team) vs.particles.push({ x: o.x, y: o.y - 28, vx: (Math.random() - 0.5) * 8, vy: -16, life: 0.7, color: '#5dff8f', g: 0, plus: true });
+          if (st.heal > 0) addNumber(m.x, m.y - 34, `+${shortNum(st.heal * a.period)}`, '#5dff8f');
         }
       }
 
       // Angriffe des Gegners
-      vs.enemyLunge = Math.max(0, vs.enemyLunge - dt * 5);
-      vs.enemyFlash = Math.max(0, vs.enemyFlash - dt);
+      const en = vs.enemy;
+      en.flash = Math.max(0, en.flash - dt);
+      en.hurtT = Math.max(0, en.hurtT - dt);
+      en.attackT += dt;
       if (fighting && front) {
         const period = boss ? 1.6 : 1.2;
-        vs.enemyAtkT += dt;
-        if (vs.enemyAtkT >= period) {
-          vs.enemyAtkT = 0;
-          vs.enemyLunge = 1;
+        en.atkT += dt;
+        if (en.atkT >= period) {
+          en.atkT = 0;
+          en.attackT = 0;
           const fm = vs.members[front.c.id];
-          if (fm) fm.flash = 0.1;
-          addNumber(front.x + 6, front.y - 4, `-${shortNum(b.enemy.atk * period)}`, '#ff5c7a');
-          burst(front.x + 10, front.y + 7, ['#ff5c7a', '#ffffff'], 4, 25);
-          if (boss) vs.shake = Math.max(vs.shake, 0.15);
+          if (fm) { fm.flash = 0.08; fm.hurtT = 0.2; }
+          addNumber(front.x, front.y - 36, `-${shortNum(b.enemy.atk * period)}`, '#ff5c7a');
+          burst(front.x + 4, front.y - 14, ['#ff5c7a', '#ffffff'], 4, 25);
+          if (boss) {
+            vs.shake = Math.max(vs.shake, 0.15);
+            vs.projectiles.push({ enemyShot: true, x: ex - 16, y: ey - 34, tx: front.x + 4, color: '#ff4d4d', speed: -260 });
+          }
         }
       } else {
-        vs.enemyAtkT = 0;
+        en.atkT = 0;
       }
 
       // Projektile
+      const hitX = ex - eW / 2;
       vs.projectiles = vs.projectiles.filter((p) => {
+        if (p.delay > 0) { p.delay -= dt; return true; }
+        if (p.enemyShot) { p.x += p.speed * dt; return p.x > p.tx; }
+        if (p.melee) {
+          if (fighting) hitEnemy(hitX, ey - eH / 2, p.dmg, '#bfe3ff');
+          return false;
+        }
         if (p.beam !== undefined) {
-          if (!p.hit) {
-            p.hit = true;
-            vs.enemyFlash = 0.08;
-            addNumber(ex + eW / 2, ey - 2, shortNum(p.dmg), '#3ee0ff');
-            burst(ex + 2, p.y, ['#3ee0ff', '#ffffff'], 6, 40);
-          }
+          if (!p.hit) { p.hit = true; if (fighting) hitEnemy(hitX, p.y, p.dmg, '#3ee0ff'); }
           p.beam -= dt;
-          p.tx = ex + 2;
+          p.tx = hitX;
           return p.beam > 0;
         }
         p.x += p.speed * dt;
-        if (p.x >= Math.min(p.tx, ex + 2)) {
-          if (fighting) {
-            vs.enemyFlash = 0.06;
-            addNumber(ex + eW / 2 + (Math.random() * 6 - 3), ey - 2, shortNum(p.dmg), '#ffffff');
-            burst(ex + 2, p.y, ['#ffe066', '#ffffff'], 3, 30);
-          }
+        if (p.x >= hitX) {
+          if (fighting) hitEnemy(hitX, p.y, p.dmg, '#ffe066');
           return false;
         }
         return true;
       });
 
-      // Partikel und Zahlen
       vs.particles = vs.particles.filter((p) => {
         p.life -= dt;
         p.x += p.vx * dt;
@@ -303,6 +328,10 @@ export default function PixelBattle({ game }) {
         return n.life > 0;
       });
       if (vs.numbers.length > 14) vs.numbers.splice(0, vs.numbers.length - 14);
+      vs.corpses = vs.corpses.filter((c) => {
+        if (traveling) c.x -= 40 * dt;
+        return (c.t += dt) < 1.1;
+      });
       vs.shake = Math.max(0, vs.shake - dt);
 
       // ---------- Zeichnen ----------
@@ -317,59 +346,53 @@ export default function PixelBattle({ game }) {
         ctx.fillRect(0, 0, W, H);
       }
 
+      // Gefallene Gegner (ziehen beim Weiterlaufen mit dem Boden mit)
+      for (const c of vs.corpses) {
+        const f = frameAt(c.rig, 'death', c.t, 8, false);
+        shadow(ctx, c.x, c.y, 10 * c.scale);
+        drawFrame(ctx, f, c.x, c.y, { flip: true, scale: c.scale, alpha: Math.min(1, (1.1 - c.t) * 3) });
+      }
+
       // Team
       for (const m of team) {
-        const set = sprites.chars[m.c.classId];
-        const ms = vs.members[m.c.id] ?? { lunge: 0, flash: 0 };
-        const bob = traveling ? (Math.floor(vs.t * 10) % 2) : Math.floor(vs.t * 2 + m.x) % 2;
-        const frameIdx = traveling ? Math.floor(vs.t * 10) % 2 : 0;
-        const x = m.x + ms.lunge * 8;
-        shadow(ctx, x + 6, m.y + 14, 10);
-        if (recovering) {
-          drawSprite(ctx, set.sit, x, m.y + 2, { alpha: 0.7 });
-          continue;
-        }
-        const y = m.y - (traveling ? bob : 0) + (!traveling ? bob * 0 : 0);
-        const idleY = !traveling && Math.sin(vs.t * 3 + m.x) > 0.7 ? 1 : 0;
-        drawSprite(ctx, set.frames[frameIdx], x, y + idleY, { white: ms.flash > 0 });
-        const w = set.weapon;
-        const recoil = ms.atkT < 0.08 && fighting && w.rows !== undefined && m.c.classId !== 'guardian' ? -1 : 0;
-        drawSprite(ctx, w.sprite, x + w.dx + recoil, y + idleY + w.dy);
+        const ms = vs.members[m.c.id] ?? { attackT: 9, hurtT: 0, flash: 0 };
+        let f;
+        if (recovering) f = frameAt(m.rig, 'death', 5 - b.recoverIn, 8, false);
+        else if (traveling) f = frameAt(m.rig, 'walk', vs.t + m.x * 0.01, 12);
+        else if (ms.hurtT > 0) f = frameAt(m.rig, 'hurt', 0.2 - ms.hurtT, 10, false);
+        else if (ms.attackT < 0.4) f = frameAt(m.rig, 'attack', ms.attackT, 10, false);
+        else f = frameAt(m.rig, 'idle', vs.t + m.x * 0.05, 4);
+        shadow(ctx, m.x + 1, m.y, 12);
+        drawFrame(ctx, f, m.x, m.y, { white: ms.flash > 0 });
       }
 
       // Gegner
-      if (!(traveling && enter > 0.98)) {
-        shadow(ctx, ex + eW / 2, groundY, boss ? 22 : 8);
-        if (boss) {
-          const fi = Math.floor(vs.t * 2) % 2;
-          drawSprite(ctx, sprites.boss.frames[fi], ex, ey, { flip: true, scale: 2, white: vs.enemyFlash > 0 });
-          const bw = sprites.boss.weapon;
-          drawSprite(ctx, bw.sprite, ex - 4, ey + 18, { flip: true, scale: 2 });
-        } else {
-          drawSprite(ctx, sprites.drone, ex, ey, { flip: true, white: vs.enemyFlash > 0 });
-          if (Math.floor(vs.t * 20) % 2) {
-            ctx.fillStyle = '#ffd24d88';
-            ctx.fillRect(Math.round(ex + 4), Math.round(ey + 11), 4, 1);
-          }
-        }
+      if (!(traveling && enter > 0.97)) {
+        let f;
+        if (traveling) f = frameAt(enemyRig, 'walk', vs.t, 12);
+        else if (en.hurtT > 0 && !boss) f = frameAt(enemyRig, 'hurt', 0.18 - en.hurtT, 10, false);
+        else if (en.attackT < 0.4) f = frameAt(enemyRig, 'attack', en.attackT, 10, false);
+        else f = frameAt(enemyRig, 'idle', vs.t, 4);
+        shadow(ctx, ex, ey, (boss ? 14 : 10) * eScale);
+        drawFrame(ctx, f, ex, ey, { flip: true, scale: eScale, white: en.flash > 0 });
       }
 
       // Projektile
       for (const p of vs.projectiles) {
-        ctx.fillStyle = p.color;
+        if (p.delay > 0 || p.melee) continue;
         if (p.beam !== undefined) {
+          const len = Math.round(p.tx - p.x);
           ctx.globalAlpha = Math.min(1, p.beam * 8);
-          ctx.fillRect(Math.round(p.x), Math.round(p.y), Math.round(p.tx - p.x), 1);
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(Math.round(p.x), Math.round(p.y), Math.round(p.tx - p.x), 1);
           ctx.fillStyle = p.color;
-          ctx.fillRect(Math.round(p.x), Math.round(p.y) - 1, Math.round(p.tx - p.x), 1);
-          ctx.fillRect(Math.round(p.x), Math.round(p.y) + 1, Math.round(p.tx - p.x), 1);
+          ctx.fillRect(Math.round(p.x), Math.round(p.y) - 1, len, 3);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(p.x), Math.round(p.y), len, 1);
           ctx.globalAlpha = 1;
         } else {
-          ctx.fillRect(Math.round(p.x), Math.round(p.y), 3, 1);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(Math.round(p.x) - 3, Math.round(p.y), 4, 1);
           ctx.fillStyle = '#ffffff';
-          ctx.fillRect(Math.round(p.x) + 2, Math.round(p.y), 1, 1);
+          ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
         }
       }
 

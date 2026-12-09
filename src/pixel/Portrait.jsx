@@ -1,18 +1,15 @@
 import { useMemo } from 'react';
-import { getSprites } from './sprites.js';
+import { getRig } from './rig/rig.js';
 
-// Kleines Pixelart-Porträt einer Figur (für Listen)
+// Pixelart-Porträt (Oberkörper) einer Figur aus dem Baukasten-Rig
 export default function Portrait({ classId }) {
   const src = useMemo(() => {
-    const set = getSprites().chars[classId];
-    const body = set.frames[0];
-    const w = set.weapon;
+    const f = getRig(classId).idle[0];
     const cv = document.createElement('canvas');
-    cv.width = 16;
-    cv.height = 16;
+    cv.width = 24;
+    cv.height = 24;
     const ctx = cv.getContext('2d');
-    ctx.drawImage(body.img, 1, 1);
-    ctx.drawImage(w.sprite.img, 1 + w.dx, 1 + w.dy);
+    ctx.drawImage(f.img, f.ax - 10, f.ay - 33, 24, 24, 0, 0, 24, 24);
     return cv.toDataURL();
   }, [classId]);
   return <img className="portrait" src={src} alt="" draggable="false" />;
