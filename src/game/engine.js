@@ -444,7 +444,7 @@ export function zoneProgress(state, key = currentZone(state).key) {
   return state.zones[key] ?? { kills: 0, cleared: false };
 }
 
-function resetBattle(state, boss = false) {
+export function resetBattle(state, boss = false) {
   const zone = currentZone(state);
   const ts = teamStats(state);
   return {

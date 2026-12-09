@@ -12,6 +12,16 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: '0.7.4',
+    date: '2026-12-09',
+    changes: [
+      'Test-Modus zum Ausprobieren: mit ?dev=1 in der Adresse (oder 7x auf die Versionsnummer tippen) erscheint unten links ein 🛠-Knopf',
+      'Cheats: Credits (+1 Mio, +1 Mrd, unendlich), Spielgeschwindigkeit x2 bis x50, direkt in jede Zone springen, alles freischalten, Boss sofort',
+      'Außerdem: Crew-Level, Fahrzeuge, Kaderplätze, Markt gratis neu würfeln, Offline-Zeit simulieren, Spielstand exportieren/importieren',
+      'Im normalen Spiel unsichtbar; ?dev=0 schaltet den Test-Modus wieder aus',
+    ],
+  },
+  {
     version: '0.7.3',
     date: '2026-12-09',
     changes: [
