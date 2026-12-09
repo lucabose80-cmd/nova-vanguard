@@ -124,38 +124,123 @@ export const NAMES = [
 export const TEAM_SLOTS = { ground: 4, air: 1 };
 export const MAX_TEAM_SIZE = TEAM_SLOTS.ground + TEAM_SLOTS.air;
 
-// Welt-Hierarchie: Planet > Gebiet > Zone.
+// Fahrzeuge: ein Fahrzeugplatz. Bodenfahrzeuge nach Gebiet 1 (und nötig für weitere Gebiete),
+// Luftfahrzeuge nach Gebiet 3.
+// slots: zusätzliche Einsatzplätze (fest), bonus: Prozent-Boni, die mit dem Fahrzeug-Level wachsen.
+export const VEHICLES = {
+  transport: {
+    name: 'Truppentransporter', icon: '🚚', cost: 400, kind: 'ground',
+    desc: 'Gepanzerter Transporter: +1 Bodenplatz, +10 % Leben',
+    slots: { ground: 1 }, bonus: { hpPct: 0.1 },
+  },
+  walker: {
+    name: 'Kampfläufer', icon: '🦿', cost: 700, kind: 'ground',
+    desc: 'Zweibeiniger Läufer mit Bordkanone: +20 % Schaden, −8 % erlittener Schaden',
+    slots: {}, bonus: { atk: 0.2, armor: 0.08 },
+  },
+  medevac: {
+    name: 'Sanitätsgleiter', icon: '🚑', cost: 1500, kind: 'air',
+    desc: 'Fliegendes Lazarett: +30 % Heilung, Team regeneriert 1 % HP/s',
+    slots: {}, bonus: { heal: 0.3, regen: 0.01 },
+  },
+  gunship: {
+    name: 'Kanonenboot', icon: '🚁', cost: 2500, kind: 'air',
+    desc: 'Schwebendes Kanonenboot: +1 Luftplatz, +10 % Schaden',
+    slots: { air: 1 }, bonus: { atk: 0.1 },
+  },
+};
+export const VEHICLE_MAX_LEVEL = 10;
+
+// ---------- Welt ----------
+// Planet > Gebiet > Zone 1-20. Zone 20 ist die Boss-Zone mit dem Gebietsboss.
+// Jedes Gebiet hat 4 Abschnitte (Zonen 1-5, 6-10, 11-15, 16-20) mit eigenem Gegnertyp.
+// Grafik: Hintergrund pro Gebiet (src/pixel/biomes.js, Schlüssel = Gebiets-ID), variiert je Abschnitt.
+
+export const ZONES_PER_REGION = 20;
+export const ZONES_PER_SECTION = 5;
+export const WAVES_PER_ZONE = 15;
+
+// Gegnertypen: Faktoren auf die Grundwerte der Zone. sprite = Vorschlag für die Grafik.
+export const ENEMY_TYPES = {
+  scrapbot: { name: 'Schrott-Bot', icon: '🤖', hp: 1, atk: 1 },
+  scrapGunner: { name: 'Schrott-Schütze', icon: '🔫', hp: 0.8, atk: 1.3 },
+  raiderGrunt: { name: 'Plünderer-Fußvolk', icon: '🏴‍☠️', hp: 1.2, atk: 1 },
+  raiderHeavy: { name: 'Schwerer Plünderer', icon: '👹', hp: 1.5, atk: 1.1 },
+  shardling: { name: 'Splitterling', icon: '💎', hp: 0.9, atk: 1.1 },
+  shardSpitter: { name: 'Splitterspucker', icon: '🔷', hp: 0.7, atk: 1.5 },
+  crystalBrute: { name: 'Kristallschläger', icon: '🗿', hp: 1.6, atk: 0.8 },
+  prismGuard: { name: 'Prismenwächter', icon: '⚔️', hp: 1.3, atk: 1.2 },
+  bogCrawler: { name: 'Sumpfkriecher', icon: '🐌', hp: 1.3, atk: 0.9 },
+  acidSpitter: { name: 'Säurespucker', icon: '🦎', hp: 0.8, atk: 1.4 },
+  bogMutant: { name: 'Sumpfmutant', icon: '🧟', hp: 1.4, atk: 1 },
+  hiveGuard: { name: 'Brutwächter', icon: '🪲', hp: 1.5, atk: 1 },
+  ashCultist: { name: 'Aschekultist', icon: '🕯️', hp: 0.9, atk: 1.3 },
+  flamer: { name: 'Flammenwerfer', icon: '🔥', hp: 1.1, atk: 1.2 },
+  magmaBrute: { name: 'Magmaschläger', icon: '🌋', hp: 1.6, atk: 1 },
+  ashPriest: { name: 'Aschepriester', icon: '🛐', hp: 1.2, atk: 1.3 },
+  sentryBot: { name: 'Wachbot', icon: '🛡️', hp: 1, atk: 1.2 },
+  assaultBot: { name: 'Sturmbot', icon: '🤖', hp: 1, atk: 1.4 },
+  heavyMech: { name: 'Schwerer Mech', icon: '🦾', hp: 1.8, atk: 1 },
+  eliteDroid: { name: 'Elitedroide', icon: '💀', hp: 1.4, atk: 1.3 },
+};
+
+const region = (id, name, sections, boss) => ({ id, name, sections, boss });
+const sec = (name, enemy) => ({ name, enemy });
+
 export const WORLD = [
   {
     id: 'p1',
     name: 'Kepler-7',
     icon: '🪐',
     regions: [
-      {
-        id: 'r1',
-        name: 'Rostwüste',
-        zones: [
-          {
-            id: 'z1',
-            name: 'Absturzstelle',
-            waves: 15,
-            enemy: { name: 'Schrott-Bot', icon: '🤖', hp: 60, atk: 3 },
-            boss: { name: 'Kriegsherr Varok', icon: '👹', hp: 9000, atk: 40 },
-            reward: 5,
-            bossReward: 300,
-          },
-          { id: 'z2', name: 'Canyon der Echos', locked: true },
-        ],
-      },
-      { id: 'r2', name: 'Kristallebene', locked: true, zones: [] },
+      region('r1', 'Rostwüste', [
+        sec('Absturzstelle', 'scrapbot'), sec('Schrottfelder', 'scrapGunner'),
+        sec('Canyon der Echos', 'raiderGrunt'), sec('Plünderer-Lager', 'raiderHeavy'),
+      ], { name: 'Kriegsherr Varok', icon: '👹', sprite: 'raider' }),
+      region('r2', 'Kristallebene', [
+        sec('Splitterfeld', 'shardling'), sec('Prismenhain', 'shardSpitter'),
+        sec('Klingenschlucht', 'crystalBrute'), sec('Kristallzitadelle', 'prismGuard'),
+      ], { name: 'Kristalltyrann', icon: '🗿', sprite: 'crystalTyrant' }),
+      region('r3', 'Säuresümpfe', [
+        sec('Nebelufer', 'bogCrawler'), sec('Piratenstege', 'acidSpitter'),
+        sec('Giftgruben', 'bogMutant'), sec('Brutnester', 'hiveGuard'),
+      ], { name: 'Brutkönigin', icon: '🪲', sprite: 'hiveQueen' }),
+      region('r4', 'Ascheberge', [
+        sec('Aschehänge', 'ashCultist'), sec('Glutfelder', 'flamer'),
+        sec('Lavaströme', 'magmaBrute'), sec('Aschebastion', 'ashPriest'),
+      ], { name: 'Glutfürst Kragh', icon: '🌋', sprite: 'emberLord' }),
+      region('r5', 'Fabrikruinen', [
+        sec('Verladehof', 'sentryBot'), sec('Fließbandhallen', 'assaultBot'),
+        sec('Schmelzwerk', 'heavyMech'), sec('Kommandozentrale', 'eliteDroid'),
+      ], { name: 'Kriegsschmiede', icon: '🏭', sprite: 'warforge' }),
     ],
   },
-  { id: 'p2', name: 'Hyperion', icon: '🌑', locked: true, regions: [] },
+  {
+    id: 'p2',
+    name: 'Hyperion',
+    icon: '🌑',
+    regions: [
+      region('r1', 'Mondkrater', [sec('Landezone', 'scrapbot'), sec('Kraterrand', 'scrapGunner'), sec('Tiefe Mulde', 'raiderGrunt'), sec('Außenposten', 'raiderHeavy')], { name: 'Kraterbaron', icon: '👹', sprite: 'raider' }),
+      region('r2', 'Eisspalten', [sec('Gletscherfuß', 'shardling'), sec('Frostgrat', 'shardSpitter'), sec('Eishöhlen', 'crystalBrute'), sec('Frostfestung', 'prismGuard')], { name: 'Frostkommandant', icon: '❄️', sprite: 'prismGuard' }),
+      region('r3', 'Sturmebene', [sec('Windbruch', 'ashCultist'), sec('Blitzfelder', 'flamer'), sec('Sturmauge', 'magmaBrute'), sec('Donnerturm', 'ashPriest')], { name: 'Sturmtitan', icon: '⚡', sprite: 'ashPriest' }),
+      region('r4', 'Schwarzwerft', [sec('Docks', 'sentryBot'), sec('Trockendock', 'assaultBot'), sec('Reaktor', 'heavyMech'), sec('Werftleitung', 'eliteDroid')], { name: 'Werftmeister', icon: '🏭', sprite: 'eliteDroid' }),
+      region('r5', 'Hyperion-Zitadelle', [sec('Vorhof', 'raiderHeavy'), sec('Wehrgänge', 'prismGuard'), sec('Thronhalle', 'ashPriest'), sec('Kommandobrücke', 'eliteDroid')], { name: 'Hochkommandant Ixar', icon: '👑', sprite: 'raider' }),
+    ],
+  },
 ];
 
-export function getZone(planetId, regionId, zoneId) {
-  const planet = WORLD.find((p) => p.id === planetId);
-  const region = planet?.regions.find((r) => r.id === regionId);
-  const zone = region?.zones.find((z) => z.id === zoneId);
-  return { planet, region, zone };
+/** Planet- und Gebiets-Index für Lookups und Skalierung. */
+export function findRegion(planetId, regionId) {
+  const pi = WORLD.findIndex((p) => p.id === planetId);
+  const planet = WORLD[pi];
+  const ri = planet ? planet.regions.findIndex((r) => r.id === regionId) : -1;
+  return { planet, region: planet?.regions[ri], pi, ri };
+}
+
+/** Laufende Nummer eines Gebiets über alle Planeten (0 = erstes Gebiet). */
+export function regionOrdinal(planetId, regionId) {
+  const { pi, ri } = findRegion(planetId, regionId);
+  let n = 0;
+  for (let i = 0; i < pi; i++) n += WORLD[i].regions.length;
+  return n + ri;
 }

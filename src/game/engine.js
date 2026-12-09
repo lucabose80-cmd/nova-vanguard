@@ -1,10 +1,11 @@
 // Reine Spiellogik ohne React. Alle Funktionen geben einen neuen Zustand zurück.
 import {
-  CLASSES, SUBCLASSES, subclassesOf, RARITIES, ORIGINS, TRAITS, SYNERGIES, NAMES, TEAM_SLOTS, MAX_ARMOR, MAX_ROSTER,
-  MARKET_SIZE, MARKET_REFRESH, getZone,
+  CLASSES, SUBCLASSES, subclassesOf, RARITIES, ORIGINS, TRAITS, SYNERGIES, NAMES, TEAM_SLOTS, VEHICLES, VEHICLE_MAX_LEVEL, MAX_ARMOR, MAX_ROSTER,
+  MARKET_SIZE, MARKET_REFRESH, WORLD, ENEMY_TYPES, ZONES_PER_REGION, ZONES_PER_SECTION, WAVES_PER_ZONE,
+  findRegion, regionOrdinal,
 } from './data.js';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const SPAWN_DELAY = 1.2; // Sekunden bis zum nächsten Gegner
 export const BREATHER_REGEN = 0.12; // Anteil der max. HP pro Sekunde zwischen Gegnern
 export const RECOVER_TIME = 5; // Sekunden Rückzug nach Niederlage
@@ -46,11 +47,15 @@ export function isFlying(c) {
   return !!SUBCLASSES[c.subclassId]?.flying || (c.traits ?? []).some((t) => TRAITS[t]?.flying);
 }
 
+// Stärke pro Level: linear + leicht exponentiell, damit späte Gebiete erreichbar bleiben
+export const LEVEL = { lin: 0.25, exp: 1.05 };
+export const levelMult = (level) => (1 + LEVEL.lin * (level - 1)) * Math.pow(LEVEL.exp, level - 1);
+
 /** Werte eines einzelnen Charakters inkl. Unterklasse und eigener Eigenschaften (ohne Team-Boni). */
 export function charStats(c) {
   const cls = CLASSES[c.classId];
   const mods = SUBCLASSES[c.subclassId]?.mods ?? {};
-  const m = RARITIES[c.rarity].mult * (1 + 0.25 * (c.level - 1));
+  const m = RARITIES[c.rarity].mult * levelMult(c.level);
   const drone = sumSelf(c, 'droneAtk') * m;
   const droneHeal = sumSelf(c, 'healFlat') * m;
   const own = cls.atk * m * (mods.atk ?? 1) * (1 + sumSelf(c, 'atk'));
@@ -102,6 +107,8 @@ export function teamMembers(state) {
 export function teamStats(state) {
   const members = teamMembers(state);
   const syn = synergyBonuses(members);
+  const vb = vehicleBonus(state);
+  for (const [k, v] of Object.entries(vb)) syn[k] = (syn[k] ?? 0) + v;
   let atk = 0, bossAtk = 0, hp = 0, heal = 0;
   for (const c of members) {
     const s = charStats(c);
@@ -127,14 +134,98 @@ export function teamStats(state) {
   };
 }
 
+// ---------- Welt und Fortschritt ----------
+
+// Skalierung pro Zone (über alle Gebiete fortlaufend)
+export const SCALE = { waves: WAVES_PER_ZONE, hp: 1.16, atk: 1.12, reward: 1.13, bossHp: 20, bossAtk: 3, bossReward: 60 };
+
+export const zoneKey = (planet, region, index) => `${planet}-${region}-z${index}`;
+/** Abschnitt 0-3 einer Zone (Zonen 1-5, 6-10, 11-15, 16-20). */
+export const sectionOf = (index) => Math.floor((index - 1) / ZONES_PER_SECTION);
+
+/** Alle Daten einer Zone, berechnet aus Gebiet und Zonennummer. */
+export function zoneInfo(planetId, regionId, index) {
+  const { planet, region } = findRegion(planetId, regionId);
+  const section = sectionOf(index);
+  const sec = region.sections[section];
+  const type = ENEMY_TYPES[sec.enemy];
+  const g = regionOrdinal(planetId, regionId) * ZONES_PER_REGION + (index - 1);
+  const hp = 60 * Math.pow(SCALE.hp, g);
+  const atk = 3 * Math.pow(SCALE.atk, g);
+  const isBossZone = index === ZONES_PER_REGION;
+  return {
+    id: zoneKey(planetId, regionId, index),
+    key: zoneKey(planetId, regionId, index),
+    planet, region, index, section,
+    name: sec.name,
+    waves: SCALE.waves,
+    enemy: { sprite: sec.enemy, name: type.name, icon: type.icon, hp: hp * type.hp, atk: atk * type.atk },
+    boss: isBossZone
+      ? { sprite: region.boss.sprite, name: region.boss.name, icon: region.boss.icon, hp: hp * SCALE.bossHp, atk: atk * SCALE.bossAtk }
+      : null,
+    reward: 5 * Math.pow(SCALE.reward, g),
+    bossReward: isBossZone ? Math.round(5 * Math.pow(SCALE.reward, g) * SCALE.bossReward) : 0,
+  };
+}
+
 export function currentZone(state) {
-  const { planet, region, zone } = state.location;
-  return getZone(planet, region, zone).zone;
+  const { planet, region, zoneIndex } = state.location;
+  return zoneInfo(planet, region, zoneIndex);
 }
 
 function spawnEnemy(zone, boss) {
   const e = boss ? zone.boss : zone.enemy;
-  return { name: e.name, icon: e.icon, hp: e.hp, maxHp: e.hp, atk: e.atk, boss };
+  return { name: e.name, icon: e.icon, sprite: e.sprite, section: zone.section, hp: e.hp, maxHp: e.hp, atk: e.atk, boss };
+}
+
+export function regionCleared(state, planet, region) {
+  return !!state.zones[zoneKey(planet, region, ZONES_PER_REGION)]?.cleared;
+}
+
+export function ownsGroundVehicle(state) {
+  return Object.keys(garage(state).owned).some((id) => VEHICLES[id]?.kind === 'ground');
+}
+
+/** Raumfahrt (und damit weitere Planeten) erst nach Abschluss des ganzen Planeten. */
+export function planetCleared(state, planetId) {
+  const planet = WORLD.find((p) => p.id === planetId);
+  return planet.regions.every((r) => regionCleared(state, planetId, r.id));
+}
+
+export function spaceUnlocked(state) {
+  return planetCleared(state, 'p1');
+}
+
+/** Warum ein Gebiet gesperrt ist (null = offen). */
+export function regionLock(state, planetId, regionId) {
+  const { pi, ri } = findRegion(planetId, regionId);
+  if (pi === 0 && ri === 0) return null;
+  if (ri === 0) {
+    const prev = WORLD[pi - 1];
+    if (!planetCleared(state, prev.id)) return `Erst ${prev.name} erobern`;
+    return 'Raumschiffe folgen bald';
+  }
+  const prev = WORLD[pi].regions[ri - 1];
+  if (!regionCleared(state, planetId, prev.id)) return `Erst Gebietsboss in ${prev.name} besiegen`;
+  if (!ownsGroundVehicle(state)) return 'Bodenfahrzeug nötig (Hangar)';
+  return null;
+}
+
+export function zoneUnlocked(state, planetId, regionId, index) {
+  if (regionLock(state, planetId, regionId)) return false;
+  if (index === 1) return true;
+  return !!state.zones[zoneKey(planetId, regionId, index - 1)]?.cleared;
+}
+
+/** Reisen in eine freigeschaltete Zone. */
+export function travel(state, planet, region, index) {
+  if (!zoneUnlocked(state, planet, region, index)) return state;
+  const s = { ...state, location: { planet, region, zone: `z${index}`, zoneIndex: index } };
+  return resetBattle(s);
+}
+
+export function setAutoAdvance(state, on) {
+  return { ...state, autoAdvance: on };
 }
 
 export function newGame(now = Date.now()) {
@@ -144,18 +235,20 @@ export function newGame(now = Date.now()) {
     credits: 0,
     roster: [starter],
     team: [starter.id],
-    location: { planet: 'p1', region: 'r1', zone: 'z1' },
-    zones: {}, // zoneId -> { kills, cleared }
+    location: { planet: 'p1', region: 'r1', zone: 'z1', zoneIndex: 1 },
+    zones: {}, // zoneKey -> { kills, cleared }
+    autoAdvance: true,
     battle: null,
     stats: { kills: 0, bossKills: 0 },
+    vehicles: { owned: {}, active: null },
     lastTick: now,
   };
   state = { ...state, market: rollMarket(state) };
   return resetBattle(state);
 }
 
-export function zoneProgress(state, zoneId = state.location.zone) {
-  return state.zones[zoneId] ?? { kills: 0, cleared: false };
+export function zoneProgress(state, key = currentZone(state).key) {
+  return state.zones[key] ?? { kills: 0, cleared: false };
 }
 
 function resetBattle(state, boss = false) {
@@ -228,7 +321,8 @@ export function tick(state, dt, rng = Math.random) {
       events.credits += reward;
       events.bossKilled = true;
       s.stats.bossKills += 1;
-      addLog(b, `💀 Kopfgeld kassiert: ${b.enemy.name}! +${reward} Credits`);
+      addLog(b, `💀 Gebietsboss besiegt: ${b.enemy.name}! +${reward} Credits`);
+      events.regionCleared = true;
     } else {
       const reward = zone.reward * ts.creditMult;
       prog.kills += 1;
@@ -236,10 +330,24 @@ export function tick(state, dt, rng = Math.random) {
       events.credits += reward;
       events.kills += 1;
       s.stats.kills += 1;
+      // Normale Zonen sind nach allen Wellen erobert
+      if (!zone.boss && !prog.cleared && prog.kills >= zone.waves) {
+        prog.cleared = true;
+        events.zoneCleared = true;
+        addLog(b, `✅ ${zone.name} (Zone ${zone.index}) erobert!`);
+      }
     }
-    s.zones[zone.id] = prog;
+    s.zones[zone.key] = prog;
     b.enemy = spawnEnemy(zone, false);
     b.spawnIn = SPAWN_DELAY;
+    // Automatisch weiter in die nächste Zone
+    if (events.zoneCleared && s.autoAdvance !== false && zone.index < ZONES_PER_REGION) {
+      const { planet, region } = s.location;
+      const next = zone.index + 1;
+      s.location = { planet, region, zone: `z${next}`, zoneIndex: next };
+      b.enemy = spawnEnemy(currentZone(s), false);
+      events.advanced = true;
+    }
   } else if (b.teamHp <= 0) {
     events.defeated = true;
     addLog(b, b.enemy.boss ? `💥 Gegen ${b.enemy.name} verloren. Rückzug!` : '💥 Team besiegt. Rückzug!');
@@ -267,7 +375,7 @@ export function simulateOffline(state, seconds) {
 
 export function canChallengeBoss(state) {
   const zone = currentZone(state);
-  return zoneProgress(state, zone.id).kills >= zone.waves && !state.battle.enemy.boss;
+  return !!zone.boss && zoneProgress(state, zone.key).kills >= zone.waves && !state.battle.enemy.boss;
 }
 
 export function challengeBoss(state) {
@@ -380,8 +488,88 @@ export function upgrade(state, charId) {
 }
 
 /** Einsatzplätze; später erweitern Fahrzeuge diese Werte. */
-export function teamSlots() {
-  return { ...TEAM_SLOTS };
+export function teamSlots(state) {
+  const v = activeVehicle(state);
+  const extra = v ? VEHICLES[v.id].slots : {};
+  return { ground: TEAM_SLOTS.ground + (extra.ground ?? 0), air: TEAM_SLOTS.air + (extra.air ?? 0) };
+}
+
+// ---------- Fahrzeuge ----------
+
+export function garage(state) {
+  return state.vehicles ?? { owned: {}, active: null };
+}
+
+/** Hangar ist nach dem ersten besiegten Boss offen. */
+/** Hangar mit Bodenfahrzeugen nach dem Gebietsboss von Gebiet 1. */
+export function hangarUnlocked(state) {
+  return regionCleared(state, 'p1', 'r1');
+}
+
+/** Luftfahrzeuge erst nach Gebiet 3. */
+export function vehicleUnlocked(state, id) {
+  const v = VEHICLES[id];
+  if (!v || !hangarUnlocked(state)) return false;
+  return v.kind === 'ground' || regionCleared(state, 'p1', 'r3');
+}
+
+export function activeVehicle(state) {
+  const g = garage(state);
+  if (!g.active || !g.owned[g.active]) return null;
+  return { id: g.active, level: g.owned[g.active] };
+}
+
+/** Prozent-Boni des aktiven Fahrzeugs; wachsen um 25 % des Grundwerts pro Level. */
+export function vehicleBonus(state, v = activeVehicle(state)) {
+  if (!v) return {};
+  const scale = 1 + 0.25 * (v.level - 1);
+  return Object.fromEntries(Object.entries(VEHICLES[v.id].bonus).map(([k, x]) => [k, x * scale]));
+}
+
+export function vehicleCost(id) {
+  return VEHICLES[id].cost;
+}
+
+export function vehicleUpgradeCost(id, level) {
+  return Math.ceil(VEHICLES[id].cost * 0.5 * Math.pow(1.6, level - 1));
+}
+
+/** Kürzt das Team, falls nach einem Fahrzeugwechsel Plätze fehlen (vorne bleibt). */
+function fitTeam(state) {
+  let team = [...state.team];
+  const fits = (t) => {
+    const u = slotUsage({ ...state, team: t });
+    return u.ground <= u.slots.ground && u.air <= u.slots.air;
+  };
+  while (team.length > 1 && !fits(team)) team = team.slice(0, -1);
+  return team;
+}
+
+export function buyVehicle(state, id) {
+  const g = garage(state);
+  if (!VEHICLES[id] || g.owned[id] || !vehicleUnlocked(state, id)) return state;
+  const cost = vehicleCost(id);
+  if (state.credits < cost) return state;
+  const vehicles = { owned: { ...g.owned, [id]: 1 }, active: g.active ?? id };
+  return withTeamHpScaled(state, { ...state, credits: state.credits - cost, vehicles });
+}
+
+export function upgradeVehicle(state, id) {
+  const g = garage(state);
+  const level = g.owned[id];
+  if (!level || level >= VEHICLE_MAX_LEVEL) return state;
+  const cost = vehicleUpgradeCost(id, level);
+  if (state.credits < cost) return state;
+  return withTeamHpScaled(state, { ...state, credits: state.credits - cost, vehicles: { ...g, owned: { ...g.owned, [id]: level + 1 } } });
+}
+
+/** Fahrzeug einsetzen (id) oder abziehen (null). */
+export function setVehicle(state, id) {
+  const g = garage(state);
+  if (id !== null && !g.owned[id]) return state;
+  if (g.active === id) return state;
+  const next = { ...state, vehicles: { ...g, active: id } };
+  return withTeamHpScaled(state, { ...next, team: fitTeam(next) });
 }
 
 /** Belegung: Flieger füllen zuerst den Luftplatz, alle anderen brauchen Bodenplätze. */
@@ -447,6 +635,17 @@ export function migrate(s) {
     });
     s = { ...s, roster, version: 3 };
     s = { ...s, market: rollMarket(s) };
+  }
+  if (s.version === 3) {
+    // Zonen 1-20 pro Gebiet: alte Zonen-IDs ('z1') bekommen den vollen Schlüssel
+    const loc = s.location ?? {};
+    const index = loc.zoneIndex ?? (parseInt(String(loc.zone ?? 'z1').replace(/\D/g, ''), 10) || 1);
+    const planet = loc.planet ?? 'p1';
+    const region = loc.region ?? 'r1';
+    const zones = {};
+    for (const [k, v] of Object.entries(s.zones ?? {})) zones[k.includes('-') ? k : zoneKey(planet, region, parseInt(k.slice(1), 10) || 1)] = v;
+    s = { ...s, version: 4, zones, autoAdvance: s.autoAdvance ?? true, location: { planet, region, zone: `z${index}`, zoneIndex: index } };
+    if (s.battle) s = resetBattle(s);
   }
   return s;
 }
