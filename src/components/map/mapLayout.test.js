@@ -48,3 +48,11 @@ describe('Kartenlayout', () => {
     expect(liberation((i) => (i <= 10 ? { cleared: true } : { kills: 0 }), 15)).toBe(0.5);
   });
 });
+
+describe('Galaxien', () => {
+  it('jeder Planet aus WORLD liegt auf einer Umlaufbahn', async () => {
+    const { GALAXIES } = await import('./mapLayout.js');
+    const placed = GALAXIES.flatMap((g) => g.system?.orbits ?? []).map((o) => o.planet).filter(Boolean);
+    for (const p of WORLD) expect(placed).toContain(p.id);
+  });
+});

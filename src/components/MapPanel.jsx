@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { findRegion } from '../game/data.js';
-import StarMap from './map/StarMap.jsx';
+import GalaxyMap from './map/GalaxyMap.jsx';
+import SystemMap from './map/SystemMap.jsx';
+import { galaxyOfPlanet } from './map/mapLayout.js';
 import PlanetMap from './map/PlanetMap.jsx';
 import RegionMap from './map/RegionMap.jsx';
 import './map/map.css';
@@ -20,8 +22,8 @@ function useWidth(el) {
 }
 
 /**
- * Einsatzkarte mit drei Ebenen: Sternenkarte (Planeten) > Weltkarte (Gebiete
- * eines Planeten) > Gebietskarte (20 Zonen). Startet in der Gebietskarte des
+ * Einsatzkarte mit vier Ebenen: Galaxien > Sonnensystem (Planeten auf Umlaufbahnen)
+ * > Weltkarte (Gebiete eines Planeten) > Gebietskarte (20 Zonen). Startet in der Gebietskarte des
  * aktuellen Einsatzorts. Lässt sich als Vollbild öffnen.
  */
 export default function MapPanel({ game, actions }) {
@@ -40,11 +42,13 @@ export default function MapPanel({ game, actions }) {
   }, [full]);
 
   const { planet, region } = findRegion(view.planet, view.region ?? 'r1');
+  const galaxy = galaxyOfPlanet(view.planet);
   const go = (level, planetId = view.planet, regionId = view.region) => setView({ level, planet: planetId, region: regionId });
 
   const crumbs = [
-    { level: 'galaxy', label: '✦ Sternenkarte' },
-    view.level !== 'galaxy' && planet && { level: 'planet', label: `${planet.icon} ${planet.name}` },
+    { level: 'universe', label: '✦ Galaxien' },
+    view.level !== 'universe' && { level: 'system', label: `☀ ${galaxy.system.name}` },
+    ['planet', 'region'].includes(view.level) && planet && { level: 'planet', label: `${planet.icon} ${planet.name}` },
     view.level === 'region' && region && { level: 'region', label: region.name },
   ].filter(Boolean);
 
@@ -74,9 +78,10 @@ export default function MapPanel({ game, actions }) {
       </div>
 
       <div ref={setBox} className="warmap-body">
-        {view.level === 'galaxy' && <StarMap game={game} wide={wide} onOpen={(pid) => go('planet', pid, null)} />}
+        {view.level === 'universe' && <GalaxyMap game={game} wide={wide} onOpen={() => go('system')} />}
+        {view.level === 'system' && <SystemMap game={game} galaxyId={galaxy.id} wide={wide} onOpen={(pid) => go('planet', pid, null)} />}
         {view.level === 'planet' && (
-          <PlanetMap game={game} planetId={view.planet} wide={wide} onOpen={(rid) => go('region', view.planet, rid)} onBack={() => go('galaxy')} />
+          <PlanetMap game={game} planetId={view.planet} wide={wide} onOpen={(rid) => go('region', view.planet, rid)} />
         )}
         {view.level === 'region' && region && (
           <RegionMap game={game} planetId={view.planet} regionId={view.region} wide={wide} onTravel={actions.travel} />

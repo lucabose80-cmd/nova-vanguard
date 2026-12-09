@@ -229,3 +229,59 @@ export function liberation(zoneProgress, waves) {
 
 /** Rasterbeschriftung wie auf Einsatzkarten: Spalten A, B, C … und Zeilen 1, 2, 3 … */
 export const gridLabel = (col, row) => `${String.fromCharCode(65 + col)}${row + 1}`;
+
+// ---------- Galaxien und Sonnensysteme (nur Darstellung) ----------
+// Die Spiellogik kennt bisher nur die Planeten in WORLD. Hier wird festgelegt, wie sie
+// auf der Karte erscheinen: in welchem System, auf welcher Umlaufbahn. Weitere Galaxien
+// und unerforschte Planeten sind Platzhalter für später.
+export const GALAXIES = [
+  {
+    id: 'g1',
+    name: 'Nova-Galaxie',
+    color: '#9fb8ff',
+    core: '#ffe6b0',
+    system: {
+      id: 's1',
+      name: 'Nova-System',
+      star: { name: 'Nova Prime', colors: ['#fff6d8', '#ffcf5c', '#ff9f3d'] },
+      // Umlaufbahnen von innen nach außen. planet: ID aus WORLD, unknown: Platzhalter, belt: Asteroidengürtel
+      orbits: [
+        { planet: 'p1', angle: 2.4, size: 15 },
+        { unknown: 'Glutwelt', angle: 5.1, size: 9 },
+        { planet: 'p2', angle: 0.6, size: 13 },
+        { belt: 'Trümmergürtel' },
+        { unknown: 'Gasriese', angle: 3.6, size: 20 },
+        { unknown: 'Eisrand', angle: 1.3, size: 8 },
+      ],
+    },
+  },
+  { id: 'g2', name: 'Andraste-Nebel', color: '#ff9fd0', core: '#ffd6f0', locked: true },
+  { id: 'g3', name: 'Kharon-Spirale', color: '#9fffd8', core: '#e6fff4', locked: true },
+];
+
+/** Galaxie und System, zu dem ein Planet gehört (Standard: erste Galaxie). */
+export function galaxyOfPlanet(planetId) {
+  return GALAXIES.find((g) => g.system?.orbits.some((o) => o.planet === planetId)) ?? GALAXIES[0];
+}
+
+/** Punkte einer Spiralgalaxie (Arme mit Streuung). */
+export function spiralPoints(key, count = 260, arms = 2) {
+  return Array.from({ length: count }, (_, i) => {
+    const arm = i % arms;
+    const t = rnd(key, i) ** 0.8; // 0 = Kern, 1 = Rand
+    const a = t * Math.PI * 3.2 + (arm / arms) * Math.PI * 2;
+    const spread = (rnd(key, i + 500) - 0.5) * (0.12 + t * 0.25);
+    const r = t + spread * 0.4;
+    return {
+      x: Math.cos(a + spread) * r,
+      y: Math.sin(a + spread) * r,
+      s: 0.4 + rnd(key, i + 900) * 1.2,
+      o: 0.3 + (1 - t) * 0.6 * rnd(key, i + 1300) + 0.1,
+    };
+  });
+}
+
+/** Position auf einer gekippten Umlaufbahn (Ellipse). */
+export function orbitPoint(cx, cy, rx, ry, angle) {
+  return { x: cx + Math.cos(angle) * rx, y: cy + Math.sin(angle) * ry };
+}
