@@ -1,6 +1,16 @@
-export const APP_VERSION = '0.9.1';
+export const APP_VERSION = '0.9.2';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.2',
+    date: '2026-12-09',
+    changes: [
+      'Neu: ⚡ Sturmbefehl unter der Kampfszene. 90 Sekunden lang +30 % Schaden und +50 % Credits gegen normale Gegner, danach 90 Sekunden Abklingzeit',
+      'Der Sturmbefehl wirkt nur in Kämpfen auf den Planeten, nicht bei Bossen und nicht im Galaxiekrieg',
+      'Offline gibt es jetzt 75 % der Credits. Wer aktiv spielt, kommt etwa doppelt so schnell voran',
+      'Upgrades steigen um 10 % pro Level (vorher 9,5 %), damit die Zielkurve für aktive Spieler gleich bleibt (Kepler-7 ~9 Std.)',
+    ],
+  },
   {
     version: '0.9.1',
     date: '2026-12-09',
@@ -22,15 +32,6 @@ export const CHANGELOG = [
       'Schutz bei großem Kraftunterschied: Underdog-Bonus für deine Garnison (bis +100 %), weniger Beute gegen viel schwächere Ziele',
       'Fairness: KI greift nie stärker an als deine eigene Teamstärke, und dein letztes Gebiet nimmt dir niemand',
       'Test-Modus: Glutwelt erobern, alle Sprungpunkte öffnen',
-    ],
-  },
-  {
-    version: '0.8.2',
-    date: '2026-12-09',
-    changes: [
-      'Auto-Weiter kann dich nicht mehr festsetzen: Verliert dein Team 3-mal hintereinander ohne Abschuss, zieht es sich eine Zone zurück, farmt dort und versucht es nach 15 Abschüssen erneut (auch offline)',
-      'Team-Leben springt nach gewonnenen oder verlorenen Planeten im Krieg nicht mehr kurz über das Maximum',
-      'Intern: automatischer Playtest mit vier Bot-Spielern (npm run playtest), findet Hänger, kaputte Spielstände und Balancing-Ausreißer',
     ],
   },
   {

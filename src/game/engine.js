@@ -512,15 +512,6 @@ export function tick(state, dt, rng = Math.random) {
   const rallyOn = (s.rally?.left ?? 0) > 0 && !s.battle.enemy.boss;
   if (s.rally) s.rally = advanceRally(s.rally, dt);
 
-  // Galaxiekrieg läuft nebenher (Operationen, KI-Angriffe). Vor teamStats, damit gewonnene
-  // oder verlorene Herrschaftsboni sofort in Leben/Schaden zählen (sonst kurz HP über Maximum).
-  if (s.war?.joined) {
-    const w = advanceWar(s, dt, rng);
-    s.war = w.state.war;
-    s.credits = w.state.credits;
-    events.war = w.events;
-  }
-  const ts = teamStats(s);
 
   // Galaxiekrieg läuft nebenher (Operationen, KI-Angriffe). Vor teamStats, damit gewonnene
   // oder verlorene Herrschaftsboni sofort in Leben/Schaden zählen (sonst kurz HP über Maximum).
