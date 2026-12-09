@@ -22,7 +22,7 @@ export const SUBCLASSES = {
   scout: { classId: 'sniper', name: 'Späher', desc: 'Schwebt (Luftplatz), unterbricht Ladeangriffe', mods: { hp: 0.9 }, flying: true },
   jetpack: { classId: 'hunter', name: 'Jetpack-Jäger', desc: 'Fliegt mit Jetpack (Luftplatz), +10 % Schaden', mods: { atk: 1.1 }, flying: true },
   trapper: { classId: 'hunter', name: 'Fallensteller', desc: 'Kassiert Kopfgeld bei Bossen, Fallen unterbrechen Ladeangriffe', mods: {}, perk: 'bounty' },
-  turret: { classId: 'engineer', name: 'Geschützbauer', desc: 'Stellt ein Geschütz auf (braucht keinen Platz), lenkt Salven ab', mods: {}, perk: 'combatDrone' },
+  turret: { classId: 'engineer', name: 'Geschützbauer', desc: 'Stellt ein Geschütz auf, das mitschießt (braucht keinen Platz)', mods: {}, perk: 'combatDrone' },
   saboteur: { classId: 'engineer', name: 'Saboteur', desc: 'Schwächt Gegner, unterbricht Ladeangriffe stark', mods: {}, perk: 'sabotage' },
 };
 
@@ -46,31 +46,32 @@ export const ORIGINS = {
 // Eigenschaften: jeder Charakter hat 1 (Episch: 2). Werte werden in engine.js ausgewertet.
 // self: wirkt nur auf den Charakter selbst, team: wirkt auf das ganze Team.
 export const TRAITS = {
-  shield: { name: 'Schildgenerator', icon: '🛡️', desc: 'Team erleidet 10 % weniger Schaden, Salven −30 %', team: { armor: 0.1 } },
-  overcharge: { name: 'Überladung', icon: '⚡', desc: '+30 % eigener Schaden', self: { atk: 0.3 } },
+  // Jede Eigenschaft hat eine eigene Mechanik; keine zwei Boni tun dasselbe.
+  shield: { name: 'Schildgenerator', icon: '🛡️', desc: 'Barriere-Kuppel schluckt Schaden bis 20 % des Team-Lebens, lädt nach 4 s ohne Treffer wieder auf', team: { barrier: 0.2 } },
+  overcharge: { name: 'Überladung', icon: '⚡', desc: 'Alle 6 s ein Überladungsschuss mit dem 2,5-Fachen des eigenen Schadens pro Sekunde', self: { burst: 2.5 } },
   bossHunter: { name: 'Großwildjäger', icon: '🎯', desc: '+60 % eigener Schaden gegen Bosse', self: { boss: 0.6 } },
-  tough: { name: 'Panzerhaut', icon: '🧱', desc: '+35 % eigene Lebenspunkte, Flächenschläge −8 %', self: { hp: 0.35 } },
-  leader: { name: 'Anführer', icon: '⭐', desc: 'Ganzes Team +8 % Schaden', team: { atk: 0.08 } },
-  scavenger: { name: 'Plünderer', icon: '💰', desc: '+10 % Credits aus Kämpfen', team: { credits: 0.1 } },
+  tough: { name: 'Panzerhaut', icon: '🧱', desc: '+35 % eigene Lebenspunkte', self: { hp: 0.35 } },
+  leader: { name: 'Anführer', icon: '⭐', desc: 'Sturmangriff: in den ersten 10 s jedes Bosskampfs und nach jedem Rückzug +40 % Team-Schaden', team: { rush: 1 } },
+  scavenger: { name: 'Händlerkontakte', icon: '💰', desc: 'Markt: Anwerbungen 15 % billiger und 1 Neuauswahl mehr pro Runde', team: { discount: 0.15, rerolls: 1 } },
   combatDrone: { name: 'Kampfdrohne', icon: '🛸', desc: 'Drohne schießt mit (+4 Schaden/s, braucht keinen Platz)', self: { droneAtk: 4 }, drone: true },
   healDrone: { name: 'Heildrohne', icon: '✚', desc: 'Drohne heilt das Team (+3/s, braucht keinen Platz)', self: { healFlat: 3 }, drone: true },
-  shieldDrone: { name: 'Schilddrohne', icon: '🔰', desc: 'Drohne schirmt ab: Team −6 % Schaden, Salven −20 %', team: { armor: 0.06 }, drone: true },
+  shieldDrone: { name: 'Abfangdrohne', icon: '🔰', desc: 'Fängt aus jeder Salve 2 Geschosse ab (braucht keinen Platz)', team: { intercept: 2 }, drone: true },
   jetpack: { name: 'Jetpack', icon: '🚀', desc: 'Kann fliegen und den Luftplatz besetzen', flying: true },
-  bounty: { name: 'Kopfgeld', icon: '💀', desc: '+40 % eigener Boss-Schaden, Team +25 % Boss-Credits', self: { boss: 0.4 }, team: { bossCredits: 0.25 } },
-  sabotage: { name: 'Sabotage', icon: '💣', desc: 'Gegner geschwächt: Team macht +10 % Schaden, durchschlägt Panzerung', team: { weaken: 0.1 } },
+  bounty: { name: 'Kopfgeld', icon: '💀', desc: 'Team bekommt +50 % Credits für Bosse', team: { bossCredits: 0.5 } },
+  sabotage: { name: 'Sabotage', icon: '💣', desc: 'Gegner holen 25 % langsamer aus, Team-Schüsse durchschlagen Panzerung', team: { slow: 0.25 } },
 };
 
 // Synergien: aktiv ab einer Anzahl passender Teammitglieder. Stufen steigen mit der Anzahl.
 export const SYNERGIES = [
   { id: 'terran', kind: 'origin', key: 'terran', name: 'Legionsdoktrin', tiers: [
-    { count: 2, bonus: { atk: 0.15 }, text: '+15 % Schaden' },
-    { count: 3, bonus: { atk: 0.3 }, text: '+30 % Schaden' },
-    { count: 4, bonus: { atk: 0.5 }, text: '+50 % Schaden' },
+    { count: 2, bonus: { atk: 0.2 }, text: '+20 % Schaden' },
+    { count: 3, bonus: { atk: 0.4 }, text: '+40 % Schaden' },
+    { count: 4, bonus: { atk: 0.65 }, text: '+65 % Schaden' },
   ] },
   { id: 'android', kind: 'origin', key: 'android', name: 'Stahlverbund', tiers: [
-    { count: 2, bonus: { armor: 0.12 }, text: '−12 % erlittener Schaden' },
-    { count: 3, bonus: { armor: 0.25 }, text: '−25 % erlittener Schaden' },
-    { count: 4, bonus: { armor: 0.4 }, text: '−40 % erlittener Schaden' },
+    { count: 2, bonus: { reflect: 0.25 }, text: 'Reaktivpanzer: 25 % jedes Treffers gehen an den Gegner zurück' },
+    { count: 3, bonus: { reflect: 0.45 }, text: 'Reaktivpanzer: 45 % zurück' },
+    { count: 4, bonus: { reflect: 0.7 }, text: 'Reaktivpanzer: 70 % zurück' },
   ] },
   { id: 'xeno', kind: 'origin', key: 'xeno', name: 'Schwarmbewusstsein', tiers: [
     { count: 2, bonus: { regen: 0.015 }, text: 'Team regeneriert 1,5 % HP/s' },
@@ -83,29 +84,29 @@ export const SYNERGIES = [
     { count: 4, bonus: { credits: 0.7 }, text: '+70 % Credits' },
   ] },
   { id: 'soldier', kind: 'class', key: 'soldier', name: 'Feuerlinie', tiers: [
-    { count: 2, bonus: { atk: 0.12 }, text: '+12 % Schaden' },
+    { count: 2, bonus: { trash: 0.3 }, text: 'Wellenbrecher: +30 % Schaden gegen normale Gegner (nicht Bosse)' },
   ] },
   { id: 'guardian', kind: 'class', key: 'guardian', name: 'Schildwall', tiers: [
-    { count: 2, bonus: { armor: 0.15 }, text: '−15 % erlittener Schaden' },
+    { count: 2, bonus: { chargeBlock: 0.5 }, text: 'Deckung: Ladeangriffe richten nur halben Schaden an' },
   ] },
   { id: 'medic', kind: 'class', key: 'medic', name: 'Feldlazarett', tiers: [
-    { count: 2, bonus: { heal: 0.5 }, text: '+50 % Heilung' },
+    { count: 2, bonus: { stim: 0.3 }, text: 'Notfall-Stim: einmal pro Gegner bleibt das Team nach einem tödlichen Treffer mit 30 % Leben stehen' },
   ] },
   { id: 'sniper', kind: 'class', key: 'sniper', name: 'Kreuzfeuer', tiers: [
-    { count: 2, bonus: { boss: 0.4 }, text: '+40 % Schaden gegen Bosse' },
+    { count: 2, bonus: { staggerTime: 1 }, text: 'Unterbrochene Bosse taumeln doppelt so lange' },
   ] },
   { id: 'hunter', kind: 'class', key: 'hunter', name: 'Jagdrudel', tiers: [
-    { count: 2, bonus: { boss: 0.25, bossCredits: 0.5 }, text: '+25 % Boss-Schaden, +50 % Boss-Credits' },
+    { count: 2, bonus: { execute: 1 }, text: 'Exekution: normale Gegner unter 25 % und Bosse unter 5 % Leben fallen sofort' },
   ] },
   { id: 'engineer', kind: 'class', key: 'engineer', name: 'Feldwerkstatt', tiers: [
     { count: 2, bonus: { drone: 1 }, text: 'Drohnen und Geschütze doppelt so stark' },
   ] },
   { id: 'air', kind: 'flying', key: 'flying', name: 'Luftunterstützung', tiers: [
-    { count: 2, bonus: { atk: 0.1 }, text: '2 Flieger im Team: +10 % Schaden' },
+    { count: 2, bonus: { interruptMult: 0.5 }, text: '2 Flieger im Team: Aufklärung, +50 % Unterbrechungskraft gegen Ladeangriffe' },
   ] },
   { id: 'allround', kind: 'distinct', key: 'classId', name: 'Gemischter Trupp', tiers: [
-    { count: 4, bonus: { atk: 0.1, hpPct: 0.1 }, text: '4 verschiedene Klassen: +10 % Schaden und Leben' },
-    { count: 5, bonus: { atk: 0.2, hpPct: 0.2 }, text: '5 verschiedene Klassen: +20 % Schaden und Leben' },
+    { count: 4, bonus: { counterMult: 0.25 }, text: '4 verschiedene Klassen: alle Konter 25 % stärker' },
+    { count: 5, bonus: { counterMult: 0.5 }, text: '5 verschiedene Klassen: alle Konter 50 % stärker' },
   ] },
 ];
 
@@ -141,18 +142,18 @@ export const VEHICLES = {
   },
   walker: {
     name: 'Kampfläufer', icon: '🦿', cost: 3000, kind: 'ground',
-    desc: 'Zweibeiniger Läufer mit Bordkanone: +20 % Schaden, −8 % erlittener Schaden',
-    slots: {}, bonus: { atk: 0.2, armor: 0.08 },
+    desc: 'Zweibeiniger Läufer: Bordkanone durchschlägt Panzerung (+40 %), Flächenschläge −20 %',
+    slots: {}, bonus: { pierce: 0.4, blastCut: 0.2 },
   },
   medevac: {
     name: 'Sanitätsgleiter', icon: '🚑', cost: 1000000, kind: 'air',
-    desc: 'Fliegendes Lazarett: +30 % Heilung, Team regeneriert 1 % HP/s',
-    slots: {}, bonus: { heal: 0.3, regen: 0.01 },
+    desc: 'Fliegendes Lazarett: Rückzug nach einer Niederlage 60 % kürzer',
+    slots: {}, bonus: { recover: 0.6 },
   },
   gunship: {
     name: 'Kanonenboot', icon: '🚁', cost: 2000000, kind: 'air',
-    desc: 'Schwebendes Kanonenboot: +1 Luftplatz, +10 % Schaden',
-    slots: { air: 1 }, bonus: { atk: 0.1 },
+    desc: 'Schwebendes Kanonenboot: +1 Luftplatz, Flieger +25 % Schaden',
+    slots: { air: 1 }, bonus: { flyerAtk: 0.25 },
   },
 };
 export const VEHICLE_MAX_LEVEL = 10;
@@ -171,12 +172,12 @@ export const WAVES_PER_ZONE = 15;
 // und trifft dann mit `power` × Angriffswert des Gegners. Die Art (kind) entscheidet, welche
 // Klassen/Eigenschaften dagegen helfen (siehe teamDefense in engine.js).
 export const ATTACK_KINDS = {
-  volley: { name: 'Salve', icon: '🔫', counter: 'Schildgenerator, Schilddrohne, Bollwerk, Geschütz' },
+  volley: { name: 'Salve', icon: '🔫', counter: 'Abfangdrohne fängt Geschosse, Bollwerk deckt, Barriere schluckt' },
   melee: { name: 'Nahkampf', icon: '🗡️', counter: 'Bollwerk blockt (Koloss am besten)' },
-  toxic: { name: 'Gift/Säure', icon: '☣️', counter: 'Sanitäter, Heildrohne, Xeno-Schwarm reinigen' },
-  blast: { name: 'Flächenschlag', icon: '💥', counter: 'Nicht blockbar. Flieger weichen aus, Panzerhaut hilft' },
-  charge: { name: 'Ladeangriff', icon: '⚠️', counter: 'Unterbrechen: Scharfschütze, Saboteur, Fallensteller, Grenadier' },
-  plating: { name: 'Panzerung', icon: '🔩', counter: 'Durchschlag: Scharfschützen, Kopfgeldjäger, Sabotage' },
+  toxic: { name: 'Gift/Säure', icon: '☣️', counter: 'Sanitäter, Drohnenarzt, Xeno-Schwarm reinigen' },
+  blast: { name: 'Flächenschlag', icon: '💥', counter: 'Flieger weichen aus, Kampfläufer deckt' },
+  charge: { name: 'Ladeangriff', icon: '⚠️', counter: 'Unterbrechen: Scharfschütze, Saboteur, Fallensteller, Grenadier; Schildwall halbiert' },
+  plating: { name: 'Panzerung', icon: '🔩', counter: 'Durchschlag: Scharfschützen, Kopfgeldjäger, Sabotage, Kampfläufer' },
 };
 
 // hits: Anzahl Geschosse (nur Optik), dot: Nachschaden { power, dur }, interrupt: nötige
