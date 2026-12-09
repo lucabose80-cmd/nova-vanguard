@@ -1,14 +1,22 @@
-export const APP_VERSION = '0.9.13';
+export const APP_VERSION = '0.9.14';
 
 export const CHANGELOG = [
   {
-    version: '0.9.13',
+    version: '0.9.14',
     date: '2026-12-09',
     changes: [
       'Handy: neuer Tab Kampf mit großer Szene; in den anderen Tabs nur ein schmaler Kampfstreifen oben',
       'Crew und Markt als Kacheln mit Porträt, Stufe und Preis; Details, Team und Entlassen im Steckbrief auf Tippen',
       'Synergien, Hangar und Synergie-Übersicht als kleine Knöpfe mit Fenster statt langer Listen',
       'Optionen kompakt, Changelog zeigt nur die neueste Version',
+    ],
+  },
+  {
+    version: '0.9.13',
+    date: '2026-12-09',
+    changes: [
+      'Neu: Spielstand exportieren und importieren (Optionen > Spielstand). Der Code lässt sich sichern oder auf ein anderes Gerät mitnehmen',
+      'Große Zahlen: nach T (Billionen) geht es mit Qa, Qi, Sx … weiter statt mit „2400T“, ganz große Werte in e-Schreibweise',
     ],
   },
   {

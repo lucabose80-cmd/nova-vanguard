@@ -55,6 +55,10 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
       run.actions[name] = (run.actions[name] ?? 0) + 1;
       const before = name === 'advanceRegion' ? G.nextRegionStep(state) : null;
       const next = fn(state, ...a);
+      if ((name === 'startOperation' || name === 'startSeize' || name === 'startBreach') && next !== state && next.credits < state.credits) {
+        run.tollPaid = (run.tollPaid ?? 0) + (state.credits - next.credits);
+        run.tolls = (run.tolls ?? 0) + 1;
+      }
       lastActions.push(`${fmtH(t)} ${name}(${a.filter((x) => typeof x !== 'function').map((x) => JSON.stringify(x)).join(', ')})${next === state ? ' → nichts' : ''}`);
       if (lastActions.length > 20) lastActions.shift();
       if (next === state) run.noops[name] = (run.noops[name] ?? 0) + 1;
@@ -148,6 +152,7 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
       }
       if (e.war?.failed) run.warFails = (run.warFails ?? 0) + 1;
       if (e.war?.captured) run.warCaptures = (run.warCaptures ?? 0) + 1;
+      if (e.war) for (const k of Object.keys(e.war)) if (e.war[k]) { run.warEvents ??= {}; run.warEvents[k] = (run.warEvents[k] ?? 0) + 1; }
 
       if (t >= nextCheck) {
         check(s, 'Kampf-Tick');
