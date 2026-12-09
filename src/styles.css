@@ -364,3 +364,5 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .intel-verdict.ok { color: var(--ok); }
 .intel-verdict.close { color: #ffd24d; }
 .intel-verdict.bad { color: var(--danger); }
+.amount-row { display: flex; gap: 6px; align-items: center; margin: 4px 0 6px; flex-wrap: wrap; }
+.market-limits { display: flex; justify-content: space-between; gap: 8px; font-size: 0.8rem; flex-wrap: wrap; }

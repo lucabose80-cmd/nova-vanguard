@@ -1,8 +1,8 @@
-export const APP_VERSION = '0.7.0';
+export const APP_VERSION = '0.7.1';
 
 export const CHANGELOG = [
   {
-    version: '0.7.0',
+    version: '0.7.1',
     date: '2026-12-09',
     changes: [
       'Gegner und Bosse verursachen Schaden nur noch über ihre Angriffe: Erst ausholen, dann Treffer, kein Lebensverlust mehr ohne sichtbaren Angriff',
@@ -11,6 +11,16 @@ export const CHANGELOG = [
       'Panzerung: Bosse nehmen zeitweise kaum Schaden, außer von Scharfschützen, Kopfgeldjägern und Sabotage',
       'Jeder Gebietsboss hat eine eigene Angriffsfolge; mit passendem Trupp deutlich leichter, mit reiner Feuerkraft schwerer',
       'Boss-Aufklärung in Zone 20: zeigt die Angriffe des Bosses, welche dein Trupp kontert und ob er reicht',
+    ],
+  },
+  {
+    version: '0.7.0',
+    date: '2026-12-09',
+    changes: [
+      'Upgrades in Mengen: +1, +10, +100 oder Max',
+      'Kaderplätze begrenzt: 8 zu Beginn, +2 für jedes eroberte Gebiet',
+      'Rekrutierungsmarkt: 3 Anwerbungen und 3 Neuauswahlen pro Runde, damit man nicht endlos würfelt',
+      'Entlassen mit Bestätigung, 30 % der Upgrade-Kosten kommen als Abfindung zurück',
     ],
   },
   {

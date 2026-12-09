@@ -1,5 +1,5 @@
 import * as G from '../game/engine.js';
-import { CLASSES, RARITIES, MAX_ROSTER, SUBCLASSES } from '../game/data.js';
+import { CLASSES, RARITIES, SUBCLASSES, ROSTER } from '../game/data.js';
 import { fmt } from './format.js';
 import { useState } from 'react';
 import Portrait from '../pixel/Portrait.jsx';
@@ -10,6 +10,9 @@ import CharacterSheet from './CharacterSheet.jsx';
 
 export default function CrewPanel({ game, actions }) {
   const [sheetId, setSheetId] = useState(null);
+  const [amount, setAmount] = useState(1); // 1, 10, 100 oder 'max'
+  const [confirmId, setConfirmId] = useState(null);
+  const cap = G.rosterCapacity(game);
   const sheetChar = game.roster.find((x) => x.id === sheetId);
   const available = game.market.offers.filter(Boolean).length;
   const usage = G.slotUsage(game);
@@ -20,7 +23,10 @@ export default function CrewPanel({ game, actions }) {
       <div className="card recruit">
         <div>
           <h3>Rekrutieren</h3>
-          <p className="muted">{available} Kandidaten im Markt. Kader {game.roster.length}/{MAX_ROSTER}.</p>
+          <p className="muted">
+            {available} Kandidaten im Markt. Kader {game.roster.length}/{cap} Plätze
+            {cap < ROSTER.max && ` (+${ROSTER.perRegion} pro erobertem Gebiet)`}.
+          </p>
         </div>
         <button className="btn btn-primary" onClick={() => actions.openMarket()}>
           🏪 Zum Markt
@@ -37,13 +43,22 @@ export default function CrewPanel({ game, actions }) {
           🥾 Boden {usage.ground}/{usage.slots.ground} · ✈️ Luft {usage.air}/{usage.slots.air}
         </span>
       </h3>
+      <div className="amount-row">
+        <span className="muted">Upgrades kaufen:</span>
+        {[1, 10, 100, 'max'].map((a) => (
+          <button key={a} className={`btn btn-small ${amount === a ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setAmount(a)}>
+            {a === 'max' ? 'Max' : `+${a}`}
+          </button>
+        ))}
+      </div>
       <p className="muted hint">Nur Flieger (Jetpack, Schweben) dürfen auf den Luftplatz. Drohnen und Geschütze brauchen keinen Platz. Fahrzeuge können Plätze hinzufügen.</p>
 
       <ul className="roster">
         {roster.map((c) => {
           const cls = CLASSES[c.classId];
           const s = G.charStats(c);
-          const up = G.upgradeCost(c);
+          const upN = amount === 'max' ? G.maxUpgrades(c, game.credits) : amount;
+          const up = upN > 0 ? G.upgradeCost(c, upN) : G.upgradeCost(c);
           const inTeam = game.team.includes(c.id);
           const canJoin = G.canJoinTeam(game, c);
           const isNew = game.lastRecruit === c.id;
@@ -64,8 +79,8 @@ export default function CrewPanel({ game, actions }) {
                 </div>
               </div>
               <div className="char-actions">
-                <button className="btn btn-up" disabled={game.credits < up} onClick={() => actions.upgrade(c.id)}>
-                  ⬆️ <small>💰 {fmt(up)}</small>
+                <button className="btn btn-up" disabled={upN < 1 || game.credits < up} onClick={() => actions.upgrade(c.id, amount)}>
+                  ⬆️ {amount === 'max' ? `+${upN}` : `+${upN}`} <small>💰 {fmt(up)}</small>
                 </button>
                 <button
                   className={`btn btn-small ${inTeam ? 'btn-ghost' : ''}`}
@@ -74,9 +89,21 @@ export default function CrewPanel({ game, actions }) {
                 >
                   {inTeam ? 'Raus' : 'Ins Team'}
                 </button>
-                {!inTeam && (
-                  <button className="btn btn-small btn-ghost" onClick={() => actions.dismiss(c.id)} title="Aus dem Kader entlassen">
+                {!inTeam && confirmId !== c.id && (
+                  <button className="btn btn-small btn-ghost" onClick={() => setConfirmId(c.id)} title="Aus dem Kader entlassen">
                     Entlassen
+                  </button>
+                )}
+                {!inTeam && confirmId === c.id && (
+                  <button
+                    className="btn btn-small btn-danger"
+                    onClick={() => {
+                      actions.dismiss(c.id);
+                      setConfirmId(null);
+                    }}
+                    title="Antippen bestätigt das Entlassen"
+                  >
+                    Sicher? <small>+💰 {fmt(G.dismissRefund(c))}</small>
                   </button>
                 )}
               </div>
