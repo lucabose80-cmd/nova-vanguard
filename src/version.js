@@ -1,14 +1,42 @@
-export const APP_VERSION = '0.9.10';
+export const APP_VERSION = '0.9.13';
 
 export const CHANGELOG = [
   {
-    version: '0.9.10',
+    version: '0.9.13',
     date: '2026-12-09',
     changes: [
       'Handy: neuer Tab Kampf mit großer Szene; in den anderen Tabs nur ein schmaler Kampfstreifen oben',
       'Crew und Markt als Kacheln mit Porträt, Stufe und Preis; Details, Team und Entlassen im Steckbrief auf Tippen',
       'Synergien, Hangar und Synergie-Übersicht als kleine Knöpfe mit Fenster statt langer Listen',
       'Optionen kompakt, Changelog zeigt nur die neueste Version',
+    ],
+  },
+  {
+    version: '0.9.12',
+    date: '2026-12-09',
+    changes: [
+      'Kriegsdoktrin: Piraten, Androiden und Xeno bekommen im Galaxiekrieg einen Ausgleich, weil ihre Boni teils Beute statt Kampfkraft bringen. Im Bot-Test gewinnen jetzt alle Fraktionen etwa gleich oft (vorher Piraten 22 %, Legion 71 %)',
+      'Sturmsoldaten-Spam abgeschwächt: Techniker-Geschütze und Bollwerke stoppen Sturmangriffe stärker, ein gemischter Trupp ist wieder überlegen',
+    ],
+  },
+  {
+    version: '0.9.11',
+    date: '2026-12-09',
+    changes: [
+      'Bonus-Effekte weich und in voller Auflösung statt grober Pixel: Schild, Barriere-Blasen, Strahlen, Ranken, Banner, Fadenkreuz',
+      'Überlappungen aufgeräumt: Symbole über dem Kopf in einer festen Leiste (max. 3), Bodenglühen teilt sich ein Band, Gegner-Markierungen an getrennten Plätzen',
+      'Viele Boni gleichzeitig: Dauer-Effekte werden automatisch zurückhaltender, Barriere-Blasen unter dem großen Schild leiser',
+      'Neue Kampf-Ereignisse sichtbar: Barriere-Treffer, Barriere gebrochen, Sturmangriff',
+    ],
+  },
+  {
+    version: '0.9.10',
+    date: '2026-12-09',
+    changes: [
+      'Gefechtsvorteile im Galaxiekrieg: Fraktionen schlagen sich im Ring (Legion > Xeno > Androiden > Piraten > Legion), bis ±20 %',
+      'Klassen kontern sich gegenseitig: Scharfschützen durchschlagen Bollwerke, Soldaten überrennen Scharfschützen, Bollwerke halten Soldaten auf, Jäger erwischen Techniker, bis ±35 %',
+      'Reines Bollwerk-Spam oder eine andere Monokultur hat immer einen klaren Konter, und ein gemischtes Team hält gegen jede Monokultur mit',
+      'Die Planetenkarte zeigt deinen Vorteil gegen jede Fraktion samt Grund, auch Garnisonen profitieren davon',
     ],
   },
   {
