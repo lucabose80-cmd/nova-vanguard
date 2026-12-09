@@ -49,7 +49,10 @@ export function isFlying(c) {
 }
 
 // Stärke pro Level: linear + leicht exponentiell, damit späte Gebiete erreichbar bleiben
-export const LEVEL = { lin: 0.25, exp: 1.05 };
+export const LEVEL = { lin: 0.1, exp: 1.07 };
+// Upgrade-Kosten: base × Seltenheit × growth^(Level−1). growth muss zu LEVEL.exp und SCALE passen,
+// sonst entsteht eine Upgrade-Wand (siehe scripts/balance-sim.mjs).
+export const COST = { base: 60, growth: 1.095 };
 export const levelMult = (level) => (1 + LEVEL.lin * (level - 1)) * Math.pow(LEVEL.exp, level - 1);
 
 /** Werte eines einzelnen Charakters inkl. Unterklasse und eigener Eigenschaften (ohne Team-Boni). */
@@ -92,7 +95,7 @@ export function synergyBonuses(members) {
   return bonus;
 }
 
-const levelCost = (c, level) => Math.ceil(12 * RARITIES[c.rarity].mult * Math.pow(1.25, level - 1));
+const levelCost = (c, level) => Math.ceil(COST.base * RARITIES[c.rarity].mult * Math.pow(COST.growth, level - 1));
 
 /** Kosten für n Upgrades ab dem aktuellen Level. */
 export function upgradeCost(c, n = 1) {
@@ -283,8 +286,24 @@ export function threatReport(attacks, enemyAtk, ts) {
 
 // ---------- Welt und Fortschritt ----------
 
+// Balancing (Zielkurve, gemessen mit scripts/balance-sim.mjs): Gebiet 1 ~25 Min., 2 ~40 Min.,
+// 3 ~1,5 Std., 4 ~2,5–3 Std., 5 ~4,5 Std. aktiv (Kepler-7 ~10 Std.). Faustregel: Gegner +15 %/Zone verlangen ~2 Level
+// pro Zone (LEVEL.exp 1,07); deren Kosten (COST.growth^2) wachsen etwas schneller als die Belohnung
+// (+16 %/Zone), deshalb werden Zonen sanft länger statt an einer Wand zu enden.
 // Skalierung pro Zone (über alle Gebiete fortlaufend)
-export const SCALE = { waves: WAVES_PER_ZONE, hp: 1.16, atk: 1.12, reward: 1.13, bossHp: 20, bossAtk: 3.6, bossReward: 60 };
+export const SCALE = { waves: WAVES_PER_ZONE, hp: 1.15, atk: 1.15, reward: 1.16, regionSteps: [4, 2, 1.15], bossHp: 20, bossAtk: 3.6, bossReward: 60 };
+
+/**
+ * Zusätzlicher Faktor auf Gegnerleben/-angriff ab dem n-ten Gebiet. SCALE.regionSteps[i] ist der
+ * Sprung beim Wechsel in Gebiet i+2; danach gilt der letzte Wert weiter. Der erste Sprung ist größer,
+ * weil zwischen Gebiet 1 und 2 Team, Transporter und Synergien zusammenkommen.
+ */
+export function regionDifficulty(ordinal) {
+  let f = 1;
+  const steps = SCALE.regionSteps;
+  for (let i = 0; i < ordinal; i++) f *= steps[Math.min(i, steps.length - 1)];
+  return f;
+}
 
 export const zoneKey = (planet, region, index) => `${planet}-${region}-z${index}`;
 /** Abschnitt 0-3 einer Zone (Zonen 1-5, 6-10, 11-15, 16-20). */
@@ -297,8 +316,11 @@ export function zoneInfo(planetId, regionId, index) {
   const sec = region.sections[section];
   const type = ENEMY_TYPES[sec.enemy];
   const g = regionOrdinal(planetId, regionId) * ZONES_PER_REGION + (index - 1);
-  const hp = 60 * Math.pow(SCALE.hp, g);
-  const atk = 3 * Math.pow(SCALE.atk, g);
+  // Jedes neue Gebiet macht einen Sprung (regionStep), damit Gebiete zunehmend länger dauern,
+  // obwohl Team, Fahrzeuge und Synergien früh große Einmal-Schübe bringen.
+  const step = regionDifficulty(regionOrdinal(planetId, regionId));
+  const hp = 60 * Math.pow(SCALE.hp, g) * step;
+  const atk = 3 * Math.pow(SCALE.atk, g) * step;
   const isBossZone = index === ZONES_PER_REGION;
   return {
     id: zoneKey(planetId, regionId, index),
@@ -701,12 +723,32 @@ export function rollMarket(state, rng = Math.random) {
   return { offers, refreshIn: MARKET_REFRESH };
 }
 
+/**
+ * Credits pro Kill in der vordersten eroberten Zone. Preise hängen daran, damit Anwerbungen und
+ * Fahrzeuge im späten Spiel nicht zu Kleinbeträgen werden (kein Credit-Überfluss).
+ */
+export function frontierReward(state) {
+  let g = 0;
+  for (const p of WORLD) for (const r of p.regions) {
+    const base = regionOrdinal(p.id, r.id) * ZONES_PER_REGION;
+    for (let i = ZONES_PER_REGION; i >= 1; i--) {
+      if (state.zones?.[zoneKey(p.id, r.id, i)]?.cleared) { g = Math.max(g, base + i - 1); break; }
+    }
+  }
+  return 5 * Math.pow(SCALE.reward, g);
+}
+
+// Anwerbung: wächst mit der Kadergröße (früh) und mit dem Fortschritt (später, ~PRICE.kills Kills)
+export const PRICE = { hire: 40, hireGrowth: 1.5, kills: 5, reroll: 15, rerollKills: 2 };
+
 export function offerPrice(state, offer) {
-  return Math.ceil(40 * RARITIES[offer.rarity].price * Math.pow(1.5, state.roster.length - 1) * (1 - marketDiscount(state)));
+  const bySize = PRICE.hire * Math.pow(PRICE.hireGrowth, state.roster.length - 1);
+  return Math.ceil(RARITIES[offer.rarity].price * Math.max(bySize, PRICE.kills * frontierReward(state)) * (1 - marketDiscount(state)));
 }
 
 export function rerollCost(state) {
-  return Math.ceil(15 * Math.pow(1.5, state.roster.length - 1));
+  const bySize = PRICE.reroll * Math.pow(PRICE.hireGrowth, state.roster.length - 1);
+  return Math.ceil(Math.max(bySize, PRICE.rerollKills * frontierReward(state)));
 }
 
 /** Warum ein Kandidat gerade nicht angeheuert werden kann (null = geht). */
