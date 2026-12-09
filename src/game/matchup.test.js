@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as G from './engine.js';
 import { powerOfStats } from './war.js';
-import { matchup, matchupFactor, originEdge, ORIGIN_RING, FACTION_PROFILES } from './matchup.js';
+import { matchup, matchupFactor, originEdge, ORIGIN_RING, ORIGIN_DOCTRINE, FACTION_PROFILES } from './matchup.js';
 import { subclassesOf, CLASSES } from './data.js';
 
 const mk = (cls, origin = 'terran', i = 0) => ({ ...G.makeCharacter(cls, 'rare', 'X', { origin, traits: ['overcharge'], subclassId: subclassesOf(cls)[i % 2] }), level: 100 });
@@ -25,7 +25,7 @@ describe('Gefechtsvorteile (PvP/Krieg)', () => {
       expect(edges.filter((e) => e > 0)).toHaveLength(1);
       expect(edges.filter((e) => e < 0)).toHaveLength(1);
     }
-    expect(matchupFactor(team(['soldier'], 'terran'), team(['soldier'], 'xeno'))).toBeCloseTo(1.2);
+    expect(matchupFactor(team(['soldier'], 'terran'), team(['soldier'], 'xeno'))).toBeCloseTo(1.2 / ORIGIN_DOCTRINE.xeno);
   });
 
   it('Bollwerk-Spam verliert klar gegen Scharfschützen', () => {
@@ -41,6 +41,16 @@ describe('Gefechtsvorteile (PvP/Krieg)', () => {
       // Monokultur darf höchstens gleichziehen (Bonus-Synergien aus 0.9.8 machen reine Trupps roh stärker)
       expect(ratio(mono(cls), mixed), `${cls} gegen gemischt`).toBeLessThan(1.03);
     }
+  });
+
+  it('Kriegsdoktrin: keine Fraktion ist im Krieg chancenlos (gleiche Aufstellung, Ring ausgeklammert)', () => {
+    const ref = ['guardian', 'medic', 'sniper', 'engineer', 'soldier'];
+    const raw = Object.fromEntries(ORIGIN_RING.map((o) => {
+      const t = team(ref, o);
+      return [o, power(t) * Math.exp(Math.log(ORIGIN_DOCTRINE[o]))];
+    }));
+    const vals = Object.values(raw);
+    expect(Math.max(...vals) / Math.min(...vals)).toBeLessThan(1.15);
   });
 
   it('KI-Fraktionen haben Profile mit Fraktion und Klasse', () => {
