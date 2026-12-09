@@ -1,6 +1,20 @@
-export const APP_VERSION = '0.7.8';
+export const APP_VERSION = '0.8.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.8.0',
+    date: '2026-12-09',
+    changes: [
+      'Neuer Tab Krieg: Nach ganz Kepler-7 ziehst du in den Orion-Grenzsektor mit 8 Planeten, die drei KI-Fraktionen halten',
+      'Operationen: Dein Einsatzteam greift einzelne Gebiete an. Die Siegchance steht am Knopf, Beute gibt es pro erobertem Gebiet',
+      'Komplett eroberte Planeten geben Herrschaftsboni (z. B. Credits, Schaden, Marktrabatt). Jeder weitere Planet zählt etwas weniger',
+      'Fraktionen greifen deine Gebiete an (höchstens 4-mal am Tag). Garnisonen aus deinem Kader verteidigen, verlorene Gebiete schwächen den Bonus',
+      'Überdehnung: Mehr Planeten als dein Kommandolimit schwächen die Garnisonen',
+      'Prestige ohne Reset: Planet aufgeben (eine Fraktion übernimmt ihn befestigt) oder Veteran ab Level 25 in den Ruhestand schicken. Beides gibt Skillpunkte',
+      'Kommando-Baum mit 8 dauerhaften Skills. Ausbilder im Ruhestand stärken ihre Klasse',
+      'Test-Modus: Krieg freischalten, Skillpunkte, Operation sofort fertig, KI-Angriff auslösen, Planeten erobern, Haltezeit',
+    ],
+  },
   {
     version: '0.7.8',
     date: '2026-12-09',

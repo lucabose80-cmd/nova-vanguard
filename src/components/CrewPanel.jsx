@@ -1,4 +1,5 @@
 import * as G from '../game/engine.js';
+import { isGarrisoned } from '../game/war.js';
 import { CLASSES, RARITIES, SUBCLASSES, ROSTER } from '../game/data.js';
 import { fmt } from './format.js';
 import { useState } from 'react';
@@ -84,12 +85,12 @@ export default function CrewPanel({ game, actions }) {
                 </button>
                 <button
                   className={`btn btn-small ${inTeam ? 'btn-ghost' : ''}`}
-                  disabled={inTeam ? game.team.length <= 1 : !canJoin}
+                  disabled={inTeam ? game.team.length <= 1 : !canJoin || isGarrisoned(game, c.id)}
                   onClick={() => actions.toggleTeam(c.id)}
                 >
-                  {inTeam ? 'Raus' : 'Ins Team'}
+                  {inTeam ? 'Raus' : isGarrisoned(game, c.id) ? '🏰 Garnison' : 'Ins Team'}
                 </button>
-                {!inTeam && confirmId !== c.id && (
+                {!inTeam && !isGarrisoned(game, c.id) && confirmId !== c.id && (
                   <button className="btn btn-small btn-ghost" onClick={() => setConfirmId(c.id)} title="Aus dem Kader entlassen">
                     Entlassen
                   </button>
