@@ -185,3 +185,8 @@ export function getPortrait(id) {
   selOutline(bm);
   return (cache[id] = bm.toCanvas());
 }
+
+/** Porträt für ein Charakterobjekt (derzeit pro Klasse; null, wenn keins existiert). */
+export function portraitFor(c) {
+  return getPortrait(c.classId);
+}
