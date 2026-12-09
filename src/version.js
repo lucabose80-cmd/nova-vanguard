@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.6';
+export const APP_VERSION = '0.9.7';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.7',
+    date: '2026-12-09',
+    changes: [
+      'Gebietsbosse sind keine Grind-Wand mehr: Vor dem Boss musste man in späten Gebieten bis zu 1,5 Std. farmen, jetzt meist unter 15 Min.',
+      'Bosse haben weniger Leben und Angriff (10x statt 20x Leben, 2,5x statt 3,6x Angriff), spätere Gebiete etwas weniger',
+      'Konter bleiben entscheidend: Ein passendes Team schlägt den ersten Boss schon mit Level 3, reine Feuerkraft braucht Level 9',
+    ],
+  },
   {
     version: '0.9.6',
     date: '2026-12-09',
