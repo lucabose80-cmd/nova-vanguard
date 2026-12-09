@@ -161,7 +161,7 @@ export function bossLooksWinnable(s, margin = 1.1) {
  * Taktik vor dem Boss: probiert Bank-Figuren und Marktangebote (auf Teamlevel gebracht) als Ersatz
  * und übernimmt den besten Tausch, wenn er die Boss-Aussicht deutlich verbessert.
  */
-function adaptForBoss(s) {
+export function adaptForBoss(s) {
   const base = bossScore(s);
   const team = G.teamMembers(s);
   const lvl = Math.min(...team.map((c) => c.level));
