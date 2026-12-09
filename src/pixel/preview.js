@@ -191,3 +191,24 @@ for (const id of Object.keys(CHARACTERS)) {
   }
   out.appendChild(wrap);
 }
+
+// Lade- und Spezialposen der Gegner
+{
+  await import('./rig/enemies.js');
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.id = 'poses';
+  row.style.background = '#2a2030';
+  for (const id of ['raiderHeavy', 'crystalBrute', 'hiveQueen', 'emberLord', 'warforge', 'bogCrawler']) {
+    const a = getRig(id);
+    for (const f of [a.idle[0], a.charge[0], a.charge[1], a.special[1], a.special[2]]) {
+      const c = document.createElement('canvas');
+      c.width = f.w * 4; c.height = f.h * 4; c.title = id;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(f.img, 0, 0, c.width, c.height);
+      row.appendChild(c);
+    }
+  }
+  out.appendChild(row);
+}
