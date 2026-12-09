@@ -95,16 +95,20 @@ function warStep(s, ctx, { attack = true, garrison = true, skills = true } = {})
   if (attack && !s.war.op) {
     let best = null;
     for (const p of ctx.SECTOR.planets) {
-      p.regions.forEach((_, idx) => {
+      // ab 0.9.8: HQ (Index W.HQ) nach Gebietsmehrheit; HQ zuerst, es macht den Planeten deins
+      const idxs = W.HQ !== undefined ? [W.HQ, ...p.regions.map((_, i) => i)] : p.regions.map((_, i) => i);
+      idxs.forEach((idx) => {
         if (!W.canAttack(s, p.id, idx)) return;
         const ch = W.winChance(W.teamPower(s), W.defensePower(s, p.id, idx));
-        if (ch >= 0.6 && (!best || ch > best.ch)) best = { pid: p.id, idx, ch };
+        const score = ch + (idx === W.HQ ? 0.2 : 0);
+        if (ch >= 0.6 && (!best || score > best.score)) best = { pid: p.id, idx, ch, score };
       });
     }
     if (best) s = ctx.act('startOperation', W.startOperation, s, best.pid, best.idx);
     // Sprungpunkte (ab 0.9.0): Blockade freikämpfen, wenn sicher, sonst Tor bauen, wenn reichlich Geld da ist
     else if (ctx.JUMPS && W.canBreach) {
       for (const jid of Object.keys(ctx.JUMPS)) {
+        if (W.canSeize && W.canSeize(s, jid) && W.winChance(W.teamPower(s), W.seizePower(s, jid)) >= 0.6) { s = ctx.act('startSeize', W.startSeize, s, jid); break; }
         if (W.canBreach(s, jid) && W.winChance(W.teamPower(s), W.blockadePower(jid)) >= 0.6) { s = ctx.act('startBreach', W.startBreach, s, jid); break; }
         if (W.canBuildGate(s, jid) && W.gateCost(jid) < s.credits * 0.3) { s = ctx.act('buildGate', W.buildGate, s, jid); break; }
       }
@@ -326,7 +330,8 @@ export const chaos = {
         const wr = r();
         const p = any(ctx.SECTOR.planets);
         if (wr < 0.2) s = ctx.act('joinWar', W.joinWar, s);
-        else if (wr < 0.45) s = ctx.act('startOperation', W.startOperation, s, p.id, Math.floor(r() * 3));
+        else if (wr < 0.4) s = ctx.act('startOperation', W.startOperation, s, p.id, Math.floor(r() * 4) - 1);
+        else if (wr < 0.45 && W.startSeize) s = ctx.act('startSeize', W.startSeize, s, any(Object.keys(ctx.JUMPS ?? { j1: 1 })));
         else if (wr < 0.5) s = ctx.act('cancelOperation', W.cancelOperation, s);
         else if (wr < 0.7) s = ctx.act('toggleGarrison', W.toggleGarrison, s, p.id, char.id);
         else if (wr < 0.8) s = ctx.act('abandonPlanet', W.abandonPlanet, s, p.id, r);
