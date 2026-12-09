@@ -1,9 +1,33 @@
 // Entwickler-Vorschau aller Figuren und Animationen: /preview.html
-import { getRig, CHARACTERS } from './rig/rig.js';
+import { getRig, CHARACTERS, VARIANTS, rigFor } from './rig/rig.js';
 import { getPortrait } from './rig/portraits.js';
 
 const out = document.getElementById('out');
 const S = 5;
+
+// Alle Unterklassen (idle + Angriff)
+{
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.id = 'variants';
+  row.style.background = '#3a2420';
+  for (const [cls, subs] of Object.entries(VARIANTS)) {
+    for (const sub of Object.keys(subs)) {
+      const a = rigFor({ classId: cls, subclassId: sub, origin: 'terran', traits: cls === 'soldier' && sub === 'vanguard' ? ['shieldDrone'] : [] });
+      for (const f of [a.idle[1], a.attack[1]]) {
+        const c = document.createElement('canvas');
+        c.width = f.w * 5;
+        c.height = f.h * 5;
+        c.title = cls + '/' + sub;
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(f.img, 0, 0, c.width, c.height);
+        row.appendChild(c);
+      }
+    }
+  }
+  out.appendChild(row);
+}
 
 // Aufstellung aller Figuren (Silhouetten-Vergleich)
 {
@@ -101,6 +125,7 @@ for (const id of Object.keys(CHARACTERS)) {
   const row = document.createElement('div');
   row.className = 'row';
   for (const [name, frames] of Object.entries(anims)) {
+    if (!Array.isArray(frames)) continue;
     frames.forEach((f) => {
       const c = document.createElement('canvas');
       c.width = f.w * S;

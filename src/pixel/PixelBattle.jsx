@@ -1,18 +1,20 @@
 import { useEffect, useRef } from 'react';
 import { drawText, shortNum } from './sprites.js';
-import { getRig, frameAt } from './rig/rig.js';
+import { getRig, rigFor, frameAt } from './rig/rig.js';
 import { charStats, teamMembers, SPAWN_DELAY } from '../game/engine.js';
 
 // Logische Höhe der Szene in Pixelart-Pixeln. Die Breite ergibt sich aus dem Platz.
 const LOGICAL_H = 112;
 
 const ATTACK = {
-  soldier: { period: 0.7, kind: 'shot', color: '#ffe066', speed: 220 },
-  sniper: { period: 1.5, kind: 'beam', color: '#3ee0ff' },
+  soldier: { period: 0.7, kind: 'shot', color: '#ff9e3d', speed: 240 },
+  sniper: { period: 1.5, kind: 'beam', color: '#ff3d3d' },
+  hunter: { period: 0.9, kind: 'shot', color: '#ff5c3d', speed: 260 },
+  engineer: { period: 0.5, kind: 'shot', color: '#ffd24d', speed: 260 },
   guardian: { period: 1.0, kind: 'melee' },
   medic: { period: 1.3, kind: 'heal' },
 };
-const FRONT_ORDER = { guardian: 0, soldier: 1, sniper: 2, medic: 3 };
+const FRONT_ORDER = { guardian: 0, soldier: 1, hunter: 2, engineer: 3, sniper: 4, medic: 5 };
 
 // Deterministisches Rauschen für Hintergrund-Ebenen
 function hash(n) {
@@ -28,7 +30,7 @@ function ridge(x, scale, amp, seed) {
   return Math.round((a + (b - a) * t) * amp);
 }
 
-const SKY = ['#1b1035', '#2a1442', '#3d1a4a', '#5a2346', '#8a3a3f', '#c25a3a', '#e8843f'];
+const SKY = ['#120c14', '#1c1117', '#2a1519', '#3d1c1b', '#5a261d', '#82341f', '#b04a22'];
 
 function drawBackground(ctx, W, H, groundY, scroll, t, sky) {
   // Himmel in Bändern (Pixelart-Stil)
@@ -45,57 +47,91 @@ function drawBackground(ctx, W, H, groundY, scroll, t, sky) {
     ctx.fillStyle = tw ? '#ffffff' : '#ffffff88';
     ctx.fillRect(x, y, 1, 1);
   }
-  // Großer Planet am Himmel
+  // Blasser Mond hinter Rauchschleiern
   const px = W * 0.4;
-  const py = groundY * 0.3;
-  const r = 13;
+  const py = groundY * 0.28;
+  const r = 9;
   for (let y = -r; y <= r; y++) {
     const half = Math.floor(Math.sqrt(r * r - y * y));
-    ctx.fillStyle = y < -4 ? '#f2b68a' : y < 4 ? '#d98a62' : '#a8604a';
+    ctx.fillStyle = y < -3 ? '#c9b49a' : y < 3 ? '#a8907a' : '#7a6458';
     ctx.fillRect(Math.round(px - half), Math.round(py + y), half * 2, 1);
   }
-  ctx.fillStyle = '#ffd9b855';
-  ctx.fillRect(Math.round(px - r - 6), Math.round(py + 1), (r + 6) * 2, 1);
-  // Ferne Tafelberge
+  // Ferne Ruinen und Wracks
   for (let x = 0; x < W; x++) {
-    const h = 10 + ridge(x + scroll * 0.15, 22, 16, 3);
-    ctx.fillStyle = '#4a2342';
-    ctx.fillRect(x, groundY - h, 1, h);
+    const wx = x + scroll * 0.12;
+    const seg = Math.floor(wx / 9);
+    const hgt = hash(seg + 7) > 0.55 ? 6 + Math.floor(hash(seg) * 18) : 3 + Math.floor(hash(seg + 3) * 4);
+    const broken = hash(seg * 3 + Math.floor(wx) % 3) > 0.8 ? 2 : 0;
+    ctx.fillStyle = '#24131a';
+    ctx.fillRect(x, groundY - hgt + broken, 1, hgt - broken);
+    if (hgt > 12 && hash(seg + 11) > 0.6 && Math.floor(wx) % 9 === 4 && Math.sin(t * 3 + seg) > 0) {
+      ctx.fillStyle = '#ff9e3d';
+      ctx.fillRect(x, groundY - hgt + 4, 1, 1);
+    }
   }
-  // Nähere Felsen
+  // Rauchsäulen von Bränden
+  for (let i = -1; i < W / 70 + 1; i++) {
+    const seg = Math.floor(scroll * 0.4 / 70) + i;
+    const bx = seg * 70 - scroll * 0.4 + hash(seg + 21) * 40;
+    for (let k = 0; k < 9; k++) {
+      const rise = (t * 6 + k * 5) % 45;
+      const rr = 2 + rise / 9;
+      const sx = bx + Math.sin(t * 0.7 + k + seg) * 2 + rise * 0.35;
+      const sy = groundY - 6 - rise;
+      ctx.fillStyle = `rgba(30,22,24,${0.55 - rise / 100})`;
+      for (let dy = -rr; dy <= rr; dy++) {
+        const half = Math.floor(Math.sqrt(rr * rr - dy * dy));
+        ctx.fillRect(Math.round(sx - half), Math.round(sy + dy), half * 2, 1);
+      }
+    }
+    // Glut am Fuß der Säule
+    ctx.fillStyle = Math.sin(t * 9 + seg) > 0 ? '#ff7a2a' : '#d9441f';
+    ctx.fillRect(Math.round(bx - 2), groundY - 3, 4, 2);
+  }
+  // Nähere Trümmerhügel
   for (let x = 0; x < W; x++) {
-    const v = ridge(x + scroll * 0.4, 14, 12, 41);
-    const h = Math.max(0, v - 3);
+    const v = ridge(x + scroll * 0.4, 14, 10, 41);
+    const h = Math.max(0, v - 4);
     if (h > 0) {
-      ctx.fillStyle = '#6e3335';
+      ctx.fillStyle = '#3a221d';
       ctx.fillRect(x, groundY - h, 1, h);
-      ctx.fillStyle = '#8f4a3c';
+      ctx.fillStyle = '#5a3326';
       ctx.fillRect(x, groundY - h, 1, 1);
     }
   }
-  // Boden
-  ctx.fillStyle = '#b8653a';
+  // Verbrannter Boden
+  ctx.fillStyle = '#4a3328';
   ctx.fillRect(0, groundY, W, H - groundY);
-  ctx.fillStyle = '#d98450';
+  ctx.fillStyle = '#6b4a36';
   ctx.fillRect(0, groundY, W, 1);
   for (let x = 0; x < W; x++) {
     const wx = Math.floor(x + scroll);
     for (let row = 0; row < 4; row++) {
-      if (hash(wx * 7 + row * 131) > 0.86) {
-        ctx.fillStyle = row % 2 ? '#8f4a2c' : '#e39a62';
+      if (hash(wx * 7 + row * 131) > 0.84) {
+        ctx.fillStyle = row % 2 ? '#2e1f19' : '#6b4a36';
         ctx.fillRect(x, groundY + 3 + row * 4 + (wx % 3), 1, 1);
       }
     }
   }
-  // Steine am Boden
-  for (let i = -1; i < W / 40 + 1; i++) {
-    const seg = Math.floor(scroll / 40) + i;
-    const sx = seg * 40 - scroll + Math.floor(hash(seg) * 30);
-    const sy = groundY + 6 + Math.floor(hash(seg + 5) * (H - groundY - 10));
-    ctx.fillStyle = '#7a3e28';
-    ctx.fillRect(Math.round(sx), sy, 4, 2);
-    ctx.fillStyle = '#9a5634';
-    ctx.fillRect(Math.round(sx) + 1, sy - 1, 2, 1);
+  // Krater und Trümmer
+  for (let i = -1; i < W / 46 + 1; i++) {
+    const seg = Math.floor(scroll / 46) + i;
+    const sx = Math.round(seg * 46 - scroll + Math.floor(hash(seg) * 26));
+    const sy = groundY + 5 + Math.floor(hash(seg + 5) * Math.max(1, H - groundY - 10));
+    if (hash(seg + 9) > 0.5) {
+      ctx.fillStyle = '#2a1c17';
+      ctx.fillRect(sx - 4, sy, 9, 2);
+      ctx.fillRect(sx - 3, sy + 2, 7, 1);
+      ctx.fillStyle = '#7a563f';
+      ctx.fillRect(sx - 5, sy - 1, 2, 1);
+      ctx.fillRect(sx + 4, sy - 1, 2, 1);
+    } else {
+      ctx.fillStyle = '#5a616d';
+      ctx.fillRect(sx, sy, 3, 1);
+      ctx.fillStyle = '#2d3038';
+      ctx.fillRect(sx + 1, sy - 1, 1, 1);
+      ctx.fillRect(sx + 3, sy, 2, 1);
+    }
   }
 }
 
@@ -160,6 +196,9 @@ export default function PixelBattle({ game }) {
       particles: [],
       numbers: [],
       corpses: [],
+      flashes: [],
+      tracers: [],
+      embers: [],
       enemy: { flash: 0, atkT: 0, attackT: 9, hurtT: 0 },
       shake: 0,
       lastKills: null,
@@ -177,8 +216,8 @@ export default function PixelBattle({ game }) {
       }
     };
     const hitEnemy = (x, y, dmg, color) => {
-      if (vs.t - (vs.enemy.lastFlash ?? 0) > 0.25) {
-        vs.enemy.flash = 0.05;
+      if (vs.t - (vs.enemy.lastFlash ?? 0) > (vs.lastBoss ? 0.7 : 0.25)) {
+        vs.enemy.flash = vs.lastBoss ? 0.03 : 0.05;
         vs.enemy.lastFlash = vs.t;
       }
       vs.enemy.hurtT = 0.18;
@@ -226,7 +265,11 @@ export default function PixelBattle({ game }) {
       const members = [...teamMembers(g)].sort((a, c) => FRONT_ORDER[c.classId] - FRONT_ORDER[a.classId]);
       const spacing = Math.min(28, Math.max(18, (W * 0.55) / Math.max(1, members.length)));
       const startX = Math.max(9, W * 0.06);
-      const team = members.map((c, i) => ({ c, x: startX + i * spacing, y: groundY - (i % 2 ? 0 : 2), rig: getRig(c.classId) }));
+      const team = members.map((c, i) => {
+        const rig = rigFor(c);
+        const fly = rig.flying && !recovering ? 14 + Math.round(Math.sin(vs.t * 2.5 + i) * 1.5) : 0;
+        return { c, x: startX + i * spacing, y: groundY - (i % 2 ? 0 : 2) - fly, ground: groundY - (i % 2 ? 0 : 2), rig, fly };
+      });
       const front = team[team.length - 1];
 
       // Gegner-Position
@@ -245,7 +288,7 @@ export default function PixelBattle({ game }) {
         ms.hurtT = Math.max(0, ms.hurtT - dt);
         ms.flash = Math.max(0, ms.flash - dt);
         if (!fighting) continue;
-        const a = ATTACK[m.c.classId];
+        const a = ATTACK[m.c.classId] ?? ATTACK.soldier;
         ms.atkT += dt;
         if (ms.atkT < a.period) continue;
         ms.atkT = 0;
@@ -341,6 +384,44 @@ export default function PixelBattle({ game }) {
       const sy = vs.shake > 0 ? Math.round((Math.random() - 0.5) * 2) : 0;
       ctx.translate(sx, sy);
       drawBackground(ctx, W + 2, H + 2, groundY, vs.scroll, vs.t, SKY);
+
+      // Ferne Gefechte: Explosionen, Leuchtspuren und Glut
+      if (Math.random() < dt * 0.7) vs.flashes.push({ x: Math.random() * W, y: groundY - 6 - Math.random() * 16, life: 0.6, r: 3 + Math.random() * 4 });
+      if (Math.random() < dt * 1.4) {
+        const fromLeft = Math.random() < 0.5;
+        vs.tracers.push({ x: fromLeft ? -6 : W + 6, y: 8 + Math.random() * (groundY - 34), vx: (fromLeft ? 1 : -1) * (150 + Math.random() * 90), vy: -8 + Math.random() * 16, color: fromLeft ? '#ff7a3d' : '#ff3d3d' });
+      }
+      if (Math.random() < dt * 6) vs.embers.push({ x: Math.random() * W, y: groundY - Math.random() * 4, vx: 3 + Math.random() * 6, vy: -8 - Math.random() * 10, life: 2 + Math.random() * 2 });
+      vs.flashes = vs.flashes.filter((f) => (f.life -= dt) > 0);
+      vs.tracers = vs.tracers.filter((tr) => {
+        tr.x += tr.vx * dt;
+        tr.y += tr.vy * dt;
+        return tr.x > -10 && tr.x < W + 10;
+      });
+      vs.embers = vs.embers.filter((e) => {
+        e.x += e.vx * dt;
+        e.y += e.vy * dt;
+        return (e.life -= dt) > 0;
+      });
+      for (const f of vs.flashes) {
+        const a = f.life / 0.6;
+        const rr = f.r * (1.4 - a * 0.4);
+        ctx.fillStyle = `rgba(255,${Math.round(120 + a * 100)},60,${a * 0.85})`;
+        for (let dy = -rr; dy <= rr; dy++) {
+          const half = Math.floor(Math.sqrt(rr * rr - dy * dy));
+          ctx.fillRect(Math.round(f.x - half), Math.round(f.y + dy), half * 2, 1);
+        }
+      }
+      for (const tr of vs.tracers) {
+        ctx.fillStyle = tr.color;
+        ctx.fillRect(Math.round(tr.x) - (tr.vx > 0 ? 4 : 0), Math.round(tr.y), 5, 1);
+      }
+      for (const e of vs.embers) {
+        ctx.fillStyle = Math.sin(vs.t * 12 + e.x) > 0 ? '#ffb13d' : '#e8452a';
+        ctx.globalAlpha = Math.min(1, e.life);
+        ctx.fillRect(Math.round(e.x), Math.round(e.y), 1, 1);
+      }
+      ctx.globalAlpha = 1;
       if (boss) {
         ctx.fillStyle = `rgba(255,40,80,${0.08 + Math.sin(vs.t * 3) * 0.04})`;
         ctx.fillRect(0, 0, W, H);
@@ -362,7 +443,7 @@ export default function PixelBattle({ game }) {
         else if (ms.hurtT > 0) f = frameAt(m.rig, 'hurt', 0.2 - ms.hurtT, 10, false);
         else if (ms.attackT < 0.4) f = frameAt(m.rig, 'attack', ms.attackT, 10, false);
         else f = frameAt(m.rig, 'idle', vs.t + m.x * 0.05, 4);
-        shadow(ctx, m.x + 1, m.y, 12);
+        shadow(ctx, m.x + 1, m.ground, m.fly ? 8 : 12);
         drawFrame(ctx, f, m.x, m.y, { white: ms.flash > 0 });
       }
 

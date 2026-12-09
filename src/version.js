@@ -5,10 +5,10 @@ export const CHANGELOG = [
     version: '0.5.0',
     date: '2026-12-09',
     changes: [
-      'Rekrutierungsmarkt statt Zufallsrekrutierung: 4 Kandidaten zur Auswahl, gezielt anheuern',
+      'Rekrutierungsmarkt statt Zufallsrekrutierung: 5 Kandidaten zur Auswahl, gezielt anheuern',
       'Markt erneuert sich alle 10 Minuten, gegen Credits sofort neu auswählbar',
-            'Eigenschaften wie Schildgenerator, Überladung, Großwildjäger, Nano-Sanis, Panzerhaut, Anführer, Plünderer',
-      'Team-Synergien ab 2 bzw. 3 gleichen Herkünften oder Klassen, dazu Allrounder-Bonus',
+      'Eigenschaften wie Schildgenerator, Überladung, Großwildjäger, Panzerhaut, Anführer, Plünderer',
+      'Team-Synergien ab 2 gleichen Fraktionen oder Klassen, dazu Allrounder-Bonus',
       'Crew-Mitglieder außerhalb des Teams können entlassen werden',
       'Alte Spielstände werden übernommen',
       'Steckbrief zeigt Herkunft und Eigenschaften',
@@ -18,6 +18,16 @@ export const CHANGELOG = [
       'Kriegerischer Ton: Fraktionen Terranische Legion, Kriegsandroiden, Xeno-Söldner, Randwelt-Piraten',
       'Neue Synergien: Jagdrudel, Feldwerkstatt, Luftunterstützung, Gemischter Trupp; Fraktionsboni bis 4',
       'Boss Kriegsherr Varok ist zäher und bringt Kopfgeld',
+    ],
+  },
+  {
+    version: '0.4.1',
+    date: '2026-12-09',
+    changes: [
+      'Kriegerischer Look: Söldner-Rüstungen mit Gefechtsspuren, rostige Plünderer-Droiden',
+      'Schlachtfeld mit Rauchsäulen, Ruinen, Kratern, fernen Explosionen und Leuchtspurfeuer',
+      'Schwebende Figuren mit Jetpack, Drohnen-Begleiter und Geschütztürme',
+      'Grafik für Kopfgeldjäger, Techniker und alle Unterklassen vorbereitet',
     ],
   },
   {
