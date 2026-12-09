@@ -160,7 +160,7 @@ export function PlanetCard({ game, pid, actions, power }) {
               <button className="btn btn-small btn-ghost" onClick={() => setConfirm(false)}>Nein</button>
             </div>
           )}
-          <div className="muted">Mehr Punkte, je länger du ihn hältst (bis +{pct(WAR.holdBonusMax)} nach {WAR.holdBonusHours * WAR.holdBonusMax} Std.). Gehalten: {fmtDuration(sp.held)}</div>
+          <div className="muted">Punkte erst nach {WAR.minHoldHours} Std. Haltezeit, erneutes Aufgeben desselben Planeten innerhalb von 7 Tagen gibt jeweils die Hälfte. Mehr Punkte, je länger du ihn hältst (bis +{pct(WAR.holdBonusMax)} nach {WAR.holdBonusHours * WAR.holdBonusMax} Std.). Gehalten: {fmtDuration(sp.held)}</div>
         </div>
       )}
     </div>

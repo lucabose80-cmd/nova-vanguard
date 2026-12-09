@@ -38,7 +38,8 @@ function pvpMatrix(runs) {
     for (const b of firstSeed) {
       const atk = W.teamPower(a.finalState);
       const def = W.teamPower(b.finalState);
-      row.vs[b.bot] = W.winChance(atk, def);
+      if (W.canTargetPlayer && a !== b && !W.canTargetPlayer(atk, def)) row.vs[b.bot] = null; // Ziel zu schwach: gesperrt
+      else row.vs[b.bot] = W.winChance(atk, def * (W.underdogFactor ? W.underdogFactor(atk, def) : 1));
     }
     rows.push(row);
   }
@@ -99,10 +100,10 @@ function report(runs) {
 
   const pvp = pvpMatrix(runs);
   if (pvp) {
-    L.push('## Fairness: wer schlägt wen? (Siegchance Angreifer → Verteidiger, Seed 1, Spielende)', '');
+    L.push('## Fairness: wer schlägt wen? (Siegchance Angreifer → Verteidiger inkl. Underdog-Bonus, „gesperrt“ = Ziel zu schwach; Seed 1, Spielende)', '');
     L.push(`| Angreifer \\ Verteidiger | ${pvp.map((r) => r.bot).join(' | ')} |`);
     L.push(`|---|${pvp.map(() => '---').join('|')}|`);
-    for (const row of pvp) L.push(`| ${row.bot} | ${pvp.map((c) => `${Math.round(row.vs[c.bot] * 100)} %`).join(' | ')} |`);
+    for (const row of pvp) L.push(`| ${row.bot} | ${pvp.map((c) => (row.vs[c.bot] == null ? 'gesperrt' : `${Math.round(row.vs[c.bot] * 100)} %`)).join(' | ')} |`);
     L.push('', 'Kampfkraft am Ende: ' + runs.filter((r) => r.seed === 1).map((r) => `${r.bot} ${fmtN(r.final.power)}`).join(', '), '');
   }
 
