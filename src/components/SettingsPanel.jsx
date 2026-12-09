@@ -4,6 +4,12 @@ import { fmt } from './format.js';
 
 export default function SettingsPanel({ game, actions }) {
   const [confirm, setConfirm] = useState(false);
+  const [taps, setTaps] = useState(0);
+  // Versteckt: 7x auf die Versionsnummer tippen schaltet den Test-Modus um
+  const tapVersion = () => {
+    const n = taps + 1;
+    if (n >= 7) { actions.toggleDev?.(); setTaps(0); } else setTaps(n);
+  };
   return (
     <div className="settings">
       <div className="card">
@@ -29,7 +35,7 @@ export default function SettingsPanel({ game, actions }) {
       </div>
 
       <div className="card">
-        <h3>Version {APP_VERSION}</h3>
+        <h3 onClick={tapVersion} style={{ userSelect: 'none' }}>Version {APP_VERSION}</h3>
         {CHANGELOG.map((e) => (
           <div key={e.version} className="changelog">
             <b>{e.version}</b> <span className="muted">{e.date}</span>
