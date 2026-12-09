@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { drawText, shortNum } from './sprites.js';
 import { getRig, rigFor, frameAt } from './rig/rig.js';
+import { getVehicle } from './rig/vehicles.js';
 import { charStats, teamMembers, SPAWN_DELAY } from '../game/engine.js';
 
 // Logische Höhe der Szene in Pixelart-Pixeln. Die Breite ergibt sich aus dem Platz.
@@ -200,6 +201,7 @@ export default function PixelBattle({ game }) {
       tracers: [],
       embers: [],
       enemy: { flash: 0, atkT: 0, attackT: 9, hurtT: 0 },
+      veh: { atkT: 0, attackT: 9 },
       shake: 0,
       lastKills: null,
       lastBossKills: null,
@@ -221,7 +223,7 @@ export default function PixelBattle({ game }) {
         vs.enemy.lastFlash = vs.t;
       }
       vs.enemy.hurtT = 0.18;
-      addNumber(vs.enemyPos.x + (Math.random() * 6 - 3), vs.enemyPos.y - vs.enemyPos.h - 3, shortNum(dmg), color);
+      if (dmg != null) addNumber(vs.enemyPos.x + (Math.random() * 6 - 3), vs.enemyPos.y - vs.enemyPos.h - 3, shortNum(dmg), color);
       burst(x, y, [color, '#ffffff'], 4, 35);
     };
 
@@ -263,8 +265,11 @@ export default function PixelBattle({ game }) {
 
       // Team-Positionen (Wächter vorne)
       const members = [...teamMembers(g)].sort((a, c) => FRONT_ORDER[c.classId] - FRONT_ORDER[a.classId]);
-      const spacing = Math.min(28, Math.max(18, (W * 0.55) / Math.max(1, members.length)));
-      const startX = Math.max(9, W * 0.06);
+      const activeVeh = g.vehicles?.active ?? null;
+      const reserve = activeVeh === 'transport' ? 30 : activeVeh === 'walker' ? 26 : 0;
+      const spacing = Math.min(28, Math.max(17, (W * 0.55 - reserve * 0.6) / Math.max(1, members.length)));
+      const baseX = Math.max(9, W * 0.06);
+      const startX = baseX + reserve;
       const team = members.map((c, i) => {
         const rig = rigFor(c);
         const fly = rig.flying && !recovering ? 14 + Math.round(Math.sin(vs.t * 2.5 + i) * 1.5) : 0;
@@ -311,6 +316,32 @@ export default function PixelBattle({ game }) {
         }
       }
 
+      // Fahrzeug: Position und Aktionen (rein optisch, die Werte rechnet die Spiellogik)
+      const vid = g.vehicles?.active ?? null;
+      const veh = vid ? getVehicle(vid) : null;
+      let vPos = null;
+      if (veh) {
+        const vv = vs.veh;
+        vv.attackT += dt;
+        if (veh.walker) vPos = { x: baseX + 8, y: groundY - 1 };
+        else if (veh.hover) vPos = { x: Math.max(30, W * 0.24), y: groundY - (vid === 'gunship' ? 58 : 50) + Math.round(Math.sin(vs.t * 2) * 2) };
+        else vPos = { x: baseX + 12, y: groundY + 1 - (traveling ? Math.floor(vs.t * 12) % 2 : 0) };
+        if (fighting) {
+          vv.atkT += dt;
+          const period = vid === 'gunship' ? 0.35 : vid === 'walker' ? 1.6 : vid === 'medevac' ? 1.5 : 0;
+          if (period && vv.atkT >= period) {
+            vv.atkT = 0;
+            vv.attackT = 0;
+            if (vid === 'medevac') {
+              for (const o of team) vs.particles.push({ x: o.x, y: o.y - 30, vx: 0, vy: -14, life: 0.8, color: '#5dff8f', g: 0, plus: true });
+            } else {
+              const mz = veh.walker ? veh.rig.attack[1].muzzle ?? [14, -30] : veh.muzzle;
+              vs.projectiles.push({ x: vPos.x + mz[0], y: vPos.y + mz[1], delay: 0, color: vid === 'gunship' ? '#ff5c3d' : '#ffd24d', speed: 300, dmg: null, vy: vid === 'gunship' ? (ey - 14 - (vPos.y + mz[1])) / Math.max(20, ex - vPos.x) * 300 : 0 });
+            }
+          }
+        }
+      }
+
       // Angriffe des Gegners
       const en = vs.enemy;
       en.flash = Math.max(0, en.flash - dt);
@@ -351,6 +382,7 @@ export default function PixelBattle({ game }) {
           return p.beam > 0;
         }
         p.x += p.speed * dt;
+        if (p.vy) p.y += p.vy * dt;
         if (p.x >= hitX) {
           if (fighting) hitEnemy(hitX, p.y, p.dmg, '#ffe066');
           return false;
@@ -432,6 +464,21 @@ export default function PixelBattle({ game }) {
         const f = frameAt(c.rig, 'death', c.t, 8, false);
         shadow(ctx, c.x, c.y, 10 * c.scale);
         drawFrame(ctx, f, c.x, c.y, { flip: true, scale: c.scale, alpha: Math.min(1, (1.1 - c.t) * 3) });
+      }
+
+      // Fahrzeug (hinter dem Team)
+      if (veh && vPos) {
+        if (veh.walker) {
+          const vv = vs.veh;
+          const f = traveling ? frameAt(veh.rig, 'walk', vs.t, 8) : vv.attackT < 0.4 ? frameAt(veh.rig, 'attack', vv.attackT, 10, false) : frameAt(veh.rig, 'idle', vs.t, 3);
+          shadow(ctx, vPos.x, groundY, 18);
+          drawFrame(ctx, f, vPos.x, vPos.y);
+        } else {
+          const fi = veh.hover ? Math.floor(vs.t * 10) % 2 : traveling ? Math.floor(vs.t * 10) % 2 : 0;
+          const f = veh.frames[fi];
+          shadow(ctx, vPos.x, groundY, veh.hover ? 14 : f.w - 6);
+          drawFrame(ctx, f, vPos.x, vPos.y);
+        }
       }
 
       // Team
