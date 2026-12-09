@@ -28,7 +28,7 @@ export default function MarketPanel({ game, actions }) {
         <div>
           <h3>Rekrutierungsmarkt</h3>
           <p className="muted">
-            Wähle gezielt aus. Der erste Platz passt immer zur Herkunft deines Teams. Neue Kandidaten in {fmtDuration(game.market.refreshIn)}
+            Wähle gezielt aus. Der erste Platz passt immer zur Fraktion deines Trupps. Neue Kandidaten in {fmtDuration(game.market.refreshIn)}
           </p>
         </div>
         <button className="btn" disabled={game.credits < rr} onClick={() => actions.rerollMarket()}>
