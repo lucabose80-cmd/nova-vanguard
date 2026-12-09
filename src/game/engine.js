@@ -19,6 +19,9 @@ export const OFFLINE_RATE = 0.75;
 
 // Sturmbefehl: aktive Fähigkeit nur für PvE. Wirkt in tick() gegen normale Gegner, NICHT in
 // teamStats, damit Galaxiekrieg/PvP (rechnen mit teamStats) davon unberührt bleiben.
+// Zermürbung: Jede verlorene Bossschlacht kostet den Gebietsboss dauerhaft etwas Leben (bis max).
+// Schutz für schwächere oder weniger taktische Spieler: Niemand bleibt ewig vor einem Boss hängen.
+export const BOSS_WEAR = { step: 0.04, max: 0.4 };
 export const RALLY = { duration: 90, cooldown: 90, atk: 0.3, credits: 0.5 };
 
 let idCounter = 0;
@@ -483,13 +486,20 @@ export function zoneProgress(state, key = currentZone(state).key) {
   return state.zones[key] ?? { kills: 0, cleared: false };
 }
 
+/** Anteil Boss-Leben, den verlorene Schlachten schon gekostet haben (0 bis BOSS_WEAR.max). */
+export function bossWear(state, key = currentZone(state).key) {
+  return Math.min(BOSS_WEAR.max, state.zones?.[key]?.bossWear ?? 0);
+}
+
 export function resetBattle(state, boss = false) {
   const zone = currentZone(state);
   const ts = teamStats(state);
+  const enemy = spawnEnemy(zone, boss);
+  if (boss) enemy.hp *= 1 - bossWear(state, zone.key);
   return {
     ...state,
     battle: {
-      enemy: spawnEnemy(zone, boss),
+      enemy,
       teamHp: ts.hp,
       spawnIn: 0,
       recoverIn: 0,
@@ -655,6 +665,13 @@ export function tick(state, dt, rng = Math.random) {
   } else if (b.teamHp <= 0) {
     events.defeated = true;
     addLog(b, b.enemy.boss ? `💥 Gegen ${b.enemy.name} verloren. Rückzug!` : '💥 Team besiegt. Rückzug!');
+    if (b.enemy.boss) {
+      const prog = { ...zoneProgress(s, zone.key) };
+      prog.bossWear = Math.min(BOSS_WEAR.max, (prog.bossWear ?? 0) + BOSS_WEAR.step);
+      s.zones[zone.key] = prog;
+      events.bossWorn = prog.bossWear;
+      addLog(b, `🩸 ${b.enemy.name} ist zermürbt: nächstes Mal −${Math.round(prog.bossWear * 100)} % Leben`);
+    }
     b.teamHp = 0;
     b.dot = null;
     b.recoverIn = RECOVER_TIME;

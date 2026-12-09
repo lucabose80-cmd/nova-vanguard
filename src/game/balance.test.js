@@ -71,6 +71,22 @@ describe('Aktiv gegen Idle', () => {
     expect(off.state.offline).toBeUndefined();
   });
 
+  it('Zermürbung: jede verlorene Bossschlacht kostet den Boss dauerhaft Leben (gedeckelt)', () => {
+    let s = G.newGame();
+    s = { ...s, zones: Object.fromEntries(Array.from({ length: 19 }, (_, i) => [G.zoneKey('p1', 'r1', i + 1), { kills: 15, cleared: true }])) };
+    s = G.travel(s, 'p1', 'r1', 20);
+    s = { ...s, zones: { ...s.zones, [G.zoneKey('p1', 'r1', 20)]: { kills: 15, cleared: false } } };
+    const full = G.challengeBoss(s).battle.enemy.hp;
+    let lost = 0;
+    for (let round = 0; round < 15; round++) {
+      s = G.challengeBoss(G.resetBattle(s));
+      for (let i = 0; i < 5000; i++) { const r = G.tick(s, 0.5); s = r.state; if (r.events.defeated) { lost++; break; } }
+    }
+    expect(lost).toBe(15);
+    expect(G.bossWear(s)).toBeCloseTo(G.BOSS_WEAR.max);
+    expect(G.challengeBoss(G.resetBattle(s)).battle.enemy.hp).toBeCloseTo(full * (1 - G.BOSS_WEAR.max));
+  });
+
   it('gelegentlicher Spieler (alle 30 Min., dazwischen offline) kommt durch, braucht aber deutlich länger', () => {
     const casual = simulateRun({ every: 1800, seed: 1, maxTime: 60 * h });
     const active = simulateRun({ every: 10, seed: 1, maxTime: 20 * h });

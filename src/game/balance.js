@@ -107,7 +107,7 @@ export function bossScore(s) {
   const ts = G.teamStats(s);
   const threat = G.threatReport(boss.attacks, boss.atk, ts);
   const survive = Math.min(600, ts.hp / Math.max(0.01, threat.dps - ts.heal));
-  return (ts.bossAtk * threat.dmgFactor * survive) / boss.hp;
+  return (ts.bossAtk * threat.dmgFactor * survive) / (boss.hp * (1 - G.bossWear(s)));
 }
 
 /** Wie gut farmt das Team die aktuelle Zone? Kills pro Sekunde, abgewertet, wenn es umfällt. */
