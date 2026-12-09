@@ -6,7 +6,8 @@
 //   Lokal simuliert advanceWar die KI. Online kommt der Sektor vom Server, und Angriffe
 //   werden dort aufgelöst (resolveAttack bleibt dieselbe Rechnung).
 // - state.command ist dauerhaft und persönlich: Skillpunkte, Kommando-Baum, Ausbilder.
-import { teamStats, regionCleared, zoneInfo } from './engine.js';
+import { teamStats, regionCleared, zoneInfo, teamMembers } from './engine.js';
+import { matchupFactor, FACTION_PROFILES } from './matchup.js';
 import { WORLD, RARITIES } from './data.js';
 import { PLAYER, FACTIONS, SECTOR, WAR, COMMAND_TREE, PLANET_BONUS, LANES, JUMPS, SYSTEMS, HOME_SYSTEM } from './warData.js';
 
@@ -260,12 +261,22 @@ export function playerGarrisonPower(state, pid) {
   return groupPower(state, garrisonOf(state, pid)) * (1 + skillValue(state, 'fortify')) * ext;
 }
 
-/** Verteidigung eines Gebiets, egal wem es gehört. */
+/** Gefechtsvorteil deines Einsatzteams gegen die typische Aufstellung einer KI-Fraktion (matchup.js). */
+export function teamEdgeVs(state, faction) {
+  const profile = FACTION_PROFILES[faction];
+  const members = teamMembers(state);
+  return profile && members.length ? matchupFactor(members, profile) : 1;
+}
+
+/**
+ * Verteidigung eines Gebiets, egal wem es gehört. Gegen KI-Fraktionen ist der Gefechtsvorteil deines
+ * aktuellen Einsatzteams schon eingerechnet (Fraktionsring, Klassen-Konter), damit Anzeige und Ausgang passen.
+ */
 export function defensePower(state, pid, idx) {
   const war = getWar(state);
   const owner = war.sector[pid].owners[idx];
   if (owner === PLAYER) return playerGarrisonPower(state, pid);
-  return aiGarrisonPower(planetDef(pid).tier, owner, war.sector[pid].fort);
+  return aiGarrisonPower(planetDef(pid).tier, owner, war.sector[pid].fort) / teamEdgeVs(state, owner);
 }
 
 export function opDuration(state, pid) {
@@ -554,7 +565,10 @@ export function advanceWar(state, dt, rng = Math.random) {
     // KI richtet sich nach deiner Stärke: Wer schwächer ist, wird auch schwächer angegriffen
     const raw = Math.min(aiGarrisonPower(p.tier, faction, sp.fort), teamPower(s2) * WAR.aiRelative);
     const atk = raw * (1 + WAR.aiOverextendAggro * over) * rollIn(WAR.aiPowerRoll, rng);
-    const base = playerGarrisonPower(s2, t.pid);
+    // Gefechtsvorteil der Garnison gegen die angreifende Fraktion (Fraktionsring, Klassen-Konter)
+    const garrison = garrisonOf(s2, t.pid).map((id) => s2.roster.find((c) => c.id === id)).filter(Boolean);
+    const edge = garrison.length && FACTION_PROFILES[faction] ? matchupFactor(garrison, FACTION_PROFILES[faction]) : 1;
+    const base = playerGarrisonPower(s2, t.pid) * edge;
     const buff = underdogFactor(atk, base);
     const def = base * buff;
     if (buff > 1) addWarLog(war, `🛡️ Underdog-Bonus: Garnison auf ${p.name} kämpft mit +${Math.round((buff - 1) * 100)} %.`);

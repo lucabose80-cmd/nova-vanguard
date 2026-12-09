@@ -4,6 +4,8 @@ import * as W from '../game/war.js';
 import { CLASSES, RARITIES, WORLD } from '../game/data.js';
 import { PLAYER, FACTIONS, WAR, COMMAND_TREE, JUMPS } from '../game/warData.js';
 import { fmt, fmtDuration } from './format.js';
+import { teamMembers } from '../game/engine.js';
+import { matchup, FACTION_PROFILES } from '../game/matchup.js';
 
 const ownerName = (o) => (o === PLAYER ? 'Du' : FACTIONS[o]?.name ?? 'Unbekannt');
 const ownerColor = (o) => (o === PLAYER ? 'var(--accent)' : FACTIONS[o]?.color ?? '#888');
@@ -90,6 +92,24 @@ function OpStatus({ war, onCancel }) {
   );
 }
 
+/** Gefechtsvorteil des Einsatzteams gegen die Fraktionen auf diesem Planeten (Fraktionsring, Klassen-Konter). */
+function EdgeLine({ game, owners }) {
+  const members = teamMembers(game);
+  const foes = [...new Set(owners)].filter((o) => o !== PLAYER && FACTION_PROFILES[o]);
+  if (!members.length || !foes.length) return null;
+  return foes.map((f) => {
+    const m = matchup(members, FACTION_PROFILES[f]);
+    const d = m.factor - 1;
+    const sign = d >= 0 ? '+' : '−';
+    const reasons = m.reasons.slice(0, 2).map((r) => r.text).join(' · ');
+    return (
+      <div key={f} className="muted edge-line" style={{ color: Math.abs(d) < 0.03 ? undefined : d > 0 ? 'var(--good, #6c6)' : 'var(--bad, #e66)' }}>
+        ⚔️ Gefechtsvorteil gegen {FACTIONS[f]?.name ?? f}: {sign}{Math.round(Math.abs(d) * 100)} %{reasons && ` · ${reasons}`}
+      </div>
+    );
+  });
+}
+
 export function PlanetCard({ game, pid, actions, power }) {
   const [confirm, setConfirm] = useState(false);
   const war = W.getWar(game);
@@ -107,6 +127,7 @@ export function PlanetCard({ game, pid, actions, power }) {
       {sp.cooldown > 0 && <div className="muted">⏳ Aufgegeben, angreifbar in {fmtDuration(sp.cooldown)}</div>}
       {!war.joined && <div className="muted">🔒 Erst dem Krieg beitreten (nach ganz Kepler-7).</div>}
       {war.joined && !W.reachable(game, pid) && <div className="muted">🔒 Außer Reichweite: Erobere erst einen Nachbarplaneten oder öffne den Sprungpunkt.</div>}
+      <EdgeLine game={game} owners={sp.owners} />
       <ul className="war-regions">
         {p.regions.map((name, idx) => {
           const owner = sp.owners[idx];

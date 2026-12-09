@@ -1,6 +1,16 @@
-export const APP_VERSION = '0.9.7';
+export const APP_VERSION = '0.9.8';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.8',
+    date: '2026-12-09',
+    changes: [
+      'Gefechtsvorteile im Galaxiekrieg: Fraktionen schlagen sich im Ring (Legion > Xeno > Androiden > Piraten > Legion), bis ±20 %',
+      'Klassen kontern sich gegenseitig: Scharfschützen durchschlagen Bollwerke, Soldaten überrennen Scharfschützen, Bollwerke halten Soldaten auf, Jäger erwischen Techniker, bis ±35 %',
+      'Reines Bollwerk-Spam oder eine andere Monokultur hat immer einen Konter; ein gemischtes Team schlägt jede Monokultur',
+      'Die Planetenkarte zeigt deinen Vorteil gegen jede Fraktion samt Grund, auch Garnisonen profitieren davon',
+    ],
+  },
   {
     version: '0.9.7',
     date: '2026-12-09',
