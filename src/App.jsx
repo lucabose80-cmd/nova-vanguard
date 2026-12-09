@@ -7,20 +7,27 @@ import MarketPanel from './components/MarketPanel.jsx';
 import MapPanel from './components/MapPanel.jsx';
 import SettingsPanel from './components/SettingsPanel.jsx';
 import OfflineModal from './components/OfflineModal.jsx';
+import CloudChoiceModal from './components/CloudChoiceModal.jsx';
+import { useCloudSync } from './online/useCloudSync.js';
 import { fmt } from './components/format.js';
 
 const OFFLINE_THRESHOLD = 10; // Sekunden: längere Lücken zählen als Offline-Zeit
 
-function initGame() {
-  const now = Date.now();
-  const saved = loadGame();
-  if (!saved) return { game: { ...G.newGame(now), lastTick: now }, offline: null };
+/** Holt einen geladenen Stand auf die aktuelle Zeit (Offline-Fortschritt). */
+function catchUp(saved, now = Date.now()) {
   const elapsed = (now - (saved.lastTick ?? now)) / 1000;
   if (elapsed > OFFLINE_THRESHOLD) {
     const { state, summary } = G.simulateOffline(saved, elapsed);
     return { game: { ...state, lastTick: now }, offline: summary };
   }
   return { game: { ...saved, lastTick: now }, offline: null };
+}
+
+function initGame() {
+  const now = Date.now();
+  const saved = loadGame();
+  if (!saved) return { game: { ...G.newGame(now), lastTick: now }, offline: null };
+  return catchUp(saved, now);
 }
 
 const TABS = [
@@ -37,6 +44,15 @@ export default function App() {
   const [tab, setTab] = useState('crew');
   const gameRef = useRef(game);
   gameRef.current = game;
+
+  // Online-Spielstand (Firebase); übernimmt geladene Stände inkl. Offline-Fortschritt
+  const cloud = useCloudSync(gameRef, (saved) => {
+    const next = catchUp(saved);
+    gameRef.current = next.game;
+    setGame(next.game);
+    saveGame(next.game);
+    if (next.offline && next.offline.kills > 0) setOffline(next.offline);
+  });
 
   // Spielschleife
   useEffect(() => {
@@ -93,6 +109,9 @@ export default function App() {
         </div>
         <div className="credits" title="Credits">
           💰 <b>{fmt(game.credits)}</b>
+          {cloud.user && (
+            <span className={`cloud-dot s-${cloud.status}`} title={`Online-Spielstand: ${cloud.status}`}>☁️</span>
+          )}
         </div>
       </header>
 
@@ -113,12 +132,13 @@ export default function App() {
             {tab === 'crew' && <CrewPanel game={game} actions={actions} />}
             {tab === 'market' && <MarketPanel game={game} actions={actions} />}
             {tab === 'map' && <MapPanel game={game} />}
-            {tab === 'settings' && <SettingsPanel game={game} actions={actions} />}
+            {tab === 'settings' && <SettingsPanel game={game} actions={actions} cloud={cloud} />}
           </div>
         </section>
       </main>
 
-      {offline && <OfflineModal summary={offline} onClose={() => setOffline(null)} />}
+      {cloud.choice && <CloudChoiceModal choice={cloud.choice} onPick={cloud.resolveChoice} />}
+      {!cloud.choice && offline && <OfflineModal summary={offline} onClose={() => setOffline(null)} />}
     </div>
   );
 }

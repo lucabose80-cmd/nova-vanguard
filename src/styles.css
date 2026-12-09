@@ -311,3 +311,18 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .sheet-extra { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
 .tag.fly { background: #3ee0ff22; color: var(--accent2); }
 .char-sub { font-size: 0.75rem; color: var(--accent2); }
+
+/* ---------- Online-Spielstand ---------- */
+.cloud-card .row { flex-wrap: wrap; }
+.cloud-status { font-size: 0.85rem; }
+.cloud-status.s-synced { color: var(--ok); }
+.cloud-status.s-error, .cloud-status.s-outdated, .cloud-status.s-choose { color: var(--danger); }
+.cloud-error { color: var(--danger); font-size: 0.85rem; }
+.cloud-dot { font-size: 0.9rem; margin-left: 8px; opacity: 0.85; }
+.cloud-dot.s-error, .cloud-dot.s-outdated { filter: grayscale(1); opacity: 0.5; }
+.choice-modal { max-width: 440px; }
+.choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.choice-side { background: #ffffff0a; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 2px; font-size: 0.85rem; }
+.choice-side h4 { margin: 0 0 4px; }
+.choice-side p { margin: 0; }
+.choice-side .btn { margin-top: 8px; }
