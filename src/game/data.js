@@ -35,7 +35,7 @@ export const WORLD = [
             id: 'z1',
             name: 'Absturzstelle',
             waves: 15,
-            enemy: { name: 'Schrottdrohne', icon: '🤖', hp: 60, atk: 3 },
+            enemy: { name: 'Schrott-Bot', icon: '🤖', hp: 60, atk: 3 },
             boss: { name: 'Plünderer-Anführer', icon: '👹', hp: 6000, atk: 35 },
             reward: 5,
             bossReward: 300,

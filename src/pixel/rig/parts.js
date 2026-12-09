@@ -1,0 +1,225 @@
+// Baukasten-Teile für Figuren. Alle Teile schauen nach rechts.
+// Farbschlüssel: 1 Grundfarbe, 2 Schatten, 3 Licht, a Akzent, v Visier, w Glanz,
+// s Haut, S Hautschatten, e Auge, h Haare, H Haarschatten, p Hose, b Gürtel/Stiefel.
+// Jeder Teil hat einen Anker (wo er am Skelett sitzt) und optional weitere Punkte.
+
+export const HEADS = {
+  // Raumhelm mit Visier
+  helmet: {
+    anchor: [4, 9],
+    rows: [
+      '...11111..',
+      '..1333111.',
+      '.133311111',
+      '.13311vvvv',
+      '1331vvwvvv',
+      '1311vvvvvv',
+      '11111vvvv2',
+      '111111222.',
+      '.1112222..',
+      '..2ss.....',
+    ],
+  },
+  // Schwerer Helm mit Sehschlitz
+  heavy: {
+    anchor: [4, 9],
+    rows: [
+      '..111111..',
+      '.13333111.',
+      '1333111111',
+      '1331111111',
+      '1311aaaaa1',
+      '1311111112',
+      '1111111122',
+      '1111112222',
+      '.11222222.',
+      '..2ss.....',
+    ],
+  },
+  // Gesicht mit Mütze (Sanitäter)
+  medicCap: {
+    anchor: [4, 9],
+    rows: [
+      '..111111..',
+      '.11111a11.',
+      '.1111aaa1.',
+      '1111111a11',
+      'hh2222222.',
+      'hhhssssss.',
+      'hhsssswes.',
+      'hhssssses.',
+      '.hsSsssss.',
+      '..sSsss...',
+    ],
+  },
+  // Kapuze mit Schutzbrille (Scharfschütze)
+  hood: {
+    anchor: [4, 9],
+    rows: [
+      '..1111....',
+      '.133311...',
+      '13331111..',
+      '1331111ss.',
+      '131vvvvvv.',
+      '131vwvvvv.',
+      '1311sssss.',
+      '1111ssSss.',
+      '.111sSss..',
+      '..22ss....',
+    ],
+  },
+  // Roboterkopf mit rotem Auge
+  robot: {
+    anchor: [4, 9],
+    rows: [
+      '.....3....',
+      '.....2....',
+      '..111111..',
+      '.13311111.',
+      '.1311aaa12',
+      '.131awwa12',
+      '.1311aaa12',
+      '.11111112.',
+      '..222222..',
+      '...2.2....',
+    ],
+  },
+  // Gehörnter Plünderer (Boss)
+  raider: {
+    anchor: [4, 9],
+    rows: [
+      'w.......w.',
+      '3w.....w3.',
+      '.3111113..',
+      '.1333111..',
+      '1331111ss.',
+      '1311sssss.',
+      '11ssssese.',
+      '11sssssss.',
+      '.1sSmmmS..',
+      '..sSSss...',
+    ],
+  },
+};
+
+export const TORSOS = {
+  armor: {
+    anchor: [3, 8],
+    shoulder: [3, 1],
+    neck: [3, 0],
+    rows: [
+      '.11111.',
+      '1331111',
+      '1331a12',
+      '1311112',
+      '1111122',
+      '.11122.',
+      'bbbbbbb',
+      '.ppppp.',
+      '.ppppp.',
+    ],
+  },
+  coat: {
+    anchor: [3, 8],
+    shoulder: [3, 1],
+    neck: [3, 0],
+    rows: [
+      '.11111.',
+      '1331a11',
+      '133aaa1',
+      '1311a12',
+      '1311112',
+      '1111122',
+      'bbbbbbb',
+      '1ppppp2',
+      '1ppppp2',
+    ],
+  },
+  robot: {
+    anchor: [3, 8],
+    shoulder: [3, 1],
+    neck: [3, 0],
+    rows: [
+      '.11111.',
+      '1333112',
+      '13aaa12',
+      '13awa12',
+      '13aaa12',
+      '1111122',
+      '.2222..',
+      '..pp...',
+      '.pppp..',
+    ],
+  },
+  brute: {
+    anchor: [4, 9],
+    shoulder: [4, 1],
+    neck: [4, 0],
+    rows: [
+      '..11111..',
+      '.1333111.',
+      '133311112',
+      '1331a1112',
+      '131aaa112',
+      '13111a122',
+      '111111122',
+      'bbbbbbbbb',
+      '.ppppppp.',
+      '.ppppppp.',
+    ],
+  },
+};
+
+// Schulterpanzer, sitzt über dem vorderen Arm
+export const PAULDRONS = {
+  plate: { anchor: [1, 1], rows: ['.33.', '3311', '1112', '.22.'] },
+  spiked: { anchor: [1, 1], rows: ['..w.', '.33w', '3311', '1112', '.22.'] },
+};
+
+// Waffen zeigen nach rechts. grip = Griff (an der Hand), tip = Mündung.
+export const WEAPONS = {
+  rifle: {
+    grip: [3, 2],
+    tip: [11, 1],
+    rows: ['....22......', '22111111113w', '2211aa1.....', '..1.........'],
+    pal: { 1: '#59607a', 2: '#3a3f55', 3: '#8d96b5', a: '#3ee0ff', w: '#ffffff' },
+  },
+  longRifle: {
+    grip: [3, 2],
+    tip: [15, 1],
+    rows: ['....22.2........', '2211111111111113', '22111aa.........', '..1.............'],
+    pal: { 1: '#4a3f6b', 2: '#2e2650', 3: '#3ee0ff', a: '#c46bff' },
+  },
+  pistol: {
+    grip: [1, 2],
+    tip: [6, 1],
+    rows: ['.2222..', '211113w', '21.....', '2......'],
+    pal: { 1: '#8d96b5', 2: '#4a4f66', 3: '#ffcf5c', w: '#ffffff' },
+  },
+  baton: {
+    grip: [1, 1],
+    tip: [10, 1],
+    rows: ['.........w.', '22aaaaaaaaw', '.........w.'],
+    pal: { 2: '#3a3f55', a: '#7fd8ff', w: '#ffffff' },
+  },
+  blaster: {
+    grip: [2, 2],
+    tip: [9, 1],
+    rows: ['..222.....', '2111111ww.', '21aa1.....', '22........'],
+    pal: { 1: '#7a4b2a', 2: '#3e2616', a: '#ff4d4d', w: '#ffcf5c' },
+  },
+  claw: {
+    grip: [0, 1],
+    tip: [5, 1],
+    rows: ['..33.', '11113', '..33.'],
+    pal: { 1: '#6b7290', 3: '#c7cde0' },
+  },
+};
+
+export const SHIELDS = {
+  energy: {
+    anchor: [1, 4],
+    rows: ['.33.', '3ww1', '3w11', '3111', '3111', '3112', '.12.', '..2.'],
+    pal: { 1: '#3f7fe0', 2: '#284f99', 3: '#9fd0ff', w: '#e6f4ff' },
+  },
+};

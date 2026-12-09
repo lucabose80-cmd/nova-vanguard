@@ -1,6 +1,16 @@
-export const APP_VERSION = '0.2.0';
+export const APP_VERSION = '0.3.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.3.0',
+    date: '2026-12-09',
+    changes: [
+      'Neues Baukasten-System für Figuren: Kopf, Körper, Rüstung und Waffe auf einem gemeinsamen Skelett',
+      'Größere, detailliertere Figuren mit echten Animationen: Laufen, Angriff, Treffer und Umfallen',
+      'Neuer Gegner Schrott-Bot läuft herein, der Boss ist ein gehörnter Plünderer',
+      'Mündungsfeuer, Laser und Treffer kommen jetzt direkt aus den Waffen',
+    ],
+  },
   {
     version: '0.2.0',
     date: '2026-12-09',
