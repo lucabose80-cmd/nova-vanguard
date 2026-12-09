@@ -1,0 +1,231 @@
+// Feste, berechnete Anordnung für die drei Karten (Sterne, Planet, Gebiet).
+// Alles ist deterministisch: dieselben Daten ergeben immer dieselbe Karte.
+// Reine Funktionen ohne React, damit sie testbar sind.
+
+import { ZONES_PER_REGION, ZONES_PER_SECTION } from '../../game/data.js';
+import { hash } from '../../pixel/biomes.js';
+
+const seedOf = (str) => {
+  let h = 7;
+  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 100003;
+  return h;
+};
+export const rnd = (key, n = 0) => hash(seedOf(key) * 0.137 + n * 1.731);
+
+// ---------- Gebietskarte: Zonen ----------
+/**
+ * Position der 20 Zonen eines Gebiets. Die Zonen schlängeln sich in vier Abschnitten
+ * (Bändern) vom Landeplatz zur Boss-Festung. Hochkant geht es von unten nach oben,
+ * quer von links nach rechts.
+ * @returns {{index:number, section:number, x:number, y:number}[]}
+ */
+export function zoneLayout(regionKey, w, h, landscape) {
+  const sections = ZONES_PER_REGION / ZONES_PER_SECTION;
+  const pad = 0.09;
+  const nodes = [];
+  for (let i = 0; i < ZONES_PER_REGION; i++) {
+    const s = Math.floor(i / ZONES_PER_SECTION);
+    const j = i % ZONES_PER_SECTION;
+    const last = i === ZONES_PER_REGION - 1;
+    // v: quer zur Marschrichtung (Schlangenlinie), u: Fortschritt
+    // Im letzten Band teilen sich nur 4 Zonen die Breite, die Boss-Festung liegt dahinter.
+    const lastBand = s === sections - 1;
+    const t = lastBand ? [0, 0.27, 0.73, 1][j] ?? 1 : j / (ZONES_PER_SECTION - 1);
+    let v = s % 2 === 0 ? 0.14 + 0.72 * t : 0.86 - 0.72 * t;
+    let u = (s + (lastBand ? 0.3 : 0.5)) / sections;
+    // Bogen: Mitte des Bands leicht vor, Enden zurück, dazu etwas Zufall
+    u += (Math.sin(t * Math.PI) - 0.5) * (lastBand ? 0 : 0.07) + (rnd(regionKey, i) - 0.5) * 0.05;
+    v += (rnd(regionKey, i + 50) - 0.5) * 0.06;
+    if (last) {
+      v = 0.5;
+      u = (sections - 0.08) / sections;
+    }
+    u = pad + u * (1 - 2 * pad);
+    v = 0.06 + v * 0.88;
+    const x = landscape ? u * w : v * w;
+    const y = landscape ? v * h : (1 - u) * h;
+    nodes.push({ index: i + 1, section: s, x, y, u, v });
+  }
+  return nodes;
+}
+
+/** Grenzen zwischen den Abschnitten (für gestrichelte Frontlinien) und Mittelpunkte für Beschriftungen. */
+export function sectionBands(w, h, landscape) {
+  const n = ZONES_PER_REGION / ZONES_PER_SECTION;
+  const pad = 0.09;
+  return Array.from({ length: n }, (_, s) => {
+    const a = pad + (s / n) * (1 - 2 * pad);
+    const b = pad + ((s + 1) / n) * (1 - 2 * pad);
+    const from = s === 0 ? 0 : a;
+    const to = s === n - 1 ? 1 : b;
+    return landscape
+      ? { s, x: from * w, y: 0, w: (to - from) * w, h, line: s > 0 ? { x1: a * w, y1: 0, x2: a * w, y2: h } : null }
+      : { s, x: 0, y: (1 - to) * h, w, h: (to - from) * h, line: s > 0 ? { x1: 0, y1: (1 - a) * h, x2: w, y2: (1 - a) * h } : null };
+  });
+}
+
+/** Höhenlinien: unregelmäßige, geschlossene Kurven um zufällige Hügel. */
+export function contours(regionKey, w, h, count = 7) {
+  const out = [];
+  for (let k = 0; k < count; k++) {
+    const cx = rnd(regionKey, 200 + k) * w;
+    const cy = rnd(regionKey, 300 + k) * h;
+    const base = 18 + rnd(regionKey, 400 + k) * Math.min(w, h) * 0.16;
+    const rings = 2 + Math.floor(rnd(regionKey, 500 + k) * 3);
+    for (let r = 0; r < rings; r++) {
+      const rad = base * (1 - r * 0.28);
+      const pts = [];
+      const steps = 18;
+      for (let i = 0; i < steps; i++) {
+        const a = (i / steps) * Math.PI * 2;
+        const wob = 1 + (rnd(regionKey, 600 + k * 40 + i) - 0.5) * 0.45;
+        pts.push([cx + Math.cos(a) * rad * wob * 1.3, cy + Math.sin(a) * rad * wob]);
+      }
+      out.push({ d: smoothClosed(pts), level: r });
+    }
+  }
+  return out;
+}
+
+/** Geschlossene, weiche Kurve durch Punkte (Catmull-Rom als Bezier). */
+export function smoothClosed(pts) {
+  const n = pts.length;
+  const p = (i) => pts[(i + n) % n];
+  let d = `M${p(0)[0].toFixed(1)},${p(0)[1].toFixed(1)}`;
+  for (let i = 0; i < n; i++) {
+    const [p0, p1, p2, p3] = [p(i - 1), p(i), p(i + 1), p(i + 2)];
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += `C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+  }
+  return d + 'Z';
+}
+
+/** Weicher Weg durch die Zonen (offen). */
+export function routePath(points) {
+  if (points.length < 2) return '';
+  let d = `M${points[0].x.toFixed(1)},${points[0].y.toFixed(1)}`;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    d += `Q${a.x.toFixed(1)},${a.y.toFixed(1)} ${mx.toFixed(1)},${my.toFixed(1)}`;
+    if (i === points.length - 1) d += `T${b.x.toFixed(1)},${b.y.toFixed(1)}`;
+  }
+  return d;
+}
+
+// ---------- Weltkarte: Planet aus Sechsecken ----------
+const SQ3 = Math.sqrt(3);
+const HEX_DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
+// Ecken (Indizes aus hexCorners), die die Kante zum Nachbarn in HEX_DIRS[k] bilden
+const HEX_EDGES = [[0, 1], [5, 0], [4, 5], [3, 4], [2, 3], [1, 2]];
+
+/** Ecken eines spitzen Sechsecks (Punkt oben). */
+export function hexCorners(x, y, size) {
+  return Array.from({ length: 6 }, (_, i) => {
+    const a = (Math.PI / 180) * (60 * i - 30);
+    return [x + size * Math.cos(a), y + size * Math.sin(a)];
+  });
+}
+
+/**
+ * Teilt eine Planetenscheibe in Sechsecke und ordnet jedes einem Gebiet zu
+ * (nächster Gebietskern mit etwas Rauschen, damit die Grenzen natürlich aussehen).
+ * Pro Gebiet sind die Felder nach Entfernung vom Einmarschpunkt sortiert, so kann
+ * die Befreiung als Frontlinie über das Gebiet wandern.
+ */
+export function planetHexes(planetId, regionIds, size = 360, hex = 13) {
+  const cx = size / 2;
+  const cy = size / 2;
+  const R = size * 0.44;
+  const n = regionIds.length;
+  // Gebietskerne: Ring um die Mitte, erstes Gebiet unten links, dann im Uhrzeigersinn
+  const seeds = regionIds.map((id, i) => {
+    const a = Math.PI * 0.75 + (i / n) * Math.PI * 2 + (rnd(planetId, i) - 0.5) * 0.4;
+    const r = R * (0.5 + rnd(planetId, i + 20) * 0.12);
+    return { id, x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r };
+  });
+  const cells = [];
+  const byKey = new Map();
+  const range = Math.ceil(R / hex) + 2;
+  for (let q = -range; q <= range; q++) {
+    for (let r = -range; r <= range; r++) {
+      const x = cx + hex * SQ3 * (q + r / 2);
+      const y = cy + hex * 1.5 * r;
+      if (Math.hypot(x - cx, y - cy) > R - hex * 0.3) continue;
+      let best = 0;
+      let bestD = Infinity;
+      seeds.forEach((s, i) => {
+        const noise = (hash(q * 12.9 + r * 78.2 + i * 3.1 + seedOf(planetId)) - 0.5) * hex * 2.2;
+        const d = Math.hypot(x - s.x, y - s.y) + noise;
+        if (d < bestD) {
+          bestD = d;
+          best = i;
+        }
+      });
+      const cell = { q, r, x, y, region: regionIds[best], ri: best };
+      cells.push(cell);
+      byKey.set(`${q},${r}`, cell);
+    }
+  }
+  // Grenzkanten: zwischen Feldern verschiedener Gebiete oder am Rand
+  const borders = [];
+  for (const c of cells) {
+    const corners = hexCorners(c.x, c.y, hex);
+    HEX_DIRS.forEach(([dq, dr], k) => {
+      const nb = byKey.get(`${c.q + dq},${c.r + dr}`);
+      if (nb && (nb.region === c.region || nb.ri < c.ri)) return; // jede Kante nur einmal
+      const [a, b] = HEX_EDGES[k].map((i) => corners[i]);
+      borders.push({ x1: a[0], y1: a[1], x2: b[0], y2: b[1], outer: !nb });
+    });
+  }
+  // Einmarschpunkt je Gebiet: Richtung des vorherigen Gebiets (erstes: vom Rand her)
+  const regions = seeds.map((s, i) => {
+    const own = cells.filter((c) => c.ri === i);
+    const entry = i === 0 ? { x: cx - R, y: cy + R } : seeds[i - 1];
+    own.sort((a, b) => Math.hypot(a.x - entry.x, a.y - entry.y) - Math.hypot(b.x - entry.x, b.y - entry.y));
+    own.forEach((c, k) => (c.order = k / Math.max(1, own.length - 1)));
+    const lx = own.reduce((t, c) => t + c.x, 0) / Math.max(1, own.length);
+    const ly = own.reduce((t, c) => t + c.y, 0) / Math.max(1, own.length);
+    return { id: s.id, index: i, x: lx, y: ly, cells: own.length };
+  });
+  return { cells, borders, regions, cx, cy, R, hex };
+}
+
+// ---------- Sternenkarte ----------
+/** Positionen der Planeten auf einer Hyperraum-Route von links unten nach rechts oben. */
+export function starLayout(planetIds, w, h) {
+  const n = planetIds.length;
+  return planetIds.map((id, i) => {
+    const t = n === 1 ? 0.5 : i / (n - 1);
+    const x = w * (0.2 + t * 0.6) + (rnd(id, 1) - 0.5) * w * 0.08;
+    const y = h * (0.66 - t * 0.34) + (rnd(id, 2) - 0.5) * h * 0.12;
+    return { id, x, y };
+  });
+}
+
+/** Hintergrundsterne. */
+export function starfield(key, w, h, count = 90) {
+  return Array.from({ length: count }, (_, i) => ({
+    x: rnd(key, i) * w,
+    y: rnd(key, i + 1000) * h,
+    r: 0.3 + rnd(key, i + 2000) ** 3 * 1.4,
+    o: 0.25 + rnd(key, i + 3000) * 0.75,
+  }));
+}
+
+// ---------- Fortschritt ----------
+/** Befreiung eines Gebiets 0..1: eroberte Zonen voll, angefangene anteilig nach Wellen. */
+export function liberation(zoneProgress, waves) {
+  let sum = 0;
+  for (let i = 1; i <= ZONES_PER_REGION; i++) {
+    const p = zoneProgress(i);
+    sum += p.cleared ? 1 : Math.min(1, (p.kills ?? 0) / waves) * 0.95;
+  }
+  return sum / ZONES_PER_REGION;
+}
+
+/** Rasterbeschriftung wie auf Einsatzkarten: Spalten A, B, C … und Zeilen 1, 2, 3 … */
+export const gridLabel = (col, row) => `${String.fromCharCode(65 + col)}${row + 1}`;

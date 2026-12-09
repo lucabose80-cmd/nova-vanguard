@@ -1,6 +1,18 @@
-export const APP_VERSION = '0.6.0';
+export const APP_VERSION = '0.6.1';
 
 export const CHANGELOG = [
+  {
+    version: '0.6.1',
+    date: '2026-12-09',
+    changes: [
+      'Neue Einsatzkarte statt Menü: Sternenkarte, Weltkarte und Gebietskarte',
+      'Gebietskarte: taktische Karte mit Raster, Höhenlinien, Frontlinien je Abschnitt, Marschroute, Landezone und Boss-Festung, Nebel über unerkundeten Zonen',
+      'Einsatzbericht je Zone: Gegner, Bedrohung für deinen Trupp, Beute und Wellen, Trupp direkt verlegen',
+      'Weltkarte: Planet als Kugel aus Sektoren, Gebiete färben sich mit der Befreiung von Rot zu Blau',
+      'Sternenkarte mit Hyperraum-Route; Hyperion bleibt gesperrt, bis Kepler-7 erobert ist',
+      'Karte als Vollbild, am PC quer, am Handy hochkant',
+    ],
+  },
   {
     version: '0.6.0',
     date: '2026-12-09',
