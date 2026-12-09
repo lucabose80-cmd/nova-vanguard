@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.6.0';
+export const APP_VERSION = '0.6.1';
 
 export const CHANGELOG = [
+  {
+    version: '0.6.1',
+    date: '2026-12-09',
+    changes: [
+      'Gegner greifen sichtbar an: Ansturm im Nahkampf, Schuss, Salve und Granate im Bogen; Schaden erscheint erst beim Treffer',
+      'Bosse wechseln zwischen mehreren Angriffen, laden sichtbar auf, markieren das Ziel am Boden und kündigen den Angriff an',
+    ],
+  },
   {
     version: '0.6.0',
     date: '2026-12-09',
