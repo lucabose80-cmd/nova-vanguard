@@ -374,6 +374,49 @@ export function travel(state, planet, region, index) {
   return resetBattle(s);
 }
 
+/** Das Gebiet nach dem aktuellen auf demselben Planeten (null = Planet zu Ende). */
+export function nextRegionOf(planetId, regionId) {
+  const { planet, ri } = findRegion(planetId, regionId);
+  return planet?.regions[ri + 1] ?? null;
+}
+
+/** Günstigstes Bodenfahrzeug, das man gerade kaufen darf. */
+export function cheapestGroundVehicle(state) {
+  return Object.keys(VEHICLES)
+    .filter((id) => VEHICLES[id].kind === 'ground' && vehicleUnlocked(state, id))
+    .sort((a, b) => vehicleCost(a) - vehicleCost(b))[0] ?? null;
+}
+
+/**
+ * Nächster Schritt nach einem eroberten Gebiet, solange man im Bosszonen-Kampf steht.
+ * kind: 'travel' (Fahrzeug vorhanden), 'buy' (Bodenfahrzeug leistbar), 'poor' (zu wenig Credits),
+ * 'space' (Planet erobert, Raumschiffe folgen). null = nichts zu tun.
+ */
+export function nextRegionStep(state) {
+  const zone = currentZone(state);
+  if (!zone.boss || !zoneProgress(state, zone.key).cleared) return null;
+  const { planet, region } = state.location;
+  const next = nextRegionOf(planet, region);
+  if (!next) return { kind: 'space', region: null };
+  if (ownsGroundVehicle(state)) return { kind: 'travel', region: next };
+  const vehicle = cheapestGroundVehicle(state);
+  if (!vehicle) return null;
+  const cost = vehicleCost(vehicle);
+  return { kind: state.credits >= cost ? 'buy' : 'poor', region: next, vehicle, cost };
+}
+
+/** Ins nächste Gebiet: kauft bei Bedarf das günstigste Bodenfahrzeug und reist nach Zone 1. */
+export function advanceRegion(state) {
+  const step = nextRegionStep(state);
+  if (!step || (step.kind !== 'travel' && step.kind !== 'buy')) return state;
+  let s = state;
+  if (step.kind === 'buy') s = buyVehicle(s, step.vehicle);
+  const moved = travel(s, s.location.planet, step.region.id, 1);
+  if (moved === s) return state;
+  addLog(moved.battle, `🚙 Aufbruch nach ${step.region.name}!`);
+  return moved;
+}
+
 export function setAutoAdvance(state, on) {
   return { ...state, autoAdvance: on };
 }
@@ -531,6 +574,17 @@ export function tick(state, dt, rng = Math.random) {
       s.location = { planet, region, zone: `z${next}`, zoneIndex: next };
       b.enemy = spawnEnemy(currentZone(s), false);
       events.advanced = true;
+    }
+    // Nach dem Gebietsboss automatisch ins nächste Gebiet, falls ein Bodenfahrzeug bereitsteht
+    if (events.regionCleared && s.autoAdvance !== false) {
+      const { planet, region } = s.location;
+      const next = nextRegionOf(planet, region);
+      if (next && !regionLock(s, planet, next.id)) {
+        s.location = { planet, region: next.id, zone: 'z1', zoneIndex: 1 };
+        b.enemy = spawnEnemy(currentZone(s), false);
+        events.advanced = true;
+        addLog(b, `🚙 Weiter nach ${next.name}!`);
+      }
     }
   } else if (b.teamHp <= 0) {
     events.defeated = true;

@@ -4,7 +4,7 @@ import PixelBattle from '../pixel/PixelBattle.jsx';
 import Bar from './Bar.jsx';
 import BossIntel from './BossIntel.jsx';
 import Sheet from './Sheet.jsx';
-import { primaryAction } from './primaryAction.js';
+import { primaryAction, rematchAction } from './primaryAction.js';
 import { useWide } from './useWide.js';
 import { ATTACKS, ATTACK_KINDS } from '../game/data.js';
 import { fmt } from './format.js';
@@ -35,13 +35,14 @@ export default function BattlePanel({ game, actions }) {
   // Gefährliche Angriffe (Ladeangriff, Panzerung) werden angekündigt
   const telegraph = castAtk && !recovering && b.spawnIn <= 0 && (castAtk.kind === 'charge' || b.enemy.boss);
 
-  const showIntel = !!zone.boss && !b.enemy.boss;
+  const showIntel = !!zone.boss && !b.enemy.boss && !prog.cleared;
   let intelCount = null;
   if (showIntel) {
     const rows = G.threatReport(zone.boss.attacks, zone.boss.atk, ts).rows;
     intelCount = `${rows.filter((r) => r.countered).length}/${rows.length}`;
   }
   const main = primaryAction(game, actions);
+  const rematch = main?.kind === 'next' ? rematchAction(game, actions) : null;
   const status = prog.cleared ? (zone.boss ? '✅ Gebiet erobert' : '✅ Zone erobert') : `Welle ${wave}/${zone.waves}`;
 
   return (
@@ -94,10 +95,16 @@ export default function BattlePanel({ game, actions }) {
       <div className="action-bar">
         {main ? (
           <button className={`btn btn-main btn-main-${main.kind}`} onClick={main.onClick} disabled={!!main.disabled}>
-            <span>{main.icon} {main.label}</span>
+            <span className="btn-main-label">{main.icon} {(!wide && main.short) || main.label}</span>
+            {main.sub && <small className="btn-main-sub">{main.sub}</small>}
           </button>
         ) : (
           <div className="auto-note muted">⚙️ Kampf läuft automatisch</div>
+        )}
+        {rematch && (
+          <button className="btn chip" onClick={rematch.onClick} aria-label={rematch.label} title={rematch.label}>
+            {rematch.icon} ↻
+          </button>
         )}
         {!wide && showIntel && (
           <button className="btn chip" onClick={() => setSheet('intel')} aria-label="Boss-Aufklärung">

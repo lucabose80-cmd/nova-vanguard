@@ -1,4 +1,5 @@
 import * as G from '../game/engine.js';
+import { nextRegionAction } from './nextRegionAction.js';
 
 /**
  * Die eine Haupt-Aktion unter der Kampfszene. Gibt { icon, label, onClick, kind } zurück
@@ -6,9 +7,10 @@ import * as G from '../game/engine.js';
  * kind: 'boss' (rot, pulsiert) | 'next' (Weiterreisen) | 'go' (Hinweis/Navigation)
  */
 export function primaryAction(game, actions) {
-  // Übergang ins nächste Gebiet (Fahrzeug holen / weiterreisen) kommt aus nextRegionAction.js
-  // (Thread "Festhängen nach Gebiet 1"). Beim Zusammenführen hier zuerst aufrufen:
-  //   const next = nextRegionAction(game, actions); if (next) return next;
+  // Gebiet erobert: Weiterreisen hat Vorrang (Fahrzeug holen / ins nächste Gebiet)
+  const next = nextRegionAction(game, actions);
+  // Kurzform für schmale Handys: "Truppentransporter holen → Kristallebene"
+  if (next) return { ...next, short: next.label.replace(' und weiter nach ', ' → ') };
   const zone = G.currentZone(game);
   if (G.canChallengeBoss(game)) {
     const cleared = G.zoneProgress(game).cleared;
@@ -20,4 +22,11 @@ export function primaryAction(game, actions) {
     };
   }
   return null;
+}
+
+/** Kleiner Zweit-Knopf: Gebietsboss nach der Eroberung erneut angreifen (z. B. zum Farmen). */
+export function rematchAction(game, actions) {
+  const zone = G.currentZone(game);
+  if (!G.canChallengeBoss(game) || !G.zoneProgress(game).cleared) return null;
+  return { icon: zone.boss.icon, label: 'Boss erneut angreifen', onClick: actions.challengeBoss };
 }

@@ -1,15 +1,25 @@
-export const APP_VERSION = '0.7.5';
+export const APP_VERSION = '0.7.6';
 
 export const CHANGELOG = [
   {
-    version: '0.7.5',
+    version: '0.7.6',
     date: '2026-12-09',
     changes: [
       'Handy hochkant aufgeräumt: Kampfszene bleibt oben fest sichtbar, darunter scrollt nur der Inhalt des Tabs',
       'Nichts liegt mehr über der Tab-Leiste; Ort, Welle und Teamwerte sind auf je eine Zeile verdichtet',
-      'Ein großer Haupt-Knopf unter der Szene (z. B. Boss angreifen), daneben kleine Knöpfe für Boss-Aufklärung und Kampflog',
+      'Ein großer Haupt-Knopf unter der Szene (Boss angreifen oder Weiter ins nächste Gebiet), daneben kleine Knöpfe für Boss-Aufklärung und Kampflog',
       'Boss-Aufklärung und Kampflog öffnen sich am Handy als Fenster von unten; die neueste Log-Zeile läuft in der Szene mit',
       'Am PC (quer) bleibt alles nebeneinander sichtbar wie bisher',
+    ],
+  },
+  {
+    version: '0.7.5',
+    date: '2026-12-09',
+    changes: [
+      'Nach dem Gebietsboss gibt es einen großen Weiter-Knopf: Bodenfahrzeug holen und direkt ins nächste Gebiet',
+      'Fehlt das Geld fürs Fahrzeug, zeigt der Knopf, wie viele Credits noch fehlen',
+      'Mit Fahrzeug und Auto-Weiter geht es nach dem Bosssieg automatisch ins nächste Gebiet',
+      'Boss-Aufklärung verschwindet nach der Eroberung, erneut herausfordern ist nur noch ein kleiner Knopf',
     ],
   },
   {
