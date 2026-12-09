@@ -368,3 +368,15 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .intel-verdict.bad { color: var(--danger); }
 .amount-row { display: flex; gap: 6px; align-items: center; margin: 4px 0 6px; flex-wrap: wrap; }
 .market-limits { display: flex; justify-content: space-between; gap: 8px; font-size: 0.8rem; flex-wrap: wrap; }
+
+/* ---------- Test-Modus (nur mit ?dev=1) ---------- */
+.dev-fab { position: fixed; left: 10px; bottom: 84px; z-index: 30; border-radius: 999px; padding: 8px 12px; background: #1a1d2bdd; border: 1px dashed var(--gold, #ffcc4d); color: inherit; font-size: 0.85rem; cursor: pointer; }
+.dev-panel { position: fixed; left: 10px; bottom: 10px; z-index: 30; background: #141726; backdrop-filter: blur(6px); width: min(420px, calc(100vw - 20px)); max-height: calc(100vh - 20px); overflow-y: auto; border: 1px dashed var(--gold, #ffcc4d); box-shadow: 0 8px 30px #000c; }
+.dev-panel h4 { margin: 10px 0 6px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.7; }
+.dev-head { display: flex; align-items: center; gap: 10px; }
+.dev-head b { flex: 1; }
+.dev-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.dev-row select { background: #0d0f18; color: inherit; border: 1px solid #fff3; border-radius: 6px; padding: 5px; }
+.dev-check { display: flex; gap: 6px; align-items: center; font-size: 0.9rem; }
+.dev-msg { margin-top: 6px; padding: 4px 8px; border-radius: 6px; background: #ffcc4d22; font-size: 0.85rem; }
+.dev-io { width: 100%; box-sizing: border-box; background: #0d0f18; color: inherit; border: 1px solid #fff3; border-radius: 6px; font: 0.75rem monospace; }

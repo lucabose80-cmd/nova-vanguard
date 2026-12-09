@@ -7,6 +7,8 @@ import MarketPanel from './components/MarketPanel.jsx';
 import MapPanel from './components/MapPanel.jsx';
 import SettingsPanel from './components/SettingsPanel.jsx';
 import OfflineModal from './components/OfflineModal.jsx';
+import DevPanel from './components/DevPanel.jsx';
+import * as D from './game/dev.js';
 import { fmt } from './components/format.js';
 
 const OFFLINE_THRESHOLD = 10; // Sekunden: längere Lücken zählen als Offline-Zeit
@@ -23,6 +25,22 @@ function initGame() {
   return { game: { ...saved, lastTick: now }, offline: null };
 }
 
+function readStore(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function writeStore(key, value) {
+  try { value == null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch { /* ignore */ }
+}
+
+// Test-Modus: einschalten mit ?dev=1 (bleibt gespeichert), ausschalten mit ?dev=0
+function initDev() {
+  const on = D.devEnabledFromUrl(window.location.search, readStore(D.DEV_FLAG_KEY));
+  writeStore(D.DEV_FLAG_KEY, on ? '1' : null);
+  let settings = { speed: 1, infinite: false };
+  try { settings = { ...settings, ...JSON.parse(readStore(D.DEV_SETTINGS_KEY) ?? '{}') }; } catch { /* ignore */ }
+  return { on, ...settings };
+}
+
 const TABS = [
   { id: 'crew', label: 'Crew', icon: '👥' },
   { id: 'market', label: 'Markt', icon: '🏪' },
@@ -35,8 +53,18 @@ export default function App() {
   const [game, setGame] = useState(init.game);
   const [offline, setOffline] = useState(init.offline);
   const [tab, setTab] = useState('crew');
+  const [dev, setDevState] = useState(initDev);
   const gameRef = useRef(game);
   gameRef.current = game;
+  const devRef = useRef(dev);
+  devRef.current = dev;
+
+  const setDev = (next) => {
+    setDevState(next);
+    writeStore(D.DEV_FLAG_KEY, next.on ? '1' : null);
+    writeStore(D.DEV_SETTINGS_KEY, next.on ? JSON.stringify({ speed: next.speed, infinite: next.infinite }) : null);
+  };
+  const toggleDev = () => setDev(dev.on ? { on: false, speed: 1, infinite: false } : { ...dev, on: true });
 
   // Spielschleife
   useEffect(() => {
@@ -50,7 +78,18 @@ export default function App() {
           if (summary.kills > 0) setOffline(summary);
           return { ...state, lastTick: now };
         }
-        return { ...G.tick(g, dt).state, lastTick: now };
+        const d = devRef.current;
+        if (!d.on) return { ...G.tick(g, dt).state, lastTick: now };
+        // Test-Modus: schneller laufen (in kleinen Schritten) und Credits auffüllen
+        let s = g;
+        let left = dt * d.speed;
+        while (left > 0) {
+          const step = Math.min(left, 0.25);
+          s = G.tick(s, step).state;
+          left -= step;
+        }
+        if (d.infinite) s = D.topUpCredits(s);
+        return { ...s, lastTick: now };
       });
     }, 100);
     return () => clearInterval(id);
@@ -84,6 +123,7 @@ export default function App() {
     upgrade: act(G.upgrade),
     toggleTeam: act(G.toggleTeam),
     challengeBoss: act(G.challengeBoss),
+    toggleDev,
     reset: () => {
       deleteSave();
       setGame(G.newGame());
@@ -122,6 +162,22 @@ export default function App() {
           </div>
         </section>
       </main>
+
+      {dev.on && (
+        <DevPanel
+          game={game}
+          apply={(fn) => setGame((g) => ({ ...fn(g), lastTick: g.lastTick }))}
+          dev={dev}
+          setDev={setDev}
+          onOffline={(sec) => {
+            const { state, summary } = G.simulateOffline(gameRef.current, sec);
+            setGame({ ...state, lastTick: Date.now() });
+            setOffline(summary);
+          }}
+          onReset={actions.reset}
+          onDisable={toggleDev}
+        />
+      )}
 
       {offline && <OfflineModal summary={offline} onClose={() => setOffline(null)} />}
     </div>
