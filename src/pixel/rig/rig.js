@@ -407,6 +407,8 @@ export function rigFor(c) {
 
 // Unbekannte Klassen bekommen eine Figur aus einer Vorlage, eingefärbt nach ihrem Namen.
 // Eigene Figuren lassen sich mit registerCharacter() ergänzen.
+export const hasCharacter = (id) => Object.prototype.hasOwnProperty.call(CHARACTERS, id);
+
 export function registerCharacter(id, def) {
   CHARACTERS[id] = def;
   for (const k of Object.keys(cache)) if (k.startsWith(id)) delete cache[k];

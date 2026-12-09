@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { drawText, shortNum } from './sprites.js';
-import { getRig, rigFor, frameAt } from './rig/rig.js';
+import { getRig, rigFor, frameAt, hasCharacter } from './rig/rig.js';
+import './rig/enemies.js';
+import { sceneFor, drawBiome, enemyRigId, spawnWeather, stepWeather } from './biomes.js';
 import { getVehicle } from './rig/vehicles.js';
 import { charStats, teamMembers, SPAWN_DELAY } from '../game/engine.js';
 
@@ -16,125 +18,6 @@ const ATTACK = {
   medic: { period: 1.3, kind: 'heal' },
 };
 const FRONT_ORDER = { guardian: 0, soldier: 1, hunter: 2, engineer: 3, sniper: 4, medic: 5 };
-
-// Deterministisches Rauschen für Hintergrund-Ebenen
-function hash(n) {
-  const x = Math.sin(n * 127.1) * 43758.5453;
-  return x - Math.floor(x);
-}
-function ridge(x, scale, amp, seed) {
-  const i = Math.floor(x / scale);
-  const f = x / scale - i;
-  const a = hash(i + seed);
-  const b = hash(i + 1 + seed);
-  const t = f * f * (3 - 2 * f);
-  return Math.round((a + (b - a) * t) * amp);
-}
-
-const SKY = ['#120c14', '#1c1117', '#2a1519', '#3d1c1b', '#5a261d', '#82341f', '#b04a22'];
-
-function drawBackground(ctx, W, H, groundY, scroll, t, sky) {
-  // Himmel in Bändern (Pixelart-Stil)
-  const bandH = Math.ceil(groundY / sky.length);
-  sky.forEach((c, i) => {
-    ctx.fillStyle = c;
-    ctx.fillRect(0, i * bandH, W, bandH + 1);
-  });
-  // Sterne
-  for (let i = 0; i < 40; i++) {
-    const x = Math.floor(hash(i) * W);
-    const y = Math.floor(hash(i + 99) * groundY * 0.5);
-    const tw = Math.sin(t * 2 + i) > 0.6;
-    ctx.fillStyle = tw ? '#ffffff' : '#ffffff88';
-    ctx.fillRect(x, y, 1, 1);
-  }
-  // Blasser Mond hinter Rauchschleiern
-  const px = W * 0.4;
-  const py = groundY * 0.28;
-  const r = 9;
-  for (let y = -r; y <= r; y++) {
-    const half = Math.floor(Math.sqrt(r * r - y * y));
-    ctx.fillStyle = y < -3 ? '#c9b49a' : y < 3 ? '#a8907a' : '#7a6458';
-    ctx.fillRect(Math.round(px - half), Math.round(py + y), half * 2, 1);
-  }
-  // Ferne Ruinen und Wracks
-  for (let x = 0; x < W; x++) {
-    const wx = x + scroll * 0.12;
-    const seg = Math.floor(wx / 9);
-    const hgt = hash(seg + 7) > 0.55 ? 6 + Math.floor(hash(seg) * 18) : 3 + Math.floor(hash(seg + 3) * 4);
-    const broken = hash(seg * 3 + Math.floor(wx) % 3) > 0.8 ? 2 : 0;
-    ctx.fillStyle = '#24131a';
-    ctx.fillRect(x, groundY - hgt + broken, 1, hgt - broken);
-    if (hgt > 12 && hash(seg + 11) > 0.6 && Math.floor(wx) % 9 === 4 && Math.sin(t * 3 + seg) > 0) {
-      ctx.fillStyle = '#ff9e3d';
-      ctx.fillRect(x, groundY - hgt + 4, 1, 1);
-    }
-  }
-  // Rauchsäulen von Bränden
-  for (let i = -1; i < W / 70 + 1; i++) {
-    const seg = Math.floor(scroll * 0.4 / 70) + i;
-    const bx = seg * 70 - scroll * 0.4 + hash(seg + 21) * 40;
-    for (let k = 0; k < 9; k++) {
-      const rise = (t * 6 + k * 5) % 45;
-      const rr = 2 + rise / 9;
-      const sx = bx + Math.sin(t * 0.7 + k + seg) * 2 + rise * 0.35;
-      const sy = groundY - 6 - rise;
-      ctx.fillStyle = `rgba(30,22,24,${0.55 - rise / 100})`;
-      for (let dy = -rr; dy <= rr; dy++) {
-        const half = Math.floor(Math.sqrt(rr * rr - dy * dy));
-        ctx.fillRect(Math.round(sx - half), Math.round(sy + dy), half * 2, 1);
-      }
-    }
-    // Glut am Fuß der Säule
-    ctx.fillStyle = Math.sin(t * 9 + seg) > 0 ? '#ff7a2a' : '#d9441f';
-    ctx.fillRect(Math.round(bx - 2), groundY - 3, 4, 2);
-  }
-  // Nähere Trümmerhügel
-  for (let x = 0; x < W; x++) {
-    const v = ridge(x + scroll * 0.4, 14, 10, 41);
-    const h = Math.max(0, v - 4);
-    if (h > 0) {
-      ctx.fillStyle = '#3a221d';
-      ctx.fillRect(x, groundY - h, 1, h);
-      ctx.fillStyle = '#5a3326';
-      ctx.fillRect(x, groundY - h, 1, 1);
-    }
-  }
-  // Verbrannter Boden
-  ctx.fillStyle = '#4a3328';
-  ctx.fillRect(0, groundY, W, H - groundY);
-  ctx.fillStyle = '#6b4a36';
-  ctx.fillRect(0, groundY, W, 1);
-  for (let x = 0; x < W; x++) {
-    const wx = Math.floor(x + scroll);
-    for (let row = 0; row < 4; row++) {
-      if (hash(wx * 7 + row * 131) > 0.84) {
-        ctx.fillStyle = row % 2 ? '#2e1f19' : '#6b4a36';
-        ctx.fillRect(x, groundY + 3 + row * 4 + (wx % 3), 1, 1);
-      }
-    }
-  }
-  // Krater und Trümmer
-  for (let i = -1; i < W / 46 + 1; i++) {
-    const seg = Math.floor(scroll / 46) + i;
-    const sx = Math.round(seg * 46 - scroll + Math.floor(hash(seg) * 26));
-    const sy = groundY + 5 + Math.floor(hash(seg + 5) * Math.max(1, H - groundY - 10));
-    if (hash(seg + 9) > 0.5) {
-      ctx.fillStyle = '#2a1c17';
-      ctx.fillRect(sx - 4, sy, 9, 2);
-      ctx.fillRect(sx - 3, sy + 2, 7, 1);
-      ctx.fillStyle = '#7a563f';
-      ctx.fillRect(sx - 5, sy - 1, 2, 1);
-      ctx.fillRect(sx + 4, sy - 1, 2, 1);
-    } else {
-      ctx.fillStyle = '#5a616d';
-      ctx.fillRect(sx, sy, 3, 1);
-      ctx.fillStyle = '#2d3038';
-      ctx.fillRect(sx + 1, sy - 1, 1, 1);
-      ctx.fillRect(sx + 3, sy, 2, 1);
-    }
-  }
-}
 
 function shadow(ctx, cx, y, w) {
   ctx.fillStyle = '#00000044';
@@ -200,6 +83,7 @@ export default function PixelBattle({ game }) {
       flashes: [],
       tracers: [],
       embers: [],
+      weather: [],
       enemy: { flash: 0, atkT: 0, attackT: 9, hurtT: 0 },
       veh: { atkT: 0, attackT: 9 },
       shake: 0,
@@ -241,8 +125,8 @@ export default function PixelBattle({ game }) {
       const traveling = !recovering && b.spawnIn > 0;
       const fighting = !recovering && !traveling && b.enemy.hp > 0;
       const boss = b.enemy.boss;
-      const enemyRigId = boss ? 'raider' : 'scrapbot';
-      const enemyRig = getRig(enemyRigId);
+      const scene = sceneFor(g.location);
+      const enemyRig = getRig(enemyRigId(scene, b.enemy, hasCharacter));
       const eScale = boss ? 2 : 1;
 
       // Kills erkennen -> Gegner fällt um, Funken und Münzen
@@ -415,15 +299,17 @@ export default function PixelBattle({ game }) {
       const sx = vs.shake > 0 ? Math.round((Math.random() - 0.5) * 3) : 0;
       const sy = vs.shake > 0 ? Math.round((Math.random() - 0.5) * 2) : 0;
       ctx.translate(sx, sy);
-      drawBackground(ctx, W + 2, H + 2, groundY, vs.scroll, vs.t, SKY);
+      drawBiome(ctx, W + 2, H + 2, groundY, vs.scroll, vs.t, scene);
 
       // Ferne Gefechte: Explosionen, Leuchtspuren und Glut
-      if (Math.random() < dt * 0.7) vs.flashes.push({ x: Math.random() * W, y: groundY - 6 - Math.random() * 16, life: 0.6, r: 3 + Math.random() * 4 });
-      if (Math.random() < dt * 1.4) {
+      const fx = scene.biome.fx;
+      const bat = scene.battle;
+      if (Math.random() < dt * 1.4 * bat) vs.flashes.push({ x: Math.random() * W, y: groundY - 6 - Math.random() * 16, life: 0.6, r: 3 + Math.random() * 4 });
+      if (Math.random() < dt * 2.8 * bat) {
         const fromLeft = Math.random() < 0.5;
-        vs.tracers.push({ x: fromLeft ? -6 : W + 6, y: 8 + Math.random() * (groundY - 34), vx: (fromLeft ? 1 : -1) * (150 + Math.random() * 90), vy: -8 + Math.random() * 16, color: fromLeft ? '#ff7a3d' : '#ff3d3d' });
+        vs.tracers.push({ x: fromLeft ? -6 : W + 6, y: 8 + Math.random() * (groundY - 34), vx: (fromLeft ? 1 : -1) * (150 + Math.random() * 90), vy: -8 + Math.random() * 16, color: fx.tracers[fromLeft ? 0 : 1] });
       }
-      if (Math.random() < dt * 6) vs.embers.push({ x: Math.random() * W, y: groundY - Math.random() * 4, vx: 3 + Math.random() * 6, vy: -8 - Math.random() * 10, life: 2 + Math.random() * 2 });
+      if (Math.random() < dt * 8 * bat) vs.embers.push({ x: Math.random() * W, y: groundY - Math.random() * 4, vx: 3 + Math.random() * 6, vy: -8 - Math.random() * 10, life: 2 + Math.random() * 2 });
       vs.flashes = vs.flashes.filter((f) => (f.life -= dt) > 0);
       vs.tracers = vs.tracers.filter((tr) => {
         tr.x += tr.vx * dt;
@@ -438,7 +324,7 @@ export default function PixelBattle({ game }) {
       for (const f of vs.flashes) {
         const a = f.life / 0.6;
         const rr = f.r * (1.4 - a * 0.4);
-        ctx.fillStyle = `rgba(255,${Math.round(120 + a * 100)},60,${a * 0.85})`;
+        ctx.fillStyle = `rgba(${fx.flash[0]},${Math.round(fx.flash[1] * (0.6 + a * 0.4))},${fx.flash[2]},${a * 0.85})`;
         for (let dy = -rr; dy <= rr; dy++) {
           const half = Math.floor(Math.sqrt(rr * rr - dy * dy));
           ctx.fillRect(Math.round(f.x - half), Math.round(f.y + dy), half * 2, 1);
@@ -449,11 +335,13 @@ export default function PixelBattle({ game }) {
         ctx.fillRect(Math.round(tr.x) - (tr.vx > 0 ? 4 : 0), Math.round(tr.y), 5, 1);
       }
       for (const e of vs.embers) {
-        ctx.fillStyle = Math.sin(vs.t * 12 + e.x) > 0 ? '#ffb13d' : '#e8452a';
+        ctx.fillStyle = fx.embers[Math.sin(vs.t * 12 + e.x) > 0 ? 0 : 1];
         ctx.globalAlpha = Math.min(1, e.life);
         ctx.fillRect(Math.round(e.x), Math.round(e.y), 1, 1);
       }
       ctx.globalAlpha = 1;
+      spawnWeather(vs.weather, scene, W, groundY, dt);
+      vs.weather = stepWeather(ctx, vs.weather, dt, vs.t);
       if (boss) {
         ctx.fillStyle = `rgba(255,40,80,${0.08 + Math.sin(vs.t * 3) * 0.04})`;
         ctx.fillRect(0, 0, W, H);
