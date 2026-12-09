@@ -571,3 +571,38 @@ describe('Gegnerangriffe und Konter', () => {
     expect(r.dps).toBeLessThan(r.rawDps);
   });
 });
+
+describe('Übergang ins nächste Gebiet', () => {
+  const conquered = (credits) => {
+    let s = G.newGame();
+    const zones = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [G.zoneKey('p1', 'r1', i + 1), { kills: 15, cleared: true }]));
+    return G.travel({ ...s, credits, zones }, 'p1', 'r1', 20);
+  };
+
+  it('ohne Fahrzeug: Kauf anbieten oder Credits fehlen', () => {
+    expect(G.nextRegionStep(G.newGame())).toBe(null);
+    expect(G.nextRegionStep(conquered(0))).toMatchObject({ kind: 'poor', vehicle: 'transport' });
+    const step = G.nextRegionStep(conquered(10000));
+    expect(step).toMatchObject({ kind: 'buy', vehicle: 'transport', cost: 400 });
+    expect(step.region.id).toBe('r2');
+    expect(G.advanceRegion(conquered(0)).location.region).toBe('r1');
+  });
+
+  it('advanceRegion kauft das Fahrzeug und reist nach Zone 1 des nächsten Gebiets', () => {
+    const s = G.advanceRegion(conquered(10000));
+    expect(s.location).toMatchObject({ region: 'r2', zoneIndex: 1 });
+    expect(s.credits).toBe(9600);
+    expect(s.vehicles.owned.transport).toBe(1);
+    expect(G.nextRegionStep(s)).toBe(null);
+  });
+
+  it('mit Fahrzeug: direkt weiterreisen, und nach dem Bosssieg automatisch', () => {
+    let s = G.buyVehicle(conquered(10000), 'transport');
+    expect(G.nextRegionStep(s).kind).toBe('travel');
+    s = { ...s, zones: { ...s.zones, 'p1-r1-z20': { kills: 15, cleared: false } } };
+    s = G.challengeBoss(s);
+    s = { ...s, battle: { ...s.battle, enemy: { ...s.battle.enemy, hp: 0.01 } } };
+    s = G.tick(s, 0.1).state;
+    expect(s.location).toMatchObject({ region: 'r2', zoneIndex: 1 });
+  });
+});

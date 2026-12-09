@@ -4,6 +4,7 @@ import Bar from './Bar.jsx';
 import BossIntel from './BossIntel.jsx';
 import { ATTACKS, ATTACK_KINDS } from '../game/data.js';
 import { fmt } from './format.js';
+import { nextRegionAction } from './nextRegionAction.js';
 
 export default function BattlePanel({ game, actions }) {
   const zone = G.currentZone(game);
@@ -11,6 +12,7 @@ export default function BattlePanel({ game, actions }) {
   const b = game.battle;
   const ts = G.teamStats(game);
   const prog = G.zoneProgress(game);
+  const next = nextRegionAction(game, actions);
   const members = G.teamMembers(game);
   const wave = Math.min(prog.kills, zone.waves);
   const recovering = b.recoverIn > 0;
@@ -61,10 +63,17 @@ export default function BattlePanel({ game, actions }) {
         <span className="muted">{members.length} im Team</span>
       </div>
 
-      {zone.boss && !b.enemy.boss && <BossIntel game={game} boss={zone.boss} />}
+      {zone.boss && !b.enemy.boss && !prog.cleared && <BossIntel game={game} boss={zone.boss} />}
+
+      {next && (
+        <button className="btn btn-next" disabled={next.disabled} onClick={next.onClick}>
+          <span className="btn-next-main">{next.icon} {next.label}</span>
+          {next.sub && <small>{next.sub}</small>}
+        </button>
+      )}
 
       {G.canChallengeBoss(game) && (
-        <button className="btn btn-boss" onClick={actions.challengeBoss}>
+        <button className={`btn btn-boss ${prog.cleared ? 'btn-secondary' : ''}`} onClick={actions.challengeBoss}>
           {zone.boss.icon} {prog.cleared ? 'Gebietsboss erneut herausfordern' : `Gebietsboss herausfordern: ${zone.boss.name}`}
         </button>
       )}

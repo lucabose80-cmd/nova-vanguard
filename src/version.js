@@ -1,6 +1,16 @@
-export const APP_VERSION = '0.7.3';
+export const APP_VERSION = '0.7.5';
 
 export const CHANGELOG = [
+  {
+    version: '0.7.5',
+    date: '2026-12-09',
+    changes: [
+      'Nach dem Gebietsboss gibt es einen großen Weiter-Knopf: Bodenfahrzeug holen und direkt ins nächste Gebiet',
+      'Fehlt das Geld fürs Fahrzeug, zeigt der Knopf, wie viele Credits noch fehlen',
+      'Mit Fahrzeug und Auto-Weiter geht es nach dem Bosssieg automatisch ins nächste Gebiet',
+      'Boss-Aufklärung verschwindet nach der Eroberung, erneut herausfordern ist nur noch ein kleiner Knopf',
+    ],
+  },
   {
     version: '0.7.3',
     date: '2026-12-09',

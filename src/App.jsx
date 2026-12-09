@@ -84,6 +84,7 @@ export default function App() {
     upgrade: act(G.upgrade),
     toggleTeam: act(G.toggleTeam),
     challengeBoss: act(G.challengeBoss),
+    advanceRegion: act(G.advanceRegion),
     reset: () => {
       deleteSave();
       setGame(G.newGame());
