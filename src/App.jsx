@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import * as G from './game/engine.js';
 import { loadGame, saveGame, deleteSave, exportCode, importCode } from './game/save.js';
 import BattlePanel from './components/BattlePanel.jsx';
+import BattleStrip from './components/BattleStrip.jsx';
+import { useWide } from './components/useWide.js';
 import CrewPanel from './components/CrewPanel.jsx';
 import MarketPanel from './components/MarketPanel.jsx';
 import MapPanel from './components/MapPanel.jsx';
@@ -43,6 +45,7 @@ function initDev() {
 }
 
 const TABS = [
+  { id: 'battle', label: 'Kampf', icon: '⚔️', phoneOnly: true },
   { id: 'crew', label: 'Crew', icon: '👥' },
   { id: 'market', label: 'Markt', icon: '🏪' },
   { id: 'map', label: 'Karte', icon: '🗺️' },
@@ -53,7 +56,11 @@ export default function App() {
   const [init] = useState(initGame);
   const [game, setGame] = useState(init.game);
   const [offline, setOffline] = useState(init.offline);
-  const [tab, setTab] = useState('crew');
+  const wide = useWide();
+  const [tabState, setTab] = useState(() => (window.matchMedia?.('(min-width: 860px) and (orientation: landscape)').matches ? 'crew' : 'battle'));
+  // Am PC gibt es keinen eigenen Kampf-Tab (der Kampf steht immer links)
+  const tab = wide && tabState === 'battle' ? 'crew' : tabState;
+  const battleMode = !wide && tab === 'battle';
   const [dev, setDevState] = useState(initDev);
   const gameRef = useRef(game);
   gameRef.current = game;
@@ -164,25 +171,31 @@ export default function App() {
         </div>
       </header>
 
-      <main className="layout">
+      <main className={`layout ${battleMode ? 'mode-battle' : 'mode-panel'}`}>
         <section className="battle-col">
-          <BattlePanel game={game} actions={actions} />
+          {wide || battleMode ? (
+            <BattlePanel game={game} actions={actions} />
+          ) : (
+            <BattleStrip game={game} actions={actions} onOpen={() => setTab('battle')} />
+          )}
         </section>
         <section className="side-col">
           <nav className="tabs">
-            {TABS.map((t) => (
+            {TABS.filter((t) => !(wide && t.phoneOnly)).map((t) => (
               <button key={t.id} className={tab === t.id ? 'tab active' : 'tab'} onClick={() => setTab(t.id)}>
                 <span className="tab-icon">{t.icon}</span>
                 <span>{t.label}</span>
               </button>
             ))}
           </nav>
-          <div className="panel-scroll">
-            {tab === 'crew' && <CrewPanel game={game} actions={actions} />}
-            {tab === 'market' && <MarketPanel game={game} actions={actions} />}
-            {tab === 'map' && <MapPanel game={game} actions={actions} />}
-            {tab === 'settings' && <SettingsPanel game={game} actions={actions} />}
-          </div>
+          {!battleMode && (
+            <div className="panel-scroll">
+              {tab === 'crew' && <CrewPanel game={game} actions={actions} />}
+              {tab === 'market' && <MarketPanel game={game} actions={actions} />}
+              {tab === 'map' && <MapPanel game={game} actions={actions} />}
+              {tab === 'settings' && <SettingsPanel game={game} actions={actions} />}
+            </div>
+          )}
         </section>
       </main>
 

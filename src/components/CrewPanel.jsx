@@ -1,130 +1,132 @@
 import * as G from '../game/engine.js';
 import { isGarrisoned } from '../game/war.js';
-import { CLASSES, RARITIES, SUBCLASSES, ROSTER } from '../game/data.js';
+import { CLASSES, VEHICLES } from '../game/data.js';
 import { fmt } from './format.js';
 import { useState } from 'react';
 import Portrait from '../pixel/Portrait.jsx';
 import CharTags, { TraitList } from './CharTags.jsx';
-import SynergyPanel from './SynergyPanel.jsx';
+import SynergyPanel, { keyIcon } from './SynergyPanel.jsx';
 import HangarPanel from './HangarPanel.jsx';
 import CharacterSheet from './CharacterSheet.jsx';
+import Sheet from './Sheet.jsx';
 
+const AMOUNTS = [1, 10, 100, 'max'];
+
+/**
+ * Crew als Kacheln: Porträt, Stufe, Kampfwert und ein Upgrade-Knopf mit Preis.
+ * Alles Weitere (Team, Entlassen, Eigenschaften) steht im Steckbrief auf Tippen.
+ * Synergien und Hangar sind je ein Knopf in der Kopfzeile.
+ */
 export default function CrewPanel({ game, actions }) {
   const [sheetId, setSheetId] = useState(null);
-  const [amount, setAmount] = useState(1); // 1, 10, 100 oder 'max'
+  const [panel, setPanel] = useState(null); // 'syn' | 'hangar' | null
+  const [amount, setAmount] = useState(1);
   const [confirmId, setConfirmId] = useState(null);
   const cap = G.rosterCapacity(game);
   const sheetChar = game.roster.find((x) => x.id === sheetId);
-  const available = game.market.offers.filter(Boolean).length;
   const usage = G.slotUsage(game);
   const roster = [...game.roster].sort((a, b) => Number(game.team.includes(b.id)) - Number(game.team.includes(a.id)));
+  const synergies = G.synergyStatus(G.teamMembers(game));
+  const activeSyn = synergies.filter((s) => s.active);
+  const g = G.garage(game);
+  const vehicle = g.active ? VEHICLES[g.active] : null;
+  const hangarOpen = G.hangarUnlocked(game);
+
+  const closeSheet = () => { setSheetId(null); setConfirmId(null); };
 
   return (
     <div className="crew">
-      <div className="card recruit">
-        <div>
-          <h3>Rekrutieren</h3>
-          <p className="muted">
-            {available} Kandidaten im Markt. Kader {game.roster.length}/{cap} Plätze
-            {cap < ROSTER.max && ` (+${ROSTER.perRegion} pro erobertem Gebiet)`}.
-          </p>
-        </div>
-        <button className="btn btn-primary" onClick={() => actions.openMarket()}>
-          🏪 Zum Markt
+      <div className="crew-bar">
+        <button className="btn chip" onClick={() => setPanel('syn')} aria-label="Synergien">
+          {activeSyn.length ? activeSyn.slice(0, 4).map((s) => <span key={s.id}>{keyIcon(s)}</span>) : '🔗'}
+          <b>{activeSyn.length}</b>
         </button>
-      </div>
-
-      <HangarPanel game={game} actions={actions} />
-
-      <SynergyPanel game={game} />
-
-      <h3 className="section-title">
-        Einsatztrupp{' '}
-        <span className="muted">
-          🥾 Boden {usage.ground}/{usage.slots.ground} · ✈️ Luft {usage.air}/{usage.slots.air}
+        <button className="btn chip" onClick={() => setPanel('hangar')} aria-label="Hangar" disabled={!hangarOpen}>
+          {vehicle ? vehicle.icon : hangarOpen ? '🚚' : '🔒'}
+          {hangarOpen && !vehicle && <b className="dot-alert">!</b>}
+        </button>
+        <span className="crew-slots muted" title="Belegte Plätze">
+          🥾{usage.ground}/{usage.slots.ground} ✈️{usage.air}/{usage.slots.air} 👥{game.roster.length}/{cap}
         </span>
-      </h3>
-      <div className="amount-row">
-        <span className="muted">Upgrades kaufen:</span>
-        {[1, 10, 100, 'max'].map((a) => (
-          <button key={a} className={`btn btn-small ${amount === a ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setAmount(a)}>
-            {a === 'max' ? 'Max' : `+${a}`}
-          </button>
-        ))}
+        <div className="seg" role="group" aria-label="Upgrade-Menge">
+          {AMOUNTS.map((a) => (
+            <button key={a} className={amount === a ? 'on' : ''} onClick={() => setAmount(a)}>
+              {a === 'max' ? 'Max' : `×${a}`}
+            </button>
+          ))}
+        </div>
       </div>
-      <p className="muted hint">Nur Flieger (Jetpack, Schweben) dürfen auf den Luftplatz. Drohnen und Geschütze brauchen keinen Platz. Fahrzeuge können Plätze hinzufügen.</p>
 
-      <ul className="roster">
+      <ul className="tiles">
         {roster.map((c) => {
-          const cls = CLASSES[c.classId];
           const s = G.charStats(c);
           const upN = amount === 'max' ? G.maxUpgrades(c, game.credits) : amount;
           const up = upN > 0 ? G.upgradeCost(c, upN) : G.upgradeCost(c);
           const inTeam = game.team.includes(c.id);
-          const canJoin = G.canJoinTeam(game, c);
+          const garrison = isGarrisoned(game, c.id);
           const isNew = game.lastRecruit === c.id;
           return (
-            <li key={c.id} className={`char card rarity-${c.rarity} ${inTeam ? 'in-team' : ''} ${isNew ? 'new' : ''}`}>
-              <button className="char-icon" onClick={() => setSheetId(c.id)} aria-label={`Steckbrief ${c.name}`}><Portrait classId={c.classId} /></button>
-              <div className="char-info">
-                <div className="char-name">
-                  {c.name} <span className="lvl">Lv. {c.level}</span>
-                </div>
-                <div className="char-meta">
-                  <span className={`rarity-tag rarity-${c.rarity}`}>{RARITIES[c.rarity].name}</span> {cls.name} · {SUBCLASSES[c.subclassId]?.name}
-                </div>
-                <CharTags c={c} />
-                <div className="char-stats">
-                  ⚔️ {fmt(s.atk)} · ❤️ {fmt(s.hp)}
-                  {s.heal > 0 && <> · 💉 {fmt(s.heal)}</>}
-                </div>
-              </div>
-              <div className="char-actions">
-                <button className="btn btn-up" disabled={upN < 1 || game.credits < up} onClick={() => actions.upgrade(c.id, amount)}>
-                  ⬆️ {amount === 'max' ? `+${upN}` : `+${upN}`} <small>💰 {fmt(up)}</small>
-                </button>
-                <button
-                  className={`btn btn-small ${inTeam ? 'btn-ghost' : ''}`}
-                  disabled={inTeam ? game.team.length <= 1 : !canJoin || isGarrisoned(game, c.id)}
-                  onClick={() => actions.toggleTeam(c.id)}
-                >
-                  {inTeam ? 'Raus' : isGarrisoned(game, c.id) ? '🏰 Garnison' : 'Ins Team'}
-                </button>
-                {!inTeam && !isGarrisoned(game, c.id) && confirmId !== c.id && (
-                  <button className="btn btn-small btn-ghost" onClick={() => setConfirmId(c.id)} title="Aus dem Kader entlassen">
-                    Entlassen
-                  </button>
-                )}
-                {!inTeam && confirmId === c.id && (
-                  <button
-                    className="btn btn-small btn-danger"
-                    onClick={() => {
-                      actions.dismiss(c.id);
-                      setConfirmId(null);
-                    }}
-                    title="Antippen bestätigt das Entlassen"
-                  >
-                    Sicher? <small>+💰 {fmt(G.dismissRefund(c))}</small>
-                  </button>
-                )}
-              </div>
+            <li key={c.id} className={`tile rarity-${c.rarity} ${inTeam ? 'in-team' : ''} ${isNew ? 'new' : ''}`}>
+              <button className="tile-main" onClick={() => setSheetId(c.id)} aria-label={`Steckbrief ${c.name}`}>
+                <span className="tile-portrait"><Portrait classId={c.classId} /></span>
+                <span className="tile-badge">{inTeam ? '⭐' : garrison ? '🏰' : ''}</span>
+                <span className="tile-lv">{c.level}</span>
+                <span className="tile-name">{CLASSES[c.classId].icon} {c.name}</span>
+                <span className="tile-stat">⚔️{fmt(s.atk)} ❤️{fmt(s.hp)}</span>
+              </button>
+              <button className="btn tile-up" disabled={upN < 1 || game.credits < up} onClick={() => actions.upgrade(c.id, amount)}>
+                ⬆{upN > 1 ? upN : ''} <small>💰{fmt(up)}</small>
+              </button>
             </li>
           );
         })}
       </ul>
-      {sheetChar && (
-        <CharacterSheet
-          c={sheetChar}
-          inTeam={game.team.includes(sheetChar.id)}
-          onClose={() => setSheetId(null)}
-          extra={
-            <div className="sheet-extra">
-              <CharTags c={sheetChar} />
-              <TraitList c={sheetChar} />
-            </div>
-          }
-        />
+
+      {panel === 'syn' && (
+        <Sheet title="Synergien" onClose={() => setPanel(null)}>
+          <SynergyPanel game={game} />
+        </Sheet>
       )}
+      {panel === 'hangar' && (
+        <Sheet title="Hangar" onClose={() => setPanel(null)}>
+          <HangarPanel game={game} actions={actions} />
+        </Sheet>
+      )}
+
+      {sheetChar && (() => {
+        const c = sheetChar;
+        const inTeam = game.team.includes(c.id);
+        const garrison = isGarrisoned(game, c.id);
+        return (
+          <CharacterSheet
+            c={c}
+            inTeam={inTeam}
+            onClose={closeSheet}
+            extra={
+              <div className="sheet-extra">
+                <div className="row sheet-actions">
+                  <button
+                    className={`btn ${inTeam ? 'btn-ghost' : 'btn-primary'}`}
+                    disabled={inTeam ? game.team.length <= 1 : !G.canJoinTeam(game, c) || garrison}
+                    onClick={() => actions.toggleTeam(c.id)}
+                  >
+                    {inTeam ? 'Aus dem Team' : garrison ? '🏰 In Garnison' : 'Ins Team'}
+                  </button>
+                  {!inTeam && !garrison && (confirmId === c.id ? (
+                    <button className="btn btn-danger" onClick={() => { actions.dismiss(c.id); closeSheet(); }}>
+                      Sicher? <small>+💰 {fmt(G.dismissRefund(c))}</small>
+                    </button>
+                  ) : (
+                    <button className="btn btn-ghost" onClick={() => setConfirmId(c.id)}>Entlassen</button>
+                  ))}
+                </div>
+                <CharTags c={c} />
+                <TraitList c={c} />
+              </div>
+            }
+          />
+        );
+      })()}
     </div>
   );
 }
