@@ -1,8 +1,8 @@
 import { useState } from 'react';
 // Bausteine des Galaxiekriegs. Sie erscheinen in der Einsatzkarte (MapPanel).
 import * as W from '../game/war.js';
-import { CLASSES, RARITIES, WORLD } from '../game/data.js';
-import { PLAYER, FACTIONS, WAR, COMMAND_TREE, JUMPS } from '../game/warData.js';
+import { CLASSES, RARITIES, WORLD, ATTACKS } from '../game/data.js';
+import { PLAYER, FACTIONS, WAR, COMMAND_TREE, JUMPS, FACTION_TACTICS } from '../game/warData.js';
 import { fmt, fmtDuration } from './format.js';
 import { teamMembers } from '../game/engine.js';
 import { matchup, FACTION_PROFILES } from '../game/matchup.js';
@@ -132,8 +132,11 @@ export function PlanetCard({ game, pid, actions, power }) {
       {sp.cooldown > 0 && <div className="muted">⏳ Aufgegeben, angreifbar in {fmtDuration(sp.cooldown)}</div>}
       {!war.joined && <div className="muted">🔒 Erst dem Krieg beitreten (nach ganz Kepler-7).</div>}
       {war.joined && !W.reachable(game, pid) && <div className="muted">🔒 Außer Reichweite: Erobere erst einen Nachbarplaneten oder öffne den Sprungpunkt.</div>}
-      {route.toll && <div className="muted">💸 Anreise nur durch fremdes Tor ({FACTIONS[W.gateOwner(game, route.toll)]?.name ?? 'Torherr'}): Maut 💰 {fmt(W.tollCost(route.toll))} pro Operation, {pct(WAR.toll.delay - 1)} länger. Besetze das Tor, um frei zu reisen.</div>}
+      {route.toll && <div className="muted">💸 Anreise nur durch fremdes Tor ({FACTIONS[W.gateOwner(game, route.toll)]?.name ?? 'Torherr'}): Maut 💰 {fmt(W.tollCost(pid))} pro Operation ({pct(WAR.toll.lootShare)} der Beute), {pct(WAR.toll.delay - 1)} länger. Besetze das Tor, um frei zu reisen.</div>}
       <EdgeLine game={game} owners={[hqO, ...sp.owners]} />
+      {W.isFaction(hqO) && FACTION_TACTICS[hqO] && (
+        <div className="muted">⚔️ Kampfstil {FACTIONS[hqO].name}: {FACTION_TACTICS[hqO].attacks.map((a) => ATTACKS[a]?.name).join(', ')}. Passende Konter im Team erhöhen die Siegchance.</div>
+      )}
       <ul className="war-regions">
         <li key="hq" className="wr-hq">
           <span className="wr-dot" style={{ background: ownerColor(hqO) }} />
@@ -145,14 +148,14 @@ export function PlanetCard({ game, pid, actions, power }) {
           </div>
           {hqO !== PLAYER && (
             <button className="btn btn-small btn-primary" disabled={!W.canAttack(game, pid, W.HQ)} onClick={() => actions.startOperation(pid, W.HQ)}>
-              Angreifen <small>{pct(W.winChance(power, hqDef))}</small>
+              Angreifen <small>{pct(W.attackChance(game, pid, W.HQ))}</small>
             </button>
           )}
         </li>
         {p.regions.map((name, idx) => {
           const owner = sp.owners[idx];
           const def = W.defensePower(game, pid, idx);
-          const chance = W.winChance(power, def);
+          const chance = W.attackChance(game, pid, idx);
           return (
             <li key={idx}>
               <span className="wr-dot" style={{ background: ownerColor(owner) }} />

@@ -357,7 +357,7 @@ describe('Tor-Kontrolle', () => {
     expect(W.routeTo(s, 'w1').toll).toBe('j1');
     expect(W.opDuration(s, 'w1')).toBeCloseTo(W.opDuration(own, 'w1') * WAR.toll.delay);
     const after = W.startOperation(s, 'w1', 0);
-    expect(after.credits).toBe(s.credits - W.tollCost('j1'));
+    expect(after.credits).toBe(s.credits - W.tollCost('w1'));
     expect(W.canAttack({ ...s, credits: 0 }, 'w1', 0)).toBe(false);
   });
 
@@ -376,5 +376,43 @@ describe('Tor-Kontrolle', () => {
     const r = W.advanceWar(s, 1, fixed(0));
     expect(r.events.gateLost).toBe('j2');
     expect(W.gateOwner(r.state, 'j1')).toBe(PLAYER);
+  });
+});
+
+describe('Kriegskampf (Kurzsimulation)', () => {
+  function squad(classes, level = 160) {
+    let s = G.newGame();
+    const zones = {};
+    for (const r of WORLD[0].regions) for (let i = 1; i <= 20; i++) zones[G.zoneKey('p1', r.id, i)] = { kills: 15, cleared: true };
+    const roster = classes.map((c) => ({ ...G.makeCharacter(c, 'rare'), level }));
+    s = W.joinWar({ ...s, zones, roster, team: roster.slice(0, 4).map((c) => c.id) });
+    return { ...s, war: { ...s.war, jumps: Object.fromEntries(Object.keys(JUMPS).map((j) => [j, 'gate'])) } };
+  }
+
+  it('Konter zählen: gemischter Trupp schlägt reine Soldaten gegen dieselbe Wache', () => {
+    const mixed = squad(['soldier', 'guardian', 'medic', 'sniper']);
+    const pure = squad(['soldier', 'soldier', 'soldier', 'soldier']);
+    expect(W.attackChance(mixed, 'w1', 0)).toBeGreaterThan(W.attackChance(pure, 'w1', 0));
+  });
+
+  it('HQ ist schwerer als ein Gebiet', () => {
+    const s = squad(['soldier', 'guardian', 'medic', 'sniper'], 165);
+    expect(W.attackChance(s, 'w1', W.HQ)).toBeLessThan(W.attackChance(s, 'w1', 0));
+  });
+
+  it('Garnison ohne Mitglieder verliert immer, mit starken Mitgliedern hält sie', () => {
+    let s = squad(['soldier', 'guardian', 'medic', 'sniper', 'guardian', 'medic'], 200);
+    s = conquer(s, 'h1');
+    const atk = W.aiGarrisonPower(1, 'rust');
+    expect(W.defendClash(s, 'h1', atk, 'rust').chance).toBe(1);
+    s = W.setGarrison(s, 'h1', s.roster.slice(4).map((c) => c.id));
+    expect(W.defendClash(s, 'h1', atk, 'rust').chance).toBeLessThan(0.5);
+  });
+
+  it('Siegchance ist symmetrisch: gleiche Trupps 50 %', async () => {
+    const { squadSide, clash } = await import('./warCombat.js');
+    const s = squad(['soldier', 'guardian', 'medic', 'sniper']);
+    const a = squadSide(s, s.team);
+    expect(clash(a, a).chance).toBeCloseTo(0.5);
   });
 });
