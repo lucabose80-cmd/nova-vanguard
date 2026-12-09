@@ -506,3 +506,4 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .skill-list li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: #ffffff0a; }
 .skill-icon { font-size: 1.3rem; width: 28px; text-align: center; }
 .skill-info { flex: 1; min-width: 0; font-size: 0.9rem; }
+.save-code { width: 100%; box-sizing: border-box; font: 11px/1.3 ui-monospace, monospace; background: rgba(0,0,0,.35); color: inherit; border: 1px solid rgba(255,255,255,.15); border-radius: 6px; padding: 6px; resize: vertical; word-break: break-all; }

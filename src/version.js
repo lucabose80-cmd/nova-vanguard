@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.12';
+export const APP_VERSION = '0.9.13';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.13',
+    date: '2026-12-09',
+    changes: [
+      'Neu: Spielstand exportieren und importieren (Optionen > Spielstand). Der Code lässt sich sichern oder auf ein anderes Gerät mitnehmen',
+      'Große Zahlen: nach T (Billionen) geht es mit Qa, Qi, Sx … weiter statt mit „2400T“, ganz große Werte in e-Schreibweise',
+    ],
+  },
   {
     version: '0.9.12',
     date: '2026-12-09',
