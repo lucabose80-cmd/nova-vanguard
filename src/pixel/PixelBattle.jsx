@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { drawText, shortNum } from './sprites.js';
 import { getRig, rigFor, frameAt, hasCharacter, CHARACTERS } from './rig/rig.js';
 import './rig/enemies.js';
 import { attackInfo, LEAD } from './enemyAttacks.js';
 import { sceneFor, drawBiome, enemyRigId, spawnWeather, stepWeather } from './biomes.js';
 import { getVehicle } from './rig/vehicles.js';
+import { collectBonuses, drawDome, drawWarGround, drawReticle, drawStar, STAT_FX } from './bonusFx.js';
 import { charStats, teamMembers, SPAWN_DELAY } from '../game/engine.js';
 
 // Logische Höhe der Szene in Pixelart-Pixeln. Die Breite ergibt sich aus dem Platz.
@@ -48,6 +49,15 @@ export default function PixelBattle({ game }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
   const calloutRef = useRef(null);
+  const [bonusList, setBonusList] = useState([]);
+  const bonusKey = useRef('');
+  const [bonusInfo, setBonusInfo] = useState(null);
+  const infoTimer = useRef(null);
+  const showBonus = (e) => {
+    setBonusInfo({ ...e, at: Date.now() });
+    clearTimeout(infoTimer.current);
+    infoTimer.current = setTimeout(() => setBonusInfo(null), 2600);
+  };
   const gameRef = useRef(game);
   gameRef.current = game;
 
@@ -142,7 +152,8 @@ export default function PixelBattle({ game }) {
         const wasBoss = bossKills > vs.lastBossKills;
         vs.corpses.push({ rig: e.rig, x: e.x, y: e.y, scale: e.scale, t: 0 });
         burst(e.x, e.y - e.h / 2, ['#ffffff', '#ffd24d', '#ff8a3d', '#8d96b5'], wasBoss ? 40 : 12, wasBoss ? 70 : 40);
-        for (let i = 0; i < (wasBoss ? 8 : 3); i++) vs.particles.push({ x: e.x, y: e.y - 6, vx: (Math.random() - 0.5) * 30, vy: -50 - Math.random() * 30, life: 0.8, color: '#ffcf5c', g: 160, size: 2 });
+        const loot = Math.round((vs.bonus?.totals.credits ?? 0) * 10 + (wasBoss ? (vs.bonus?.totals.bossCredits ?? 0) * 10 : 0));
+        for (let i = 0; i < (wasBoss ? 8 : 3) + Math.min(10, loot); i++) vs.particles.push({ x: e.x, y: e.y - 6, vx: (Math.random() - 0.5) * 30, vy: -50 - Math.random() * 30, life: 0.8, color: '#ffcf5c', g: 160, size: 2 });
         if (wasBoss) vs.shake = 0.5;
       }
       vs.lastKills = kills;
@@ -165,6 +176,16 @@ export default function PixelBattle({ game }) {
         return { c, x: startX + i * spacing, y: groundY - (i % 2 ? 0 : 2) - fly, ground: groundY - (i % 2 ? 0 : 2), rig, fly };
       });
       const front = team[team.length - 1];
+      // Aktive Boni (alle 0,5 s neu berechnen)
+      if (!vs.bonus || vs.t - vs.bonusT > 0.5) {
+        vs.bonus = collectBonuses(g, members);
+        vs.bonusT = vs.t;
+        const key = vs.bonus.list.map((e) => e.id).join('|');
+        if (key !== bonusKey.current) { bonusKey.current = key; setBonusList(vs.bonus.list); }
+      }
+      const bonus = vs.bonus;
+      const bt = bonus.totals;
+      const domeStrength = Math.min(1, (bt.armor ?? 0) / 0.4 + bonus.guardians * 0.2);
 
       // Gegner-Position
       const eW = 14 * eScale;
@@ -346,9 +367,10 @@ export default function PixelBattle({ game }) {
             vs.shake = Math.max(vs.shake, 0.45);
           }
           if (boss && (h.kind === 'melee' || h.kind === 'blast')) vs.shake = Math.max(vs.shake, 0.2);
+          if (domeStrength > 0 && h.kind !== 'blast') vs.domeFlash = 0.35;
           if (h.blocked > 0) {
             vs.shield = { m: front.c.id, life: 0.5 };
-            if (h.blocked >= 0.3) say(h.blocked >= 0.6 ? 'Geblockt!' : 'Abgeschwächt', 'good');
+            if (h.blocked >= 0.3 && (boss || h.blocked >= 0.6) && vs.t - (vs.lastSay ?? -9) > 5) { vs.lastSay = vs.t; say(h.blocked >= 0.6 ? 'Geblockt!' : 'Abgeschwächt', 'good'); }
           }
           if (h.evaded && boss) say('Ausgewichen!', 'good');
         }
@@ -508,6 +530,9 @@ export default function PixelBattle({ game }) {
         }
       }
 
+      // Boni unter dem Team
+      if ((bt.atk ?? 0) > 0 && !recovering) drawWarGround(ctx, team, groundY, vs.t, bt.atk, STAT_FX.atk.color);
+
       // Team
       for (const m of team) {
         const ms = vs.members[m.c.id] ?? { attackT: 9, hurtT: 0, flash: 0 };
@@ -519,6 +544,52 @@ export default function PixelBattle({ game }) {
         else f = frameAt(m.rig, 'idle', vs.t + m.x * 0.05, 4);
         shadow(ctx, m.x + 1, m.ground, m.fly ? 8 : 12);
         drawFrame(ctx, f, m.x, m.y, { white: ms.flash > 0 });
+        // Eigenschaften an der Figur
+        const own = bonus.member[m.c.id];
+        if (own && !recovering) {
+          const headY = Math.round(m.y - 34);
+          if (own.includes('leader')) drawStar(ctx, Math.round(m.x), headY - 4, vs.t);
+          if (own.includes('overcharge') && Math.random() < 0.35) {
+            const a = Math.random() * Math.PI * 2;
+            vs.particles.push({ x: m.x + Math.cos(a) * 8, y: m.y - 14 + Math.sin(a) * 12, vx: -Math.cos(a) * 15, vy: -Math.sin(a) * 15, life: 0.15, color: Math.random() < 0.5 ? '#fff36b' : '#7fe8ff', g: 0 });
+          }
+          if (own.includes('tough') && Math.sin(vs.t * 2 + m.x) > 0.92) {
+            ctx.fillStyle = '#c8ccd8';
+            ctx.globalAlpha = 0.7;
+            for (let k = 0; k < 4; k++) ctx.fillRect(Math.round(m.x - 4 + k * 3), Math.round(m.y - 22 + (k % 2) * 6), 2, 1);
+            ctx.globalAlpha = 1;
+          }
+          if (boss && (own.includes('bossHunter') || own.includes('bounty'))) {
+            ctx.fillStyle = '#ff3d3d';
+            const rx = Math.round(m.x + 6), ry = headY - 2;
+            ctx.fillRect(rx - 2, ry, 5, 1); ctx.fillRect(rx, ry - 2, 1, 5);
+          }
+        }
+      }
+
+      // Team-Boni
+      if (!recovering && team.length) {
+        if (domeStrength > 0) {
+          vs.domeFlash = Math.max(0, (vs.domeFlash ?? 0) - dt);
+          drawDome(ctx, team[0].x - 13, front.x + 15, groundY, vs.t, domeStrength, vs.domeFlash ?? 0);
+        }
+        const regenRate = ((bt.regen ?? 0) * 60 + (bt.heal ?? 0) * 3);
+        if (regenRate > 0 && Math.random() < dt * Math.min(10, 1 + regenRate)) {
+          const m = team[Math.floor(Math.random() * team.length)];
+          vs.particles.push({ x: m.x - 4 + Math.random() * 9, y: m.y - 10 - Math.random() * 16, vx: 0, vy: -12, life: 0.8, color: STAT_FX.regen.color, g: 0, plus: true });
+        }
+        if ((bt.hpPct ?? 0) > 0 && Math.random() < dt * 0.8) {
+          const m = team[Math.floor(Math.random() * team.length)];
+          vs.particles.push({ x: m.x, y: m.y - 30, vx: 0, vy: -8, life: 0.7, color: STAT_FX.hpPct.color, g: 0, size: 2 });
+        }
+        if (((bt.credits ?? 0) > 0 || (bt.bossCredits ?? 0) > 0) && Math.random() < dt * 1.5) {
+          vs.particles.push({ x: team[0].x - 8 + Math.random() * (front.x - team[0].x + 16), y: groundY - 1, vx: 0, vy: -6, life: 0.5, color: Math.random() < 0.5 ? '#ffd24d' : '#fff1a8', g: 0 });
+        }
+        if ((bt.drone ?? 0) > 0 && Math.random() < dt * 3) {
+          const ms = team.filter((m) => m.c.classId === 'engineer' || (m.c.traits ?? []).some((t) => t.endsWith('Drone')));
+          const m = ms[Math.floor(Math.random() * ms.length)];
+          if (m) vs.particles.push({ x: m.x - 8 + Math.random() * 16, y: m.y - 30 + Math.random() * 26, vx: 0, vy: 0, life: 0.25, color: STAT_FX.drone.color, g: 0 });
+        }
       }
 
       // Gegner
@@ -584,6 +655,16 @@ export default function PixelBattle({ game }) {
           drawFrame(ctx, f, lx, ey, { flip: true, scale: eScale, white: true, alpha: 0.25 + Math.sin(vs.t * 6) * 0.12 });
           if (Math.random() < 0.3) vs.particles.push({ x: lx - eW / 2 + Math.random() * eW, y: ey - Math.random() * eH, vx: 0, vy: -6, life: 0.4, color: '#e6f4ff', g: 0 });
         }
+        // Boni gegen den Gegner: Sabotage und Zielerfassung
+        if (fighting && (bt.weaken ?? 0) > 0) {
+          if (Math.random() < dt * 6) vs.particles.push({ x: lx - eW / 2 + Math.random() * eW, y: ey - Math.random() * eH, vx: 0, vy: 10, life: 0.4, color: Math.random() < 0.5 ? '#c46bff' : '#6a2a9a', g: 0 });
+          if (Math.sin(vs.t * 3) > 0) {
+            ctx.fillStyle = STAT_FX.weaken.color;
+            const ax = Math.round(lx + eW / 2 + 2), ay = Math.round(ey - eH + 2);
+            ctx.fillRect(ax, ay, 1, 3); ctx.fillRect(ax - 1, ay + 2, 3, 1); ctx.fillRect(ax, ay + 3, 1, 1);
+          }
+        }
+        if (fighting && boss && (bt.boss ?? 0) > 0) drawReticle(ctx, lx, ey - eH / 2, eW / 2 + 4, vs.t, STAT_FX.boss.color);
         if ((b.enemy.stagger ?? 0) > 0) {
           for (let i = 0; i < 3; i++) {
             const a = vs.t * 5 + (i * Math.PI * 2) / 3;
@@ -704,6 +785,22 @@ export default function PixelBattle({ game }) {
     <div className="pixel-scene" ref={wrapRef}>
       <canvas ref={canvasRef} />
       <div className="boss-callout" ref={calloutRef} />
+      {bonusList.length > 0 && (
+        <div className="bonus-bar" aria-label="Aktive Boni">
+          {bonusList.map((e) => (
+            <button
+              key={e.id}
+              type="button"
+              className={`bonus-chip ${e.kind}`}
+              title={`${e.name}: ${e.text}`}
+              onClick={() => showBonus(e)}
+            >
+              {e.icon}
+            </button>
+          ))}
+        </div>
+      )}
+      {bonusInfo && <div className="bonus-info" key={bonusInfo.id + bonusInfo.at}><b>{bonusInfo.name}</b> {bonusInfo.text}</div>}
     </div>
   );
 }
