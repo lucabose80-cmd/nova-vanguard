@@ -118,8 +118,9 @@ export default function DevPanel({ game, apply, dev, setDev, onOffline, onReset,
           {btn('+100 ⭐', () => apply((g) => D.addSkillPoints(g, 100)))}
           {btn('Operation fertig', () => apply(D.finishOperation))}
           {btn('KI greift an', () => apply(D.aiAttackNow))}
+          {btn('Glutwelt erobern', () => apply((g) => D.claimPlanet(g, 'h1')))}
           {btn('Vesta Prime erobern', () => apply((g) => D.claimPlanet(g, 'w1')))}
-          {btn('Korr erobern', () => apply((g) => D.claimPlanet(g, 'w2')))}
+          {btn('Sprungpunkte öffnen', () => apply(D.openAllJumps))}
           {btn('Haltezeit +24 Std', () => apply((g) => D.addHoldTime(g, 24 * 3600)))}
         </div>
       </section>

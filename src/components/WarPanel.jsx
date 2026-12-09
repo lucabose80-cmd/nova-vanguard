@@ -1,17 +1,19 @@
 import { useState } from 'react';
+// Bausteine des Galaxiekriegs. Sie erscheinen in der Einsatzkarte (MapPanel).
 import * as W from '../game/war.js';
 import { CLASSES, RARITIES, WORLD } from '../game/data.js';
-import { PLAYER, FACTIONS, SECTOR, WAR, COMMAND_TREE } from '../game/warData.js';
+import { PLAYER, FACTIONS, WAR, COMMAND_TREE, JUMPS } from '../game/warData.js';
 import { fmt, fmtDuration } from './format.js';
 
 const ownerName = (o) => (o === PLAYER ? 'Du' : FACTIONS[o]?.name ?? 'Unbekannt');
 const ownerColor = (o) => (o === PLAYER ? 'var(--accent)' : FACTIONS[o]?.color ?? '#888');
 const pct = (x) => `${Math.round(x * 100)} %`;
 
-/** Galaxiekrieg: Sektorkarte, Operationen, Garnisonen, Aufgeben und Kommando-Baum. */
-export default function WarPanel({ game, actions }) {
-  const [view, setView] = useState('sector');
-  const [selected, setSelected] = useState(SECTOR.planets[0].id);
+/**
+ * Kriegsleiste über der Karte: gesperrt, Beitritt oder Lage (Stärke, Planeten, Punkte, Operation).
+ * view/onView schalten zwischen Karte, Kommando und Meldungen.
+ */
+export function WarBar({ game, actions, view, onView }) {
   const war = W.getWar(game);
   const cmd = W.getCommand(game);
 
@@ -19,24 +21,21 @@ export default function WarPanel({ game, actions }) {
     const p = WORLD[0];
     const done = p.regions.filter((r) => game.zones[`${p.id}-${r.id}-z20`]?.cleared).length;
     return (
-      <div className="card war">
-        <h3>⚔️ Galaxiekrieg</h3>
-        <p className="muted">🔒 Erobere ganz {p.name}, dann kannst du mit deinem Trupp in den {SECTOR.name} aufbrechen. Bisher {done} von {p.regions.length} Gebieten.</p>
-        <p className="muted">Dort kämpfst du gegen KI-Fraktionen (später gegen echte Spieler) um Planeten. Komplett eroberte Planeten geben dauerhafte Boni, bis man sie dir abnimmt.</p>
+      <div className="card war-bar muted">
+        ⚔️ Galaxiekrieg: Erobere ganz {p.name} ({done}/{p.regions.length} Gebiete). Danach kämpfst du um die Planeten im Nova-System und darüber hinaus.
       </div>
     );
   }
 
   if (!war.joined) {
     return (
-      <div className="card war">
-        <h3>⚔️ Galaxiekrieg</h3>
-        <p>Kepler-7 gehört dir. Im {SECTOR.name} kämpfen Fraktionen um {SECTOR.planets.length} Planeten.</p>
+      <div className="card war-bar">
+        <b>⚔️ Galaxiekrieg</b>
         <ul className="war-howto muted">
-          <li>Erobere Gebiete mit Operationen deines Einsatzteams.</li>
-          <li>Ganz eroberte Planeten geben Boni. Verlorene Gebiete schwächen sie.</li>
-          <li>Stelle Garnisonen aus deinem Kader ab, sonst holen sich die Fraktionen alles zurück.</li>
-          <li>Prestige: Gib Planeten auf oder schicke Veteranen in den Ruhestand. Dafür gibt es Skillpunkte für den Kommando-Baum.</li>
+          <li>Von Kepler-7 aus erreichst du nur die Nachbarplaneten. Erobere Gebiete mit Operationen deines Einsatzteams.</li>
+          <li>Ins nächste System kommst du über einen Sprungpunkt: Tor bauen oder Blockade freikämpfen. Dein Heimatsystem ist bis dahin abgegrenzt.</li>
+          <li>Ganz eroberte Planeten geben Boni. Garnisonen aus deinem Kader halten sie. Nur Kepler-7 ist nie angreifbar.</li>
+          <li>Prestige: Planeten aufgeben oder Veteranen in den Ruhestand schicken bringt Skillpunkte.</li>
         </ul>
         <button className="btn btn-primary" onClick={actions.joinWar}>🚀 In den Krieg ziehen</button>
       </div>
@@ -46,51 +45,43 @@ export default function WarPanel({ game, actions }) {
   const held = W.heldPlanets(game);
   const limit = W.commandLimit(game);
   const over = W.overextension(game);
-  const power = W.teamPower(game);
-
   return (
-    <div className="war">
-      <div className="card war-head">
-        <div className="war-stats">
-          <span title="Kampfkraft deines Einsatzteams">💪 {fmt(power)}</span>
-          <span title="Planeten mit eigenen Gebieten / Kommandolimit" className={over ? 'danger' : ''}>🪐 {held.length}/{limit}</span>
-          <span title="Skillpunkte">⭐ {cmd.points}</span>
-          <span title="KI-Angriffe auf dich heute">⚠️ {war.window.count}/{WAR.aiDailyCap}</span>
-        </div>
-        {over > 0 && <div className="war-warn">Überdehnt: Garnisonen −{pct(Math.min(1 - WAR.overextendFloor, WAR.overextendPenalty * over))}, Fraktionen greifen härter an. Gib einen Planeten auf oder skille Logistik.</div>}
-        {war.op && <OpStatus war={war} onCancel={actions.cancelOperation} />}
-        <div className="row war-switch">
-          <button className={`btn btn-small ${view === 'sector' ? 'btn-primary' : ''}`} onClick={() => setView('sector')}>🗺️ Sektor</button>
-          <button className={`btn btn-small ${view === 'command' ? 'btn-primary' : ''}`} onClick={() => setView('command')}>⭐ Kommando</button>
-          <button className={`btn btn-small ${view === 'log' ? 'btn-primary' : ''}`} onClick={() => setView('log')}>📜 Meldungen</button>
-        </div>
+    <div className="card war-bar">
+      <div className="war-stats">
+        <span title="Kampfkraft deines Einsatzteams">💪 {fmt(W.teamPower(game))}</span>
+        <span title="Planeten mit eigenen Gebieten / Kommandolimit" className={over ? 'danger' : ''}>🪐 {held.length}/{limit}</span>
+        <span title="Skillpunkte">⭐ {cmd.points}</span>
+        <span title="Feindliche Angriffe auf dich heute">⚠️ {war.window.count}/{WAR.aiDailyCap}</span>
       </div>
+      {over > 0 && <div className="war-warn">Überdehnt: Garnisonen −{pct(Math.min(1 - WAR.overextendFloor, WAR.overextendPenalty * over))}, Fraktionen greifen härter an. Gib einen Planeten auf oder skille Logistik.</div>}
+      {war.op && <OpStatus war={war} onCancel={actions.cancelOperation} />}
+      <div className="row war-switch">
+        <button className={`btn btn-small ${view === 'map' ? 'btn-primary' : ''}`} onClick={() => onView('map')}>🗺️ Karte</button>
+        <button className={`btn btn-small ${view === 'command' ? 'btn-primary' : ''}`} onClick={() => onView('command')}>⭐ Kommando</button>
+        <button className={`btn btn-small ${view === 'log' ? 'btn-primary' : ''}`} onClick={() => onView('log')}>📜 Meldungen</button>
+      </div>
+    </div>
+  );
+}
 
-      {view === 'sector' && (
-        <>
-          <SectorMap war={war} selected={selected} onSelect={setSelected} />
-          <PlanetCard game={game} pid={selected} actions={actions} power={power} />
-          <BonusSummary game={game} />
-        </>
-      )}
-      {view === 'command' && <CommandView game={game} actions={actions} />}
-      {view === 'log' && (
-        <div className="card">
-          <h3>📜 Frontmeldungen</h3>
-          <ul className="war-log">{war.log.map((l, i) => <li key={i}>{l}</li>)}</ul>
-        </div>
-      )}
+export function WarLog({ game }) {
+  return (
+    <div className="card">
+      <h3>📜 Frontmeldungen</h3>
+      <ul className="war-log">{W.getWar(game).log.map((l, i) => <li key={i}>{l}</li>)}</ul>
+      <BonusSummary game={game} />
     </div>
   );
 }
 
 function OpStatus({ war, onCancel }) {
-  const p = W.planetDef(war.op.planet);
+  const p = war.op.planet && W.planetDef(war.op.planet);
+  const label = p ? `${p.regions[war.op.idx]} (${p.name})` : `Blockade ${JUMPS[war.op.jump]?.name ?? ''}`;
   const done = 1 - war.op.left / war.op.total;
   return (
     <div className="war-op">
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <span>🚀 {p.regions[war.op.idx]} ({p.name})</span>
+        <span>🚀 {label}</span>
         <span className="muted">{fmtDuration(Math.max(0, war.op.left))}</span>
       </div>
       <div className="bar bar-wave"><div className="bar-fill" style={{ width: pct(done), background: 'var(--accent)' }} /></div>
@@ -99,40 +90,7 @@ function OpStatus({ war, onCancel }) {
   );
 }
 
-function SectorMap({ war, selected, onSelect }) {
-  return (
-    <div className="card sector-map">
-      <div className="sector-title muted">{SECTOR.name}</div>
-      <div className="sector-field">
-        <span className="sector-home" style={{ left: '9%', top: '84%' }} title="Kepler-7 (Heimat, nie angreifbar)">🪐<small>Kepler-7</small></span>
-        {SECTOR.planets.map((p) => {
-          const sp = war.sector[p.id];
-          const mine = W.playerRegions(war, p.id);
-          return (
-            <button
-              key={p.id}
-              className={`sector-planet ${selected === p.id ? 'sel' : ''} ${sp.claimed ? 'claimed' : ''}`}
-              style={{ left: `${p.pos.x}%`, top: `${p.pos.y}%` }}
-              onClick={() => onSelect(p.id)}
-            >
-              <span className="sp-icon">{p.icon}</span>
-              <span className="sp-dots">
-                {sp.owners.map((o, i) => <i key={i} style={{ background: ownerColor(o) }} />)}
-              </span>
-              <small>{p.name}{mine > 0 && !sp.claimed ? ` ${mine}/3` : ''}{sp.claimed ? ' 👑' : ''}</small>
-            </button>
-          );
-        })}
-      </div>
-      <div className="sector-legend muted">
-        <span><i style={{ background: ownerColor(PLAYER) }} /> Du</span>
-        {Object.entries(FACTIONS).map(([id, f]) => <span key={id}><i style={{ background: f.color }} /> {f.name}</span>)}
-      </div>
-    </div>
-  );
-}
-
-function PlanetCard({ game, pid, actions, power }) {
+export function PlanetCard({ game, pid, actions, power }) {
   const [confirm, setConfirm] = useState(false);
   const war = W.getWar(game);
   const p = W.planetDef(pid);
@@ -147,6 +105,8 @@ function PlanetCard({ game, pid, actions, power }) {
       <div className="muted">Bonus bei voller Eroberung: <b>{W.formatBonus(p.bonus)}</b>{sp.fort > 0 && ` · Befestigt +${pct(sp.fort)}`}</div>
       {sp.shield > 0 && <div className="muted">🛡️ Schutz nach Eroberung noch {fmtDuration(sp.shield)}</div>}
       {sp.cooldown > 0 && <div className="muted">⏳ Aufgegeben, angreifbar in {fmtDuration(sp.cooldown)}</div>}
+      {!war.joined && <div className="muted">🔒 Erst dem Krieg beitreten (nach ganz Kepler-7).</div>}
+      {war.joined && !W.reachable(game, pid) && <div className="muted">🔒 Außer Reichweite: Erobere erst einen Nachbarplaneten oder öffne den Sprungpunkt.</div>}
       <ul className="war-regions">
         {p.regions.map((name, idx) => {
           const owner = sp.owners[idx];
@@ -168,7 +128,7 @@ function PlanetCard({ game, pid, actions, power }) {
           );
         })}
       </ul>
-      <div className="muted">Operation dauert {fmtDuration(W.opDuration(game, pid))} · Beute 💰 {fmt(W.captureLoot(pid))} pro Gebiet</div>
+      <div className="muted">Operation dauert {fmtDuration(W.opDuration(game, pid))} · Beute bis 💰 {fmt(W.captureLoot(pid))} pro Gebiet (weniger, wenn du viel stärker bist)</div>
 
       {mine > 0 && (
         <div className="garrison">
@@ -207,7 +167,7 @@ function PlanetCard({ game, pid, actions, power }) {
   );
 }
 
-function BonusSummary({ game }) {
+export function BonusSummary({ game }) {
   const list = W.warBonusList(game);
   if (!list.length) return null;
   return (
@@ -225,7 +185,7 @@ function BonusSummary({ game }) {
   );
 }
 
-function CommandView({ game, actions }) {
+export function CommandView({ game, actions }) {
   const [retiring, setRetiring] = useState(null);
   const cmd = W.getCommand(game);
   const vets = game.roster.filter((c) => W.retirePoints(c) > 0);
