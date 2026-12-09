@@ -1,6 +1,19 @@
-export const APP_VERSION = '0.7.2';
+export const APP_VERSION = '0.7.3';
 
 export const CHANGELOG = [
+  {
+    version: '0.7.3',
+    date: '2026-12-09',
+    changes: [
+      'Neue Einsatzkarte statt Menü: Galaxien, Sonnensystem, Weltkarte und Gebietskarte',
+      'Gebietskarte: taktische Karte mit Raster, Höhenlinien, Frontlinien je Abschnitt, Marschroute, Landezone und Boss-Festung, Nebel über unerkundeten Zonen',
+      'Einsatzbericht je Zone: Gegner, Bedrohung für deinen Trupp, Beute und Wellen, Trupp direkt verlegen',
+      'Weltkarte: Planet als Kugel aus Sektoren, Gebiete färben sich mit der Befreiung von Rot zu Blau',
+      'Sonnensystem: Planeten kreisen auf Umlaufbahnen um ihren Stern, dazu Asteroidengürtel und unerforschte Welten; Hyperion bleibt gesperrt, bis Kepler-7 erobert ist',
+      'Galaxienkarte als oberste Ebene: weitere Galaxien sind sichtbar, aber erst später mit Hyperantrieb erreichbar',
+      'Karte als Vollbild, am PC quer, am Handy hochkant',
+    ],
+  },
   {
     version: '0.7.2',
     date: '2026-12-09',
