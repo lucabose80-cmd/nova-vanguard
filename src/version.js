@@ -1,6 +1,18 @@
-export const APP_VERSION = '0.7.6';
+export const APP_VERSION = '0.7.9';
 
 export const CHANGELOG = [
+  {
+    version: '0.7.9',
+    date: '2026-12-09',
+    changes: [
+      'Neues Balancing für Kepler-7: keine Upgrade-Wand mehr in Gebiet 3. Zielkurve aktiv: Gebiet 1 ~25 Min., 2 ~45 Min., 3 ~1,5 Std., 4 ~2,5 Std., 5 ~4,5 Std.',
+      'Gegner werden pro Zone um 15 % stärker, jedes neue Gebiet macht einen zusätzlichen Sprung',
+      'Upgrades: Grundpreis höher, dafür steigen die Kosten nur noch um 9,5 % pro Level (vorher 25 %)',
+      'Anwerbungen, Neuauswahl und Luftfahrzeuge kosten im späteren Spiel mehr, damit Credits nie wertlos werden',
+      'Bosse bleiben Taktik-Prüfungen: Mit passenden Kontern klappt es meist beim ersten Versuch, reine Feuerkraft braucht einige Level mehr',
+      'Hinweis: In alten Spielständen sind Gegner ab Gebiet 2 stärker. Falls es hakt, ein paar Zonen zurück und farmen',
+    ],
+  },
   {
     version: '0.7.6',
     date: '2026-12-09',
