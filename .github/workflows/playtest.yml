@@ -1,0 +1,43 @@
+# Bot-Playtest bei jedem Push/PR auf develop und main: Tests + 72 Spielstunden mit 4 Bots.
+# Schlägt fehl bei Abstürzen oder harten Befunden (kaputte Zustände, Softlocks).
+# Der Bericht liegt als Artefakt "playtest-report" am Lauf. Kostet keine Vercel-Deploys.
+name: Playtest
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+  schedule:
+    - cron: '0 4 * * *' # täglich, falls sich Zufall/Seeds anders verhalten
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: Spielstunden pro Lauf
+        default: '72'
+      seeds:
+        description: Seeds pro Bot
+        default: '3'
+
+jobs:
+  playtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Bot-Playtest
+        run: npm run playtest -- --hours ${{ github.event.inputs.hours || '72' }} --seeds ${{ github.event.inputs.seeds || '2' }}
+      - name: Bericht in die Zusammenfassung
+        if: always()
+        run: test -f playtest-report/report.md && cat playtest-report/report.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playtest-report
+          path: playtest-report/

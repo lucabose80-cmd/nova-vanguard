@@ -52,3 +52,4 @@ Geprüft werden Invarianten (keine NaN/negativen Credits, Team/Kader/Slots gült
 Hänger (lange keine neue Zone, keine Einnahmen), der Weiter-Knopf nach dem Gebietsboss und Rekrutieren nach dem Entlassen.
 Bericht: `playtest-report/report.md` mit Repro-Befehl je Befund. `npm test` enthält einen kurzen Lauf aller Bots.
 Neue Spielaktionen bitte im passenden Bot ergänzen (`tools/playtest/bots.js`).
+GitHub Actions (`.github/workflows/playtest.yml`) lässt das bei jedem Push/PR auf `develop`/`main` und täglich laufen; der Bericht steht in der Lauf-Zusammenfassung.
