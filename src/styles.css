@@ -458,3 +458,48 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .dev-check { display: flex; gap: 6px; align-items: center; font-size: 0.9rem; }
 .dev-msg { margin-top: 6px; padding: 4px 8px; border-radius: 6px; background: #ffcc4d22; font-size: 0.85rem; }
 .dev-io { width: 100%; box-sizing: border-box; background: #0d0f18; color: inherit; border: 1px solid #fff3; border-radius: 6px; font: 0.75rem monospace; }
+
+/* ---------- Galaxiekrieg ---------- */
+.war { display: flex; flex-direction: column; gap: 10px; }
+.war-howto { padding-left: 18px; margin: 8px 0 12px; display: flex; flex-direction: column; gap: 4px; }
+.war-stats { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; font-size: 0.95rem; }
+.war-stats .danger, .war-warn { color: var(--danger); }
+.war-warn { font-size: 0.8rem; margin-top: 6px; }
+.war-switch { margin-top: 8px; }
+.war-switch .btn { flex: 1; }
+.war-op { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; }
+.sector-map { padding: 8px; }
+.sector-title { font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 4px; }
+.sector-field {
+  position: relative; height: 230px; border-radius: 10px; overflow: hidden;
+  background: radial-gradient(circle at 30% 40%, #2a1d5c55, transparent 60%), radial-gradient(circle at 80% 70%, #0e4a5c55, transparent 55%), #050814;
+}
+.sector-planet, .sector-home {
+  position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 1px;
+  background: none; border: none; color: inherit; padding: 2px; cursor: pointer; font: inherit;
+}
+.sector-home { opacity: 0.7; cursor: default; font-size: 1.1rem; }
+.sector-planet small, .sector-home small { font-size: 0.62rem; white-space: nowrap; color: var(--muted); }
+.sp-icon { font-size: 1.4rem; line-height: 1; border-radius: 50%; padding: 3px; }
+.sector-planet.sel .sp-icon { box-shadow: 0 0 0 2px var(--accent), 0 0 12px var(--accent); }
+.sector-planet.claimed small { color: var(--gold); }
+.sp-dots { display: flex; gap: 2px; }
+.sp-dots i, .sector-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; }
+.sector-legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; font-size: 0.75rem; }
+.war-regions { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 6px; }
+.war-regions li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: #ffffff0a; }
+.wr-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.wr-info { flex: 1; min-width: 0; font-size: 0.9rem; }
+.garrison { margin-top: 10px; }
+.garrison h4 { margin: 0 0 4px; }
+.garrison-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chip { font: inherit; font-size: 0.78rem; padding: 5px 8px; border-radius: 999px; border: 1px solid var(--panel-border); background: #ffffff0a; color: inherit; cursor: pointer; }
+.chip.on { background: var(--accent); border-color: transparent; }
+.chip:disabled { opacity: 0.35; cursor: default; }
+.abandon { margin-top: 12px; display: flex; flex-direction: column; gap: 4px; }
+.abandon .row { align-items: center; flex-wrap: wrap; }
+.war-bonus, .war-log { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; }
+.skill-list { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-direction: column; gap: 6px; }
+.skill-list li { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: #ffffff0a; }
+.skill-icon { font-size: 1.3rem; width: 28px; text-align: center; }
+.skill-info { flex: 1; min-width: 0; font-size: 0.9rem; }
