@@ -1,8 +1,8 @@
-export const APP_VERSION = '0.3.1';
+export const APP_VERSION = '0.4.0';
 
 export const CHANGELOG = [
   {
-    version: '0.3.1',
+    version: '0.4.0',
     date: '2026-12-09',
     changes: [
       'Rekrutierungsmarkt statt Zufallsrekrutierung: 4 Kandidaten zur Auswahl, gezielt anheuern',
@@ -13,6 +13,11 @@ export const CHANGELOG = [
       'Crew-Mitglieder außerhalb des Teams können entlassen werden',
       'Alte Spielstände werden übernommen',
     ],
+  },
+  {
+    version: '0.3.1',
+    date: '2026-12-09',
+    changes: ['Figuren mit Licht- und Schattenkanten und farbigen Umrissen', 'Soldat trägt jetzt einen Rucksack'],
   },
   {
     version: '0.3.0',
