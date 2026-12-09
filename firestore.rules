@@ -1,0 +1,22 @@
+rules_version = '2';
+
+// Nova Vanguard: jede Person darf nur ihren eigenen Spielstand lesen und schreiben.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /saves/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 500000
+        && request.resource.data.saveVersion is int
+        && request.resource.data.deviceId is string
+        && request.resource.data.clientUpdatedAt is int;
+    }
+
+    // alles andere ist gesperrt
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

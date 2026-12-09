@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { APP_VERSION, CHANGELOG } from '../version.js';
 import { fmt } from './format.js';
+import CloudCard from './CloudCard.jsx';
 
 function SaveTransfer({ actions }) {
   const [mode, setMode] = useState(null); // 'export' | 'import'
@@ -52,7 +53,7 @@ function SaveTransfer({ actions }) {
   );
 }
 
-export default function SettingsPanel({ game, actions }) {
+export default function SettingsPanel({ game, actions, cloud }) {
   const [confirm, setConfirm] = useState(false);
   const [taps, setTaps] = useState(0);
   const [showAll, setShowAll] = useState(false);

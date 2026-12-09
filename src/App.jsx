@@ -9,6 +9,8 @@ import MarketPanel from './components/MarketPanel.jsx';
 import MapPanel from './components/MapPanel.jsx';
 import SettingsPanel from './components/SettingsPanel.jsx';
 import OfflineModal from './components/OfflineModal.jsx';
+import CloudChoiceModal from './components/CloudChoiceModal.jsx';
+import { useCloudSync } from './online/useCloudSync.js';
 import DevPanel from './components/DevPanel.jsx';
 import * as W from './game/war.js';
 import * as D from './game/dev.js';
@@ -72,6 +74,14 @@ export default function App() {
     writeStore(D.DEV_FLAG_KEY, next.on ? '1' : null);
     writeStore(D.DEV_SETTINGS_KEY, next.on ? JSON.stringify({ speed: next.speed, infinite: next.infinite }) : null);
   };
+  const cloud = useCloudSync(gameRef, (saved) => {
+    const next = catchUp(saved);
+    gameRef.current = next.game;
+    setGame(next.game);
+    saveGame(next.game);
+    if (next.offline && next.offline.kills > 0) setOffline(next.offline);
+  });
+
   const toggleDev = () => setDev(dev.on ? { on: false, speed: 1, infinite: false } : { ...dev, on: true });
 
   // Spielschleife
@@ -193,7 +203,7 @@ export default function App() {
               {tab === 'crew' && <CrewPanel game={game} actions={actions} />}
               {tab === 'market' && <MarketPanel game={game} actions={actions} />}
               {tab === 'map' && <MapPanel game={game} actions={actions} />}
-              {tab === 'settings' && <SettingsPanel game={game} actions={actions} />}
+              {tab === 'settings' && <SettingsPanel game={game} actions={actions} cloud={cloud} />}
             </div>
           )}
         </section>
@@ -215,7 +225,8 @@ export default function App() {
         />
       )}
 
-      {offline && <OfflineModal summary={offline} onClose={() => setOffline(null)} />}
+      {cloud.choice && <CloudChoiceModal choice={cloud.choice} onPick={cloud.resolveChoice} />}
+      {!cloud.choice && offline && <OfflineModal summary={offline} onClose={() => setOffline(null)} />}
     </div>
   );
 }

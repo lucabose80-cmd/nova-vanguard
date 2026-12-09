@@ -1,6 +1,16 @@
-export const APP_VERSION = '0.9.15';
+export const APP_VERSION = '0.9.16';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.16',
+    date: '2026-12-09',
+    changes: [
+      'Online-Spielstand: Anmeldung mit Google oder als Gast unter Optionen',
+      'Spielstand wird online gesichert, auf Handy und PC derselbe Fortschritt',
+      'Beim ersten Anmelden wird der bisherige Stand übernommen, bei zwei Ständen kannst du wählen',
+      'Gastkonto lässt sich später mit Google verknüpfen, ohne Fortschritt zu verlieren',
+    ],
+  },
   {
     version: '0.9.15',
     date: '2026-12-09',
