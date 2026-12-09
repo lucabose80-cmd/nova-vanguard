@@ -1,7 +1,7 @@
 // Baukasten-Rig: Figuren aus Teilen auf einem gemeinsamen Skelett.
 // Ein Skelett, viele Figuren: neue Figuren entstehen nur aus Teilen + Palette.
 import { Bitmap, rotateGrid, rotatePoint } from './bitmap.js';
-import { HEADS, TORSOS, PAULDRONS, WEAPONS, SHIELDS, BACKS } from './parts.js';
+import { HEADS, TORSOS, PAULDRONS, WEAPONS, SHIELDS, BACKS, TAILS, COMPANIONS } from './parts.js';
 import { shadeLayer, selOutline } from './shading.js';
 
 const OUTLINE = '#1a1028';
@@ -101,9 +101,22 @@ export function compose(def, pose, opts = {}) {
   layer(() => { drawArm(ab, backOrigin, true); drawHand(ab, true); });
   layer(() => drawLeg(lb, -res, true));
   layer(() => drawLeg(lf, res, false));
-  if (def.back) layer(() => bm.blit(BACKS[def.back].rows, pal, shoulder[0] - 3 * res, shoulder[1] + res, BACKS[def.back].anchor));
+  const phase = pose.phase ?? 0;
+  if (def.companion) {
+    const cp = COMPANIONS[def.companion];
+    layer(() => bm.blit(cp.rows, cp.pal, shoulder[0] - 7 * res, shoulder[1] - 7 * res + (phase % 4 < 2 ? 0 : 1), cp.anchor));
+  }
+  if (def.back) {
+    const bk = BACKS[def.backFlap && phase % 2 ? def.backFlap : def.back];
+    const bx = def.backX ?? -3;
+    layer(() => bm.blit(bk.rows, pal, shoulder[0] + bx * res, shoulder[1] + res, bk.anchor));
+  }
   // Körper
   layer(() => bm.blit(torso.rows, pal, tx, hipY, torso.anchor));
+  if (def.tail) {
+    const tl = TAILS[def.tailFlap && phase % 2 ? def.tailFlap : def.tail];
+    layer(() => bm.blit(tl.rows, pal, tx, hipY + res, tl.anchor));
+  }
   layer(() => bm.blit(head.rows, pal, neck[0] + Math.round(lean / 2), neck[1] + res, head.anchor));
 
   // Waffe in der vorderen Hand
@@ -147,6 +160,7 @@ function idle(def, i) {
   const breath = i % 4 < 2 ? 0 : 1;
   const arms = holdArms(def);
   return {
+    phase: i,
     legs: { front: [8, 4 + breath * 22], back: [-8, 4 + breath * 22] },
     arms: { front: [arms.front[0] - breath * 3, arms.front[1]], back: arms.back },
   };
@@ -158,6 +172,7 @@ function walk(def, i, n = 8) {
   const arms = holdArms(def);
   const swing = 25 * Math.sin(p);
   return {
+    phase: i,
     legs: { front: legPose(p), back: legPose(p + Math.PI) },
     arms:
       def.stance === 'ranged'
@@ -226,20 +241,22 @@ export const CHARACTERS = {
     limbs: { arm: '#4f8a4a', armShade: '#33603a', fore: '#2f4f35', foreShade: '#22392a', hand: '#3a2f2a', handShade: '#2a211d', leg: '#2f4f35', legShade: '#22392a', boot: '#3a2f2a', bootShade: '#2a211d', sole: '#1f1815' },
   },
   guardian: {
-    head: 'heavy', torso: 'armor', pauldron: 'spiked', weapon: 'baton', shield: 'energy', stance: 'melee', tilt: -70,
+    head: 'bulwark', torso: 'bulwark', pauldron: 'tower', weapon: 'baton', shield: 'tower', stance: 'melee', tilt: -70,
     pal: { ...SKIN, 1: '#5c86c9', 2: '#3f5d8f', 3: '#a9c8f2', a: '#7fd8ff', w: '#e6f4ff', b: '#2b3550', p: '#2b3550' },
     limbs: { arm: '#5c86c9', armShade: '#3f5d8f', hand: '#2b3550', handShade: '#1e263a', leg: '#3f5d8f', legShade: '#2b3f66', boot: '#2b3550', bootShade: '#1e263a' },
-    skeleton: { legW: 3, armW: 3 },
+    skeleton: { thigh: 4, shin: 4, legW: 4, armW: 3, upper: 4, fore: 4 },
   },
   medic: {
-    head: 'medicCap', torso: 'coat', weapon: 'pistol', stance: 'ranged',
+    head: 'medicCap', torso: 'slimCoat', tail: 'coat', tailFlap: 'coatFlap', companion: 'medDrone', weapon: 'pistol', stance: 'ranged',
     pal: { ...SKIN, 1: '#eef2f8', 2: '#b7c1d6', 3: '#ffffff', a: '#ff4d6d', h: '#e0a35a', H: '#b07a3a', b: '#5a6378', p: '#6b7590' },
     limbs: { arm: '#eef2f8', armShade: '#b7c1d6', hand: '#ffd6b0', handShade: '#e8a987', leg: '#6b7590', legShade: '#4f576d', boot: '#3a3f55', bootShade: '#2a2e40' },
+    skeleton: { thigh: 5.5, shin: 5.5, legW: 2, armW: 2 },
   },
   sniper: {
-    head: 'hood', torso: 'coat', weapon: 'longRifle', stance: 'ranged',
-    pal: { ...SKIN, 1: '#6b4bb3', 2: '#47307f', 3: '#9c7fe0', a: '#3ee0ff', v: '#3ee0ff', b: '#2a2142', p: '#2e2156' },
+    head: 'hoodScarf', torso: 'coat', back: 'cape', backFlap: 'capeFlap', backX: -4, weapon: 'longRifle', stance: 'ranged',
+    pal: { ...SKIN, 1: '#6b4bb3', 2: '#47307f', 3: '#9c7fe0', a: '#d9415c', v: '#3ee0ff', b: '#2a2142', p: '#2e2156' },
     limbs: { arm: '#6b4bb3', armShade: '#47307f', hand: '#2a2142', handShade: '#1d1730', leg: '#2e2156', legShade: '#211840', boot: '#2a2142', bootShade: '#1d1730' },
+    skeleton: { thigh: 6.5, shin: 6.5, legW: 2, armW: 2, upper: 5, fore: 4 },
   },
   scrapbot: {
     head: 'robot', torso: 'robot', weapon: 'claw', stance: 'melee', tilt: 0,

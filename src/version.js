@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.3.1';
+export const APP_VERSION = '0.4.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.4.0',
+    date: '2026-12-09',
+    changes: [
+      'Jede Klasse hat eine eigene Silhouette: breiter Wächter mit Turmschild, schlanke Sanitäterin mit Drohne, große Scharfschützin mit Umhang',
+      'Neue frontale Pixel-Porträts für alle Klassen',
+      'Steckbrief: Tippe in der Crew-Liste auf ein Porträt',
+    ],
+  },
   {
     version: '0.3.1',
     date: '2026-12-09',

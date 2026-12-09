@@ -316,3 +316,99 @@ WEAPONS.rifleHD = {
   ],
   pal: { 1: '#59607a', 2: '#3a3f55', 3: '#a9b2cf', a: '#3ee0ff', w: '#ffffff' },
 };
+
+// ---------- Klassen-Silhouetten ----------
+
+// Wächter: breiter Panzer
+TORSOS.bulwark = {
+  anchor: [5, 9],
+  shoulder: [5, 1],
+  neck: [5, 0],
+  rows: [
+    '..1111111..',
+    '.133333111.',
+    '13333111112',
+    '1331aaa1112',
+    '1311a1a1122',
+    '1311aaa1122',
+    '11111111222',
+    '.111112222.',
+    'bbbbbbbbbbb',
+    '.ppppppppp.',
+  ],
+};
+HEADS.bulwark = {
+  anchor: [5, 9],
+  rows: [
+    '...111111...',
+    '..13333111..',
+    '.1333111111.',
+    '133111111111',
+    '1311aaaaaaa1',
+    '131111111112',
+    '111111111122',
+    '111111112222',
+    '.1111222222.',
+    '..222222....',
+  ],
+};
+PAULDRONS.tower = { anchor: [2, 2], rows: ['..33...', '.3333..', '333111.', '3311112', '1111122', '.11222.', '..22...'] };
+SHIELDS.tower = {
+  anchor: [2, 7],
+  rows: [
+    '.3333.',
+    '3wwww1',
+    '3w3311',
+    '3w3111',
+    '331111',
+    '3311a1',
+    '311aa1',
+    '3111a1',
+    '311111',
+    '311112',
+    '311122',
+    '.11222',
+    '..122.',
+  ],
+  pal: { 1: '#3f7fe0', 2: '#284f99', 3: '#9fd0ff', w: '#e6f4ff', a: '#ffcf5c' },
+};
+
+// Sanitäter: schlanker Mantel mit Schößen
+TORSOS.slimCoat = {
+  anchor: [3, 8],
+  shoulder: [3, 1],
+  neck: [3, 0],
+  rows: ['.1111.', '133a11', '13aaa1', '131a12', '131112', '131112', '111122', 'bbbbbb', '1pppp2'],
+};
+export const TAILS = {
+  coat: { anchor: [3, 0], rows: ['1111112', '1311112', '13111.2', '131...2', '11....2'] },
+  coatFlap: { anchor: [3, 0], rows: ['1111112', '1311112', '1311.12', '.31..12', '.1....2'] },
+};
+
+// Begleitdrohne des Sanitäters (schwebt hinter der Schulter)
+export const COMPANIONS = {
+  medDrone: {
+    anchor: [3, 3],
+    rows: ['..22..', '.1aa1.', '11aw11', '311113', '.2..2.'],
+    pal: { 1: '#eef2f8', 2: '#b7c1d6', 3: '#ff4d6d', a: '#ff4d6d', w: '#ffffff' },
+  },
+};
+
+// Scharfschütze: Umhang (zwei Flatter-Stellungen) und Schal
+BACKS.cape = { anchor: [2, 0], rows: ['.11.', '1111', '1112', '1112', '1112', '1122', '1122', '1122', '1122', '.122', '.122', '..22'] };
+BACKS.capeFlap = { anchor: [2, 0], rows: ['.11.', '1111', '1112', '11122', '11122', '111222', '111222', '.11222', '.11222', '..1222', '...122', '....22'] };
+HEADS.hoodScarf = {
+  anchor: [4, 9],
+  rows: [
+    '..1111....',
+    '.133311...',
+    '13331111..',
+    '1331111ss.',
+    '131vvvvvv.',
+    '131vwvvvv.',
+    '1311sssss.',
+    '1311aaaaa.',
+    '.11aaaaaa.',
+    '..aaa22...',
+  ],
+};

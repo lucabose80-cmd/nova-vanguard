@@ -5,6 +5,45 @@ import { getPortrait } from './rig/portraits.js';
 const out = document.getElementById('out');
 const S = 5;
 
+// Aufstellung aller Figuren (Silhouetten-Vergleich)
+{
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.id = 'lineup';
+  for (const id of ['soldier', 'guardian', 'medic', 'sniper', 'scrapbot', 'raider']) {
+    const a = getRig(id);
+    for (const f of [a.idle[0], a.walk[2], a.walk[6], a.attack[1]]) {
+      const c = document.createElement('canvas');
+      c.width = f.w * 6;
+      c.height = f.h * 6;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(f.img, 0, 0, c.width, c.height);
+      row.appendChild(c);
+    }
+  }
+  out.appendChild(row);
+}
+
+// Alle Porträts
+{
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.id = 'portraits';
+  for (const id of ['soldier', 'guardian', 'medic', 'sniper']) {
+    const pc = getPortrait(id);
+    const c = document.createElement('canvas');
+    c.width = pc.width * 6;
+    c.height = pc.height * 6;
+    c.style.background = 'radial-gradient(circle at 50% 35%,#3a4f8a,#151a33 70%)';
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(pc, 0, 0, c.width, c.height);
+    row.appendChild(c);
+  }
+  out.appendChild(row);
+}
+
 // Steckbrief-Probe
 {
   const card = document.createElement('div');
