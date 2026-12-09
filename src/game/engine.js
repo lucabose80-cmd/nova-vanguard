@@ -2,7 +2,8 @@
 import { CLASSES, RARITIES, NAMES, MAX_TEAM_SIZE, getZone } from './data.js';
 
 export const SAVE_VERSION = 1;
-export const SPAWN_DELAY = 0.6; // Sekunden bis zum nächsten Gegner
+export const SPAWN_DELAY = 1.2; // Sekunden bis zum nächsten Gegner
+export const BREATHER_REGEN = 0.12; // Anteil der max. HP pro Sekunde zwischen Gegnern
 export const RECOVER_TIME = 5; // Sekunden Rückzug nach Niederlage
 export const OFFLINE_CAP = 8 * 3600; // maximal 8 Stunden Offline-Fortschritt
 
@@ -122,7 +123,8 @@ export function tick(state, dt) {
 
   if (b.spawnIn > 0) {
     b.spawnIn = Math.max(0, b.spawnIn - dt);
-    b.teamHp = Math.min(ts.hp, b.teamHp + ts.heal * dt);
+    // Zwischen zwei Gegnern verschnauft das Team etwas
+    b.teamHp = Math.min(ts.hp, b.teamHp + (ts.heal + ts.hp * BREATHER_REGEN) * dt);
     return { state: s, events };
   }
 

@@ -79,8 +79,10 @@ describe('balancing', () => {
       t += dt;
       if (s.roster.length < 4 && s.credits >= G.recruitCost(s)) s = G.recruit(s);
       const cheapest = [...s.roster].sort((a, b) => G.upgradeCost(a) - G.upgradeCost(b))[0];
-      if (s.credits >= G.upgradeCost(cheapest)) s = G.upgrade(s, cheapest.id);
-      if (G.canChallengeBoss(s) && s.battle.teamHp >= G.teamStats(s).hp * 0.99 && t % 30 < dt) s = G.challengeBoss(s);
+      if (s.roster.length >= 4 && s.credits >= G.upgradeCost(cheapest)) s = G.upgrade(s, cheapest.id);
+      const ts = G.teamStats(s);
+      const survive = ts.hp / Math.max(0.01, 35 - ts.heal);
+      if (G.canChallengeBoss(s) && s.battle.teamHp >= ts.hp * 0.9 && ts.atk * survive > 6000 * 1.1) s = G.challengeBoss(s);
     }
     console.log(`Zone 1 erobert nach ${Math.round(t / 60)} Min., Crew ${s.roster.length}, Level ${s.roster.map((c) => c.level).join('/')}`);
     expect(G.zoneProgress(s).cleared).toBe(true);

@@ -1,5 +1,6 @@
 import * as G from '../game/engine.js';
-import { getZone, CLASSES } from '../game/data.js';
+import { getZone } from '../game/data.js';
+import PixelBattle from '../pixel/PixelBattle.jsx';
 import Bar from './Bar.jsx';
 import { fmt } from './format.js';
 
@@ -25,29 +26,22 @@ export default function BattlePanel({ game, actions }) {
       <Bar value={wave} max={zone.waves} kind="wave" />
 
       <div className={`arena ${recovering ? 'recovering' : ''}`}>
-        <div className={`enemy ${b.enemy.boss ? 'boss' : ''} ${b.spawnIn > 0 ? 'spawning' : ''}`}>
-          <div className="enemy-icon">{b.enemy.icon}</div>
+        <PixelBattle game={game} />
+        <div className="scene-hud">
           <div className="enemy-name">
             {b.enemy.boss && <span className="boss-tag">BOSS</span>} {b.enemy.name}
           </div>
           <Bar value={b.enemy.hp} max={b.enemy.maxHp} kind="enemy" label={`${fmt(Math.max(0, b.enemy.hp))} / ${fmt(b.enemy.maxHp)}`} />
         </div>
+        {recovering && <div className="scene-banner">Rückzug… {Math.ceil(b.recoverIn)}s</div>}
+      </div>
 
-        <div className="vs">{recovering ? `Rückzug… ${Math.ceil(b.recoverIn)}s` : '⚔️'}</div>
-
-        <div className="team-line">
-          {members.map((c) => (
-            <span key={c.id} className={`mini rarity-${c.rarity}`} title={c.name}>
-              {CLASSES[c.classId].icon}
-            </span>
-          ))}
-        </div>
-        <Bar value={b.teamHp} max={ts.hp} kind="team" label={`Team ${fmt(b.teamHp)} / ${fmt(ts.hp)}`} />
-        <div className="team-stats">
-          <span>⚔️ {fmt(ts.atk)}/s</span>
-          <span>❤️ {fmt(ts.hp)}</span>
-          {ts.heal > 0 && <span>💉 {fmt(ts.heal)}/s</span>}
-        </div>
+      <Bar value={b.teamHp} max={ts.hp} kind="team" label={`Team ${fmt(b.teamHp)} / ${fmt(ts.hp)}`} />
+      <div className="team-stats">
+        <span>⚔️ {fmt(ts.atk)}/s</span>
+        <span>❤️ {fmt(ts.hp)}</span>
+        {ts.heal > 0 && <span>💉 {fmt(ts.heal)}/s</span>}
+        <span className="muted">{members.length} im Team</span>
       </div>
 
       {G.canChallengeBoss(game) && (

@@ -1,6 +1,7 @@
 import * as G from '../game/engine.js';
 import { CLASSES, RARITIES, MAX_TEAM_SIZE } from '../game/data.js';
 import { fmt } from './format.js';
+import Portrait from '../pixel/Portrait.jsx';
 
 export default function CrewPanel({ game, actions }) {
   const cost = G.recruitCost(game);
@@ -35,7 +36,7 @@ export default function CrewPanel({ game, actions }) {
           const isNew = game.lastRecruit === c.id;
           return (
             <li key={c.id} className={`char card rarity-${c.rarity} ${inTeam ? 'in-team' : ''} ${isNew ? 'new' : ''}`}>
-              <div className="char-icon">{cls.icon}</div>
+              <div className="char-icon"><Portrait classId={c.classId} /></div>
               <div className="char-info">
                 <div className="char-name">
                   {c.name} <span className="lvl">Lv. {c.level}</span>
