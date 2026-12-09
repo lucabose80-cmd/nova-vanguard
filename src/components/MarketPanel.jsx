@@ -1,5 +1,5 @@
 import * as G from '../game/engine.js';
-import { CLASSES, ORIGINS, RARITIES, MAX_ROSTER, SYNERGIES, SUBCLASSES } from '../game/data.js';
+import { CLASSES, ORIGINS, RARITIES, SYNERGIES, SUBCLASSES, MARKET_HIRES, MARKET_REROLLS } from '../game/data.js';
 import { keyName } from './SynergyPanel.jsx';
 import { fmt, fmtDuration } from './format.js';
 import Portrait from '../pixel/Portrait.jsx';
@@ -20,7 +20,10 @@ function synergyHint(game, offer) {
 
 export default function MarketPanel({ game, actions }) {
   const rr = G.rerollCost(game);
-  const full = game.roster.length >= MAX_ROSTER;
+  const cap = G.rosterCapacity(game);
+  const full = game.roster.length >= cap;
+  const hires = G.hiresLeft(game);
+  const rerolls = G.rerollsLeft(game);
 
   return (
     <div className="market">
@@ -31,12 +34,17 @@ export default function MarketPanel({ game, actions }) {
             Wähle gezielt aus. Der erste Platz passt immer zur Fraktion deines Trupps. Neue Kandidaten in {fmtDuration(game.market.refreshIn)}
           </p>
         </div>
-        <button className="btn" disabled={game.credits < rr} onClick={() => actions.rerollMarket()}>
-          🔄 Neue Auswahl
+        <button className="btn" disabled={game.credits < rr || rerolls <= 0} onClick={() => actions.rerollMarket()}>
+          🔄 Neue Auswahl ({rerolls}/{MARKET_REROLLS})
           <small>💰 {fmt(rr)}</small>
         </button>
       </div>
-      {full && <p className="muted hint">Kader voll ({MAX_ROSTER}). Entlasse jemanden in der Crew, um Platz zu schaffen.</p>}
+      <div className="market-limits muted">
+        <span>📝 Anwerbungen diese Runde: {hires}/{MARKET_HIRES}</span>
+        <span>👥 Kader: {game.roster.length}/{cap}</span>
+      </div>
+      {full && <p className="muted hint">Kader voll. Entlasse jemanden in der Crew oder erobere ein Gebiet für mehr Plätze.</p>}
+      {!full && hires <= 0 && <p className="muted hint">Kontingent dieser Runde aufgebraucht. Neue Anwerbungen in {fmtDuration(game.market.refreshIn)}.</p>}
 
       <ul className="offers">
         {game.market.offers.map((o, i) => {

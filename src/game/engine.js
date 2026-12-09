@@ -1,7 +1,7 @@
 // Reine Spiellogik ohne React. Alle Funktionen geben einen neuen Zustand zurück.
 import {
-  CLASSES, SUBCLASSES, subclassesOf, RARITIES, ORIGINS, TRAITS, SYNERGIES, NAMES, TEAM_SLOTS, VEHICLES, VEHICLE_MAX_LEVEL, MAX_ARMOR, MAX_ROSTER,
-  MARKET_SIZE, MARKET_REFRESH, WORLD, ENEMY_TYPES, ZONES_PER_REGION, ZONES_PER_SECTION, WAVES_PER_ZONE,
+  CLASSES, SUBCLASSES, subclassesOf, RARITIES, ORIGINS, TRAITS, SYNERGIES, NAMES, TEAM_SLOTS, VEHICLES, VEHICLE_MAX_LEVEL, MAX_ARMOR, ROSTER, MARKET_HIRES, MARKET_REROLLS, DISMISS_REFUND,
+  MARKET_SIZE, MARKET_REFRESH, WORLD, ENEMY_TYPES, ATTACKS, ZONES_PER_REGION, ZONES_PER_SECTION, WAVES_PER_ZONE,
   findRegion, regionOrdinal,
 } from './data.js';
 
@@ -91,8 +91,33 @@ export function synergyBonuses(members) {
   return bonus;
 }
 
-export function upgradeCost(c) {
-  return Math.ceil(12 * RARITIES[c.rarity].mult * Math.pow(1.25, c.level - 1));
+const levelCost = (c, level) => Math.ceil(12 * RARITIES[c.rarity].mult * Math.pow(1.25, level - 1));
+
+/** Kosten für n Upgrades ab dem aktuellen Level. */
+export function upgradeCost(c, n = 1) {
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += levelCost(c, c.level + i);
+  return sum;
+}
+
+/** Wie viele Upgrades sind mit diesen Credits bezahlbar (höchstens cap)? */
+export function maxUpgrades(c, credits, cap = 1000) {
+  let n = 0;
+  let sum = 0;
+  while (n < cap) {
+    const next = levelCost(c, c.level + n);
+    if (sum + next > credits) break;
+    sum += next;
+    n++;
+  }
+  return n;
+}
+
+/** Bisher in Upgrades investierte Credits. */
+export function investedCredits(c) {
+  let sum = 0;
+  for (let l = 1; l < c.level; l++) sum += levelCost(c, l);
+  return sum;
 }
 
 export function teamMembers(state) {
@@ -109,12 +134,13 @@ export function teamStats(state) {
   const syn = synergyBonuses(members);
   const vb = vehicleBonus(state);
   for (const [k, v] of Object.entries(vb)) syn[k] = (syn[k] ?? 0) + v;
-  let atk = 0, bossAtk = 0, hp = 0, heal = 0;
+  let atk = 0, bossAtk = 0, hp = 0, heal = 0, pierceAtk = 0;
   for (const c of members) {
     const s = charStats(c);
     // Drohnen/Geschütze profitieren von der Techniker-Synergie
     const a = s.atk + s.drone * syn.drone;
     atk += a;
+    if (PIERCE_CLASSES.includes(c.classId)) pierceAtk += a;
     bossAtk += a * (1 + s.boss);
     hp += s.hp;
     heal += s.heal + s.droneHeal * syn.drone;
@@ -131,13 +157,128 @@ export function teamStats(state) {
     armor: Math.min(MAX_ARMOR, sumTeam(members, 'armor') + syn.armor),
     creditMult: 1 + sumTeam(members, 'credits') + syn.credits,
     bossCreditMult: 1 + sumTeam(members, 'credits') + syn.credits + sumTeam(members, 'bossCredits') + syn.bossCredits,
+    defense: teamDefense(members, atk > 0 ? pierceAtk / atk : 0),
   };
+}
+
+// ---------- Konter gegen Gegnerangriffe ----------
+// Jede Angriffsart hat eigene Konter. Werte sind Anteile (0-1) weniger Schaden.
+export const PIERCE_CLASSES = ['sniper', 'hunter'];
+export const COUNTER_CAP = { volley: 0.75, melee: 0.75, toxic: 0.85, blast: 0.7 };
+export const PLATING_REDUCTION = 0.75; // Panzerung schluckt 75 % des Schadens ohne Durchschlag
+export const STAGGER = { time: 4, mult: 1.75 }; // unterbrochener Boss taumelt und nimmt mehr Schaden
+const INTERRUPT_BY_SUB = { marksman: 1, scout: 1, saboteur: 1.5, trapper: 1, grenadier: 0.5 };
+
+/**
+ * Konter des Teams pro Angriffsart, mit Quellen für die Anzeige.
+ * volley/melee/toxic/blast: Schadensreduktion, chargeBlock: Block gegen Ladeangriffe,
+ * interrupt: Unterbrechungskraft, pierce: Anteil Schaden, der Panzerung durchschlägt.
+ */
+export function teamDefense(members, pierceShare = 0) {
+  const d = { volley: 0, melee: 0, toxic: 0, blast: 0, interrupt: 0, pierce: 0, sources: { volley: [], melee: [], toxic: [], blast: [], charge: [], plating: [] } };
+  const add = (kind, v, who, key = kind) => { d[kind] += v; d.sources[key].push(who); };
+  const has = (c, t) => (c.traits ?? []).includes(t);
+  let guards = 0;
+  for (const c of members) {
+    const who = c.name;
+    if (c.classId === 'guardian') {
+      const block = guards === 0 ? (c.subclassId === 'colossus' ? 0.55 : 0.45) : 0.15;
+      add('melee', block, who);
+      add('volley', 0.15, who);
+      guards++;
+    }
+    if (has(c, 'shield')) add('volley', 0.3, who);
+    if (has(c, 'shieldDrone')) add('volley', 0.2, who);
+    if (has(c, 'combatDrone')) add('volley', 0.1, who);
+    if (c.subclassId === 'fieldmedic') add('toxic', 0.4, who);
+    else if (c.subclassId === 'dronedoc') add('toxic', 0.3, who);
+    else if (has(c, 'healDrone')) add('toxic', 0.15, who);
+    if (isFlying(c)) add('blast', 1 / Math.max(1, members.length), who);
+    if (has(c, 'tough')) add('blast', 0.08, who);
+    const intr = INTERRUPT_BY_SUB[c.subclassId] ?? 0;
+    if (intr) add('interrupt', intr, who, 'charge');
+    if (PIERCE_CLASSES.includes(c.classId) || has(c, 'sabotage')) d.sources.plating.push(who);
+  }
+  if (synergyStatus(members).some((x) => x.id === 'xeno' && x.active)) add('toxic', 0.2, 'Schwarmbewusstsein');
+  for (const k of Object.keys(COUNTER_CAP)) d[k] = Math.min(COUNTER_CAP[k], d[k]);
+  d.chargeBlock = d.melee / 2;
+  d.pierce = Math.min(1, pierceShare + (members.some((c) => has(c, 'sabotage')) ? 0.25 : 0));
+  return d;
+}
+
+/**
+ * Rechnet einen Gegnerangriff gegen das Team aus (ohne Zufall).
+ * Ergebnis: dmg (Sofortschaden), raw (ohne Konter), blocked (Anteil abgewehrt),
+ * interrupted, evaded (Flieger weichen aus), dot ({ dps, dur } Nachschaden) oder plating (Sekunden).
+ */
+export function resolveAttack(attackId, enemyAtk, ts) {
+  const a = ATTACKS[attackId] ?? ATTACKS.claw;
+  const d = ts.defense;
+  const raw = enemyAtk * a.power;
+  const out = { id: attackId, kind: a.kind, raw, dmg: 0, blocked: 0, interrupted: false, evaded: false, dot: null, plating: 0 };
+  if (a.kind === 'plating') {
+    out.plating = a.dur ?? 6;
+    return out;
+  }
+  let counter = 0;
+  if (a.kind === 'charge') {
+    const need = a.interrupt ?? 1;
+    if (d.interrupt >= need) {
+      out.interrupted = true;
+      out.blocked = 1;
+      return out;
+    }
+    // Teilweise gestört: bis zu 50 % weniger, dazu blocken Bollwerke die Hälfte ihres Nahkampfblocks
+    counter = 1 - (1 - 0.5 * (d.interrupt / need)) * (1 - d.chargeBlock);
+  } else {
+    counter = d[a.kind] ?? 0;
+  }
+  out.evaded = a.kind === 'blast' && counter > 0 && d.sources.blast.length > 0;
+  out.blocked = counter;
+  out.dmg = raw * (1 - ts.armor) * (1 - counter);
+  if (a.dot) out.dot = { dps: (enemyAtk * a.dot.power / a.dot.dur) * (1 - ts.armor) * (1 - counter), dur: a.dot.dur };
+  return out;
+}
+
+/** Schadensfaktor des Teams gegen einen Gegner (Panzerung, Taumeln). */
+export function damageFactor(enemy, ts) {
+  let f = 1;
+  if (enemy.plating > 0) f *= 1 - PLATING_REDUCTION * (1 - ts.defense.pierce);
+  if (enemy.stagger > 0) f *= STAGGER.mult;
+  return f;
+}
+
+/**
+ * Bedrohung eines Angriffsmusters für das Team: Schaden/s im Durchschnitt mit und ohne Konter,
+ * plus Bericht pro Angriff für die Boss-Aufklärung.
+ */
+export function threatReport(attacks, enemyAtk, ts) {
+  const noCounter = { ...ts, armor: 0, defense: teamDefense([]) };
+  let wind = 0, dmg = 0, raw = 0, platingTime = 0, staggerTime = 0;
+  const rows = attacks.map((id) => {
+    const a = ATTACKS[id];
+    const r = resolveAttack(id, enemyAtk, ts);
+    const base = resolveAttack(id, enemyAtk, noCounter);
+    wind += a.wind;
+    const total = (x) => x.dmg + (x.dot ? x.dot.dps * x.dot.dur : 0);
+    dmg += total(r);
+    raw += total(base);
+    platingTime += r.plating;
+    if (r.interrupted) staggerTime += STAGGER.time;
+    const countered = a.kind === 'plating' ? ts.defense.pierce >= 0.3 : r.interrupted || r.blocked >= 0.3;
+    return { id, attack: a, result: r, countered, reduction: a.kind === 'plating' ? ts.defense.pierce : r.blocked, sources: ts.defense.sources[a.kind] ?? [] };
+  });
+  // Mittlerer Schadensfaktor des Teams über das Muster
+  const platedShare = Math.min(1, platingTime / wind);
+  const staggerShare = Math.min(1, staggerTime / wind);
+  const dmgFactor = (1 - platedShare * PLATING_REDUCTION * (1 - ts.defense.pierce)) * (1 + staggerShare * (STAGGER.mult - 1));
+  return { rows, dps: dmg / wind, rawDps: raw / wind, dmgFactor };
 }
 
 // ---------- Welt und Fortschritt ----------
 
 // Skalierung pro Zone (über alle Gebiete fortlaufend)
-export const SCALE = { waves: WAVES_PER_ZONE, hp: 1.16, atk: 1.12, reward: 1.13, bossHp: 20, bossAtk: 3, bossReward: 60 };
+export const SCALE = { waves: WAVES_PER_ZONE, hp: 1.16, atk: 1.12, reward: 1.13, bossHp: 20, bossAtk: 3.6, bossReward: 60 };
 
 export const zoneKey = (planet, region, index) => `${planet}-${region}-z${index}`;
 /** Abschnitt 0-3 einer Zone (Zonen 1-5, 6-10, 11-15, 16-20). */
@@ -159,9 +300,9 @@ export function zoneInfo(planetId, regionId, index) {
     planet, region, index, section,
     name: sec.name,
     waves: SCALE.waves,
-    enemy: { sprite: sec.enemy, name: type.name, icon: type.icon, hp: hp * type.hp, atk: atk * type.atk },
+    enemy: { sprite: sec.enemy, name: type.name, icon: type.icon, hp: hp * type.hp, atk: atk * type.atk, attacks: type.attacks ?? ['claw'] },
     boss: isBossZone
-      ? { sprite: region.boss.sprite, name: region.boss.name, icon: region.boss.icon, hp: hp * SCALE.bossHp, atk: atk * SCALE.bossAtk }
+      ? { sprite: region.boss.sprite, name: region.boss.name, icon: region.boss.icon, hp: hp * SCALE.bossHp, atk: atk * SCALE.bossAtk, attacks: region.boss.attacks ?? ['buttStrike', 'chaingun'] }
       : null,
     reward: 5 * Math.pow(SCALE.reward, g),
     bossReward: isBossZone ? Math.round(5 * Math.pow(SCALE.reward, g) * SCALE.bossReward) : 0,
@@ -175,7 +316,16 @@ export function currentZone(state) {
 
 function spawnEnemy(zone, boss) {
   const e = boss ? zone.boss : zone.enemy;
-  return { name: e.name, icon: e.icon, sprite: e.sprite, section: zone.section, hp: e.hp, maxHp: e.hp, atk: e.atk, boss };
+  return {
+    name: e.name, icon: e.icon, sprite: e.sprite, section: zone.section, hp: e.hp, maxHp: e.hp, atk: e.atk, boss,
+    attacks: e.attacks, pattern: 0, cast: newCast(e.attacks, 0), hitSeq: 0, lastHit: null, plating: 0, stagger: 0,
+  };
+}
+
+/** Nächster Angriff aus dem Muster. t läuft bis wind, dann trifft er. */
+function newCast(attacks, pattern) {
+  const id = attacks[pattern % attacks.length];
+  return { id, t: 0, wind: ATTACKS[id]?.wind ?? 1.2 };
 }
 
 export function regionCleared(state, planet, region) {
@@ -261,6 +411,7 @@ function resetBattle(state, boss = false) {
       teamHp: ts.hp,
       spawnIn: 0,
       recoverIn: 0,
+      dot: null,
       log: state.battle?.log ?? [],
     },
   };
@@ -309,8 +460,40 @@ export function tick(state, dt, rng = Math.random) {
     return { state: s, events };
   }
 
-  b.enemy.hp -= (b.enemy.boss ? ts.bossAtk : ts.atk) * dt;
-  b.teamHp = Math.min(ts.hp, b.teamHp - b.enemy.atk * (1 - ts.armor) * dt + ts.heal * dt);
+  const e = b.enemy;
+  e.hp -= (e.boss ? ts.bossAtk : ts.atk) * damageFactor(e, ts) * dt;
+  e.plating = Math.max(0, (e.plating ?? 0) - dt);
+  e.stagger = Math.max(0, (e.stagger ?? 0) - dt);
+  // Nachschaden (Gift/Säure)
+  let hpLoss = 0;
+  if (b.dot?.left > 0) {
+    const t = Math.min(dt, b.dot.left);
+    hpLoss += b.dot.dps * t;
+    b.dot = { ...b.dot, left: b.dot.left - t };
+  }
+  // Gegner greift nur über sichtbare Angriffe an: ausholen, dann Treffer
+  if (e.hp > 0) {
+    const attacks = e.attacks ?? ['claw'];
+    let cast = e.cast ? { ...e.cast } : newCast(attacks, e.pattern ?? 0);
+    cast.t += dt;
+    while (cast.t >= cast.wind) {
+      const over = cast.t - cast.wind;
+      const hit = resolveAttack(cast.id, e.atk, ts);
+      hpLoss += hit.dmg;
+      if (hit.dot) b.dot = { dps: Math.max(hit.dot.dps, b.dot?.left > 0 ? b.dot.dps : 0), left: hit.dot.dur };
+      if (hit.plating) e.plating = hit.plating;
+      if (hit.interrupted) e.stagger = STAGGER.time;
+      e.hitSeq = (e.hitSeq ?? 0) + 1;
+      e.lastHit = { id: hit.id, kind: hit.kind, dmg: hit.dmg, raw: hit.raw, blocked: hit.blocked, interrupted: hit.interrupted, evaded: hit.evaded };
+      events.hits = (events.hits ?? 0) + 1;
+      if (e.boss && hit.interrupted) addLog(b, `🎯 ${ATTACKS[hit.id].name} unterbrochen! ${e.name} taumelt.`);
+      e.pattern = (e.pattern ?? 0) + 1;
+      cast = newCast(attacks, e.pattern);
+      cast.t = over;
+    }
+    e.cast = cast;
+  }
+  b.teamHp = Math.min(ts.hp, b.teamHp - hpLoss + ts.heal * dt);
 
   if (b.enemy.hp <= 0) {
     const prog = { ...zoneProgress(s, zone.id) };
@@ -338,6 +521,7 @@ export function tick(state, dt, rng = Math.random) {
       }
     }
     s.zones[zone.key] = prog;
+    b.dot = null;
     b.enemy = spawnEnemy(zone, false);
     b.spawnIn = SPAWN_DELAY;
     // Automatisch weiter in die nächste Zone
@@ -352,6 +536,7 @@ export function tick(state, dt, rng = Math.random) {
     events.defeated = true;
     addLog(b, b.enemy.boss ? `💥 Gegen ${b.enemy.name} verloren. Rückzug!` : '💥 Team besiegt. Rückzug!');
     b.teamHp = 0;
+    b.dot = null;
     b.recoverIn = RECOVER_TIME;
   }
   return { state: s, events };
@@ -426,6 +611,15 @@ function teamFocusOrigin(state) {
   return best?.[0];
 }
 
+/** Kaderplätze wachsen mit eroberten Gebieten (später auch über Basis/Station). */
+export function rosterCapacity(state) {
+  const regions = WORLD.reduce((n, p) => n + p.regions.filter((r) => regionCleared(state, p.id, r.id)).length, 0);
+  return Math.min(ROSTER.max, ROSTER.base + ROSTER.perRegion * regions + (state.bonusRosterSlots ?? 0));
+}
+
+export const hiresLeft = (state) => MARKET_HIRES - (state.market?.hires ?? 0);
+export const rerollsLeft = (state) => MARKET_REROLLS - (state.market?.rerolls ?? 0);
+
 export function rollMarket(state, rng = Math.random) {
   const focus = state.roster?.length ? teamFocusOrigin(state) : undefined;
   const offers = [];
@@ -446,7 +640,7 @@ export function rerollCost(state) {
 
 export function canBuy(state, index) {
   const offer = state.market?.offers[index];
-  return !!offer && state.roster.length < MAX_ROSTER && state.credits >= offerPrice(state, offer);
+  return !!offer && state.roster.length < rosterCapacity(state) && hiresLeft(state) > 0 && state.credits >= offerPrice(state, offer);
 }
 
 export function buyOffer(state, index) {
@@ -460,30 +654,50 @@ export function buyOffer(state, index) {
     credits: state.credits - cost,
     roster: [...state.roster, c],
     team,
-    market: { ...state.market, offers },
+    market: { ...state.market, offers, hires: (state.market.hires ?? 0) + 1 },
     lastRecruit: c.id,
   });
 }
 
 export function rerollMarket(state, rng = Math.random) {
   const cost = rerollCost(state);
-  if (state.credits < cost) return state;
-  return { ...state, credits: state.credits - cost, market: rollMarket(state, rng) };
+  if (state.credits < cost || rerollsLeft(state) <= 0) return state;
+  // Neue Kandidaten, aber Kontingent und Timer der Runde bleiben
+  const fresh = rollMarket(state, rng);
+  const m = state.market;
+  return {
+    ...state,
+    credits: state.credits - cost,
+    market: { ...fresh, refreshIn: m.refreshIn, hires: m.hires ?? 0, rerolls: (m.rerolls ?? 0) + 1 },
+  };
+}
+
+/** Abfindung beim Entlassen: ein Teil der Upgrade-Kosten kommt zurück. */
+export function dismissRefund(c) {
+  return Math.floor(investedCredits(c) * DISMISS_REFUND);
 }
 
 /** Entlässt ein Crewmitglied, das nicht im Team ist (schafft Platz im Kader). */
 export function dismiss(state, charId) {
   if (state.team.includes(charId) || state.roster.length <= 1) return state;
-  if (!state.roster.some((c) => c.id === charId)) return state;
-  return { ...state, roster: state.roster.filter((c) => c.id !== charId) };
-}
-
-export function upgrade(state, charId) {
   const c = state.roster.find((x) => x.id === charId);
   if (!c) return state;
-  const cost = upgradeCost(c);
+  const stats = { ...state.stats, dismissed: (state.stats?.dismissed ?? 0) + 1 };
+  return { ...state, credits: state.credits + dismissRefund(c), roster: state.roster.filter((x) => x.id !== charId), stats };
+}
+
+/**
+ * Upgradet um n Level. n = 'max' kauft so viele wie bezahlbar.
+ * Bei fester Menge wird nur gekauft, wenn alle n bezahlbar sind.
+ */
+export function upgrade(state, charId, n = 1) {
+  const c = state.roster.find((x) => x.id === charId);
+  if (!c) return state;
+  const count = n === 'max' ? maxUpgrades(c, state.credits) : n;
+  if (count < 1) return state;
+  const cost = upgradeCost(c, count);
   if (state.credits < cost) return state;
-  const roster = state.roster.map((x) => (x.id === charId ? { ...x, level: x.level + 1 } : x));
+  const roster = state.roster.map((x) => (x.id === charId ? { ...x, level: x.level + count } : x));
   return withTeamHpScaled(state, { ...state, credits: state.credits - cost, roster });
 }
 

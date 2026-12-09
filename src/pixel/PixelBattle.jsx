@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { drawText, shortNum } from './sprites.js';
-import { getRig, rigFor, frameAt, hasCharacter } from './rig/rig.js';
+import { getRig, rigFor, frameAt, hasCharacter, CHARACTERS } from './rig/rig.js';
 import './rig/enemies.js';
-import { attackPattern, windupOf, damageShare, ATTACK_NAMES } from './enemyAttacks.js';
+import { attackInfo, LEAD } from './enemyAttacks.js';
 import { sceneFor, drawBiome, enemyRigId, spawnWeather, stepWeather } from './biomes.js';
 import { getVehicle } from './rig/vehicles.js';
 import { charStats, teamMembers, SPAWN_DELAY } from '../game/engine.js';
@@ -86,6 +86,7 @@ export default function PixelBattle({ game }) {
       tracers: [],
       embers: [],
       weather: [],
+      puddles: [],
       enemy: { flash: 0, atkT: 0, attackT: 9, hurtT: 0 },
       veh: { atkT: 0, attackT: 9 },
       shake: 0,
@@ -128,7 +129,9 @@ export default function PixelBattle({ game }) {
       const fighting = !recovering && !traveling && b.enemy.hp > 0;
       const boss = b.enemy.boss;
       const scene = sceneFor(g.location);
-      const enemyRig = getRig(enemyRigId(scene, b.enemy, hasCharacter));
+      const enemyRigName = enemyRigId(scene, b.enemy, hasCharacter);
+      const enemyRig = getRig(enemyRigName);
+      const enemyMelee = CHARACTERS[enemyRigName]?.stance === 'melee';
       const eScale = boss ? 2 : 1;
 
       // Kills erkennen -> Gegner fällt um, Funken und Münzen
@@ -234,12 +237,11 @@ export default function PixelBattle({ game }) {
       en.hurtT = Math.max(0, en.hurtT - dt);
       en.attackT += dt;
       const enemyColor = scene.biome.fx.tracers[1];
-      const rigId = enemyRigId(scene, b.enemy, hasCharacter);
       // Treffer auf eine Figur des Teams: Aufblitzen, Zahl und Funken
       const hitMember = (m, dmg, color = '#ff5c7a') => {
         const ms = vs.members[m.c.id];
         if (ms) { ms.flash = 0.08; ms.hurtT = 0.2; }
-        addNumber(m.x, m.y - 36, `-${shortNum(dmg)}`, color);
+        if (dmg != null && dmg > 0) addNumber(m.x, m.y - 36, `-${shortNum(dmg)}`, color);
         burst(m.x + 4, m.y - 14, [color, '#ffffff'], 5, 28);
       };
       const muzzleAt = () => {
@@ -247,86 +249,116 @@ export default function PixelBattle({ game }) {
         const mz = mf.muzzle ?? [8, -16];
         return { x: ex - mz[0] * eScale - en.lunge, y: ey + mz[1] * eScale };
       };
+      const say = (text, cls = '') => {
+        const el = calloutRef.current;
+        if (!el) return;
+        el.textContent = text;
+        el.className = 'boss-callout';
+        void el.offsetWidth;
+        el.className = `boss-callout show ${cls}`;
+      };
+      const groundTeam = team.filter((m) => !m.fly);
       en.lunge = 0;
-      const period = boss ? 1.6 : 1.2;
-      if (fighting && front) {
-        en.atkT += dt;
-        const pattern = attackPattern(rigId, boss);
-        // Neuen Angriff beginnen: zuerst Vorwarnung
-        if (!en.cur && en.atkT >= period - windupOf(pattern[(en.seq ?? 0) % pattern.length], boss)) {
-          const kind = pattern[(en.seq ?? 0) % pattern.length];
-          en.seq = (en.seq ?? 0) + 1;
-          const dmg = b.enemy.atk * period * damageShare(kind);
-          en.lastKind = kind;
-          en.cur = { kind, t: 0, windup: windupOf(kind, boss), dmg, fired: false, tx: kind === 'area' ? team[Math.max(0, team.length - 2)]?.x ?? front.x : front.x };
-          if (boss && calloutRef.current) {
-            const el = calloutRef.current;
-            el.textContent = `⚠ ${ATTACK_NAMES[kind]}`;
-            el.classList.remove('show');
-            void el.offsetWidth;
-            el.classList.add('show');
-          }
+      en.aim = null;
+      const cast = b.enemy.cast;
+      if (fighting && front && cast) {
+        const info = attackInfo(cast.id);
+        const kind = info.kind;
+        // Neuer Angriff? (t springt zurück oder andere ID)
+        if (!en.cast || cast.t < en.cast.t - 0.01 || cast.id !== en.cast.id) {
+          en.cast = { id: cast.id, released: 0 };
         }
-        const a = en.cur;
-        if (a) {
-          a.t += dt;
-          const w = a.windup;
-          if (a.kind === 'melee') {
-            // Ausholen zurück, dann Sprung nach vorn bis zur vordersten Figur
-            const reach = Math.max(0, ex - eW / 2 - (front.x + 8));
-            if (a.t < w) en.lunge = -Math.sin((a.t / w) * Math.PI) * 2;
-            else if (a.t < w + 0.12) en.lunge = reach * ((a.t - w) / 0.12);
-            else en.lunge = reach * Math.max(0, 1 - (a.t - w - 0.12) / 0.25);
-            if (!a.fired && a.t >= w + 0.12) {
-              a.fired = true;
-              en.attackT = 0;
-              hitMember(front, a.dmg);
-              for (let i = 0; i < 6; i++) vs.particles.push({ x: front.x + 6, y: front.y - 22 + i * 3, vx: -40 - i * 6, vy: -10 + i * 6, life: 0.2, color: '#ffffff', g: 0 });
-              if (boss) vs.shake = Math.max(vs.shake, 0.2);
-            }
-            if (a.t >= w + 0.4) { en.cur = null; en.atkT = 0; }
-          } else if (a.kind === 'shot' || a.kind === 'burst') {
-            const n = a.kind === 'burst' ? 3 : 1;
-            if (a.t >= w) {
-              const shotsDue = Math.min(n, 1 + Math.floor((a.t - w) / 0.11));
-              a.shots ??= 0;
-              while (a.shots < shotsDue) {
-                a.shots++;
-                en.attackT = 0;
-                const mz = muzzleAt();
-                vs.projectiles.push({ enemyShot: true, x: mz.x, y: mz.y, tx: front.x + 4, ty: front.y - 16 + (a.shots - 2) * 2, target: front, dmg: a.dmg / n, color: enemyColor, speed: -230 * (boss ? 1.2 : 1), big: boss });
-                burst(mz.x, mz.y, [enemyColor, '#ffffff'], 3, 20);
-              }
-              if (a.shots >= n) { en.cur = null; en.atkT = 0; }
-            }
-          } else if (a.kind === 'area') {
-            if (!a.fired && a.t >= w) {
-              a.fired = true;
-              en.attackT = 0;
-              const mz = muzzleAt();
-              const fl = 0.7;
-              vs.projectiles.push({ enemyShell: true, x: mz.x, y: mz.y, vx: (a.tx - mz.x) / fl, vy: (groundY - mz.y) / fl - 0.5 * 220 * fl, tx: a.tx, dmg: a.dmg, color: enemyColor, life: fl });
-              burst(mz.x, mz.y, ['#ffffff', enemyColor], 5, 30);
-            }
-            if (a.fired) { en.cur = null; en.atkT = 0; }
-          } else if (a.kind === 'beam') {
-            if (a.t >= w && !a.fired) {
-              a.fired = true;
-              en.attackT = 0;
-              const mz = muzzleAt();
-              vs.projectiles.push({ enemyBeam: 0.35, x: mz.x, y: mz.y, color: enemyColor });
-              vs.shake = Math.max(vs.shake, 0.35);
-              const hitAll = team;
-              for (const m of hitAll) hitMember(m, a.dmg / hitAll.length, '#ff3d6a');
-            }
-            if (a.t >= w + 0.4) { en.cur = null; en.atkT = 0; }
+        en.cast.t = cast.t;
+        const left = cast.wind - cast.t;
+        const k = Math.min(1, cast.t / cast.wind);
+        en.aim = { kind, k, color: info.color, tx: kind === 'blast' || kind === 'toxic' ? (groundTeam[Math.floor(groundTeam.length / 2)] ?? front).x : front.x };
+        const lead = LEAD[kind] ?? 0;
+        // Geschosse so starten, dass sie beim Treffer ankommen
+        if (kind === 'volley') {
+          const n = Math.min(8, info.hits);
+          const due = left <= lead ? Math.min(n, 1 + Math.floor((lead - left) / (lead / n))) : 0;
+          while (en.cast.released < due) {
+            en.cast.released++;
+            en.attackT = 0;
+            const mz = muzzleAt();
+            const tgt = team[Math.max(0, team.length - 1 - ((en.cast.released - 1) % Math.min(2, team.length)))];
+            const fl = Math.max(0.08, left);
+            vs.projectiles.push({ enemyShot: true, x: mz.x, y: mz.y + ((en.cast.released % 3) - 1), tx: tgt.x + 4, ty: tgt.y - 14, speed: -(mz.x - tgt.x) / fl, color: info.color, big: boss });
+            burst(mz.x, mz.y, [info.color, '#ffffff'], 2, 20);
           }
+        } else if ((kind === 'toxic' || kind === 'blast') && left <= lead && !en.cast.released) {
+          en.cast.released = 1;
+          en.attackT = 0;
+          const mz = muzzleAt();
+          const fl = Math.max(0.15, left);
+          if (kind === 'blast' && enemyMelee) {
+            // Nahkämpfer: Schockwelle über den Boden
+            vs.projectiles.push({ shockwave: true, x: ex - eW / 2, tx: (team[0]?.x ?? 0) - 8, speed: -((ex - eW / 2) - ((team[0]?.x ?? 0) - 8)) / fl, color: info.color });
+          } else {
+            vs.projectiles.push({ enemyShell: true, toxic: kind === 'toxic', x: mz.x, y: mz.y, vx: (en.aim.tx - mz.x) / fl, vy: (groundY - mz.y) / fl - 0.5 * 220 * fl, tx: en.aim.tx, color: info.color, life: fl });
+          }
+          burst(mz.x, mz.y, ['#ffffff', info.color], 5, 30);
         }
+        // Ansturm im Nahkampf
+        if (kind === 'melee') {
+          const reach = Math.max(0, ex - eW / 2 - (front.x + 8));
+          if (left > lead) en.lunge = k > 0.6 ? -((k - 0.6) / 0.4) * 2 : 0;
+          else en.lunge = reach * (1 - left / lead);
+        }
+        if (en.recoil > 0) en.lunge = Math.max(en.lunge, en.recoilReach * (en.recoil / 0.25));
       } else {
-        en.atkT = 0;
-        en.cur = null;
+        en.cast = null;
       }
-      en.aim = en.cur && !en.cur.fired && en.cur.t < en.cur.windup ? en.cur : null;
+      en.recoil = Math.max(0, (en.recoil ?? 0) - dt);
+
+      // Treffer aus der Spiellogik
+      const seq = b.enemy.hitSeq ?? 0;
+      if (vs.lastHitSeq == null || !fighting) vs.lastHitSeq = seq;
+      if (seq > vs.lastHitSeq && front) {
+        vs.lastHitSeq = seq;
+        const h = b.enemy.lastHit ?? {};
+        const info = attackInfo(h.id);
+        en.attackT = 0;
+        en.lastKind = h.kind;
+        if (h.interrupted) {
+          say('Unterbrochen!', 'good');
+          burst(ex, ey - eH * 0.7, ['#ffffff', '#ffd24d', '#3ee0ff'], 18, 50);
+          vs.shake = Math.max(vs.shake, 0.2);
+        } else if (h.kind === 'plating') {
+          burst(ex, ey - eH / 2, [info.color, '#ffffff'], 16, 40);
+        } else {
+          const targets = h.kind === 'melee' || h.kind === 'volley' ? [front]
+            : h.kind === 'blast' ? groundTeam
+            : h.kind === 'toxic' ? team.filter((m) => Math.abs(m.x - (en.aim?.tx ?? front.x)) < 30)
+            : team;
+          const list = targets.length ? targets : [front];
+          const each = (h.dmg ?? 0) / list.length;
+          for (const m of list) hitMember(m, each, h.kind === 'toxic' ? '#9dff3d' : '#ff5c7a');
+          if (h.kind === 'blast' && h.evaded) for (const m of team.filter((m) => m.fly)) vs.particles.push({ x: m.x, y: m.y - 30, vx: 0, vy: -20, life: 0.6, color: '#bfe3ff', g: 0, size: 2 });
+          if (h.kind === 'melee') {
+            en.recoil = 0.25;
+            en.recoilReach = Math.max(0, ex - eW / 2 - (front.x + 8));
+            for (let i = 0; i < 6; i++) vs.particles.push({ x: front.x + 6, y: front.y - 22 + i * 3, vx: -40 - i * 6, vy: -10 + i * 6, life: 0.2, color: info.color, g: 0 });
+          }
+          if (h.kind === 'charge') {
+            const mz = muzzleAt();
+            vs.projectiles.push({ enemyBeam: 0.45, x: mz.x, y: mz.y, color: info.color });
+            vs.shake = Math.max(vs.shake, 0.45);
+          }
+          if (boss && (h.kind === 'melee' || h.kind === 'blast')) vs.shake = Math.max(vs.shake, 0.2);
+          if (h.blocked > 0) {
+            vs.shield = { m: front.c.id, life: 0.5 };
+            if (h.blocked >= 0.3) say(h.blocked >= 0.6 ? 'Geblockt!' : 'Abgeschwächt', 'good');
+          }
+          if (h.evaded && boss) say('Ausgewichen!', 'good');
+        }
+      }
+      // Gift wirkt nach
+      if ((b.dot?.left ?? 0) > 0 && Math.random() < dt * 8) {
+        const m = team[Math.floor(Math.random() * team.length)];
+        if (m) vs.particles.push({ x: m.x - 3 + Math.random() * 8, y: m.y - 20 - Math.random() * 10, vx: 0, vy: 10, life: 0.6, color: Math.random() < 0.5 ? '#9dff3d' : '#5ac828', g: 60 });
+      }
+      if (vs.shield) vs.shield.life -= dt;
 
       // Projektile
       const hitX = ex - eW / 2;
@@ -335,7 +367,7 @@ export default function PixelBattle({ game }) {
         if (p.enemyShot) {
           p.x += p.speed * dt;
           p.y += ((p.ty ?? p.y) - p.y) * Math.min(1, dt * 8);
-          if (p.x <= p.tx) { if (p.target) hitMember(p.target, p.dmg); return false; }
+          if (p.x <= p.tx) { burst(p.tx, p.ty ?? p.y, [p.color, '#ffffff'], 3, 25); return false; }
           return true;
         }
         if (p.enemyShell) {
@@ -343,17 +375,25 @@ export default function PixelBattle({ game }) {
           p.y += p.vy * dt;
           p.vy += 220 * dt;
           if ((p.life -= dt) <= 0 || p.y >= groundY) {
-            // Einschlag: trifft alle im Umkreis
-            const hit = team.filter((m) => Math.abs(m.x - p.tx) < 26);
-            for (const m of hit) hitMember(m, p.dmg / Math.max(1, hit.length));
-            vs.flashes.push({ x: p.tx, y: groundY - 4, life: 0.6, r: boss ? 10 : 7 });
-            burst(p.tx, groundY - 4, ['#ffffff', p.color, '#ffcf5c', '#3a3030'], boss ? 26 : 14, 60);
-            vs.shake = Math.max(vs.shake, boss ? 0.3 : 0.12);
+            // Einschlag (Schaden kommt aus der Spiellogik)
+            if (p.toxic) {
+              burst(p.tx, groundY - 3, [p.color, '#5ac828', '#eaffb0'], boss ? 24 : 12, 40);
+              vs.puddles.push({ x: p.tx, life: 3 });
+            } else {
+              vs.flashes.push({ x: p.tx, y: groundY - 4, life: 0.6, r: boss ? 10 : 7 });
+              burst(p.tx, groundY - 4, ['#ffffff', p.color, '#ffcf5c', '#3a3030'], boss ? 26 : 14, 60);
+              vs.shake = Math.max(vs.shake, boss ? 0.3 : 0.12);
+            }
             return false;
           }
           return true;
         }
         if (p.enemyBeam !== undefined) { p.enemyBeam -= dt; return p.enemyBeam > 0; }
+        if (p.shockwave) {
+          p.x += p.speed * dt;
+          if (Math.random() < 0.6) vs.particles.push({ x: p.x, y: groundY - 1, vx: (Math.random() - 0.5) * 20, vy: -30 - Math.random() * 30, life: 0.35, color: Math.random() < 0.5 ? p.color : '#5a4a3a', g: 200 });
+          return p.x > p.tx;
+        }
         if (p.melee) {
           if (fighting) hitEnemy(hitX, ey - eH / 2, p.dmg, '#bfe3ff');
           return false;
@@ -486,49 +526,110 @@ export default function PixelBattle({ game }) {
         let f;
         if (traveling) f = frameAt(enemyRig, 'walk', vs.t, 12);
         else if (en.hurtT > 0 && !boss) f = frameAt(enemyRig, 'hurt', 0.18 - en.hurtT, 10, false);
-        else if (en.attackT < 0.4) f = frameAt(enemyRig, boss && en.lastKind && en.lastKind !== 'shot' && en.lastKind !== 'burst' ? 'special' : 'attack', en.attackT, 10, false);
-        else if (en.aim) f = en.aim.t / en.aim.windup > 0.35 ? frameAt(enemyRig, 'charge', vs.t, 12) : enemyRig.attack[0];
+        else if ((b.enemy.stagger ?? 0) > 0) f = frameAt(enemyRig, 'hurt', 0.05 + (Math.sin(vs.t * 8) > 0 ? 0.1 : 0), 10, false);
+        else if (en.attackT < 0.4) f = frameAt(enemyRig, en.lastKind === 'charge' || (boss && en.lastKind === 'blast') ? 'special' : 'attack', en.attackT, 10, false);
+        else if (en.aim && (en.aim.kind === 'charge' || en.aim.kind === 'plating' || en.aim.k > 0.7)) f = frameAt(enemyRig, 'charge', vs.t, en.aim.kind === 'charge' ? 6 + en.aim.k * 14 : 12);
         else f = frameAt(enemyRig, 'idle', vs.t, 4);
         const lx = ex - en.lunge;
         shadow(ctx, lx, ey, (boss ? 14 : 10) * eScale);
-        // Vorwarnung: Aufladen an der Waffe, Zielmarkierung am Boden
-        if (en.aim) {
-          const k = en.aim.t / en.aim.windup;
-          const blink = Math.sin(vs.t * 30) > 0;
+        // Vorwarnung: Aufladen an der Waffe, Zielmarkierung, Warnsymbol bei Ladeangriffen
+        if (en.aim && en.aim.k > 0.5 && en.aim.kind !== 'melee' && en.aim.kind !== 'plating') {
+          const k = (en.aim.k - 0.5) / 0.5;
+          const blink = Math.sin(vs.t * (en.aim.kind === 'charge' ? 10 + k * 30 : 30)) > 0;
           const mf = enemyRig.attack[1].muzzle ?? [8, -16];
           const mx = lx - mf[0] * eScale;
           const my = ey + mf[1] * eScale;
-          if (en.aim.kind !== 'melee') {
-            ctx.fillStyle = enemyColor;
-            ctx.globalAlpha = 0.5 + k * 0.5;
-            const rr = Math.round(1 + k * (boss ? 4 : 2));
-            ctx.fillRect(Math.round(mx) - rr, Math.round(my) - rr, rr * 2, rr * 2);
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(Math.round(mx) - 1, Math.round(my) - 1, 2, 2);
+          ctx.fillStyle = en.aim.color;
+          ctx.globalAlpha = 0.5 + k * 0.5;
+          const rr = Math.round(1 + k * (en.aim.kind === 'charge' ? 6 : boss ? 3 : 2));
+          ctx.fillRect(Math.round(mx) - rr, Math.round(my) - rr, rr * 2, rr * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(mx) - 1, Math.round(my) - 1, 2, 2);
+          ctx.globalAlpha = 1;
+          if (en.aim.kind === 'blast' || en.aim.kind === 'toxic') {
+            ctx.fillStyle = blink ? '#ff3d3d' : '#ffcf3d';
+            const tx = Math.round(en.aim.tx);
+            const r = Math.round(6 + (1 - k) * 10);
+            ctx.fillRect(tx - r, groundY + 1, 3, 1); ctx.fillRect(tx + r - 2, groundY + 1, 3, 1);
+            ctx.fillRect(tx - 1, groundY + 1, 2, 1);
+          }
+          if (en.aim.kind === 'charge') {
+            ctx.globalAlpha = 0.2 + k * 0.4;
+            ctx.fillStyle = en.aim.color;
+            ctx.fillRect(0, Math.round(my), Math.round(mx), 1);
             ctx.globalAlpha = 1;
           }
-          if (boss || en.aim.kind === 'area') {
-            const tx = Math.round(en.aim.kind === 'beam' ? 0 : en.aim.tx);
-            ctx.fillStyle = blink ? '#ff3d3d' : '#ffcf3d';
-            if (en.aim.kind === 'beam') {
-              ctx.globalAlpha = 0.25 + k * 0.35;
-              ctx.fillRect(0, Math.round(my), Math.round(mx), 1);
-              ctx.globalAlpha = 1;
-            } else {
-              const r = Math.round(6 + (1 - k) * 10);
-              ctx.fillRect(tx - r, groundY + 1, 3, 1); ctx.fillRect(tx + r - 2, groundY + 1, 3, 1);
-              ctx.fillRect(tx - 1, groundY + 1, 2, 1);
-            }
+        }
+        if (en.aim && en.aim.kind === 'charge') {
+          // Warnsymbol über dem Kopf, blinkt schneller, je näher der Treffer
+          const k = en.aim.k;
+          if (Math.sin(vs.t * (6 + k * 26)) > -0.2) {
+            const hx = Math.round(lx), hy = Math.round(ey - eH - 10);
+            ctx.fillStyle = '#ffcf3d';
+            for (let r = 0; r < 6; r++) ctx.fillRect(hx - r, hy + r, r * 2 + 1, 1);
+            ctx.fillStyle = '#1a1010';
+            ctx.fillRect(hx, hy + 2, 1, 2);
+            ctx.fillRect(hx, hy + 5, 1, 1);
+          }
+          // Funken, die zur Waffe gezogen werden
+          if (Math.random() < 0.5) {
+            const mf = enemyRig.attack[1].muzzle ?? [8, -16];
+            const a = Math.random() * Math.PI * 2;
+            vs.particles.push({ x: lx - mf[0] * eScale + Math.cos(a) * 14, y: ey + mf[1] * eScale + Math.sin(a) * 14, vx: -Math.cos(a) * 40, vy: -Math.sin(a) * 40, life: 0.3, color: en.aim.color, g: 0 });
           }
         }
         drawFrame(ctx, f, lx, ey, { flip: true, scale: eScale, white: en.flash > 0 });
+        if ((b.enemy.plating ?? 0) > 0) {
+          // Panzer-Schimmer
+          drawFrame(ctx, f, lx, ey, { flip: true, scale: eScale, white: true, alpha: 0.25 + Math.sin(vs.t * 6) * 0.12 });
+          if (Math.random() < 0.3) vs.particles.push({ x: lx - eW / 2 + Math.random() * eW, y: ey - Math.random() * eH, vx: 0, vy: -6, life: 0.4, color: '#e6f4ff', g: 0 });
+        }
+        if ((b.enemy.stagger ?? 0) > 0) {
+          for (let i = 0; i < 3; i++) {
+            const a = vs.t * 5 + (i * Math.PI * 2) / 3;
+            ctx.fillStyle = i % 2 ? '#ffd24d' : '#ffffff';
+            ctx.fillRect(Math.round(lx + Math.cos(a) * 6 * eScale * 0.7), Math.round(ey - eH - 3 + Math.sin(a) * 2), 1, 1);
+          }
+        }
+      }
+
+      // Säurepfützen und Schildblase
+      vs.puddles = vs.puddles.filter((pd) => (pd.life -= dt) > 0);
+      for (const pd of vs.puddles) {
+        ctx.globalAlpha = Math.min(1, pd.life);
+        ctx.fillStyle = '#5ac828';
+        ctx.fillRect(Math.round(pd.x) - 7, groundY + 1, 14, 1);
+        ctx.fillStyle = '#9dff3d';
+        ctx.fillRect(Math.round(pd.x) - 5, groundY + 1, 10, 1);
+        if (Math.sin(vs.t * 5 + pd.x) > 0.7) ctx.fillRect(Math.round(pd.x) - 2 + Math.round(Math.sin(pd.x) * 3), groundY, 1, 1);
+      }
+      ctx.globalAlpha = 1;
+      if (vs.shield && vs.shield.life > 0) {
+        const m = team.find((t) => t.c.id === vs.shield.m);
+        if (m) {
+          ctx.globalAlpha = Math.min(1, vs.shield.life * 3);
+          ctx.fillStyle = '#7fd8ff';
+          const r = 14;
+          for (let dy = -r; dy <= r; dy++) {
+            const half = Math.floor(Math.sqrt(r * r - dy * dy));
+            ctx.fillRect(Math.round(m.x + 2 + half), Math.round(m.y - 14 + dy), 1, 1);
+          }
+          ctx.globalAlpha = 1;
+        }
       }
 
       // Projektile
       for (const p of vs.projectiles) {
         if (p.delay > 0 || p.melee) continue;
+        if (p.shockwave) {
+          ctx.fillStyle = p.color;
+          ctx.fillRect(Math.round(p.x) - 2, groundY - 3, 3, 3);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(p.x) - 1, groundY - 2, 1, 1);
+          continue;
+        }
         if (p.enemyShell) {
-          ctx.fillStyle = '#3a3030';
+          ctx.fillStyle = p.toxic ? '#2a4a18' : '#3a3030';
           ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 3, 3);
           ctx.fillStyle = p.color;
           ctx.fillRect(Math.round(p.x), Math.round(p.y) - 1, 1, 1);

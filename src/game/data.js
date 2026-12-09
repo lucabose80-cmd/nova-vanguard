@@ -13,17 +13,17 @@ export const CLASSES = {
 // Unterklassen: Werte-Faktoren, ggf. eine feste Eigenschaft (perk) und Flugfähigkeit.
 export const SUBCLASSES = {
   vanguard: { classId: 'soldier', name: 'Frontkämpfer', desc: '+20 % Leben, +10 % Schaden', mods: { atk: 1.1, hp: 1.2 } },
-  grenadier: { classId: 'soldier', name: 'Grenadier', desc: '+30 % Schaden, −10 % Leben', mods: { atk: 1.3, hp: 0.9 } },
-  shieldbearer: { classId: 'guardian', name: 'Schildträger', desc: 'Trägt einen Schildgenerator', mods: {}, perk: 'shield' },
-  colossus: { classId: 'guardian', name: 'Koloss', desc: '+40 % Leben', mods: { hp: 1.4 } },
-  fieldmedic: { classId: 'medic', name: 'Sanitäter', desc: '+30 % Heilung', mods: { heal: 1.3 } },
-  dronedoc: { classId: 'medic', name: 'Drohnenarzt', desc: 'Begleitet von einer Heildrohne', mods: {}, perk: 'healDrone' },
-  marksman: { classId: 'sniper', name: 'Präzisionsschütze', desc: '+15 % Schaden', mods: { atk: 1.15 } },
-  scout: { classId: 'sniper', name: 'Späher', desc: 'Schwebt auf einer Plattform (Luftplatz)', mods: { hp: 0.9 }, flying: true },
+  grenadier: { classId: 'soldier', name: 'Grenadier', desc: '+30 % Schaden, −10 % Leben, stört Ladeangriffe etwas', mods: { atk: 1.3, hp: 0.9 } },
+  shieldbearer: { classId: 'guardian', name: 'Schildträger', desc: 'Trägt einen Schildgenerator, blockt Nahkampf', mods: {}, perk: 'shield' },
+  colossus: { classId: 'guardian', name: 'Koloss', desc: '+40 % Leben, blockt Nahkampf am stärksten', mods: { hp: 1.4 } },
+  fieldmedic: { classId: 'medic', name: 'Sanitäter', desc: '+30 % Heilung, reinigt Gift', mods: { heal: 1.3 } },
+  dronedoc: { classId: 'medic', name: 'Drohnenarzt', desc: 'Begleitet von einer Heildrohne, reinigt Gift', mods: {}, perk: 'healDrone' },
+  marksman: { classId: 'sniper', name: 'Präzisionsschütze', desc: '+15 % Schaden, unterbricht Ladeangriffe', mods: { atk: 1.15 } },
+  scout: { classId: 'sniper', name: 'Späher', desc: 'Schwebt (Luftplatz), unterbricht Ladeangriffe', mods: { hp: 0.9 }, flying: true },
   jetpack: { classId: 'hunter', name: 'Jetpack-Jäger', desc: 'Fliegt mit Jetpack (Luftplatz), +10 % Schaden', mods: { atk: 1.1 }, flying: true },
-  trapper: { classId: 'hunter', name: 'Fallensteller', desc: 'Kassiert Kopfgeld bei Bossen', mods: {}, perk: 'bounty' },
-  turret: { classId: 'engineer', name: 'Geschützbauer', desc: 'Stellt ein Geschütz auf (braucht keinen Platz)', mods: {}, perk: 'combatDrone' },
-  saboteur: { classId: 'engineer', name: 'Saboteur', desc: 'Schwächt Gegner: Team macht mehr Schaden', mods: {}, perk: 'sabotage' },
+  trapper: { classId: 'hunter', name: 'Fallensteller', desc: 'Kassiert Kopfgeld bei Bossen, Fallen unterbrechen Ladeangriffe', mods: {}, perk: 'bounty' },
+  turret: { classId: 'engineer', name: 'Geschützbauer', desc: 'Stellt ein Geschütz auf (braucht keinen Platz), lenkt Salven ab', mods: {}, perk: 'combatDrone' },
+  saboteur: { classId: 'engineer', name: 'Saboteur', desc: 'Schwächt Gegner, unterbricht Ladeangriffe stark', mods: {}, perk: 'sabotage' },
 };
 
 export const subclassesOf = (classId) => Object.keys(SUBCLASSES).filter((k) => SUBCLASSES[k].classId === classId);
@@ -46,18 +46,18 @@ export const ORIGINS = {
 // Eigenschaften: jeder Charakter hat 1 (Episch: 2). Werte werden in engine.js ausgewertet.
 // self: wirkt nur auf den Charakter selbst, team: wirkt auf das ganze Team.
 export const TRAITS = {
-  shield: { name: 'Schildgenerator', icon: '🛡️', desc: 'Team erleidet 10 % weniger Schaden', team: { armor: 0.1 } },
+  shield: { name: 'Schildgenerator', icon: '🛡️', desc: 'Team erleidet 10 % weniger Schaden, Salven −30 %', team: { armor: 0.1 } },
   overcharge: { name: 'Überladung', icon: '⚡', desc: '+30 % eigener Schaden', self: { atk: 0.3 } },
   bossHunter: { name: 'Großwildjäger', icon: '🎯', desc: '+60 % eigener Schaden gegen Bosse', self: { boss: 0.6 } },
-  tough: { name: 'Panzerhaut', icon: '🧱', desc: '+35 % eigene Lebenspunkte', self: { hp: 0.35 } },
+  tough: { name: 'Panzerhaut', icon: '🧱', desc: '+35 % eigene Lebenspunkte, Flächenschläge −8 %', self: { hp: 0.35 } },
   leader: { name: 'Anführer', icon: '⭐', desc: 'Ganzes Team +8 % Schaden', team: { atk: 0.08 } },
   scavenger: { name: 'Plünderer', icon: '💰', desc: '+10 % Credits aus Kämpfen', team: { credits: 0.1 } },
   combatDrone: { name: 'Kampfdrohne', icon: '🛸', desc: 'Drohne schießt mit (+4 Schaden/s, braucht keinen Platz)', self: { droneAtk: 4 }, drone: true },
   healDrone: { name: 'Heildrohne', icon: '✚', desc: 'Drohne heilt das Team (+3/s, braucht keinen Platz)', self: { healFlat: 3 }, drone: true },
-  shieldDrone: { name: 'Schilddrohne', icon: '🔰', desc: 'Drohne schirmt ab: Team −6 % Schaden', team: { armor: 0.06 }, drone: true },
+  shieldDrone: { name: 'Schilddrohne', icon: '🔰', desc: 'Drohne schirmt ab: Team −6 % Schaden, Salven −20 %', team: { armor: 0.06 }, drone: true },
   jetpack: { name: 'Jetpack', icon: '🚀', desc: 'Kann fliegen und den Luftplatz besetzen', flying: true },
   bounty: { name: 'Kopfgeld', icon: '💀', desc: '+40 % eigener Boss-Schaden, Team +25 % Boss-Credits', self: { boss: 0.4 }, team: { bossCredits: 0.25 } },
-  sabotage: { name: 'Sabotage', icon: '💣', desc: 'Gegner geschwächt: Team macht +10 % Schaden', team: { weaken: 0.1 } },
+  sabotage: { name: 'Sabotage', icon: '💣', desc: 'Gegner geschwächt: Team macht +10 % Schaden, durchschlägt Panzerung', team: { weaken: 0.1 } },
 };
 
 // Synergien: aktiv ab einer Anzahl passender Teammitglieder. Stufen steigen mit der Anzahl.
@@ -110,7 +110,13 @@ export const SYNERGIES = [
 ];
 
 export const MAX_ARMOR = 0.6; // höchstens 60 % Schadensreduktion
-export const MAX_ROSTER = 20;
+// Kaderplätze: Start 8, +2 pro erobertem Gebiet (später Basis/Station/Schiff), höchstens 40.
+export const ROSTER = { base: 8, perRegion: 2, max: 40 };
+export const MAX_ROSTER = ROSTER.max;
+// Markt-Kontingent pro Runde (bis zur nächsten automatischen Auswahl)
+export const MARKET_HIRES = 3; // so viele Anwerbungen pro Runde
+export const MARKET_REROLLS = 3; // so oft gegen Credits neu auswählen pro Runde
+export const DISMISS_REFUND = 0.3; // Anteil der Upgrade-Kosten, der beim Entlassen zurückkommt
 export const MARKET_SIZE = 5;
 export const MARKET_REFRESH = 600; // Sekunden bis neue Kandidaten kommen
 
@@ -160,28 +166,91 @@ export const ZONES_PER_REGION = 20;
 export const ZONES_PER_SECTION = 5;
 export const WAVES_PER_ZONE = 15;
 
+// ---------- Angriffe ----------
+// Gegner verursachen Schaden nur über sichtbare Angriffe. Jeder Angriff holt `wind` Sekunden aus
+// und trifft dann mit `power` × Angriffswert des Gegners. Die Art (kind) entscheidet, welche
+// Klassen/Eigenschaften dagegen helfen (siehe teamDefense in engine.js).
+export const ATTACK_KINDS = {
+  volley: { name: 'Salve', icon: '🔫', counter: 'Schildgenerator, Schilddrohne, Bollwerk, Geschütz' },
+  melee: { name: 'Nahkampf', icon: '🗡️', counter: 'Bollwerk blockt (Koloss am besten)' },
+  toxic: { name: 'Gift/Säure', icon: '☣️', counter: 'Sanitäter, Heildrohne, Xeno-Schwarm reinigen' },
+  blast: { name: 'Flächenschlag', icon: '💥', counter: 'Nicht blockbar. Flieger weichen aus, Panzerhaut hilft' },
+  charge: { name: 'Ladeangriff', icon: '⚠️', counter: 'Unterbrechen: Scharfschütze, Saboteur, Fallensteller, Grenadier' },
+  plating: { name: 'Panzerung', icon: '🔩', counter: 'Durchschlag: Scharfschützen, Kopfgeldjäger, Sabotage' },
+};
+
+// hits: Anzahl Geschosse (nur Optik), dot: Nachschaden { power, dur }, interrupt: nötige
+// Unterbrechungskraft, dur: Dauer der Panzerung, fx.color: Farbvorschlag für die Grafik.
+const atk = (name, kind, wind, power, extra = {}) => ({ name, kind, wind, power, ...extra });
+export const ATTACKS = {
+  // normale Gegner (Schaden pro Sekunde ≈ Angriffswert)
+  claw: atk('Hieb', 'melee', 1.2, 1.2, { fx: { color: '#ffffff' } }),
+  bash: atk('Schwerer Schlag', 'melee', 2, 2.2, { fx: { color: '#ffd0a0' } }),
+  burst: atk('Feuerstoß', 'volley', 1.5, 1.5, { hits: 3, fx: { color: '#ff9e3d' } }),
+  shards: atk('Splittersalve', 'volley', 1.4, 1.4, { hits: 4, fx: { color: '#8ff0ff' } }),
+  spit: atk('Säurespucke', 'toxic', 1.6, 0.6, { dot: { power: 1.2, dur: 3 }, fx: { color: '#9dff3d' } }),
+  flame: atk('Flammenstoß', 'blast', 1.8, 1.8, { fx: { color: '#ff6a1f' } }),
+  stomp: atk('Stampfer', 'blast', 2.2, 2.4, { fx: { color: '#c9a27a' } }),
+  // Kriegsherr Varok
+  chaingun: atk('Kettengewehr', 'volley', 2, 2.4, { hits: 6, fx: { color: '#ffb03d' } }),
+  buttStrike: atk('Kolbenhieb', 'melee', 1.6, 2, { fx: { color: '#ffffff' } }),
+  firebomb: atk('Brandgranate', 'blast', 2, 2.2, { fx: { color: '#ff6a1f' } }),
+  warCharge: atk('Sturmangriff', 'charge', 3.5, 8, { interrupt: 1, fx: { color: '#ff3d3d' } }),
+  // Kristalltyrann
+  shardHail: atk('Splitterhagel', 'volley', 2, 2.4, { hits: 8, fx: { color: '#8ff0ff' } }),
+  crystalPlate: atk('Kristallpanzer', 'plating', 1.2, 0, { dur: 6, fx: { color: '#bdf6ff' } }),
+  crystalSmash: atk('Kristallfaust', 'melee', 1.6, 2.2, { fx: { color: '#bdf6ff' } }),
+  prismBeam: atk('Prismenstrahl', 'charge', 3.5, 9, { interrupt: 1.5, fx: { color: '#e05cff' } }),
+  // Brutkönigin
+  acidSpray: atk('Säureschwall', 'toxic', 1.8, 1, { dot: { power: 2.4, dur: 4 }, fx: { color: '#9dff3d' } }),
+  broodSwarm: atk('Brutschwarm', 'melee', 1.6, 2, { fx: { color: '#c7ff7a' } }),
+  toxicCloud: atk('Giftnebel', 'toxic', 2.2, 0.6, { dot: { power: 3, dur: 5 }, fx: { color: '#6bd13a' } }),
+  broodCall: atk('Brutruf', 'charge', 3.5, 9, { interrupt: 1.5, fx: { color: '#d4ff3d' } }),
+  // Glutfürst Kragh
+  flameWave: atk('Flammenwelle', 'blast', 2, 2.6, { fx: { color: '#ff6a1f' } }),
+  lavaFist: atk('Lavafaust', 'melee', 1.6, 2.2, { fx: { color: '#ff3d1f' } }),
+  emberVolley: atk('Glutsalve', 'volley', 1.8, 2.2, { hits: 5, fx: { color: '#ffb03d' } }),
+  eruption: atk('Ausbruch', 'charge', 3.5, 10, { interrupt: 2, fx: { color: '#ff2a00' } }),
+  // Kriegsschmiede
+  rocketVolley: atk('Raketensalve', 'volley', 2, 2.6, { hits: 8, fx: { color: '#ffd24d' } }),
+  forgePlate: atk('Schmiedepanzer', 'plating', 1.2, 0, { dur: 6, fx: { color: '#d0d6e8' } }),
+  quake: atk('Hammerbeben', 'blast', 2.2, 2.6, { fx: { color: '#c9a27a' } }),
+  orbitalStrike: atk('Orbitalschlag', 'charge', 3.5, 11, { interrupt: 2.5, fx: { color: '#3ee0ff' } }),
+};
+
 // Gegnertypen: Faktoren auf die Grundwerte der Zone. sprite = Vorschlag für die Grafik.
+// attacks: Angriffe, die der Gegner reihum ausführt.
 export const ENEMY_TYPES = {
-  scrapbot: { name: 'Schrott-Bot', icon: '🤖', hp: 1, atk: 1 },
-  scrapGunner: { name: 'Schrott-Schütze', icon: '🔫', hp: 0.8, atk: 1.3 },
-  raiderGrunt: { name: 'Plünderer-Fußvolk', icon: '🏴‍☠️', hp: 1.2, atk: 1 },
-  raiderHeavy: { name: 'Schwerer Plünderer', icon: '👹', hp: 1.5, atk: 1.1 },
-  shardling: { name: 'Splitterling', icon: '💎', hp: 0.9, atk: 1.1 },
-  shardSpitter: { name: 'Splitterspucker', icon: '🔷', hp: 0.7, atk: 1.5 },
-  crystalBrute: { name: 'Kristallschläger', icon: '🗿', hp: 1.6, atk: 0.8 },
-  prismGuard: { name: 'Prismenwächter', icon: '⚔️', hp: 1.3, atk: 1.2 },
-  bogCrawler: { name: 'Sumpfkriecher', icon: '🐌', hp: 1.3, atk: 0.9 },
-  acidSpitter: { name: 'Säurespucker', icon: '🦎', hp: 0.8, atk: 1.4 },
-  bogMutant: { name: 'Sumpfmutant', icon: '🧟', hp: 1.4, atk: 1 },
-  hiveGuard: { name: 'Brutwächter', icon: '🪲', hp: 1.5, atk: 1 },
-  ashCultist: { name: 'Aschekultist', icon: '🕯️', hp: 0.9, atk: 1.3 },
-  flamer: { name: 'Flammenwerfer', icon: '🔥', hp: 1.1, atk: 1.2 },
-  magmaBrute: { name: 'Magmaschläger', icon: '🌋', hp: 1.6, atk: 1 },
-  ashPriest: { name: 'Aschepriester', icon: '🛐', hp: 1.2, atk: 1.3 },
-  sentryBot: { name: 'Wachbot', icon: '🛡️', hp: 1, atk: 1.2 },
-  assaultBot: { name: 'Sturmbot', icon: '🤖', hp: 1, atk: 1.4 },
-  heavyMech: { name: 'Schwerer Mech', icon: '🦾', hp: 1.8, atk: 1 },
-  eliteDroid: { name: 'Elitedroide', icon: '💀', hp: 1.4, atk: 1.3 },
+  scrapbot: { name: 'Schrott-Bot', icon: '🤖', hp: 1, atk: 1, attacks: ['claw'] },
+  scrapGunner: { name: 'Schrott-Schütze', icon: '🔫', hp: 0.8, atk: 1.3, attacks: ['burst'] },
+  raiderGrunt: { name: 'Plünderer-Fußvolk', icon: '🏴‍☠️', hp: 1.2, atk: 1, attacks: ['claw', 'burst'] },
+  raiderHeavy: { name: 'Schwerer Plünderer', icon: '👹', hp: 1.5, atk: 1.1, attacks: ['bash', 'flame'] },
+  shardling: { name: 'Splitterling', icon: '💎', hp: 0.9, atk: 1.1, attacks: ['claw'] },
+  shardSpitter: { name: 'Splitterspucker', icon: '🔷', hp: 0.7, atk: 1.5, attacks: ['shards'] },
+  crystalBrute: { name: 'Kristallschläger', icon: '🗿', hp: 1.6, atk: 0.8, attacks: ['bash'] },
+  prismGuard: { name: 'Prismenwächter', icon: '⚔️', hp: 1.3, atk: 1.2, attacks: ['shards', 'bash'] },
+  bogCrawler: { name: 'Sumpfkriecher', icon: '🐌', hp: 1.3, atk: 0.9, attacks: ['claw', 'spit'] },
+  acidSpitter: { name: 'Säurespucker', icon: '🦎', hp: 0.8, atk: 1.4, attacks: ['spit'] },
+  bogMutant: { name: 'Sumpfmutant', icon: '🧟', hp: 1.4, atk: 1, attacks: ['bash'] },
+  hiveGuard: { name: 'Brutwächter', icon: '🪲', hp: 1.5, atk: 1, attacks: ['claw', 'spit'] },
+  ashCultist: { name: 'Aschekultist', icon: '🕯️', hp: 0.9, atk: 1.3, attacks: ['burst'] },
+  flamer: { name: 'Flammenwerfer', icon: '🔥', hp: 1.1, atk: 1.2, attacks: ['flame'] },
+  magmaBrute: { name: 'Magmaschläger', icon: '🌋', hp: 1.6, atk: 1, attacks: ['bash', 'stomp'] },
+  ashPriest: { name: 'Aschepriester', icon: '🛐', hp: 1.2, atk: 1.3, attacks: ['flame', 'burst'] },
+  sentryBot: { name: 'Wachbot', icon: '🛡️', hp: 1, atk: 1.2, attacks: ['burst'] },
+  assaultBot: { name: 'Sturmbot', icon: '🤖', hp: 1, atk: 1.4, attacks: ['burst', 'shards'] },
+  heavyMech: { name: 'Schwerer Mech', icon: '🦾', hp: 1.8, atk: 1, attacks: ['stomp', 'burst'] },
+  eliteDroid: { name: 'Elitedroide', icon: '💀', hp: 1.4, atk: 1.3, attacks: ['burst', 'bash'] },
+};
+
+// Angriffsfolgen der Gebietsbosse (werden reihum gespielt)
+export const BOSS_ATTACKS = {
+  VAROK: ['chaingun', 'buttStrike', 'firebomb', 'warCharge'],
+  TYRANT: ['shardHail', 'crystalPlate', 'crystalSmash', 'prismBeam'],
+  QUEEN: ['acidSpray', 'broodSwarm', 'toxicCloud', 'broodCall'],
+  EMBER: ['flameWave', 'lavaFist', 'emberVolley', 'eruption'],
+  FORGE: ['rocketVolley', 'forgePlate', 'quake', 'orbitalStrike'],
+  IXAR: ['chaingun', 'forgePlate', 'acidSpray', 'flameWave', 'orbitalStrike'],
 };
 
 const region = (id, name, sections, boss) => ({ id, name, sections, boss });
@@ -196,23 +265,23 @@ export const WORLD = [
       region('r1', 'Rostwüste', [
         sec('Absturzstelle', 'scrapbot'), sec('Schrottfelder', 'scrapGunner'),
         sec('Canyon der Echos', 'raiderGrunt'), sec('Plünderer-Lager', 'raiderHeavy'),
-      ], { name: 'Kriegsherr Varok', icon: '👹', sprite: 'raider' }),
+      ], { name: 'Kriegsherr Varok', icon: '👹', sprite: 'raider', attacks: BOSS_ATTACKS.VAROK }),
       region('r2', 'Kristallebene', [
         sec('Splitterfeld', 'shardling'), sec('Prismenhain', 'shardSpitter'),
         sec('Klingenschlucht', 'crystalBrute'), sec('Kristallzitadelle', 'prismGuard'),
-      ], { name: 'Kristalltyrann', icon: '🗿', sprite: 'crystalTyrant' }),
+      ], { name: 'Kristalltyrann', icon: '🗿', sprite: 'crystalTyrant', attacks: BOSS_ATTACKS.TYRANT }),
       region('r3', 'Säuresümpfe', [
         sec('Nebelufer', 'bogCrawler'), sec('Piratenstege', 'acidSpitter'),
         sec('Giftgruben', 'bogMutant'), sec('Brutnester', 'hiveGuard'),
-      ], { name: 'Brutkönigin', icon: '🪲', sprite: 'hiveQueen' }),
+      ], { name: 'Brutkönigin', icon: '🪲', sprite: 'hiveQueen', attacks: BOSS_ATTACKS.QUEEN }),
       region('r4', 'Ascheberge', [
         sec('Aschehänge', 'ashCultist'), sec('Glutfelder', 'flamer'),
         sec('Lavaströme', 'magmaBrute'), sec('Aschebastion', 'ashPriest'),
-      ], { name: 'Glutfürst Kragh', icon: '🌋', sprite: 'emberLord' }),
+      ], { name: 'Glutfürst Kragh', icon: '🌋', sprite: 'emberLord', attacks: BOSS_ATTACKS.EMBER }),
       region('r5', 'Fabrikruinen', [
         sec('Verladehof', 'sentryBot'), sec('Fließbandhallen', 'assaultBot'),
         sec('Schmelzwerk', 'heavyMech'), sec('Kommandozentrale', 'eliteDroid'),
-      ], { name: 'Kriegsschmiede', icon: '🏭', sprite: 'warforge' }),
+      ], { name: 'Kriegsschmiede', icon: '🏭', sprite: 'warforge', attacks: BOSS_ATTACKS.FORGE }),
     ],
   },
   {
@@ -220,11 +289,11 @@ export const WORLD = [
     name: 'Hyperion',
     icon: '🌑',
     regions: [
-      region('r1', 'Mondkrater', [sec('Landezone', 'scrapbot'), sec('Kraterrand', 'scrapGunner'), sec('Tiefe Mulde', 'raiderGrunt'), sec('Außenposten', 'raiderHeavy')], { name: 'Kraterbaron', icon: '👹', sprite: 'raider' }),
-      region('r2', 'Eisspalten', [sec('Gletscherfuß', 'shardling'), sec('Frostgrat', 'shardSpitter'), sec('Eishöhlen', 'crystalBrute'), sec('Frostfestung', 'prismGuard')], { name: 'Frostkommandant', icon: '❄️', sprite: 'prismGuard' }),
-      region('r3', 'Sturmebene', [sec('Windbruch', 'ashCultist'), sec('Blitzfelder', 'flamer'), sec('Sturmauge', 'magmaBrute'), sec('Donnerturm', 'ashPriest')], { name: 'Sturmtitan', icon: '⚡', sprite: 'ashPriest' }),
-      region('r4', 'Schwarzwerft', [sec('Docks', 'sentryBot'), sec('Trockendock', 'assaultBot'), sec('Reaktor', 'heavyMech'), sec('Werftleitung', 'eliteDroid')], { name: 'Werftmeister', icon: '🏭', sprite: 'eliteDroid' }),
-      region('r5', 'Hyperion-Zitadelle', [sec('Vorhof', 'raiderHeavy'), sec('Wehrgänge', 'prismGuard'), sec('Thronhalle', 'ashPriest'), sec('Kommandobrücke', 'eliteDroid')], { name: 'Hochkommandant Ixar', icon: '👑', sprite: 'raider' }),
+      region('r1', 'Mondkrater', [sec('Landezone', 'scrapbot'), sec('Kraterrand', 'scrapGunner'), sec('Tiefe Mulde', 'raiderGrunt'), sec('Außenposten', 'raiderHeavy')], { name: 'Kraterbaron', icon: '👹', sprite: 'raider', attacks: BOSS_ATTACKS.VAROK }),
+      region('r2', 'Eisspalten', [sec('Gletscherfuß', 'shardling'), sec('Frostgrat', 'shardSpitter'), sec('Eishöhlen', 'crystalBrute'), sec('Frostfestung', 'prismGuard')], { name: 'Frostkommandant', icon: '❄️', sprite: 'prismGuard', attacks: BOSS_ATTACKS.TYRANT }),
+      region('r3', 'Sturmebene', [sec('Windbruch', 'ashCultist'), sec('Blitzfelder', 'flamer'), sec('Sturmauge', 'magmaBrute'), sec('Donnerturm', 'ashPriest')], { name: 'Sturmtitan', icon: '⚡', sprite: 'ashPriest', attacks: BOSS_ATTACKS.EMBER }),
+      region('r4', 'Schwarzwerft', [sec('Docks', 'sentryBot'), sec('Trockendock', 'assaultBot'), sec('Reaktor', 'heavyMech'), sec('Werftleitung', 'eliteDroid')], { name: 'Werftmeister', icon: '🏭', sprite: 'eliteDroid', attacks: BOSS_ATTACKS.FORGE }),
+      region('r5', 'Hyperion-Zitadelle', [sec('Vorhof', 'raiderHeavy'), sec('Wehrgänge', 'prismGuard'), sec('Thronhalle', 'ashPriest'), sec('Kommandobrücke', 'eliteDroid')], { name: 'Hochkommandant Ixar', icon: '👑', sprite: 'raider', attacks: BOSS_ATTACKS.IXAR }),
     ],
   },
 ];

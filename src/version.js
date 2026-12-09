@@ -1,8 +1,8 @@
-export const APP_VERSION = '0.6.3';
+export const APP_VERSION = '0.7.3';
 
 export const CHANGELOG = [
   {
-    version: '0.6.3',
+    version: '0.7.3',
     date: '2026-12-09',
     changes: [
       'Neue Einsatzkarte statt Menü: Galaxien, Sonnensystem, Weltkarte und Gebietskarte',
@@ -12,6 +12,37 @@ export const CHANGELOG = [
       'Sonnensystem: Planeten kreisen auf Umlaufbahnen um ihren Stern, dazu Asteroidengürtel und unerforschte Welten; Hyperion bleibt gesperrt, bis Kepler-7 erobert ist',
       'Galaxienkarte als oberste Ebene: weitere Galaxien sind sichtbar, aber erst später mit Hyperantrieb erreichbar',
       'Karte als Vollbild, am PC quer, am Handy hochkant',
+    ],
+  },
+  {
+    version: '0.7.2',
+    date: '2026-12-09',
+    changes: [
+      'Gegnerangriffe folgen jetzt genau der Kampflogik: Ausholen, Geschoss und Treffer passen zum echten Schaden',
+      'Ladeangriffe mit Warnsymbol, Aufladen und Strahl; Panzer-Schimmer, Taumeln nach Unterbrechung, Säurepfützen und Gift-Tropfen',
+      'Rückmeldung im Kampf: Geblockt, Abgeschwächt, Unterbrochen, Ausgewichen',
+    ],
+  },
+  {
+    version: '0.7.1',
+    date: '2026-12-09',
+    changes: [
+      'Gegner und Bosse verursachen Schaden nur noch über ihre Angriffe: Erst ausholen, dann Treffer, kein Lebensverlust mehr ohne sichtbaren Angriff',
+      'Sechs Angriffsarten mit Kontern: Salven (Schilde), Nahkampf (Bollwerk blockt), Gift (Sanitäter reinigen), Flächenschläge (Flieger weichen aus), Ladeangriffe und Panzerung',
+      'Bosse kündigen Ladeangriffe an: Scharfschützen, Saboteure, Fallensteller und Grenadiere können sie unterbrechen, dann taumelt der Boss und nimmt mehr Schaden',
+      'Panzerung: Bosse nehmen zeitweise kaum Schaden, außer von Scharfschützen, Kopfgeldjägern und Sabotage',
+      'Jeder Gebietsboss hat eine eigene Angriffsfolge; mit passendem Trupp deutlich leichter, mit reiner Feuerkraft schwerer',
+      'Boss-Aufklärung in Zone 20: zeigt die Angriffe des Bosses, welche dein Trupp kontert und ob er reicht',
+    ],
+  },
+  {
+    version: '0.7.0',
+    date: '2026-12-09',
+    changes: [
+      'Upgrades in Mengen: +1, +10, +100 oder Max',
+      'Kaderplätze begrenzt: 8 zu Beginn, +2 für jedes eroberte Gebiet',
+      'Rekrutierungsmarkt: 3 Anwerbungen und 3 Neuauswahlen pro Runde, damit man nicht endlos würfelt',
+      'Entlassen mit Bestätigung, 30 % der Upgrade-Kosten kommen als Abfindung zurück',
     ],
   },
   {

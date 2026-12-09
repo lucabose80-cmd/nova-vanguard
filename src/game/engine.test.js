@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as G from './engine.js';
-import { MARKET_REFRESH, MARKET_SIZE, MAX_ARMOR, TEAM_SLOTS, VEHICLES, WORLD, ENEMY_TYPES, CLASSES, SUBCLASSES, subclassesOf } from './data.js';
+import { MARKET_REFRESH, MARKET_HIRES, MARKET_REROLLS, ROSTER, MARKET_SIZE, MAX_ARMOR, TEAM_SLOTS, VEHICLES, WORLD, ENEMY_TYPES, CLASSES, SUBCLASSES, subclassesOf } from './data.js';
 
 const run = (s, seconds, dt = 0.1) => {
   for (let t = 0; t < seconds; t += dt) s = G.tick(s, dt).state;
@@ -390,11 +390,79 @@ function greedy(s) {
   const boss = G.currentZone(s).boss;
   if (boss && G.canChallengeBoss(s)) {
     const ts = G.teamStats(s);
-    const survive = ts.hp / Math.max(0.01, boss.atk * (1 - ts.armor) - ts.heal);
-    if (s.battle.teamHp >= ts.hp * 0.9 && ts.bossAtk * survive > boss.hp * 1.1) s = G.challengeBoss(s);
+    const threat = G.threatReport(boss.attacks, boss.atk, ts);
+    const survive = ts.hp / Math.max(0.01, threat.dps - ts.heal);
+    if (s.battle.teamHp >= ts.hp * 0.9 && ts.bossAtk * threat.dmgFactor * survive > boss.hp * 1.1) s = G.challengeBoss(s);
   }
   return s;
 }
+
+describe('Upgrades in Mengen, Kaderlimit, Entlassen', () => {
+  it('+10 kostet die Summe der 10 Stufen, Max kauft so viel wie bezahlbar', () => {
+    let s = { ...G.newGame(), credits: 1e5 };
+    const c = s.roster[0];
+    const cost10 = G.upgradeCost(c, 10);
+    expect(cost10).toBe(Array.from({ length: 10 }, (_, i) => G.upgradeCost({ ...c, level: c.level + i })).reduce((a, b) => a + b));
+    s = G.upgrade(s, c.id, 10);
+    expect(s.roster[0].level).toBe(11);
+    expect(s.credits).toBe(1e5 - cost10);
+    const n = G.maxUpgrades(s.roster[0], s.credits);
+    s = G.upgrade(s, c.id, 'max');
+    expect(s.roster[0].level).toBe(11 + n);
+    expect(s.credits).toBeLessThan(G.upgradeCost(s.roster[0]));
+  });
+
+  it('feste Menge nur, wenn alles bezahlbar ist', () => {
+    const s = { ...G.newGame(), credits: 50 };
+    expect(G.upgrade(s, s.roster[0].id, 100)).toBe(s);
+  });
+
+  it('Kaderplätze: Start 8, +2 pro erobertem Gebiet', () => {
+    let s = G.newGame();
+    expect(G.rosterCapacity(s)).toBe(ROSTER.base);
+    s = { ...s, zones: { [G.zoneKey('p1', 'r1', 20)]: { kills: 15, cleared: true } } };
+    expect(G.rosterCapacity(s)).toBe(ROSTER.base + ROSTER.perRegion);
+  });
+
+  it('Kader voll: kein Kauf möglich', () => {
+    const s0 = G.newGame();
+    const extra = Array.from({ length: ROSTER.base - 1 }, () => G.makeCharacter('soldier'));
+    const s = { ...s0, credits: 1e6, roster: [...s0.roster, ...extra] };
+    expect(G.canBuy(s, 0)).toBe(false);
+  });
+
+  it('Anwerbe-Kontingent pro Runde, neue Runde setzt es zurück', () => {
+    let s = { ...G.newGame(), credits: 1e7 };
+    for (let i = 0; i < MARKET_HIRES; i++) s = G.buyOffer(s, i);
+    expect(G.hiresLeft(s)).toBe(0);
+    expect(G.canBuy(s, MARKET_HIRES)).toBe(false);
+    s = G.rerollMarket(s);
+    expect(G.hiresLeft(s)).toBe(0); // Neu auswählen setzt das Kontingent nicht zurück
+    s = G.tick(s, MARKET_REFRESH + 1).state;
+    expect(G.hiresLeft(s)).toBe(MARKET_HIRES);
+  });
+
+  it('Neu auswählen ist pro Runde begrenzt', () => {
+    let s = { ...G.newGame(), credits: 1e7 };
+    for (let i = 0; i < MARKET_REROLLS; i++) s = G.rerollMarket(s);
+    expect(G.rerollsLeft(s)).toBe(0);
+    expect(G.rerollMarket(s)).toBe(s);
+  });
+
+  it('Entlassen bringt einen Teil der Upgrade-Kosten zurück', () => {
+    let s = { ...G.newGame(), credits: 1e6 };
+    s = G.buyOffer(s, 0);
+    const id = s.roster[1].id;
+    s = G.upgrade(s, id, 10);
+    s = G.toggleTeam(s, id);
+    const refund = G.dismissRefund(s.roster[1]);
+    expect(refund).toBe(Math.floor(G.investedCredits(s.roster[1]) * 0.3));
+    const before = s.credits;
+    s = G.dismiss(s, id);
+    expect(s.credits).toBe(before + refund);
+    expect(s.stats.dismissed).toBe(1);
+  });
+});
 
 describe('balancing', () => {
   it('Gebiet 1 (20 Zonen + Boss) ist in vernünftiger Zeit schaffbar', () => {
@@ -413,5 +481,93 @@ describe('balancing', () => {
     expect(G.regionCleared(s, 'p1', 'r1')).toBe(true);
     expect(t).toBeGreaterThan(8 * 60);
     expect(t).toBeLessThan(2 * 3600);
+  });
+});
+
+describe('Gegnerangriffe und Konter', () => {
+  const ts = (members) => G.teamStats(withTeam(members));
+  const atkOf = (id, members, enemyAtk = 100) => G.resolveAttack(id, enemyAtk, ts(members));
+  const plain = [sub('soldier', 'vanguard', [])];
+
+  it('Schaden kommt nur beim sichtbaren Treffer, nicht kontinuierlich', () => {
+    let s = G.newGame();
+    const e = s.battle.enemy;
+    expect(e.cast.id).toBe('claw');
+    const full = s.battle.teamHp;
+    s = G.tick(s, e.cast.wind * 0.9).state;
+    expect(s.battle.teamHp).toBe(full);
+    expect(s.battle.enemy.hitSeq).toBe(0);
+    s = G.tick(s, e.cast.wind * 0.2).state;
+    expect(s.battle.enemy.hitSeq).toBe(1);
+    expect(s.battle.enemy.lastHit.kind).toBe('melee');
+    expect(s.battle.teamHp).toBeLessThan(full);
+  });
+
+  it('Bollwerk blockt Nahkampf, aber keine Flächenschläge', () => {
+    const wall = [sub('guardian', 'colossus', []), sub('soldier', 'vanguard', [])];
+    expect(atkOf('bash', wall).blocked).toBeCloseTo(0.55);
+    expect(atkOf('bash', wall).dmg).toBeLessThan(atkOf('bash', plain).dmg * 0.5);
+    expect(atkOf('flame', wall).blocked).toBe(0);
+  });
+
+  it('Schilde fangen Salven ab, Sanitäter reinigen Gift, Flieger weichen Flächenschlägen aus', () => {
+    expect(atkOf('burst', [sub('soldier', 'vanguard', ['shield'])]).blocked).toBeGreaterThan(0.25);
+    const medic = atkOf('acidSpray', [sub('medic', 'fieldmedic', []), sub('soldier', 'vanguard', [])]);
+    const none = atkOf('acidSpray', [sub('soldier', 'vanguard', []), sub('soldier', 'vanguard', [])]);
+    expect(medic.dot.dps).toBeLessThan(none.dot.dps * 0.7);
+    const fly = atkOf('quake', [sub('hunter', 'jetpack', []), sub('soldier', 'vanguard', [])]);
+    expect(fly.evaded).toBe(true);
+    expect(fly.blocked).toBeCloseTo(0.5);
+  });
+
+  it('Ladeangriff: Scharfschütze unterbricht, Boss taumelt und nimmt mehr Schaden', () => {
+    const team = [sub('sniper', 'marksman', []), sub('soldier', 'vanguard', [])];
+    const hit = atkOf('warCharge', team);
+    expect(hit.interrupted).toBe(true);
+    expect(hit.dmg).toBe(0);
+    expect(atkOf('warCharge', plain).dmg).toBeCloseTo(800);
+    // Kristalltyrann braucht mehr als einen Scharfschützen
+    expect(atkOf('prismBeam', team).interrupted).toBe(false);
+    expect(atkOf('prismBeam', [...team, sub('engineer', 'saboteur', [])]).interrupted).toBe(true);
+    expect(G.damageFactor({ stagger: 2 }, ts(team))).toBeCloseTo(G.STAGGER.mult);
+  });
+
+  it('Panzerung bremst normale Waffen, Scharfschützen schlagen durch', () => {
+    const plated = { plating: 3 };
+    const soldiers = ts([sub('soldier', 'vanguard', []), sub('soldier', 'vanguard', [])]);
+    const snipers = ts([sub('sniper', 'marksman', []), sub('sniper', 'marksman', [])]);
+    expect(G.damageFactor(plated, soldiers)).toBeCloseTo(1 - G.PLATING_REDUCTION);
+    expect(G.damageFactor(plated, snipers)).toBeCloseTo(1);
+  });
+
+  it('passendes Team schlägt den Gebietsboss, reine Feuerkraft gleicher Stufe nicht', () => {
+    const fight = (members) => {
+      let s = withTeam(members);
+      s = { ...s, location: { planet: 'p1', region: 'r1', zone: 'z20', zoneIndex: 20 }, zones: { 'p1-r1-z20': { kills: 15, cleared: false } } };
+      s = G.challengeBoss(G.travel(s, 'p1', 'r1', 20));
+      for (let t = 0; t < 600; t += 0.1) {
+        const r = G.tick(s, 0.1);
+        s = r.state;
+        if (r.events.bossKilled) return true;
+        if (r.events.defeated) return false;
+      }
+      return false;
+    };
+    const lvl = (c) => ({ ...c, level: 4 });
+    const brute = [sub('soldier', 'grenadier', ['overcharge']), sub('soldier', 'grenadier', ['overcharge']), sub('soldier', 'vanguard', ['overcharge']), sub('soldier', 'grenadier', ['overcharge']), sub('soldier', 'vanguard', ['leader'])].map(lvl);
+    const tactic = [sub('guardian', 'colossus', ['shield']), sub('medic', 'fieldmedic', ['leader']), sub('sniper', 'marksman', ['overcharge']), sub('engineer', 'saboteur', ['shieldDrone']), sub('hunter', 'jetpack', ['overcharge'])].map(lvl);
+    expect(G.teamStats(withTeam(brute)).bossAtk).toBeGreaterThan(G.teamStats(withTeam(tactic)).bossAtk);
+    expect(fight(brute)).toBe(false);
+    expect(fight(tactic)).toBe(true);
+  });
+
+  it('Boss-Aufklärung zeigt pro Angriff, ob das Team einen Konter hat', () => {
+    const zone = G.zoneInfo('p1', 'r1', 20);
+    const r = G.threatReport(zone.boss.attacks, zone.boss.atk, ts([sub('sniper', 'marksman', []), sub('guardian', 'colossus', [])]));
+    const byId = Object.fromEntries(r.rows.map((x) => [x.id, x]));
+    expect(byId.warCharge.countered).toBe(true);
+    expect(byId.buttStrike.countered).toBe(true);
+    expect(byId.firebomb.countered).toBe(false);
+    expect(r.dps).toBeLessThan(r.rawDps);
   });
 });
