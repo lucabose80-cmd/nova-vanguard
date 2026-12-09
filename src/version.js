@@ -1,14 +1,23 @@
-export const APP_VERSION = '0.9.7';
+export const APP_VERSION = '0.9.8';
 
 export const CHANGELOG = [
   {
-    version: '0.9.7',
+    version: '0.9.8',
     date: '2026-12-09',
     changes: [
       'Handy: neuer Tab Kampf mit großer Szene; in den anderen Tabs nur ein schmaler Kampfstreifen oben',
       'Crew und Markt als Kacheln mit Porträt, Stufe und Preis; Details, Team und Entlassen im Steckbrief auf Tippen',
       'Synergien, Hangar und Synergie-Übersicht als kleine Knöpfe mit Fenster statt langer Listen',
       'Optionen kompakt, Changelog zeigt nur die neueste Version',
+    ],
+  },
+  {
+    version: '0.9.7',
+    date: '2026-12-09',
+    changes: [
+      'Gebietsbosse sind keine Grind-Wand mehr: Vor dem Boss musste man in späten Gebieten bis zu 1,5 Std. farmen, jetzt meist unter 15 Min.',
+      'Bosse haben weniger Leben und Angriff (10x statt 20x Leben, 2,5x statt 3,6x Angriff), spätere Gebiete etwas weniger',
+      'Konter bleiben entscheidend: Ein passendes Team schlägt den ersten Boss schon mit Level 3, reine Feuerkraft braucht Level 9',
     ],
   },
   {

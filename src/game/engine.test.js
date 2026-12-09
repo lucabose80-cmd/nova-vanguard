@@ -510,7 +510,7 @@ describe('Gegnerangriffe und Konter', () => {
       }
       return false;
     };
-    const lvl = (c) => ({ ...c, level: 10 }); // Bot erreicht den Boss mit ~L15; Feuerkraft braucht ~L14
+    const lvl = (c) => ({ ...c, level: 6 }); // Taktik-Team gewinnt ab ~L3, reine Feuerkraft erst ab ~L9
     const brute = [sub('soldier', 'grenadier', ['overcharge']), sub('soldier', 'grenadier', ['overcharge']), sub('soldier', 'vanguard', ['overcharge']), sub('soldier', 'grenadier', ['overcharge']), sub('soldier', 'vanguard', ['leader'])].map(lvl);
     const tactic = [sub('guardian', 'colossus', ['shield']), sub('medic', 'fieldmedic', ['leader']), sub('sniper', 'marksman', ['overcharge']), sub('engineer', 'saboteur', ['shieldDrone']), sub('hunter', 'jetpack', ['overcharge'])].map(lvl);
     expect(G.teamStats(withTeam(brute)).bossAtk).toBeGreaterThan(G.teamStats(withTeam(tactic)).bossAtk);
