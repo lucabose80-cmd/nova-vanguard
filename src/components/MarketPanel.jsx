@@ -35,7 +35,7 @@ export default function MarketPanel({ game, actions }) {
           </p>
         </div>
         <button className="btn" disabled={game.credits < rr || rerolls <= 0} onClick={() => actions.rerollMarket()}>
-          🔄 Neue Auswahl ({rerolls}/{MARKET_REROLLS})
+          🔄 Neue Auswahl ({rerolls}/{G.marketRerolls(game)})
           <small>💰 {fmt(rr)}</small>
         </button>
       </div>
