@@ -5,6 +5,7 @@ import { useState } from 'react';
 import Portrait from '../pixel/Portrait.jsx';
 import CharTags, { TraitList } from './CharTags.jsx';
 import SynergyPanel from './SynergyPanel.jsx';
+import HangarPanel from './HangarPanel.jsx';
 import CharacterSheet from './CharacterSheet.jsx';
 
 export default function CrewPanel({ game, actions }) {
@@ -26,6 +27,8 @@ export default function CrewPanel({ game, actions }) {
         </button>
       </div>
 
+      <HangarPanel game={game} actions={actions} />
+
       <SynergyPanel game={game} />
 
       <h3 className="section-title">
@@ -34,7 +37,7 @@ export default function CrewPanel({ game, actions }) {
           🥾 Boden {usage.ground}/{usage.slots.ground} · ✈️ Luft {usage.air}/{usage.slots.air}
         </span>
       </h3>
-      <p className="muted hint">Nur Flieger (Jetpack, Schweben) dürfen auf den Luftplatz. Drohnen und Geschütze brauchen keinen Platz.</p>
+      <p className="muted hint">Nur Flieger (Jetpack, Schweben) dürfen auf den Luftplatz. Drohnen und Geschütze brauchen keinen Platz. Fahrzeuge können Plätze hinzufügen.</p>
 
       <ul className="roster">
         {roster.map((c) => {

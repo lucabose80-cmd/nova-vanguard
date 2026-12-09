@@ -1,0 +1,55 @@
+import * as G from '../game/engine.js';
+import { VEHICLES, VEHICLE_MAX_LEVEL } from '../game/data.js';
+import { fmt } from './format.js';
+
+/** Hangar: Fahrzeuge kaufen, aufrüsten und einsetzen (ein Fahrzeugplatz). */
+export default function HangarPanel({ game, actions }) {
+  const unlocked = G.hangarUnlocked(game);
+  const g = G.garage(game);
+
+  return (
+    <div className="card hangar">
+      <h3>Hangar <span className="muted">1 Fahrzeugplatz</span></h3>
+      {!unlocked && <p className="muted">🔒 Wird freigeschaltet, sobald du den ersten Boss besiegt hast.</p>}
+      {unlocked && (
+        <ul className="vehicles">
+          {Object.entries(VEHICLES).map(([id, v]) => {
+            const level = g.owned[id];
+            const active = g.active === id;
+            const upCost = level ? G.vehicleUpgradeCost(id, level) : 0;
+            return (
+              <li key={id} className={`vehicle ${active ? 'active' : ''} ${level ? '' : 'not-owned'}`}>
+                <span className="vehicle-icon">{v.icon}</span>
+                <div className="vehicle-info">
+                  <b>{v.name}</b> {level && <span className="lvl">Lv. {level}</span>}
+                  <div className="muted">{v.desc}{level > 1 && ` (Boni ×${(1 + 0.25 * (level - 1)).toFixed(2)})`}</div>
+                </div>
+                <div className="vehicle-actions">
+                  {!level && (
+                    <button className="btn btn-small btn-primary" disabled={game.credits < v.cost} onClick={() => actions.buyVehicle(id)}>
+                      Kaufen <small>💰 {fmt(v.cost)}</small>
+                    </button>
+                  )}
+                  {level && (
+                    <>
+                      <button
+                        className="btn btn-small"
+                        disabled={level >= VEHICLE_MAX_LEVEL || game.credits < upCost}
+                        onClick={() => actions.upgradeVehicle(id)}
+                      >
+                        ⬆️ <small>{level >= VEHICLE_MAX_LEVEL ? 'Max' : `💰 ${fmt(upCost)}`}</small>
+                      </button>
+                      <button className={`btn btn-small ${active ? 'btn-ghost' : ''}`} onClick={() => actions.setVehicle(active ? null : id)}>
+                        {active ? 'Abziehen' : 'Einsetzen'}
+                      </button>
+                    </>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

@@ -124,6 +124,32 @@ export const NAMES = [
 export const TEAM_SLOTS = { ground: 4, air: 1 };
 export const MAX_TEAM_SIZE = TEAM_SLOTS.ground + TEAM_SLOTS.air;
 
+// Fahrzeuge: ein Fahrzeugplatz. Freigeschaltet nach dem ersten besiegten Boss.
+// slots: zusätzliche Einsatzplätze (fest), bonus: Prozent-Boni, die mit dem Fahrzeug-Level wachsen.
+export const VEHICLES = {
+  transport: {
+    name: 'Truppentransporter', icon: '🚚', cost: 400,
+    desc: 'Gepanzerter Transporter: +1 Bodenplatz, +10 % Leben',
+    slots: { ground: 1 }, bonus: { hpPct: 0.1 },
+  },
+  walker: {
+    name: 'Kampfläufer', icon: '🦿', cost: 700,
+    desc: 'Zweibeiniger Läufer mit Bordkanone: +20 % Schaden, −8 % erlittener Schaden',
+    slots: {}, bonus: { atk: 0.2, armor: 0.08 },
+  },
+  medevac: {
+    name: 'Sanitätsgleiter', icon: '🚑', cost: 600,
+    desc: 'Fliegendes Lazarett: +30 % Heilung, Team regeneriert 1 % HP/s',
+    slots: {}, bonus: { heal: 0.3, regen: 0.01 },
+  },
+  gunship: {
+    name: 'Kanonenboot', icon: '🚁', cost: 1200,
+    desc: 'Schwebendes Kanonenboot: +1 Luftplatz, +10 % Schaden',
+    slots: { air: 1 }, bonus: { atk: 0.1 },
+  },
+};
+export const VEHICLE_MAX_LEVEL = 10;
+
 // Welt-Hierarchie: Planet > Gebiet > Zone.
 export const WORLD = [
   {

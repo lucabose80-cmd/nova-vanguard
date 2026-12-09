@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.5.0';
+export const APP_VERSION = '0.6.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.6.0',
+    date: '2026-12-09',
+    changes: [
+      'Hangar mit Fahrzeugen, freigeschaltet nach dem ersten Boss',
+      'Truppentransporter (+1 Bodenplatz), Kampfläufer (Schaden und Panzerung), Sanitätsgleiter (Heilung), Kanonenboot (+1 Luftplatz)',
+      'Fahrzeuge aufrüsten bis Level 10, ein Fahrzeug gleichzeitig im Einsatz',
+    ],
+  },
   {
     version: '0.5.0',
     date: '2026-12-09',

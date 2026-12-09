@@ -1,6 +1,6 @@
 // Reine Spiellogik ohne React. Alle Funktionen geben einen neuen Zustand zurück.
 import {
-  CLASSES, SUBCLASSES, subclassesOf, RARITIES, ORIGINS, TRAITS, SYNERGIES, NAMES, TEAM_SLOTS, MAX_ARMOR, MAX_ROSTER,
+  CLASSES, SUBCLASSES, subclassesOf, RARITIES, ORIGINS, TRAITS, SYNERGIES, NAMES, TEAM_SLOTS, VEHICLES, VEHICLE_MAX_LEVEL, MAX_ARMOR, MAX_ROSTER,
   MARKET_SIZE, MARKET_REFRESH, getZone,
 } from './data.js';
 
@@ -102,6 +102,8 @@ export function teamMembers(state) {
 export function teamStats(state) {
   const members = teamMembers(state);
   const syn = synergyBonuses(members);
+  const vb = vehicleBonus(state);
+  for (const [k, v] of Object.entries(vb)) syn[k] = (syn[k] ?? 0) + v;
   let atk = 0, bossAtk = 0, hp = 0, heal = 0;
   for (const c of members) {
     const s = charStats(c);
@@ -148,6 +150,7 @@ export function newGame(now = Date.now()) {
     zones: {}, // zoneId -> { kills, cleared }
     battle: null,
     stats: { kills: 0, bossKills: 0 },
+    vehicles: { owned: {}, active: null },
     lastTick: now,
   };
   state = { ...state, market: rollMarket(state) };
@@ -380,8 +383,80 @@ export function upgrade(state, charId) {
 }
 
 /** Einsatzplätze; später erweitern Fahrzeuge diese Werte. */
-export function teamSlots() {
-  return { ...TEAM_SLOTS };
+export function teamSlots(state) {
+  const v = activeVehicle(state);
+  const extra = v ? VEHICLES[v.id].slots : {};
+  return { ground: TEAM_SLOTS.ground + (extra.ground ?? 0), air: TEAM_SLOTS.air + (extra.air ?? 0) };
+}
+
+// ---------- Fahrzeuge ----------
+
+export function garage(state) {
+  return state.vehicles ?? { owned: {}, active: null };
+}
+
+/** Hangar ist nach dem ersten besiegten Boss offen. */
+export function hangarUnlocked(state) {
+  return (state.stats?.bossKills ?? 0) > 0 || Object.values(state.zones ?? {}).some((z) => z.cleared);
+}
+
+export function activeVehicle(state) {
+  const g = garage(state);
+  if (!g.active || !g.owned[g.active]) return null;
+  return { id: g.active, level: g.owned[g.active] };
+}
+
+/** Prozent-Boni des aktiven Fahrzeugs; wachsen um 25 % des Grundwerts pro Level. */
+export function vehicleBonus(state, v = activeVehicle(state)) {
+  if (!v) return {};
+  const scale = 1 + 0.25 * (v.level - 1);
+  return Object.fromEntries(Object.entries(VEHICLES[v.id].bonus).map(([k, x]) => [k, x * scale]));
+}
+
+export function vehicleCost(id) {
+  return VEHICLES[id].cost;
+}
+
+export function vehicleUpgradeCost(id, level) {
+  return Math.ceil(VEHICLES[id].cost * 0.5 * Math.pow(1.6, level - 1));
+}
+
+/** Kürzt das Team, falls nach einem Fahrzeugwechsel Plätze fehlen (vorne bleibt). */
+function fitTeam(state) {
+  let team = [...state.team];
+  const fits = (t) => {
+    const u = slotUsage({ ...state, team: t });
+    return u.ground <= u.slots.ground && u.air <= u.slots.air;
+  };
+  while (team.length > 1 && !fits(team)) team = team.slice(0, -1);
+  return team;
+}
+
+export function buyVehicle(state, id) {
+  const g = garage(state);
+  if (!VEHICLES[id] || g.owned[id] || !hangarUnlocked(state)) return state;
+  const cost = vehicleCost(id);
+  if (state.credits < cost) return state;
+  const vehicles = { owned: { ...g.owned, [id]: 1 }, active: g.active ?? id };
+  return withTeamHpScaled(state, { ...state, credits: state.credits - cost, vehicles });
+}
+
+export function upgradeVehicle(state, id) {
+  const g = garage(state);
+  const level = g.owned[id];
+  if (!level || level >= VEHICLE_MAX_LEVEL) return state;
+  const cost = vehicleUpgradeCost(id, level);
+  if (state.credits < cost) return state;
+  return withTeamHpScaled(state, { ...state, credits: state.credits - cost, vehicles: { ...g, owned: { ...g.owned, [id]: level + 1 } } });
+}
+
+/** Fahrzeug einsetzen (id) oder abziehen (null). */
+export function setVehicle(state, id) {
+  const g = garage(state);
+  if (id !== null && !g.owned[id]) return state;
+  if (g.active === id) return state;
+  const next = { ...state, vehicles: { ...g, active: id } };
+  return withTeamHpScaled(state, { ...next, team: fitTeam(next) });
 }
 
 /** Belegung: Flieger füllen zuerst den Luftplatz, alle anderen brauchen Bodenplätze. */

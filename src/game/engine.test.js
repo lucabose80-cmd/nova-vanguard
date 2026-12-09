@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as G from './engine.js';
-import { MARKET_REFRESH, MARKET_SIZE, MAX_ARMOR, TEAM_SLOTS, CLASSES, SUBCLASSES, subclassesOf } from './data.js';
+import { MARKET_REFRESH, MARKET_SIZE, MAX_ARMOR, TEAM_SLOTS, VEHICLES, CLASSES, SUBCLASSES, subclassesOf } from './data.js';
 
 const run = (s, seconds, dt = 0.1) => {
   for (let t = 0; t < seconds; t += dt) s = G.tick(s, dt).state;
@@ -242,6 +242,65 @@ describe('Klassen, Unterklassen und Einsatzplätze', () => {
     const loaded = G.deserialize(JSON.stringify(old));
     expect(loaded.version).toBe(3);
     expect(loaded.roster[0]).toMatchObject({ origin: 'pirate', subclassId: 'fieldmedic', traits: ['healDrone'] });
+  });
+});
+
+describe('Fahrzeuge', () => {
+  const won = (s) => ({ ...s, credits: 1e6, stats: { ...s.stats, bossKills: 1 } });
+
+  it('Hangar erst nach dem ersten Boss', () => {
+    const s = { ...G.newGame(), credits: 1e6 };
+    expect(G.hangarUnlocked(s)).toBe(false);
+    expect(G.buyVehicle(s, 'transport')).toBe(s);
+    expect(G.hangarUnlocked(won(s))).toBe(true);
+  });
+
+  it('Kauf zieht Credits ab und setzt das erste Fahrzeug ein', () => {
+    const s = G.buyVehicle(won(G.newGame()), 'walker');
+    expect(s.credits).toBe(1e6 - VEHICLES.walker.cost);
+    expect(G.activeVehicle(s)).toEqual({ id: 'walker', level: 1 });
+    expect(G.buyVehicle(s, 'walker')).toBe(s); // schon im Besitz
+  });
+
+  it('Truppentransporter gibt einen Bodenplatz mehr', () => {
+    const ground = [1, 2, 3, 4, 5].map(() => sub('soldier', 'vanguard'));
+    let s = won(withTeam(ground.slice(0, 4)));
+    s = { ...s, roster: [...s.roster, ground[4]] };
+    expect(G.canJoinTeam(s, ground[4])).toBe(false);
+    s = G.buyVehicle(s, 'transport');
+    expect(G.teamSlots(s)).toEqual({ ground: 5, air: 1 });
+    s = G.toggleTeam(s, ground[4].id);
+    expect(s.team).toHaveLength(5);
+    // Fahrzeug abziehen: Team wird passend gekürzt
+    s = G.setVehicle(s, null);
+    expect(s.team).toHaveLength(4);
+  });
+
+  it('Kanonenboot gibt einen Luftplatz mehr', () => {
+    let s = won(withTeam([sub('hunter', 'jetpack')]));
+    const f2 = sub('sniper', 'scout');
+    s = { ...s, roster: [...s.roster, f2] };
+    s = G.buyVehicle(s, 'gunship');
+    expect(G.slotUsage({ ...s, team: [...s.team, f2.id] })).toMatchObject({ air: 2, ground: 0 });
+  });
+
+  it('Kampfläufer-Bonus wächst mit dem Level', () => {
+    let s = won(withTeam([sub('soldier', 'vanguard')]));
+    const base = G.teamStats(s).atk;
+    s = G.buyVehicle(s, 'walker');
+    expect(G.teamStats(s).atk).toBeCloseTo(base * 1.2);
+    expect(G.teamStats(s).armor).toBeCloseTo(0.08);
+    const cost = G.vehicleUpgradeCost('walker', 1);
+    const before = s.credits;
+    s = G.upgradeVehicle(s, 'walker');
+    expect(before - s.credits).toBe(cost);
+    expect(G.teamStats(s).atk).toBeCloseTo(base * 1.25);
+  });
+
+  it('alte Spielstände ohne Fahrzeuge funktionieren', () => {
+    const { vehicles, ...old } = G.newGame();
+    expect(G.activeVehicle(old)).toBeNull();
+    expect(G.teamSlots(old)).toEqual(TEAM_SLOTS);
   });
 });
 
