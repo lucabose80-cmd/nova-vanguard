@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.0';
+export const APP_VERSION = '0.9.1';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.1',
+    date: '2026-12-09',
+    changes: [
+      'Auto-Weiter kann dich nicht mehr festsetzen: Verliert dein Team 3-mal hintereinander ohne Abschuss, zieht es sich eine Zone zurück, farmt dort und versucht es nach 15 Abschüssen erneut (auch offline)',
+      'Team-Leben springt nach gewonnenen oder verlorenen Planeten im Krieg nicht mehr kurz über das Maximum',
+      'Intern: automatischer Playtest mit vier Bot-Spielern (npm run playtest), findet Hänger, kaputte Spielstände und Balancing-Ausreißer',
+    ],
+  },
   {
     version: '0.9.0',
     date: '2026-12-09',

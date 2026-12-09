@@ -522,6 +522,16 @@ export function tick(state, dt, rng = Math.random) {
   }
   const ts = teamStats(s);
 
+  // Galaxiekrieg läuft nebenher (Operationen, KI-Angriffe). Vor teamStats, damit gewonnene
+  // oder verlorene Herrschaftsboni sofort in Leben/Schaden zählen (sonst kurz HP über Maximum).
+  if (s.war?.joined) {
+    const w = advanceWar(s, dt, rng);
+    s.war = w.state.war;
+    s.credits = w.state.credits;
+    events.war = w.events;
+  }
+  const ts = teamStats(s);
+
   // Rekrutierungsmarkt erneuert sich mit der Zeit (auch offline)
   if (s.market) {
     const refreshIn = s.market.refreshIn - dt;

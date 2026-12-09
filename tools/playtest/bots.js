@@ -95,6 +95,13 @@ function warStep(s, ctx, { attack = true, garrison = true, skills = true } = {})
       });
     }
     if (best) s = ctx.act('startOperation', W.startOperation, s, best.pid, best.idx);
+    // Sprungpunkte (ab 0.9.0): Blockade freikämpfen, wenn sicher, sonst Tor bauen, wenn reichlich Geld da ist
+    else if (ctx.JUMPS && W.canBreach) {
+      for (const jid of Object.keys(ctx.JUMPS)) {
+        if (W.canBreach(s, jid) && W.winChance(W.teamPower(s), W.blockadePower(jid)) >= 0.6) { s = ctx.act('startBreach', W.startBreach, s, jid); break; }
+        if (W.canBuildGate(s, jid) && W.gateCost(jid) < s.credits * 0.3) { s = ctx.act('buildGate', W.buildGate, s, jid); break; }
+      }
+    }
   }
   if (garrison) {
     const bench = s.roster.filter((c) => !s.team.includes(c.id) && !isGarrisoned(s, c.id)).sort((a, b) => b.level - a.level);
@@ -291,7 +298,11 @@ export const chaos = {
         else if (wr < 0.7) s = ctx.act('toggleGarrison', W.toggleGarrison, s, p.id, char.id);
         else if (wr < 0.8) s = ctx.act('abandonPlanet', W.abandonPlanet, s, p.id, r);
         else if (wr < 0.9) s = ctx.act('retireVeteran', W.retireVeteran, s, char.id);
-        else s = ctx.act('buySkill', W.buySkill, s, any(Object.keys(ctx.COMMAND_TREE)));
+        else if (wr < 0.95 || !ctx.JUMPS) s = ctx.act('buySkill', W.buySkill, s, any(Object.keys(ctx.COMMAND_TREE)));
+        else {
+          const jid = any(Object.keys(ctx.JUMPS));
+          s = r() < 0.5 ? ctx.act('buildGate', W.buildGate, s, jid) : ctx.act('startBreach', W.startBreach, s, jid);
+        }
       }
     }
     // Damit der Chaos-Bot nicht ewig in Zone 1 hängt: meistens trotzdem upgraden

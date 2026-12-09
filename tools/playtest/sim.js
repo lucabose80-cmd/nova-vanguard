@@ -48,7 +48,7 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
   };
 
   const ctx = {
-    rng, W, SECTOR: WD?.SECTOR, WAR: WD?.WAR, COMMAND_TREE: WD?.COMMAND_TREE,
+    rng, W, SECTOR: WD?.SECTOR, JUMPS: WD?.JUMPS, WAR: WD?.WAR, COMMAND_TREE: WD?.COMMAND_TREE,
     get t() { return t; },
     session: 0,
     act(name, fn, state, ...a) {
