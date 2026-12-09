@@ -98,6 +98,7 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
       const before = state.credits;
       const r = G.simulateOffline(state, sec);
       run.offlineEarned += r.state.credits - before;
+      run.earned += r.state.credits - before;
       t += r.summary.seconds;
       check(r.state, 'nach Offline-Fortschritt');
       return r.state;
@@ -155,7 +156,7 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
         const f = frontier(s);
         if (f > lastFrontier) { lastFrontier = f; lastProgressT = t; }
         incomeWindow.push([t, run.earned]);
-        while (incomeWindow.length && incomeWindow[0][0] < t - 3600) incomeWindow.shift();
+        while (incomeWindow.length > 1 && incomeWindow[1][0] <= t - 3600) incomeWindow.shift();
         if (!bot.noStallCheck && t - lastProgressT > STALL_H * 3600 && stallReported !== lastFrontier && lastFrontier < REGION_LIST.length * ZONES_PER_REGION) {
           stallReported = lastFrontier;
           const inc = run.earned - incomeWindow[0][1];
@@ -169,6 +170,7 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
             team: s.team.length, maxLevel: Math.max(...s.roster.map((c) => c.level)),
           };
           run.stalls.push(stall);
+          if (st?.kind === 'space') { run.contentEnd = run.contentEnd ?? lastProgressT; continue; }
           if (inc <= 0) find(`stall-no-income`, 'hart', `Hängt ohne Einnahmen (${stall.frontier}): Team kommt weder vor noch zurück`, { stall });
           else if (st?.kind === 'poor') find('stall-vehicle', 'Balancing', `Hängt beim Fahrzeugkauf nach ${stall.frontier}`, { stall });
           else if (bossScout && !bossScout.win) find(`stall-boss-${bot.id}`, 'Balancing', `${bot.label}: Gebietsboss-Wand bei ${stall.frontier} (Boss behält ${Math.round(bossScout.left * 100)} % HP)`, { stall });

@@ -10,6 +10,9 @@ export const SAVE_VERSION = 4;
 export const SPAWN_DELAY = 1.2; // Sekunden bis zum nächsten Gegner
 export const BREATHER_REGEN = 0.12; // Anteil der max. HP pro Sekunde zwischen Gegnern
 export const RECOVER_TIME = 5; // Sekunden Rückzug nach Niederlage
+// Softlock-Schutz bei Auto-Weiter: nach so vielen Niederlagen ohne Abschuss eine Zone zurück,
+// nach so vielen Abschüssen dort neuer Versuch.
+export const RETREAT = { afterDefeats: 3, retryKills: 15 };
 export const OFFLINE_CAP = 8 * 3600; // maximal 8 Stunden Offline-Fortschritt
 
 let idCounter = 0;
@@ -499,8 +502,17 @@ export function tick(state, dt, rng = Math.random) {
   const s = { ...state, battle: { ...state.battle, enemy: { ...state.battle.enemy } }, zones: { ...state.zones }, stats: { ...state.stats } };
   const b = s.battle;
   const zone = currentZone(s);
-  const ts = teamStats(s);
   const events = { kills: 0, credits: 0, bossKilled: false, defeated: false, marketRefreshed: false };
+
+  // Galaxiekrieg läuft nebenher (Operationen, KI-Angriffe). Vor teamStats, damit gewonnene
+  // oder verlorene Herrschaftsboni sofort in Leben/Schaden zählen (sonst kurz HP über Maximum).
+  if (s.war?.joined) {
+    const w = advanceWar(s, dt, rng);
+    s.war = w.state.war;
+    s.credits = w.state.credits;
+    events.war = w.events;
+  }
+  const ts = teamStats(s);
 
   // Rekrutierungsmarkt erneuert sich mit der Zeit (auch offline)
   if (s.market) {
@@ -511,14 +523,6 @@ export function tick(state, dt, rng = Math.random) {
     } else {
       s.market = { ...s.market, refreshIn };
     }
-  }
-
-  // Galaxiekrieg läuft nebenher (Operationen, KI-Angriffe)
-  if (s.war?.joined) {
-    const w = advanceWar(s, dt, rng);
-    s.war = w.state.war;
-    s.credits = w.state.credits;
-    events.war = w.events;
   }
 
   if (ts.atk <= 0) return { state: s, events };
@@ -590,6 +594,8 @@ export function tick(state, dt, rng = Math.random) {
     } else {
       const reward = zone.reward * ts.creditMult;
       prog.kills += 1;
+      b.lossStreak = 0;
+      if (b.retreatFrom) b.farmKills = (b.farmKills ?? 0) + 1;
       s.credits += reward;
       events.credits += reward;
       events.kills += 1;
@@ -624,12 +630,41 @@ export function tick(state, dt, rng = Math.random) {
         addLog(b, `🚙 Weiter nach ${next.name}!`);
       }
     }
+    // Nach einem Rückzug: genug gefarmt, neuer Versuch in der schwereren Zone
+    if (!events.advanced && b.retreatFrom && s.autoAdvance !== false && (b.farmKills ?? 0) >= RETREAT.retryKills) {
+      const { planet, region } = s.location;
+      const target = Math.min(b.retreatFrom, s.location.zoneIndex + 1);
+      b.retreatFrom = target < b.retreatFrom ? b.retreatFrom : 0;
+      b.farmKills = 0;
+      if (zoneUnlocked(s, planet, region, target)) {
+        s.location = { planet, region, zone: `z${target}`, zoneIndex: target };
+        b.enemy = spawnEnemy(currentZone(s), false);
+        events.advanced = true;
+        addLog(b, `↪️ Neuer Versuch in Zone ${target}`);
+      }
+    }
   } else if (b.teamHp <= 0) {
     events.defeated = true;
     addLog(b, b.enemy.boss ? `💥 Gegen ${b.enemy.name} verloren. Rückzug!` : '💥 Team besiegt. Rückzug!');
     b.teamHp = 0;
     b.dot = null;
     b.recoverIn = RECOVER_TIME;
+    // Auto-Weiter darf das Team nicht in eine Zone schieben, in der es nichts mehr verdient:
+    // nach mehreren Niederlagen ohne Abschuss eine Zone zurück zum Farmen (Softlock-Schutz).
+    if (!b.enemy.boss) {
+      b.lossStreak = (b.lossStreak ?? 0) + 1;
+      const { planet, region, zoneIndex } = s.location;
+      if (s.autoAdvance !== false && b.lossStreak >= RETREAT.afterDefeats && zoneIndex > 1) {
+        const back = zoneIndex - 1;
+        s.location = { planet, region, zone: `z${back}`, zoneIndex: back };
+        b.retreatFrom = b.retreatFrom && b.retreatFrom > zoneIndex ? b.retreatFrom : zoneIndex;
+        b.lossStreak = 0;
+        b.farmKills = 0;
+        b.enemy = spawnEnemy(currentZone(s), false);
+        events.retreated = true;
+        addLog(b, `↩️ Zu stark: Rückzug nach Zone ${back} zum Farmen`);
+      }
+    }
   }
   return { state: s, events };
 }

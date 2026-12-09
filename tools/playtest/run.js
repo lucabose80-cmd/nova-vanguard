@@ -74,11 +74,11 @@ function report(runs) {
   }
 
   L.push('## Fortschritt je Bot', '');
-  L.push('| Bot | Seed | Ende bei | Gebiete | Max-Level | Kader | Fahrzeuge | Niederlagen (Boss) | Credits verdient (offline) | Krieg |');
-  L.push('|---|---|---|---|---|---|---|---|---|---|');
+  L.push('| Bot | Seed | Ende bei | Gebiete | Max-Level | Kader | Fahrzeuge | Niederlagen (Boss) | Credits verdient (davon offline) | Inhalt durch nach | Krieg |');
+  L.push('|---|---|---|---|---|---|---|---|---|---|---|');
   for (const r of runs) {
     const f = r.final;
-    L.push(`| ${BOTS[r.bot].label} | ${r.seed} | ${f.frontierLabel} | ${Object.keys(r.regionClears).length} | ${f.maxLevel} | ${f.roster} | ${f.vehicles.join(', ') || '–'} | ${r.defeats} (${r.bossFails}) | ${fmtN(r.earned + r.offlineEarned)} (${fmtN(r.offlineEarned)}) | ${f.war ? `${f.war.regions} Geb., ${f.war.planets} Pl., ${f.war.points} P.` : '–'} |`);
+    L.push(`| ${BOTS[r.bot].label} | ${r.seed} | ${f.frontierLabel} | ${Object.keys(r.regionClears).length} | ${f.maxLevel} | ${f.roster} | ${f.vehicles.join(', ') || '–'} | ${r.defeats} (${r.bossFails}) | ${fmtN(r.earned)} (${fmtN(r.offlineEarned)}) | ${r.contentEnd ? fmtH(r.contentEnd) : '–'} | ${f.war ? `${f.war.regions} Geb., ${f.war.planets} Pl., ${f.war.points} P.` : '–'} |`);
   }
   L.push('');
   L.push('## Zeit bis Gebietsboss besiegt', '');
