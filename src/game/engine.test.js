@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as G from './engine.js';
-import { MARKET_REFRESH, MARKET_SIZE, MAX_ARMOR, TEAM_SLOTS, VEHICLES, WORLD, ENEMY_TYPES, CLASSES, SUBCLASSES, subclassesOf } from './data.js';
+import { MARKET_REFRESH, MARKET_HIRES, MARKET_REROLLS, ROSTER, MARKET_SIZE, MAX_ARMOR, TEAM_SLOTS, VEHICLES, WORLD, ENEMY_TYPES, CLASSES, SUBCLASSES, subclassesOf } from './data.js';
 
 const run = (s, seconds, dt = 0.1) => {
   for (let t = 0; t < seconds; t += dt) s = G.tick(s, dt).state;
@@ -395,6 +395,73 @@ function greedy(s) {
   }
   return s;
 }
+
+describe('Upgrades in Mengen, Kaderlimit, Entlassen', () => {
+  it('+10 kostet die Summe der 10 Stufen, Max kauft so viel wie bezahlbar', () => {
+    let s = { ...G.newGame(), credits: 1e5 };
+    const c = s.roster[0];
+    const cost10 = G.upgradeCost(c, 10);
+    expect(cost10).toBe(Array.from({ length: 10 }, (_, i) => G.upgradeCost({ ...c, level: c.level + i })).reduce((a, b) => a + b));
+    s = G.upgrade(s, c.id, 10);
+    expect(s.roster[0].level).toBe(11);
+    expect(s.credits).toBe(1e5 - cost10);
+    const n = G.maxUpgrades(s.roster[0], s.credits);
+    s = G.upgrade(s, c.id, 'max');
+    expect(s.roster[0].level).toBe(11 + n);
+    expect(s.credits).toBeLessThan(G.upgradeCost(s.roster[0]));
+  });
+
+  it('feste Menge nur, wenn alles bezahlbar ist', () => {
+    const s = { ...G.newGame(), credits: 50 };
+    expect(G.upgrade(s, s.roster[0].id, 100)).toBe(s);
+  });
+
+  it('Kaderplätze: Start 8, +2 pro erobertem Gebiet', () => {
+    let s = G.newGame();
+    expect(G.rosterCapacity(s)).toBe(ROSTER.base);
+    s = { ...s, zones: { [G.zoneKey('p1', 'r1', 20)]: { kills: 15, cleared: true } } };
+    expect(G.rosterCapacity(s)).toBe(ROSTER.base + ROSTER.perRegion);
+  });
+
+  it('Kader voll: kein Kauf möglich', () => {
+    const s0 = G.newGame();
+    const extra = Array.from({ length: ROSTER.base - 1 }, () => G.makeCharacter('soldier'));
+    const s = { ...s0, credits: 1e6, roster: [...s0.roster, ...extra] };
+    expect(G.canBuy(s, 0)).toBe(false);
+  });
+
+  it('Anwerbe-Kontingent pro Runde, neue Runde setzt es zurück', () => {
+    let s = { ...G.newGame(), credits: 1e7 };
+    for (let i = 0; i < MARKET_HIRES; i++) s = G.buyOffer(s, i);
+    expect(G.hiresLeft(s)).toBe(0);
+    expect(G.canBuy(s, MARKET_HIRES)).toBe(false);
+    s = G.rerollMarket(s);
+    expect(G.hiresLeft(s)).toBe(0); // Neu auswählen setzt das Kontingent nicht zurück
+    s = G.tick(s, MARKET_REFRESH + 1).state;
+    expect(G.hiresLeft(s)).toBe(MARKET_HIRES);
+  });
+
+  it('Neu auswählen ist pro Runde begrenzt', () => {
+    let s = { ...G.newGame(), credits: 1e7 };
+    for (let i = 0; i < MARKET_REROLLS; i++) s = G.rerollMarket(s);
+    expect(G.rerollsLeft(s)).toBe(0);
+    expect(G.rerollMarket(s)).toBe(s);
+  });
+
+  it('Entlassen bringt einen Teil der Upgrade-Kosten zurück', () => {
+    let s = { ...G.newGame(), credits: 1e6 };
+    s = G.buyOffer(s, 0);
+    const id = s.roster[1].id;
+    s = G.upgrade(s, id, 10);
+    s = G.toggleTeam(s, id);
+    const refund = G.dismissRefund(s.roster[1]);
+    expect(refund).toBe(Math.floor(G.investedCredits(s.roster[1]) * 0.3));
+    const before = s.credits;
+    s = G.dismiss(s, id);
+    expect(s.credits).toBe(before + refund);
+    expect(s.stats.dismissed).toBe(1);
+  });
+});
 
 describe('balancing', () => {
   it('Gebiet 1 (20 Zonen + Boss) ist in vernünftiger Zeit schaffbar', () => {
