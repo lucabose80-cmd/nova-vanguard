@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.7.7';
+export const APP_VERSION = '0.7.8';
 
 export const CHANGELOG = [
+  {
+    version: '0.7.8',
+    date: '2026-12-09',
+    changes: [
+      'Fehler behoben: Nach dem Entlassen konnte man oft niemanden mehr anheuern, weil das Kontingent der Runde schon verbraucht war. Entlassen gibt jetzt eine Anwerbung zurück',
+      'Der Anheuern-Knopf sagt, was fehlt: Kader voll, Kontingent leer oder schon rekrutiert',
+    ],
+  },
   {
     version: '0.7.7',
     date: '2026-12-09',
