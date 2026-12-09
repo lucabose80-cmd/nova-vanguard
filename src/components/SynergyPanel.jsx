@@ -1,3 +1,4 @@
+import { fmt } from './format.js';
 import * as G from '../game/engine.js';
 import { CLASSES, ORIGINS } from '../game/data.js';
 
@@ -38,7 +39,19 @@ export default function SynergyPanel({ game, compact = false }) {
       </ul>
       {!compact && (
         <div className="syn-summary muted">
-          🛡️ {Math.round(ts.armor * 100)} % Schadensreduktion · 👑 Boss-Schaden ×{(ts.bossAtk / Math.max(1, ts.atk)).toFixed(2)} · 💰 Credits ×{ts.creditMult.toFixed(2)}
+          {[
+            ts.barrier > 0 && `🛡️ Barriere ${fmt(ts.barrier)}`,
+            ts.defense.intercept > 0 && `🔰 fängt ${ts.defense.intercept} Geschosse je Salve`,
+            ts.reflect > 0 && `🤖 wirft ${Math.round(ts.reflect * 100)} % zurück`,
+            ts.stim > 0 && '💉 Notfall-Stim',
+            ts.execute && '🗡️ Exekution',
+            ts.rush && '⭐ Sturmangriff',
+            ts.burst > 0 && `⚡ Überladung ${fmt(ts.burst)}`,
+            ts.slow > 0 && `💣 Gegner ${Math.round(ts.slow * 100)} % langsamer`,
+            ts.armor > 0 && `🎖️ ${Math.round(ts.armor * 100)} % Schadensreduktion`,
+            `👑 Boss-Schaden ×${(ts.bossAtk / Math.max(1, ts.atk)).toFixed(2)}`,
+            `💰 Credits ×${ts.creditMult.toFixed(2)}`,
+          ].filter(Boolean).join(' · ')}
         </div>
       )}
     </div>

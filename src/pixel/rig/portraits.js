@@ -17,7 +17,7 @@ function mirrorRows(half, extra = {}) {
 export const PORTRAITS = {
 
   guardian: {
-    pal: { 1: '#5c86c9', 2: '#3f5d8f', 3: '#a9c8f2', 4: '#2b3f66', a: '#7fd8ff', w: '#e6f4ff', k: '#151c33', y: '#ffcf5c' },
+    pal: { 1: '#6f7784', 2: '#4a515c', 3: '#a3abb8', 4: '#363b44', a: '#ff9e3d', w: '#ffe0b0', k: '#1d1f24', y: '#f2c230' },
     half: [
       '..........1111111111',
       '.......1113333333333',
@@ -53,7 +53,7 @@ export const PORTRAITS = {
     ],
   },
   medic: {
-    pal: { 1: '#eef2f8', 2: '#b7c1d6', 3: '#ffffff', 4: '#8a95ad', a: '#ff4d6d', h: '#e0a35a', H: '#b07a3a', s: '#ffd6b0', S: '#e8a987', e: '#2a1a3a', w: '#ffffff', p: '#ff9aa8', m: '#c25a6a' },
+    pal: { 1: '#56606e', 2: '#3b424d', 3: '#7f8a99', 4: '#2c3139', a: '#d63a3a', h: '#e0a35a', H: '#b07a3a', s: '#ffd6b0', S: '#e8a987', e: '#2a1a3a', w: '#ffffff', p: '#ff9aa8', m: '#c25a6a' },
     half: [
       '...........111111111',
       '........111333333333',
@@ -90,7 +90,7 @@ export const PORTRAITS = {
     ],
   },
   sniper: {
-    pal: { 1: '#6b4bb3', 2: '#47307f', 3: '#9c7fe0', 4: '#2e2156', v: '#3ee0ff', V: '#1d6f8a', w: '#e6fdff', a: '#d9415c', A: '#a02a42', s: '#ffd6b0', S: '#e8a987', k: '#1d1730' },
+    pal: { 1: '#8f7a55', 2: '#665638', 3: '#b8a37a', 4: '#4a4236', v: '#ff5c3d', V: '#8a2a1a', w: '#ffd2c2', a: '#3a3f2f', A: '#2a2e22', s: '#ffd6b0', S: '#e8a987', k: '#1d1730' },
     half: [
       '...........111111111',
       '........113333333333',
@@ -126,8 +126,8 @@ export const PORTRAITS = {
   },
   soldier: {
     pal: {
-      1: '#4f8a4a', 2: '#33603a', 3: '#8fcf6a', 4: '#22402a', a: '#ffcf5c', A: '#c98f2a',
-      v: '#3ee0ff', V: '#1d6f8a', w: '#e6fdff', k: '#16241a', g: '#5a6b5c', b: '#3a2f2a', s: '#59607a',
+      1: '#5d6650', 2: '#3d4436', 3: '#8a947a', 4: '#2a2e25', a: '#e8742a', A: '#a8521c',
+      v: '#ffb13d', V: '#a8641c', w: '#fff1c9', k: '#1d1f24', g: '#5a5f52', b: '#2b2620', s: '#6b7080',
     },
     half: [
       '.............1111111',

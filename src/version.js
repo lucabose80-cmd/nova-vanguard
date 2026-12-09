@@ -1,16 +1,334 @@
-export const APP_VERSION = '0.6.0';
+export const APP_VERSION = '0.9.16';
 
 export const CHANGELOG = [
   {
-    version: '0.6.0',
+    version: '0.9.16',
     date: '2026-12-09',
     changes: [
       'Online-Spielstand: Anmeldung mit Google oder als Gast unter Optionen',
       'Spielstand wird online gesichert, auf Handy und PC derselbe Fortschritt',
       'Beim ersten Anmelden wird der bisherige Stand übernommen, bei zwei Ständen kannst du wählen',
       'Gastkonto lässt sich später mit Google verknüpfen, ohne Fortschritt zu verlieren',
-      'Wolken-Symbol oben zeigt, ob online gespeichert ist',
     ],
+  },
+  {
+    version: '0.9.15',
+    date: '2026-12-09',
+    changes: [
+      'Kriegskämpfe sind jetzt echte Gefechte: Teamwerte, Konter, Synergien und Fahrzeuge zählen wie im Planetenkampf',
+      'Jede Fraktion hat ihren Kampfstil (Rostklingen: Salven und Sturmangriff, Schwarm: Säure und Gift, Eisenkonzern: Raketen, Panzerung und Orbitalschlag). Die Planetenkarte zeigt ihn an',
+      'Ein passend aufgestellter Trupp gewinnt deutlich öfter als ein gleich starker ohne Konter. Garnisonen verteidigen mit denselben Regeln',
+      'Maut durch fremde Tore: jetzt die Hälfte der Beute pro Operation (vorher kaum spürbar)',
+    ],
+  },
+  {
+    version: '0.9.14',
+    date: '2026-12-09',
+    changes: [
+      'Handy: neuer Tab Kampf mit großer Szene; in den anderen Tabs nur ein schmaler Kampfstreifen oben',
+      'Crew und Markt als Kacheln mit Porträt, Stufe und Preis; Details, Team und Entlassen im Steckbrief auf Tippen',
+      'Synergien, Hangar und Synergie-Übersicht als kleine Knöpfe mit Fenster statt langer Listen',
+      'Optionen kompakt, Changelog zeigt nur die neueste Version',
+    ],
+  },
+  {
+    version: '0.9.13',
+    date: '2026-12-09',
+    changes: [
+      'Neu: Spielstand exportieren und importieren (Optionen > Spielstand). Der Code lässt sich sichern oder auf ein anderes Gerät mitnehmen',
+      'Große Zahlen: nach T (Billionen) geht es mit Qa, Qi, Sx … weiter statt mit „2400T“, ganz große Werte in e-Schreibweise',
+    ],
+  },
+  {
+    version: '0.9.12',
+    date: '2026-12-09',
+    changes: [
+      'Kriegsdoktrin: Piraten, Androiden und Xeno bekommen im Galaxiekrieg einen Ausgleich, weil ihre Boni teils Beute statt Kampfkraft bringen. Im Bot-Test gewinnen jetzt alle Fraktionen etwa gleich oft (vorher Piraten 22 %, Legion 71 %)',
+      'Sturmsoldaten-Spam abgeschwächt: Techniker-Geschütze und Bollwerke stoppen Sturmangriffe stärker, ein gemischter Trupp ist wieder überlegen',
+    ],
+  },
+  {
+    version: '0.9.11',
+    date: '2026-12-09',
+    changes: [
+      'Bonus-Effekte weich und in voller Auflösung statt grober Pixel: Schild, Barriere-Blasen, Strahlen, Ranken, Banner, Fadenkreuz',
+      'Überlappungen aufgeräumt: Symbole über dem Kopf in einer festen Leiste (max. 3), Bodenglühen teilt sich ein Band, Gegner-Markierungen an getrennten Plätzen',
+      'Viele Boni gleichzeitig: Dauer-Effekte werden automatisch zurückhaltender, Barriere-Blasen unter dem großen Schild leiser',
+      'Neue Kampf-Ereignisse sichtbar: Barriere-Treffer, Barriere gebrochen, Sturmangriff',
+    ],
+  },
+  {
+    version: '0.9.10',
+    date: '2026-12-09',
+    changes: [
+      'Gefechtsvorteile im Galaxiekrieg: Fraktionen schlagen sich im Ring (Legion > Xeno > Androiden > Piraten > Legion), bis ±20 %',
+      'Klassen kontern sich gegenseitig: Scharfschützen durchschlagen Bollwerke, Soldaten überrennen Scharfschützen, Bollwerke halten Soldaten auf, Jäger erwischen Techniker, bis ±35 %',
+      'Reines Bollwerk-Spam oder eine andere Monokultur hat immer einen klaren Konter, und ein gemischtes Team hält gegen jede Monokultur mit',
+      'Die Planetenkarte zeigt deinen Vorteil gegen jede Fraktion samt Grund, auch Garnisonen profitieren davon',
+    ],
+  },
+  {
+    version: '0.9.9',
+    date: '2026-12-09',
+    changes: [
+      'Galaxiekrieg: Jeder Planet hat ein 🏛️ Hauptquartier. Angreifbar erst, wenn du die Mehrheit der Gebiete hältst, und doppelt so stark verteidigt',
+      'Wer das HQ hält, besitzt den Planeten. Der Bonus kommt zur Hälfte vom HQ, der Rest anteilig pro Gebiet (auch ohne HQ gibt es schon Teilboni)',
+      'Siegchance weicher: gleich stark = 50 %, deutlich stärker = fast sicher. Kein Würfelpech mehr bei knappen Kämpfen',
+      'Tor-Kontrolle: Wer ein Sprungtor baut, freikämpft oder besetzt, reist frei. Alle anderen zahlen Maut (10 % der Torkosten) und brauchen 50 % länger',
+      'Fremde Tore kannst du besetzen. Die Fraktionen besetzen deine Tore, wenn ihnen ein Endplanet gehört und dort keine starke Garnison steht. Tore am Heimatplaneten bleiben immer deins',
+    ],
+  },
+  {
+    version: '0.9.8',
+    date: '2026-12-09',
+    changes: [
+      'Jeder Bonus wirkt jetzt anders, keine zwei tun mehr dasselbe',
+      'Schildgenerator: Barriere-Kuppel schluckt Schaden und lädt nach einer Pause auf. Abfangdrohne holt Geschosse aus Salven',
+      'Androiden: Reaktivpanzer wirft Treffer auf den Gegner zurück. Schildwall halbiert Ladeangriffe',
+      'Sanitäter-Synergie: Notfall-Stim lässt das Team einen tödlichen Treffer überleben. Jäger-Synergie: Exekution angeschlagener Gegner',
+      'Anführer: Sturmangriff zu Beginn jedes Bosskampfs. Überladung: großer Schuss alle 6 s. Sabotage: Gegner holen langsamer aus',
+      'Scharfschützen: Bosse taumeln doppelt so lange. Soldaten: stärker gegen normale Gegner. Flieger: mehr Unterbrechung. Gemischter Trupp: stärkere Konter',
+      'Händlerkontakte (früher Plünderer): Markt billiger und eine Neuauswahl mehr. Kopfgeld: nur noch Boss-Credits',
+      'Fahrzeuge: Kampfläufer durchschlägt Panzerung und deckt gegen Flächenschläge, Sanitätsgleiter verkürzt den Rückzug, Kanonenboot stärkt Flieger',
+    ],
+  },
+  {
+    version: '0.9.7',
+    date: '2026-12-09',
+    changes: [
+      'Gebietsbosse sind keine Grind-Wand mehr: Vor dem Boss musste man in späten Gebieten bis zu 1,5 Std. farmen, jetzt meist unter 15 Min.',
+      'Bosse haben weniger Leben und Angriff (10x statt 20x Leben, 2,5x statt 3,6x Angriff), spätere Gebiete etwas weniger',
+      'Konter bleiben entscheidend: Ein passendes Team schlägt den ersten Boss schon mit Level 3, reine Feuerkraft braucht Level 9',
+    ],
+  },
+  {
+    version: '0.9.6',
+    date: '2026-12-09',
+    changes: [
+      'Jeder Bonus hat einen eigenen, deutlichen Effekt in der Szene: Bollwerk-Schild, Kriegsbanner der Legion, Stahlnetz der Androiden, Xeno-Ranken, Lazarett-Kreuz mit Heilwelle, Fadenkreuz, Jagdmarken, Werkstatt-Funken, Jäger-Überflug mit Bomben, Formationsabzeichen',
+      'Eigenschaften an der Figur: Barriere-Blasen (zerspringen bei 0), Schirm der Schilddrohne, Blitze und gelbe Schüsse bei Überladung, Laservisier, Panzerplatten, Wimpel und Stern, Münzmagnet, Steckbrief über dem Boss, EMP-Blitze, Drohnenschüsse und Heilstrahlen',
+      'Ereignisse aus dem Kampf sichtbar: abgefangene Geschosse, Überladungsschuss, Reaktivpanzer, Notfall-Stim, Exekution',
+    ],
+  },
+  {
+    version: '0.9.5',
+    date: '2026-12-09',
+    changes: [
+      'Neu: ⚡ Sturmbefehl unter der Kampfszene. 90 Sekunden lang +30 % Schaden und +50 % Credits gegen normale Gegner, danach 90 Sekunden Abklingzeit',
+      'Der Sturmbefehl wirkt nur in Kämpfen auf den Planeten, nicht bei Bossen und nicht im Galaxiekrieg',
+      'Offline gibt es jetzt 75 % der Credits. Wer aktiv spielt, kommt etwa doppelt so schnell voran',
+      'Upgrades steigen um 10 % pro Level (vorher 9,5 %), damit die Zielkurve für aktive Spieler gleich bleibt (Kepler-7 ~9 Std.)',
+      'Zermürbung: Jede verlorene Bossschlacht kostet den Gebietsboss dauerhaft 4 % Leben (bis −40 %). So bleibt niemand ewig vor einem Boss hängen',
+    ],
+  },
+  {
+    version: '0.9.4',
+    date: '2026-12-09',
+    changes: [
+      'Galaxiekrieg nachbalanciert nach Bot-Test: Planeten höherer Stufe sind deutlich stärker besetzt (x5 pro Stufe statt x2,5), Stufe 3 eher an Tag 2 als nach wenigen Stunden',
+      'Operationen dauern länger: 4 Minuten pro Planetenstufe (Stufe 5: 20 Minuten)',
+      'Prestige: Aufgeben bringt erst nach 6 Std. Haltezeit Punkte, wer denselben Planeten innerhalb von 7 Tagen erneut aufgibt, bekommt jeweils die Hälfte (keine Aufgeben-Zurückerobern-Schleife)',
+      'Blockaden an Sprungpunkten sind härter, Sprungtore dafür halb so teuer: Bauen lohnt sich jetzt als Alternative zum Freikämpfen',
+    ],
+  },
+  {
+    version: '0.9.3',
+    date: '2026-12-09',
+    changes: [
+      'Planet aufgeben: Team-Leben bleibt im neuen Maximum, wenn ein Leben-Bonus wegfällt',
+      'Intern: Playtest-Bots nutzen jetzt auch Prestige (Ruhestand, Planet aufgeben) und Sprungpunkte, Fairness-Tabelle mit Underdog-Bonus und Zielsperre',
+    ],
+  },
+  {
+    version: '0.9.2',
+    date: '2026-12-09',
+    changes: [
+      'Schild neu: leuchtender Viertelkreis von oben links bis vor das vorderste Teammitglied, mit Lichtreflex und Trefferwelle',
+      'Schadensboni als warmes Glühen mit Funken unter den Füßen statt Streifen',
+      'Herrschafts- und Kommandoboni aus dem Galaxiekrieg erscheinen in der Bonus-Leiste und als Effekte im Kampf',
+    ],
+  },
+  {
+    version: '0.9.1',
+    date: '2026-12-09',
+    changes: [
+      'Auto-Weiter kann dich nicht mehr festsetzen: Verliert dein Team 3-mal hintereinander ohne Abschuss, zieht es sich eine Zone zurück, farmt dort und versucht es nach 15 Abschüssen erneut (auch offline)',
+      'Team-Leben springt nach gewonnenen oder verlorenen Planeten im Krieg nicht mehr kurz über das Maximum',
+      'Intern: automatischer Playtest mit vier Bot-Spielern (npm run playtest), findet Hänger, kaputte Spielstände und Balancing-Ausreißer',
+    ],
+  },
+  {
+    version: '0.9.0',
+    date: '2026-12-09',
+    changes: [
+      'Der Galaxiekrieg ist jetzt Teil der Karte: Galaxien > Nova-Galaxie (Systeme und Sprungpunkte) > System > Planet. Der eigene Krieg-Tab entfällt',
+      'Du startest im Nova-System. Glutwelt und Eisrand sind dort umkämpft, nur Kepler-7 ist nie angreifbar',
+      'Angreifen kannst du nur Nachbarplaneten von Planeten, auf denen du schon Fuß gefasst hast',
+      'Ins nächste System kommst du über Sprungpunkte: Sprungtor bauen (Credits) oder Blockade freikämpfen. Du musst dafür nicht alle Planeten des Systems besitzen',
+      'Dein Heimatsystem ist abgegrenzt, bis du den Sprungpunkt öffnest. Danach können Feinde hinein',
+      'Schutz bei großem Kraftunterschied: Underdog-Bonus für deine Garnison (bis +100 %), weniger Beute gegen viel schwächere Ziele',
+      'Fairness: KI greift nie stärker an als deine eigene Teamstärke, und dein letztes Gebiet nimmt dir niemand',
+      'Test-Modus: Glutwelt erobern, alle Sprungpunkte öffnen',
+    ],
+  },
+  {
+    version: '0.8.1',
+    date: '2026-12-09',
+    changes: [
+      'Neues Balancing für Kepler-7: keine Upgrade-Wand mehr in Gebiet 3. Zielkurve aktiv: Gebiet 1 ~25 Min., 2 ~45 Min., 3 ~1,5 Std., 4 ~2,5 Std., 5 ~4,5 Std.',
+      'Gegner werden pro Zone um 15 % stärker, jedes neue Gebiet macht einen zusätzlichen Sprung',
+      'Upgrades: Grundpreis höher, dafür steigen die Kosten nur noch um 9,5 % pro Level (vorher 25 %)',
+      'Anwerbungen, Neuauswahl und Luftfahrzeuge kosten im späteren Spiel mehr, damit Credits nie wertlos werden',
+      'Bosse bleiben Taktik-Prüfungen: Mit passenden Kontern klappt es meist beim ersten Versuch, reine Feuerkraft braucht einige Level mehr',
+      'Hinweis: In alten Spielständen sind Gegner ab Gebiet 2 stärker. Falls es hakt, ein paar Zonen zurück und farmen',
+    ],
+  },
+  {
+    version: '0.8.0',
+    date: '2026-12-09',
+    changes: [
+      'Neuer Tab Krieg: Nach ganz Kepler-7 ziehst du in den Orion-Grenzsektor mit 8 Planeten, die drei KI-Fraktionen halten',
+      'Operationen: Dein Einsatzteam greift einzelne Gebiete an. Die Siegchance steht am Knopf, Beute gibt es pro erobertem Gebiet',
+      'Komplett eroberte Planeten geben Herrschaftsboni (z. B. Credits, Schaden, Marktrabatt). Jeder weitere Planet zählt etwas weniger',
+      'Fraktionen greifen deine Gebiete an (höchstens 4-mal am Tag). Garnisonen aus deinem Kader verteidigen, verlorene Gebiete schwächen den Bonus',
+      'Überdehnung: Mehr Planeten als dein Kommandolimit schwächen die Garnisonen',
+      'Prestige ohne Reset: Planet aufgeben (eine Fraktion übernimmt ihn befestigt) oder Veteran ab Level 25 in den Ruhestand schicken. Beides gibt Skillpunkte',
+      'Kommando-Baum mit 8 dauerhaften Skills. Ausbilder im Ruhestand stärken ihre Klasse',
+      'Test-Modus: Krieg freischalten, Skillpunkte, Operation sofort fertig, KI-Angriff auslösen, Planeten erobern, Haltezeit',
+    ],
+  },
+  {
+    version: '0.7.8',
+    date: '2026-12-09',
+    changes: [
+      'Fehler behoben: Nach dem Entlassen konnte man oft niemanden mehr anheuern, weil das Kontingent der Runde schon verbraucht war. Entlassen gibt jetzt eine Anwerbung zurück',
+      'Der Anheuern-Knopf sagt, was fehlt: Kader voll, Kontingent leer oder schon rekrutiert',
+    ],
+  },
+  {
+    version: '0.7.7',
+    date: '2026-12-09',
+    changes: [
+      'Boni sind im Kampf sichtbar: Schildkuppel über dem Team (Bollwerk, Schildgenerator, Schilddrohne, Stahlverbund), glühender Boden bei Schadensboni, grüne Pluszeichen bei Heilung und Regeneration, Goldfunken bei Beuteboni',
+      'Zielerfassung auf Bossen, Sabotage-Funken am Gegner, Stern über dem Anführer, Blitze bei Überladung, Panzerplatten bei Panzerhaut',
+      'Bonus-Leiste oben links in der Kampfszene: zeigt alle aktiven Eigenschaften, Synergien, Fraktions- und Fahrzeugboni; antippen erklärt den Bonus',
+    ],
+  },
+  {
+    version: '0.7.6',
+    date: '2026-12-09',
+    changes: [
+      'Handy hochkant aufgeräumt: Kampfszene bleibt oben fest sichtbar, darunter scrollt nur der Inhalt des Tabs',
+      'Nichts liegt mehr über der Tab-Leiste; Ort, Welle und Teamwerte sind auf je eine Zeile verdichtet',
+      'Ein großer Haupt-Knopf unter der Szene (Boss angreifen oder Weiter ins nächste Gebiet), daneben kleine Knöpfe für Boss-Aufklärung und Kampflog',
+      'Boss-Aufklärung und Kampflog öffnen sich am Handy als Fenster von unten; die neueste Log-Zeile läuft in der Szene mit',
+      'Am PC (quer) bleibt alles nebeneinander sichtbar wie bisher',
+    ],
+  },
+  {
+    version: '0.7.5',
+    date: '2026-12-09',
+    changes: [
+      'Nach dem Gebietsboss gibt es einen großen Weiter-Knopf: Bodenfahrzeug holen und direkt ins nächste Gebiet',
+      'Fehlt das Geld fürs Fahrzeug, zeigt der Knopf, wie viele Credits noch fehlen',
+      'Mit Fahrzeug und Auto-Weiter geht es nach dem Bosssieg automatisch ins nächste Gebiet',
+      'Boss-Aufklärung verschwindet nach der Eroberung, erneut herausfordern ist nur noch ein kleiner Knopf',
+    ],
+  },
+  {
+    version: '0.7.4',
+    date: '2026-12-09',
+    changes: [
+      'Test-Modus zum Ausprobieren: mit ?dev=1 in der Adresse (oder 7x auf die Versionsnummer tippen) erscheint unten links ein 🛠-Knopf',
+      'Cheats: Credits (+1 Mio, +1 Mrd, unendlich), Spielgeschwindigkeit x2 bis x50, direkt in jede Zone springen, alles freischalten, Boss sofort',
+      'Außerdem: Crew-Level, Fahrzeuge, Kaderplätze, Markt gratis neu würfeln, Offline-Zeit simulieren, Spielstand exportieren/importieren',
+      'Im normalen Spiel unsichtbar; ?dev=0 schaltet den Test-Modus wieder aus',
+    ],
+  },
+  {
+    version: '0.7.3',
+    date: '2026-12-09',
+    changes: [
+      'Neue Einsatzkarte statt Menü: Galaxien, Sonnensystem, Weltkarte und Gebietskarte',
+      'Gebietskarte: taktische Karte mit Raster, Höhenlinien, Frontlinien je Abschnitt, Marschroute, Landezone und Boss-Festung, Nebel über unerkundeten Zonen',
+      'Einsatzbericht je Zone: Gegner, Bedrohung für deinen Trupp, Beute und Wellen, Trupp direkt verlegen',
+      'Weltkarte: Planet als Kugel aus Sektoren, Gebiete färben sich mit der Befreiung von Rot zu Blau',
+      'Sonnensystem: Planeten kreisen auf Umlaufbahnen um ihren Stern, dazu Asteroidengürtel und unerforschte Welten; Hyperion bleibt gesperrt, bis Kepler-7 erobert ist',
+      'Galaxienkarte als oberste Ebene: weitere Galaxien sind sichtbar, aber erst später mit Hyperantrieb erreichbar',
+      'Karte als Vollbild, am PC quer, am Handy hochkant',
+    ],
+  },
+  {
+    version: '0.7.2',
+    date: '2026-12-09',
+    changes: [
+      'Gegnerangriffe folgen jetzt genau der Kampflogik: Ausholen, Geschoss und Treffer passen zum echten Schaden',
+      'Ladeangriffe mit Warnsymbol, Aufladen und Strahl; Panzer-Schimmer, Taumeln nach Unterbrechung, Säurepfützen und Gift-Tropfen',
+      'Rückmeldung im Kampf: Geblockt, Abgeschwächt, Unterbrochen, Ausgewichen',
+    ],
+  },
+  {
+    version: '0.7.1',
+    date: '2026-12-09',
+    changes: [
+      'Gegner und Bosse verursachen Schaden nur noch über ihre Angriffe: Erst ausholen, dann Treffer, kein Lebensverlust mehr ohne sichtbaren Angriff',
+      'Sechs Angriffsarten mit Kontern: Salven (Schilde), Nahkampf (Bollwerk blockt), Gift (Sanitäter reinigen), Flächenschläge (Flieger weichen aus), Ladeangriffe und Panzerung',
+      'Bosse kündigen Ladeangriffe an: Scharfschützen, Saboteure, Fallensteller und Grenadiere können sie unterbrechen, dann taumelt der Boss und nimmt mehr Schaden',
+      'Panzerung: Bosse nehmen zeitweise kaum Schaden, außer von Scharfschützen, Kopfgeldjägern und Sabotage',
+      'Jeder Gebietsboss hat eine eigene Angriffsfolge; mit passendem Trupp deutlich leichter, mit reiner Feuerkraft schwerer',
+      'Boss-Aufklärung in Zone 20: zeigt die Angriffe des Bosses, welche dein Trupp kontert und ob er reicht',
+    ],
+  },
+  {
+    version: '0.7.0',
+    date: '2026-12-09',
+    changes: [
+      'Upgrades in Mengen: +1, +10, +100 oder Max',
+      'Kaderplätze begrenzt: 8 zu Beginn, +2 für jedes eroberte Gebiet',
+      'Rekrutierungsmarkt: 3 Anwerbungen und 3 Neuauswahlen pro Runde, damit man nicht endlos würfelt',
+      'Entlassen mit Bestätigung, 30 % der Upgrade-Kosten kommen als Abfindung zurück',
+    ],
+  },
+  {
+    version: '0.6.2',
+    date: '2026-12-09',
+    changes: ['Alle Figuren haben eine Ladepose und einen Spezialangriff; Bosse holen sichtbar aus, bevor sie zuschlagen'],
+  },
+  {
+    version: '0.6.1',
+    date: '2026-12-09',
+    changes: [
+      'Gegner greifen sichtbar an: Ansturm im Nahkampf, Schuss, Salve und Granate im Bogen; Schaden erscheint erst beim Treffer',
+      'Bosse wechseln zwischen mehreren Angriffen, laden sichtbar auf, markieren das Ziel am Boden und kündigen den Angriff an',
+    ],
+  },
+  {
+    version: '0.6.0',
+    date: '2026-12-09',
+    changes: [
+      'Jedes Gebiet hat jetzt 20 Zonen, in Zone 20 wartet der Gebietsboss',
+      'Kepler-7 hat 5 Gebiete: Rostwüste, Kristallebene, Säuresümpfe, Ascheberge, Fabrikruinen',
+      'Gegner wechseln alle 5 Zonen und werden stärker, jedes Gebiet hat eigene Gegnertypen',
+      'Karte mit Zonen-Raster: Reise in jede eroberte Zone, automatisches Vorrücken abschaltbar',
+      'Hangar mit Bodenfahrzeugen nach Gebiet 1; ohne Bodenfahrzeug geht es nicht in weitere Gebiete',
+      'Luftfahrzeuge nach Gebiet 3, weitere Planeten erst mit Raumschiffen nach dem ganzen Planeten',
+      'Truppentransporter (+1 Bodenplatz), Kampfläufer (Schaden und Panzerung), Sanitätsgleiter (Heilung), Kanonenboot (+1 Luftplatz)',
+      'Fahrzeuge aufrüsten bis Level 10, ein Fahrzeug gleichzeitig im Einsatz',
+    ],
+  },
+  {
+    version: '0.5.2',
+    date: '2026-12-09',
+    changes: [
+      'Jedes Gebiet hat eigenen Himmel, Landschaft, Boden, Wetter und Gefechtsfarben: Rostwüste, Kristallebene, Säuresümpfe, Ascheberge, Fabrikruinen',
+      'Alle 5 Zonen wird es später am Tag, rauchiger und heftiger; Zone 20 bekommt einen roten Bosshimmel',
+      '20 neue Gegnerfiguren (4 pro Gebiet) und 5 Gebietsbosse',
+    ],
+  },
+  {
+    version: '0.5.1',
+    date: '2026-12-09',
+    changes: ['Fahrzeuge in der Kampfszene: Truppentransporter, Kampfläufer, Sanitätsgleiter und Kanonenboot fahren, schweben und feuern mit'],
   },
   {
     version: '0.5.0',

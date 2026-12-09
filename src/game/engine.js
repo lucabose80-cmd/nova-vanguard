@@ -1,14 +1,28 @@
 // Reine Spiellogik ohne React. Alle Funktionen geben einen neuen Zustand zurück.
 import {
-  CLASSES, SUBCLASSES, subclassesOf, RARITIES, ORIGINS, TRAITS, SYNERGIES, NAMES, TEAM_SLOTS, MAX_ARMOR, MAX_ROSTER,
-  MARKET_SIZE, MARKET_REFRESH, getZone,
+  CLASSES, SUBCLASSES, subclassesOf, RARITIES, ORIGINS, TRAITS, SYNERGIES, NAMES, TEAM_SLOTS, VEHICLES, VEHICLE_MAX_LEVEL, MAX_ARMOR, ROSTER, MARKET_HIRES, MARKET_REROLLS, DISMISS_REFUND,
+  MARKET_SIZE, MARKET_REFRESH, WORLD, ENEMY_TYPES, ATTACKS, ZONES_PER_REGION, ZONES_PER_SECTION, WAVES_PER_ZONE,
+  findRegion, regionOrdinal,
 } from './data.js';
+import { prestigeBonus, mentorMult, advanceWar, marketDiscount, offlineBonusHours, isGarrisoned, newWar, newCommand } from './war.js';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 export const SPAWN_DELAY = 1.2; // Sekunden bis zum nächsten Gegner
 export const BREATHER_REGEN = 0.12; // Anteil der max. HP pro Sekunde zwischen Gegnern
 export const RECOVER_TIME = 5; // Sekunden Rückzug nach Niederlage
+// Softlock-Schutz bei Auto-Weiter: nach so vielen Niederlagen ohne Abschuss eine Zone zurück,
+// nach so vielen Abschüssen dort neuer Versuch.
+export const RETREAT = { afterDefeats: 3, retryKills: 15 };
 export const OFFLINE_CAP = 8 * 3600; // maximal 8 Stunden Offline-Fortschritt
+// Offline gibt es weniger Credits als bei offener App: aktives Spielen soll sich lohnen.
+export const OFFLINE_RATE = 0.75;
+
+// Sturmbefehl: aktive Fähigkeit nur für PvE. Wirkt in tick() gegen normale Gegner, NICHT in
+// teamStats, damit Galaxiekrieg/PvP (rechnen mit teamStats) davon unberührt bleiben.
+// Zermürbung: Jede verlorene Bossschlacht kostet den Gebietsboss dauerhaft etwas Leben (bis max).
+// Schutz für schwächere oder weniger taktische Spieler: Niemand bleibt ewig vor einem Boss hängen.
+export const BOSS_WEAR = { step: 0.04, max: 0.4 };
+export const RALLY = { duration: 90, cooldown: 90, atk: 0.3, credits: 0.5 };
 
 let idCounter = 0;
 const newId = () => `c${Date.now().toString(36)}${(idCounter++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -46,15 +60,23 @@ export function isFlying(c) {
   return !!SUBCLASSES[c.subclassId]?.flying || (c.traits ?? []).some((t) => TRAITS[t]?.flying);
 }
 
+// Stärke pro Level: linear + leicht exponentiell, damit späte Gebiete erreichbar bleiben
+export const LEVEL = { lin: 0.1, exp: 1.07 };
+// Upgrade-Kosten: base × Seltenheit × growth^(Level−1). growth muss zu LEVEL.exp und SCALE passen,
+// sonst entsteht eine Upgrade-Wand (siehe scripts/balance-sim.mjs).
+export const COST = { base: 60, growth: 1.1 };
+export const levelMult = (level) => (1 + LEVEL.lin * (level - 1)) * Math.pow(LEVEL.exp, level - 1);
+
 /** Werte eines einzelnen Charakters inkl. Unterklasse und eigener Eigenschaften (ohne Team-Boni). */
 export function charStats(c) {
   const cls = CLASSES[c.classId];
   const mods = SUBCLASSES[c.subclassId]?.mods ?? {};
-  const m = RARITIES[c.rarity].mult * (1 + 0.25 * (c.level - 1));
+  const m = RARITIES[c.rarity].mult * levelMult(c.level);
   const drone = sumSelf(c, 'droneAtk') * m;
   const droneHeal = sumSelf(c, 'healFlat') * m;
   const own = cls.atk * m * (mods.atk ?? 1) * (1 + sumSelf(c, 'atk'));
   return {
+    burst: own * sumSelf(c, 'burst'),
     atk: own + drone,
     hp: cls.hp * m * (mods.hp ?? 1) * (1 + sumSelf(c, 'hp')),
     heal: cls.heal * m * (mods.heal ?? 1) + droneHeal,
@@ -78,16 +100,45 @@ export function synergyStatus(members) {
 }
 
 export function synergyBonuses(members) {
-  const bonus = { atk: 0, armor: 0, regen: 0, credits: 0, heal: 0, boss: 0, hpPct: 0, drone: 0, bossCredits: 0 };
+  const bonus = {
+    atk: 0, armor: 0, regen: 0, credits: 0, heal: 0, boss: 0, hpPct: 0, drone: 0, bossCredits: 0,
+    reflect: 0, trash: 0, chargeBlock: 0, stim: 0, staggerTime: 0, execute: 0, interruptMult: 0, counterMult: 0,
+    pierce: 0, blastCut: 0, recover: 0, flyerAtk: 0,
+  };
   for (const s of synergyStatus(members)) {
     if (!s.active) continue;
-    for (const [k, v] of Object.entries(s.tiers[s.tier].bonus)) bonus[k] += v;
+    for (const [k, v] of Object.entries(s.tiers[s.tier].bonus)) bonus[k] = (bonus[k] ?? 0) + v;
   }
   return bonus;
 }
 
-export function upgradeCost(c) {
-  return Math.ceil(12 * RARITIES[c.rarity].mult * Math.pow(1.25, c.level - 1));
+const levelCost = (c, level) => Math.ceil(COST.base * RARITIES[c.rarity].mult * Math.pow(COST.growth, level - 1));
+
+/** Kosten für n Upgrades ab dem aktuellen Level. */
+export function upgradeCost(c, n = 1) {
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += levelCost(c, c.level + i);
+  return sum;
+}
+
+/** Wie viele Upgrades sind mit diesen Credits bezahlbar (höchstens cap)? */
+export function maxUpgrades(c, credits, cap = 1000) {
+  let n = 0;
+  let sum = 0;
+  while (n < cap) {
+    const next = levelCost(c, c.level + n);
+    if (sum + next > credits) break;
+    sum += next;
+    n++;
+  }
+  return n;
+}
+
+/** Bisher in Upgrades investierte Credits. */
+export function investedCredits(c) {
+  let sum = 0;
+  for (let l = 1; l < c.level; l++) sum += levelCost(c, l);
+  return sum;
 }
 
 export function teamMembers(state) {
@@ -102,39 +153,355 @@ export function teamMembers(state) {
 export function teamStats(state) {
   const members = teamMembers(state);
   const syn = synergyBonuses(members);
-  let atk = 0, bossAtk = 0, hp = 0, heal = 0;
+  const vb = vehicleBonus(state);
+  for (const [k, v] of Object.entries(vb)) syn[k] = (syn[k] ?? 0) + v;
+  // Galaxiekrieg (Herrschaftsboni) und Kommando-Baum
+  for (const [k, v] of Object.entries(prestigeBonus(state))) syn[k] = (syn[k] ?? 0) + v;
+  let atk = 0, bossAtk = 0, hp = 0, heal = 0, pierceAtk = 0, burst = 0;
   for (const c of members) {
     const s = charStats(c);
+    // Ausbilder im Ruhestand stärken ihre Klasse
+    const mm = state.command ? mentorMult(state, c.classId) : 1;
+    if (mm !== 1) { s.atk *= mm; s.drone *= mm; s.hp *= mm; s.burst *= mm; }
+    // Kanonenboot: Flieger schießen stärker
+    const fly = isFlying(c) ? 1 + syn.flyerAtk : 1;
     // Drohnen/Geschütze profitieren von der Techniker-Synergie
-    const a = s.atk + s.drone * syn.drone;
+    const a = (s.atk + s.drone * syn.drone) * fly;
+    burst += s.burst * fly;
     atk += a;
+    if (PIERCE_CLASSES.includes(c.classId)) pierceAtk += a;
     bossAtk += a * (1 + s.boss);
     hp += s.hp;
     heal += s.heal + s.droneHeal * syn.drone;
   }
-  const atkMult = (1 + sumTeam(members, 'atk') + syn.atk) * (1 + sumTeam(members, 'weaken'));
+  const atkMult = 1 + sumTeam(members, 'atk') + syn.atk;
   hp *= 1 + syn.hpPct;
   const regen = syn.regen * hp;
   return {
-    atk: atk * atkMult,
+    atk: atk * atkMult * (1 + syn.trash),
     bossAtk: bossAtk * atkMult * (1 + syn.boss),
+    // Eigene Mechaniken (jede nur aus einer Quelle)
+    burst: burst * atkMult, // Überladungsschuss alle BURST.every Sekunden
+    barrier: sumTeam(members, 'barrier') * hp, // Barriere-Pool (Schildgenerator)
+    intercept: sumTeam(members, 'intercept'), // abgefangene Geschosse pro Salve
+    reflect: syn.reflect, // Anteil zurückgeworfener Treffer (Androiden)
+    stim: syn.stim, // Notfall-Stim (Sanitäter-Synergie)
+    staggerMult: 1 + syn.staggerTime, // Taumeldauer (Scharfschützen)
+    execute: syn.execute > 0, // Exekution (Jäger)
+    rush: sumTeam(members, 'rush') > 0, // Sturmangriff (Anführer)
+    slow: Math.min(0.5, sumTeam(members, 'slow')), // langsameres Ausholen (Sabotage)
+    recoverMult: 1 - Math.min(0.85, syn.recover), // Rückzugsdauer (Sanitätsgleiter)
     hp,
     heal: heal * (1 + syn.heal) + regen,
     regen,
     armor: Math.min(MAX_ARMOR, sumTeam(members, 'armor') + syn.armor),
     creditMult: 1 + sumTeam(members, 'credits') + syn.credits,
     bossCreditMult: 1 + sumTeam(members, 'credits') + syn.credits + sumTeam(members, 'bossCredits') + syn.bossCredits,
+    defense: teamDefense(members, atk > 0 ? pierceAtk / atk : 0, syn),
+  };
+}
+
+// ---------- Konter gegen Gegnerangriffe ----------
+// Jede Angriffsart hat eigene Konter. Werte sind Anteile (0-1) weniger Schaden.
+export const PIERCE_CLASSES = ['sniper', 'hunter'];
+export const COUNTER_CAP = { volley: 0.75, melee: 0.75, toxic: 0.85, blast: 0.7 };
+export const PLATING_REDUCTION = 0.75; // Panzerung schluckt 75 % des Schadens ohne Durchschlag
+export const STAGGER = { time: 4, mult: 1.75 }; // unterbrochener Boss taumelt und nimmt mehr Schaden
+// Eigene Bonus-Mechaniken (siehe TRAITS/SYNERGIES in data.js)
+export const BURST = { every: 6 }; // Überladung: Schuss alle 6 s
+export const RUSH = { time: 10, mult: 1.4 }; // Anführer: Sturmangriff
+export const BARRIER = { delay: 4, rate: 0.25 }; // Barriere lädt nach 4 s ohne Treffer mit 25 %/s
+export const EXECUTE = { trash: 0.25, boss: 0.05 }; // Jäger-Synergie
+const FX_TTL = 1.5; // Sekunden, die ein Effekt in battle.fx bleibt
+const INTERRUPT_BY_SUB = { marksman: 1, scout: 1, saboteur: 1.5, trapper: 1, grenadier: 0.5 };
+
+/**
+ * Konter des Teams pro Angriffsart, mit Quellen für die Anzeige.
+ * volley/melee/toxic/blast: Schadensreduktion, chargeBlock: Block gegen Ladeangriffe,
+ * interrupt: Unterbrechungskraft, pierce: Anteil Schaden, der Panzerung durchschlägt.
+ */
+export function teamDefense(members, pierceShare = 0, syn = {}) {
+  const d = { volley: 0, melee: 0, toxic: 0, blast: 0, interrupt: 0, pierce: 0, sources: { volley: [], melee: [], toxic: [], blast: [], charge: [], plating: [] } };
+  const add = (kind, v, who, key = kind) => { d[kind] += v; d.sources[key].push(who); };
+  const has = (c, t) => (c.traits ?? []).includes(t);
+  let guards = 0;
+  for (const c of members) {
+    const who = c.name;
+    if (c.classId === 'guardian') {
+      const block = guards === 0 ? (c.subclassId === 'colossus' ? 0.55 : 0.45) : 0.15;
+      add('melee', block, who);
+      add('volley', 0.15, who);
+      guards++;
+    }
+    if (has(c, 'shieldDrone')) d.sources.volley.push(who);
+    if (c.subclassId === 'fieldmedic') add('toxic', 0.4, who);
+    else if (c.subclassId === 'dronedoc') add('toxic', 0.3, who);
+    if (isFlying(c)) add('blast', 1 / Math.max(1, members.length), who);
+    const intr = INTERRUPT_BY_SUB[c.subclassId] ?? 0;
+    if (intr) add('interrupt', intr, who, 'charge');
+    if (PIERCE_CLASSES.includes(c.classId) || has(c, 'sabotage')) d.sources.plating.push(who);
+  }
+  if (synergyStatus(members).some((x) => x.id === 'xeno' && x.active)) add('toxic', 0.2, 'Schwarmbewusstsein');
+  if (syn.blastCut) add('blast', syn.blastCut, 'Kampfläufer');
+  // Gemischter Trupp verstärkt alle Konter
+  const cm = 1 + (syn.counterMult ?? 0);
+  for (const k of Object.keys(COUNTER_CAP)) d[k] = Math.min(COUNTER_CAP[k], d[k] * cm);
+  d.interrupt *= 1 + (syn.interruptMult ?? 0);
+  if (syn.chargeBlock) d.sources.charge.push('Schildwall');
+  d.chargeBlock = 1 - (1 - d.melee / 2) * (1 - (syn.chargeBlock ?? 0));
+  d.pierce = Math.min(1, pierceShare + (members.some((c) => has(c, 'sabotage')) ? 0.25 : 0) + (syn.pierce ?? 0));
+  if (syn.pierce) d.sources.plating.push('Kampfläufer');
+  d.intercept = members.reduce((n, c) => n + (has(c, 'shieldDrone') ? TRAITS.shieldDrone.team.intercept : 0), 0);
+  return d;
+}
+
+/**
+ * Rechnet einen Gegnerangriff gegen das Team aus (ohne Zufall).
+ * Ergebnis: dmg (Sofortschaden), raw (ohne Konter), blocked (Anteil abgewehrt),
+ * interrupted, evaded (Flieger weichen aus), dot ({ dps, dur } Nachschaden) oder plating (Sekunden).
+ */
+export function resolveAttack(attackId, enemyAtk, ts) {
+  const a = ATTACKS[attackId] ?? ATTACKS.claw;
+  const d = ts.defense;
+  const raw = enemyAtk * a.power;
+  const out = { id: attackId, kind: a.kind, raw, dmg: 0, blocked: 0, interrupted: false, evaded: false, dot: null, plating: 0 };
+  if (a.kind === 'plating') {
+    out.plating = a.dur ?? 6;
+    return out;
+  }
+  let counter = 0;
+  if (a.kind === 'charge') {
+    const need = a.interrupt ?? 1;
+    if (d.interrupt >= need) {
+      out.interrupted = true;
+      out.blocked = 1;
+      return out;
+    }
+    // Teilweise gestört: bis zu 50 % weniger, dazu blocken Bollwerke die Hälfte ihres Nahkampfblocks
+    counter = 1 - (1 - 0.5 * (d.interrupt / need)) * (1 - d.chargeBlock);
+  } else {
+    counter = d[a.kind] ?? 0;
+    // Abfangdrohnen holen einzelne Geschosse einer Salve vom Himmel
+    if (a.kind === 'volley' && d.intercept > 0) {
+      const hits = a.hits ?? 3;
+      out.intercepted = Math.min(hits, d.intercept);
+      counter = Math.min(0.85, 1 - (1 - counter) * (1 - out.intercepted / hits));
+    }
+  }
+  out.evaded = a.kind === 'blast' && counter > 0 && d.sources.blast.length > 0;
+  out.blocked = counter;
+  out.dmg = raw * (1 - ts.armor) * (1 - counter);
+  if (a.dot) out.dot = { dps: (enemyAtk * a.dot.power / a.dot.dur) * (1 - ts.armor) * (1 - counter), dur: a.dot.dur };
+  return out;
+}
+
+/** Schadensfaktor des Teams gegen einen Gegner (Panzerung, Taumeln). */
+export function damageFactor(enemy, ts) {
+  let f = 1;
+  if (enemy.plating > 0) f *= 1 - PLATING_REDUCTION * (1 - ts.defense.pierce);
+  if (enemy.stagger > 0) f *= STAGGER.mult;
+  return f;
+}
+
+/**
+ * Bedrohung eines Angriffsmusters für das Team: Schaden/s im Durchschnitt mit und ohne Konter,
+ * plus Bericht pro Angriff für die Boss-Aufklärung.
+ */
+export function threatReport(attacks, enemyAtk, ts) {
+  const noCounter = { ...ts, armor: 0, defense: teamDefense([]) };
+  let wind = 0, dmg = 0, raw = 0, platingTime = 0, staggerTime = 0;
+  const rows = attacks.map((id) => {
+    const a = ATTACKS[id];
+    const r = resolveAttack(id, enemyAtk, ts);
+    const base = resolveAttack(id, enemyAtk, noCounter);
+    wind += a.wind;
+    const total = (x) => x.dmg + (x.dot ? x.dot.dps * x.dot.dur : 0);
+    dmg += total(r);
+    raw += total(base);
+    platingTime += r.plating;
+    if (r.interrupted) staggerTime += STAGGER.time;
+    const countered = a.kind === 'plating' ? ts.defense.pierce >= 0.3 : r.interrupted || r.blocked >= 0.3;
+    return { id, attack: a, result: r, countered, reduction: a.kind === 'plating' ? ts.defense.pierce : r.blocked, sources: ts.defense.sources[a.kind] ?? [] };
+  });
+  // Mittlerer Schadensfaktor des Teams über das Muster
+  const platedShare = Math.min(1, platingTime / wind);
+  const staggerShare = Math.min(1, staggerTime / wind);
+  const dmgFactor = (1 - platedShare * PLATING_REDUCTION * (1 - ts.defense.pierce)) * (1 + staggerShare * (STAGGER.mult - 1));
+  return { rows, dps: dmg / wind, rawDps: raw / wind, dmgFactor };
+}
+
+// ---------- Welt und Fortschritt ----------
+
+// Balancing (Zielkurve, gemessen mit scripts/balance-sim.mjs): Gebiet 1 ~25 Min., 2 ~40 Min.,
+// 3 ~1,5 Std., 4 ~2,5–3 Std., 5 ~4,5 Std. aktiv (Kepler-7 ~10 Std.). Faustregel: Gegner +15 %/Zone verlangen ~2 Level
+// pro Zone (LEVEL.exp 1,07); deren Kosten (COST.growth^2) wachsen etwas schneller als die Belohnung
+// (+16 %/Zone), deshalb werden Zonen sanft länger statt an einer Wand zu enden.
+// Skalierung pro Zone (über alle Gebiete fortlaufend)
+export const SCALE = { waves: WAVES_PER_ZONE, hp: 1.15, atk: 1.15, reward: 1.16, regionSteps: [4, 2, 1.15], bossHp: 10, bossAtk: 2.5, bossRelief: { hp: 0.8, atk: 0.8 }, bossReward: 60 };
+
+/**
+ * Zusätzlicher Faktor auf Gegnerleben/-angriff ab dem n-ten Gebiet. SCALE.regionSteps[i] ist der
+ * Sprung beim Wechsel in Gebiet i+2; danach gilt der letzte Wert weiter. Der erste Sprung ist größer,
+ * weil zwischen Gebiet 1 und 2 Team, Transporter und Synergien zusammenkommen.
+ */
+export function regionDifficulty(ordinal) {
+  let f = 1;
+  const steps = SCALE.regionSteps;
+  for (let i = 0; i < ordinal; i++) f *= steps[Math.min(i, steps.length - 1)];
+  return f;
+}
+
+/**
+ * Bosse späterer Gebiete werden relativ etwas leichter: Dort dauert jedes zusätzliche Level länger,
+ * sonst wächst die Wartezeit vor dem Boss von Gebiet zu Gebiet (gemessen: 0/1/20/50/90 Min.).
+ */
+export function bossRelief(ordinal) {
+  return { hp: Math.pow(SCALE.bossRelief.hp, ordinal), atk: Math.pow(SCALE.bossRelief.atk, ordinal) };
+}
+
+export const zoneKey = (planet, region, index) => `${planet}-${region}-z${index}`;
+/** Abschnitt 0-3 einer Zone (Zonen 1-5, 6-10, 11-15, 16-20). */
+export const sectionOf = (index) => Math.floor((index - 1) / ZONES_PER_SECTION);
+
+/** Alle Daten einer Zone, berechnet aus Gebiet und Zonennummer. */
+export function zoneInfo(planetId, regionId, index) {
+  const { planet, region } = findRegion(planetId, regionId);
+  const section = sectionOf(index);
+  const sec = region.sections[section];
+  const type = ENEMY_TYPES[sec.enemy];
+  const ord = regionOrdinal(planetId, regionId);
+  const g = ord * ZONES_PER_REGION + (index - 1);
+  // Jedes neue Gebiet macht einen Sprung (regionStep), damit Gebiete zunehmend länger dauern,
+  // obwohl Team, Fahrzeuge und Synergien früh große Einmal-Schübe bringen.
+  const step = regionDifficulty(ord);
+  const hp = 60 * Math.pow(SCALE.hp, g) * step;
+  const atk = 3 * Math.pow(SCALE.atk, g) * step;
+  const isBossZone = index === ZONES_PER_REGION;
+  return {
+    id: zoneKey(planetId, regionId, index),
+    key: zoneKey(planetId, regionId, index),
+    planet, region, index, section,
+    name: sec.name,
+    waves: SCALE.waves,
+    enemy: { sprite: sec.enemy, name: type.name, icon: type.icon, hp: hp * type.hp, atk: atk * type.atk, attacks: type.attacks ?? ['claw'] },
+    boss: isBossZone
+      ? { sprite: region.boss.sprite, name: region.boss.name, icon: region.boss.icon, hp: hp * SCALE.bossHp * bossRelief(ord).hp, atk: atk * SCALE.bossAtk * bossRelief(ord).atk, attacks: region.boss.attacks ?? ['buttStrike', 'chaingun'] }
+      : null,
+    reward: 5 * Math.pow(SCALE.reward, g),
+    bossReward: isBossZone ? Math.round(5 * Math.pow(SCALE.reward, g) * SCALE.bossReward) : 0,
   };
 }
 
 export function currentZone(state) {
-  const { planet, region, zone } = state.location;
-  return getZone(planet, region, zone).zone;
+  const { planet, region, zoneIndex } = state.location;
+  return zoneInfo(planet, region, zoneIndex);
 }
 
 function spawnEnemy(zone, boss) {
   const e = boss ? zone.boss : zone.enemy;
-  return { name: e.name, icon: e.icon, hp: e.hp, maxHp: e.hp, atk: e.atk, boss };
+  return {
+    name: e.name, icon: e.icon, sprite: e.sprite, section: zone.section, hp: e.hp, maxHp: e.hp, atk: e.atk, boss,
+    attacks: e.attacks, pattern: 0, cast: newCast(e.attacks, 0), hitSeq: 0, lastHit: null, plating: 0, stagger: 0,
+  };
+}
+
+/** Nächster Angriff aus dem Muster. t läuft bis wind, dann trifft er. */
+function newCast(attacks, pattern) {
+  const id = attacks[pattern % attacks.length];
+  return { id, t: 0, wind: ATTACKS[id]?.wind ?? 1.2 };
+}
+
+export function regionCleared(state, planet, region) {
+  return !!state.zones[zoneKey(planet, region, ZONES_PER_REGION)]?.cleared;
+}
+
+export function ownsGroundVehicle(state) {
+  return Object.keys(garage(state).owned).some((id) => VEHICLES[id]?.kind === 'ground');
+}
+
+/** Raumfahrt (und damit weitere Planeten) erst nach Abschluss des ganzen Planeten. */
+export function planetCleared(state, planetId) {
+  const planet = WORLD.find((p) => p.id === planetId);
+  return planet.regions.every((r) => regionCleared(state, planetId, r.id));
+}
+
+export function spaceUnlocked(state) {
+  return planetCleared(state, 'p1');
+}
+
+/** Warum ein Gebiet gesperrt ist (null = offen). */
+export function regionLock(state, planetId, regionId) {
+  const { pi, ri } = findRegion(planetId, regionId);
+  if (pi === 0 && ri === 0) return null;
+  if (ri === 0) {
+    const prev = WORLD[pi - 1];
+    if (!planetCleared(state, prev.id)) return `Erst ${prev.name} erobern`;
+    return 'Raumschiffe folgen bald';
+  }
+  const prev = WORLD[pi].regions[ri - 1];
+  if (!regionCleared(state, planetId, prev.id)) return `Erst Gebietsboss in ${prev.name} besiegen`;
+  if (!ownsGroundVehicle(state)) return 'Bodenfahrzeug nötig (Hangar)';
+  return null;
+}
+
+export function zoneUnlocked(state, planetId, regionId, index) {
+  if (regionLock(state, planetId, regionId)) return false;
+  if (index === 1) return true;
+  return !!state.zones[zoneKey(planetId, regionId, index - 1)]?.cleared;
+}
+
+/** Reisen in eine freigeschaltete Zone. */
+export function travel(state, planet, region, index) {
+  if (!zoneUnlocked(state, planet, region, index)) return state;
+  const s = { ...state, location: { planet, region, zone: `z${index}`, zoneIndex: index } };
+  return resetBattle(s);
+}
+
+/** Das Gebiet nach dem aktuellen auf demselben Planeten (null = Planet zu Ende). */
+export function nextRegionOf(planetId, regionId) {
+  const { planet, ri } = findRegion(planetId, regionId);
+  return planet?.regions[ri + 1] ?? null;
+}
+
+/** Günstigstes Bodenfahrzeug, das man gerade kaufen darf. */
+export function cheapestGroundVehicle(state) {
+  return Object.keys(VEHICLES)
+    .filter((id) => VEHICLES[id].kind === 'ground' && vehicleUnlocked(state, id))
+    .sort((a, b) => vehicleCost(a) - vehicleCost(b))[0] ?? null;
+}
+
+/**
+ * Nächster Schritt nach einem eroberten Gebiet, solange man im Bosszonen-Kampf steht.
+ * kind: 'travel' (Fahrzeug vorhanden), 'buy' (Bodenfahrzeug leistbar), 'poor' (zu wenig Credits),
+ * 'space' (Planet erobert, Raumschiffe folgen). null = nichts zu tun.
+ */
+export function nextRegionStep(state) {
+  const zone = currentZone(state);
+  if (!zone.boss || !zoneProgress(state, zone.key).cleared) return null;
+  const { planet, region } = state.location;
+  const next = nextRegionOf(planet, region);
+  if (!next) return { kind: 'space', region: null };
+  if (ownsGroundVehicle(state)) return { kind: 'travel', region: next };
+  const vehicle = cheapestGroundVehicle(state);
+  if (!vehicle) return null;
+  const cost = vehicleCost(vehicle);
+  return { kind: state.credits >= cost ? 'buy' : 'poor', region: next, vehicle, cost };
+}
+
+/** Ins nächste Gebiet: kauft bei Bedarf das günstigste Bodenfahrzeug und reist nach Zone 1. */
+export function advanceRegion(state) {
+  const step = nextRegionStep(state);
+  if (!step || (step.kind !== 'travel' && step.kind !== 'buy')) return state;
+  let s = state;
+  if (step.kind === 'buy') s = buyVehicle(s, step.vehicle);
+  const moved = travel(s, s.location.planet, step.region.id, 1);
+  if (moved === s) return state;
+  addLog(moved.battle, `🚙 Aufbruch nach ${step.region.name}!`);
+  return moved;
+}
+
+export function setAutoAdvance(state, on) {
+  return { ...state, autoAdvance: on };
 }
 
 export function newGame(now = Date.now()) {
@@ -144,33 +511,53 @@ export function newGame(now = Date.now()) {
     credits: 0,
     roster: [starter],
     team: [starter.id],
-    location: { planet: 'p1', region: 'r1', zone: 'z1' },
-    zones: {}, // zoneId -> { kills, cleared }
+    location: { planet: 'p1', region: 'r1', zone: 'z1', zoneIndex: 1 },
+    zones: {}, // zoneKey -> { kills, cleared }
+    autoAdvance: true,
     battle: null,
     stats: { kills: 0, bossKills: 0 },
+    vehicles: { owned: {}, active: null },
+    war: newWar(),
+    command: newCommand(),
     lastTick: now,
   };
   state = { ...state, market: rollMarket(state) };
   return resetBattle(state);
 }
 
-export function zoneProgress(state, zoneId = state.location.zone) {
-  return state.zones[zoneId] ?? { kills: 0, cleared: false };
+export function zoneProgress(state, key = currentZone(state).key) {
+  return state.zones[key] ?? { kills: 0, cleared: false };
 }
 
-function resetBattle(state, boss = false) {
+/** Anteil Boss-Leben, den verlorene Schlachten schon gekostet haben (0 bis BOSS_WEAR.max). */
+export function bossWear(state, key = currentZone(state).key) {
+  return Math.min(BOSS_WEAR.max, state.zones?.[key]?.bossWear ?? 0);
+}
+
+export function resetBattle(state, boss = false) {
   const zone = currentZone(state);
   const ts = teamStats(state);
+  const enemy = spawnEnemy(zone, boss);
+  if (boss) enemy.hp *= 1 - bossWear(state, zone.key);
   return {
     ...state,
     battle: {
-      enemy: spawnEnemy(zone, boss),
+      enemy,
       teamHp: ts.hp,
       spawnIn: 0,
       recoverIn: 0,
+      dot: null,
       log: state.battle?.log ?? [],
+      rush: boss && ts.rush ? RUSH.time : 0,
+      time: 0,
+      fx: [],
     },
   };
+}
+
+/** Effekt für die Grafik merken (battle.fx, einige Sekunden sichtbar). */
+function pushFx(b, type, amount) {
+  b.fx = [...(b.fx ?? []), { type, amount, t: b.time ?? 0 }];
 }
 
 function addLog(battle, text) {
@@ -182,8 +569,20 @@ export function tick(state, dt, rng = Math.random) {
   const s = { ...state, battle: { ...state.battle, enemy: { ...state.battle.enemy } }, zones: { ...state.zones }, stats: { ...state.stats } };
   const b = s.battle;
   const zone = currentZone(s);
-  const ts = teamStats(s);
   const events = { kills: 0, credits: 0, bossKilled: false, defeated: false, marketRefreshed: false };
+  const rallyOn = (s.rally?.left ?? 0) > 0 && !s.battle.enemy.boss;
+  if (s.rally) s.rally = advanceRally(s.rally, dt);
+
+
+  // Galaxiekrieg läuft nebenher (Operationen, KI-Angriffe). Vor teamStats, damit gewonnene
+  // oder verlorene Herrschaftsboni sofort in Leben/Schaden zählen (sonst kurz HP über Maximum).
+  if (s.war?.joined) {
+    const w = advanceWar(s, dt, rng);
+    s.war = w.state.war;
+    s.credits = w.state.credits;
+    events.war = w.events;
+  }
+  const ts = teamStats(s);
 
   // Rekrutierungsmarkt erneuert sich mit der Zeit (auch offline)
   if (s.market) {
@@ -198,13 +597,29 @@ export function tick(state, dt, rng = Math.random) {
 
   if (ts.atk <= 0) return { state: s, events };
   b.teamHp = Math.min(b.teamHp, ts.hp);
+  b.time = (b.time ?? 0) + dt;
+  if (b.fx?.length) b.fx = b.fx.filter((f) => b.time - f.t < FX_TTL);
+  // Barriere-Kuppel (Schildgenerator): Pool wächst mit, lädt nach einer Pause ohne Treffer nach
+  if (ts.barrier > 0) {
+    const bar = b.barrier ? { ...b.barrier } : { hp: ts.barrier, max: ts.barrier, idle: 0 };
+    bar.max = ts.barrier;
+    bar.idle += dt;
+    if (bar.idle >= BARRIER.delay) bar.hp = Math.min(bar.max, bar.hp + bar.max * BARRIER.rate * dt);
+    bar.hp = Math.min(bar.hp, bar.max);
+    b.barrier = bar;
+  } else if (b.barrier) {
+    b.barrier = null;
+  }
 
   if (b.recoverIn > 0) {
     b.recoverIn = Math.max(0, b.recoverIn - dt);
-    b.teamHp = Math.min(ts.hp, b.teamHp + (ts.hp / RECOVER_TIME) * dt);
+    b.teamHp = Math.min(ts.hp, b.teamHp + (ts.hp / (RECOVER_TIME * ts.recoverMult)) * dt);
     if (b.recoverIn === 0) {
       b.teamHp = ts.hp;
       b.enemy = spawnEnemy(zone, false);
+      b.stimUsed = false;
+      if (b.barrier) b.barrier = { ...b.barrier, hp: b.barrier.max };
+      if (ts.rush) { b.rush = RUSH.time; pushFx(b, 'rush'); }
     }
     return { state: s, events };
   }
@@ -216,8 +631,88 @@ export function tick(state, dt, rng = Math.random) {
     return { state: s, events };
   }
 
-  b.enemy.hp -= (b.enemy.boss ? ts.bossAtk : ts.atk) * dt;
-  b.teamHp = Math.min(ts.hp, b.teamHp - b.enemy.atk * (1 - ts.armor) * dt + ts.heal * dt);
+  const e = b.enemy;
+  const rush = b.rush > 0 ? RUSH.mult : 1;
+  if (b.rush > 0) b.rush = Math.max(0, b.rush - dt);
+  const dmgF = damageFactor(e, ts) * rush;
+  e.hp -= (e.boss ? ts.bossAtk : ts.atk * (rallyOn ? 1 + RALLY.atk : 1)) * dmgF * dt;
+  // Überladung: regelmäßiger Einzelschuss
+  if (ts.burst > 0) {
+    b.burstIn = (b.burstIn ?? BURST.every) - dt;
+    if (b.burstIn <= 0) {
+      const shot = ts.burst * dmgF;
+      e.hp -= shot;
+      b.burstIn += BURST.every;
+      pushFx(b, 'burst', shot);
+      events.burst = (events.burst ?? 0) + shot;
+    }
+  }
+  e.plating = Math.max(0, (e.plating ?? 0) - dt);
+  e.stagger = Math.max(0, (e.stagger ?? 0) - dt);
+  // Nachschaden (Gift/Säure)
+  let hpLoss = 0;
+  if (b.dot?.left > 0) {
+    const t = Math.min(dt, b.dot.left);
+    hpLoss += b.dot.dps * t;
+    b.dot = { ...b.dot, left: b.dot.left - t };
+  }
+  // Gegner greift nur über sichtbare Angriffe an: ausholen, dann Treffer
+  if (e.hp > 0) {
+    const attacks = e.attacks ?? ['claw'];
+    let cast = e.cast ? { ...e.cast } : newCast(attacks, e.pattern ?? 0);
+    // Sabotage: Gegner holen langsamer aus
+    cast.t += dt * (1 - ts.slow);
+    while (cast.t >= cast.wind) {
+      const over = cast.t - cast.wind;
+      const hit = resolveAttack(cast.id, e.atk, ts);
+      let dmg = hit.dmg;
+      if (hit.intercepted) pushFx(b, 'intercept', hit.intercepted);
+      // Reaktivpanzer (Androiden): Teil des Treffers geht an den Gegner zurück
+      if (ts.reflect > 0 && dmg > 0) {
+        const back = dmg * ts.reflect;
+        e.hp -= back;
+        pushFx(b, 'reflect', back);
+        events.reflected = (events.reflected ?? 0) + back;
+      }
+      // Barriere schluckt zuerst
+      if (b.barrier && dmg > 0) {
+        b.barrier.idle = 0;
+        const soak = Math.min(b.barrier.hp, dmg);
+        if (soak > 0) {
+          b.barrier.hp -= soak;
+          dmg -= soak;
+          pushFx(b, b.barrier.hp <= 0 ? 'barrierBreak' : 'barrier', soak);
+        }
+      }
+      hpLoss += dmg;
+      if (hit.dot) b.dot = { dps: Math.max(hit.dot.dps, b.dot?.left > 0 ? b.dot.dps : 0), left: hit.dot.dur };
+      if (hit.plating) e.plating = hit.plating;
+      if (hit.interrupted) e.stagger = STAGGER.time * ts.staggerMult;
+      e.hitSeq = (e.hitSeq ?? 0) + 1;
+      e.lastHit = { id: hit.id, kind: hit.kind, dmg: hit.dmg, raw: hit.raw, blocked: hit.blocked, interrupted: hit.interrupted, evaded: hit.evaded };
+      events.hits = (events.hits ?? 0) + 1;
+      if (e.boss && hit.interrupted) addLog(b, `🎯 ${ATTACKS[hit.id].name} unterbrochen! ${e.name} taumelt.`);
+      e.pattern = (e.pattern ?? 0) + 1;
+      cast = newCast(attacks, e.pattern);
+      cast.t = over;
+    }
+    e.cast = cast;
+  }
+  b.teamHp = Math.min(ts.hp, b.teamHp - hpLoss + ts.heal * dt);
+  // Jäger-Synergie: angeschlagene Gegner werden exekutiert
+  if (ts.execute && e.hp > 0 && e.hp <= e.maxHp * (e.boss ? EXECUTE.boss : EXECUTE.trash)) {
+    e.hp = 0;
+    pushFx(b, 'execute');
+    events.executed = true;
+  }
+  // Notfall-Stim (Sanitäter-Synergie): einmal pro Gegner den tödlichen Treffer überleben
+  if (b.teamHp <= 0 && e.hp > 0 && ts.stim > 0 && !b.stimUsed) {
+    b.stimUsed = true;
+    b.teamHp = ts.hp * ts.stim;
+    pushFx(b, 'stim');
+    events.stim = true;
+    addLog(b, '💉 Notfall-Stim! Das Team rappelt sich auf.');
+  }
 
   if (b.enemy.hp <= 0) {
     const prog = { ...zoneProgress(s, zone.id) };
@@ -228,46 +723,141 @@ export function tick(state, dt, rng = Math.random) {
       events.credits += reward;
       events.bossKilled = true;
       s.stats.bossKills += 1;
-      addLog(b, `💀 Kopfgeld kassiert: ${b.enemy.name}! +${reward} Credits`);
+      addLog(b, `💀 Gebietsboss besiegt: ${b.enemy.name}! +${reward} Credits`);
+      events.regionCleared = true;
     } else {
-      const reward = zone.reward * ts.creditMult;
+      const reward = zone.reward * ts.creditMult * (rallyOn ? 1 + RALLY.credits : 1) * (s.offline ? OFFLINE_RATE : 1);
       prog.kills += 1;
+      b.lossStreak = 0;
+      if (b.retreatFrom) b.farmKills = (b.farmKills ?? 0) + 1;
       s.credits += reward;
       events.credits += reward;
       events.kills += 1;
       s.stats.kills += 1;
+      // Normale Zonen sind nach allen Wellen erobert
+      if (!zone.boss && !prog.cleared && prog.kills >= zone.waves) {
+        prog.cleared = true;
+        events.zoneCleared = true;
+        addLog(b, `✅ ${zone.name} (Zone ${zone.index}) erobert!`);
+      }
     }
-    s.zones[zone.id] = prog;
+    s.zones[zone.key] = prog;
+    b.dot = null;
+    b.stimUsed = false;
     b.enemy = spawnEnemy(zone, false);
     b.spawnIn = SPAWN_DELAY;
+    // Automatisch weiter in die nächste Zone
+    if (events.zoneCleared && s.autoAdvance !== false && zone.index < ZONES_PER_REGION) {
+      const { planet, region } = s.location;
+      const next = zone.index + 1;
+      s.location = { planet, region, zone: `z${next}`, zoneIndex: next };
+      b.enemy = spawnEnemy(currentZone(s), false);
+      events.advanced = true;
+    }
+    // Nach dem Gebietsboss automatisch ins nächste Gebiet, falls ein Bodenfahrzeug bereitsteht
+    if (events.regionCleared && s.autoAdvance !== false) {
+      const { planet, region } = s.location;
+      const next = nextRegionOf(planet, region);
+      if (next && !regionLock(s, planet, next.id)) {
+        s.location = { planet, region: next.id, zone: 'z1', zoneIndex: 1 };
+        b.enemy = spawnEnemy(currentZone(s), false);
+        events.advanced = true;
+        addLog(b, `🚙 Weiter nach ${next.name}!`);
+      }
+    }
+    // Nach einem Rückzug: genug gefarmt, neuer Versuch in der schwereren Zone
+    if (!events.advanced && b.retreatFrom && s.autoAdvance !== false && (b.farmKills ?? 0) >= RETREAT.retryKills) {
+      const { planet, region } = s.location;
+      const target = Math.min(b.retreatFrom, s.location.zoneIndex + 1);
+      b.retreatFrom = target < b.retreatFrom ? b.retreatFrom : 0;
+      b.farmKills = 0;
+      if (zoneUnlocked(s, planet, region, target)) {
+        s.location = { planet, region, zone: `z${target}`, zoneIndex: target };
+        b.enemy = spawnEnemy(currentZone(s), false);
+        events.advanced = true;
+        addLog(b, `↪️ Neuer Versuch in Zone ${target}`);
+      }
+    }
   } else if (b.teamHp <= 0) {
     events.defeated = true;
     addLog(b, b.enemy.boss ? `💥 Gegen ${b.enemy.name} verloren. Rückzug!` : '💥 Team besiegt. Rückzug!');
+    if (b.enemy.boss) {
+      const prog = { ...zoneProgress(s, zone.key) };
+      prog.bossWear = Math.min(BOSS_WEAR.max, (prog.bossWear ?? 0) + BOSS_WEAR.step);
+      s.zones[zone.key] = prog;
+      events.bossWorn = prog.bossWear;
+      addLog(b, `🩸 ${b.enemy.name} ist zermürbt: nächstes Mal −${Math.round(prog.bossWear * 100)} % Leben`);
+    }
     b.teamHp = 0;
-    b.recoverIn = RECOVER_TIME;
+    b.dot = null;
+    b.recoverIn = RECOVER_TIME * ts.recoverMult;
+    // Auto-Weiter darf das Team nicht in eine Zone schieben, in der es nichts mehr verdient:
+    // nach mehreren Niederlagen ohne Abschuss eine Zone zurück zum Farmen (Softlock-Schutz).
+    if (!b.enemy.boss) {
+      b.lossStreak = (b.lossStreak ?? 0) + 1;
+      const { planet, region, zoneIndex } = s.location;
+      if (s.autoAdvance !== false && b.lossStreak >= RETREAT.afterDefeats && zoneIndex > 1) {
+        const back = zoneIndex - 1;
+        s.location = { planet, region, zone: `z${back}`, zoneIndex: back };
+        b.retreatFrom = b.retreatFrom && b.retreatFrom > zoneIndex ? b.retreatFrom : zoneIndex;
+        b.lossStreak = 0;
+        b.farmKills = 0;
+        b.enemy = spawnEnemy(currentZone(s), false);
+        events.retreated = true;
+        addLog(b, `↩️ Zu stark: Rückzug nach Zone ${back} zum Farmen`);
+      }
+    }
   }
   return { state: s, events };
 }
 
-/** Offline-Fortschritt: Simulation in 1-Sekunden-Schritten (nur normale Gegner). */
-export function simulateOffline(state, seconds) {
-  const total = Math.min(Math.max(0, Math.floor(seconds)), OFFLINE_CAP);
-  let s = state;
+/** Offline-Fortschritt: Simulation in 1-Sekunden-Schritten (nur normale Gegner, OFFLINE_RATE Credits). */
+export function simulateOffline(state, seconds, rng = Math.random) {
+  const cap = OFFLINE_CAP + offlineBonusHours(state) * 3600;
+  const total = Math.min(Math.max(0, Math.floor(seconds)), cap);
+  // Ein laufender Sturmbefehl endet beim Verlassen der App
+  let s = { ...state, offline: true, rally: state.rally ? { left: 0, cooldown: 0 } : state.rally };
   if (s.battle.enemy.boss) s = resetBattle(s, false);
   const before = { credits: s.credits, kills: s.stats.kills };
   for (let i = 0; i < total; i++) {
-    s = tick(s, 1).state;
+    s = tick(s, 1, rng).state;
     // Offline wird nie ein Boss gekämpft
   }
+  delete s.offline;
   return {
     state: s,
     summary: { seconds: total, credits: s.credits - before.credits, kills: s.stats.kills - before.kills },
   };
 }
 
+// ---------- Sturmbefehl (aktive Fähigkeit) ----------
+
+function advanceRally(r, dt) {
+  if (r.left > 0) {
+    const left = r.left - dt;
+    return left > 0 ? { left, cooldown: 0 } : { left: 0, cooldown: Math.max(0, RALLY.cooldown + left) };
+  }
+  return { left: 0, cooldown: Math.max(0, (r.cooldown ?? 0) - dt) };
+}
+
+/** Zustand des Sturmbefehls: ready, active (left Sekunden) oder cooldown (left Sekunden). */
+export function rallyStatus(state) {
+  const r = state.rally ?? { left: 0, cooldown: 0 };
+  if (r.left > 0) return { phase: 'active', left: r.left };
+  if (r.cooldown > 0) return { phase: 'cooldown', left: r.cooldown };
+  return { phase: 'ready', left: 0 };
+}
+
+export function startRally(state) {
+  if (rallyStatus(state).phase !== 'ready') return state;
+  const s = { ...state, rally: { left: RALLY.duration, cooldown: 0 }, stats: { ...state.stats, rallies: (state.stats?.rallies ?? 0) + 1 } };
+  addLog(s.battle = { ...s.battle }, `⚡ Sturmbefehl! +${Math.round(RALLY.atk * 100)} % Schaden, +${Math.round(RALLY.credits * 100)} % Credits`);
+  return s;
+}
+
 export function canChallengeBoss(state) {
   const zone = currentZone(state);
-  return zoneProgress(state, zone.id).kills >= zone.waves && !state.battle.enemy.boss;
+  return !!zone.boss && zoneProgress(state, zone.key).kills >= zone.waves && !state.battle.enemy.boss;
 }
 
 export function challengeBoss(state) {
@@ -318,6 +908,16 @@ function teamFocusOrigin(state) {
   return best?.[0];
 }
 
+/** Kaderplätze wachsen mit eroberten Gebieten (später auch über Basis/Station). */
+export function rosterCapacity(state) {
+  const regions = WORLD.reduce((n, p) => n + p.regions.filter((r) => regionCleared(state, p.id, r.id)).length, 0);
+  return Math.min(ROSTER.max, ROSTER.base + ROSTER.perRegion * regions + (state.bonusRosterSlots ?? 0));
+}
+
+export const hiresLeft = (state) => MARKET_HIRES - (state.market?.hires ?? 0);
+export const marketRerolls = (state) => MARKET_REROLLS + sumTeam(teamMembers(state), 'rerolls');
+export const rerollsLeft = (state) => marketRerolls(state) - (state.market?.rerolls ?? 0);
+
 export function rollMarket(state, rng = Math.random) {
   const focus = state.roster?.length ? teamFocusOrigin(state) : undefined;
   const offers = [];
@@ -328,17 +928,47 @@ export function rollMarket(state, rng = Math.random) {
   return { offers, refreshIn: MARKET_REFRESH };
 }
 
+/**
+ * Credits pro Kill in der vordersten eroberten Zone. Preise hängen daran, damit Anwerbungen und
+ * Fahrzeuge im späten Spiel nicht zu Kleinbeträgen werden (kein Credit-Überfluss).
+ */
+export function frontierReward(state) {
+  let g = 0;
+  for (const p of WORLD) for (const r of p.regions) {
+    const base = regionOrdinal(p.id, r.id) * ZONES_PER_REGION;
+    for (let i = ZONES_PER_REGION; i >= 1; i--) {
+      if (state.zones?.[zoneKey(p.id, r.id, i)]?.cleared) { g = Math.max(g, base + i - 1); break; }
+    }
+  }
+  return 5 * Math.pow(SCALE.reward, g);
+}
+
+// Anwerbung: wächst mit der Kadergröße (früh) und mit dem Fortschritt (später, ~PRICE.kills Kills)
+export const PRICE = { hire: 40, hireGrowth: 1.5, kills: 5, reroll: 15, rerollKills: 2 };
+
 export function offerPrice(state, offer) {
-  return Math.ceil(40 * RARITIES[offer.rarity].price * Math.pow(1.5, state.roster.length - 1));
+  const bySize = PRICE.hire * Math.pow(PRICE.hireGrowth, state.roster.length - 1);
+  const discount = Math.min(0.6, marketDiscount(state) + sumTeam(teamMembers(state), 'discount'));
+  return Math.ceil(RARITIES[offer.rarity].price * Math.max(bySize, PRICE.kills * frontierReward(state)) * (1 - discount));
 }
 
 export function rerollCost(state) {
-  return Math.ceil(15 * Math.pow(1.5, state.roster.length - 1));
+  const bySize = PRICE.reroll * Math.pow(PRICE.hireGrowth, state.roster.length - 1);
+  return Math.ceil(Math.max(bySize, PRICE.rerollKills * frontierReward(state)));
+}
+
+/** Warum ein Kandidat gerade nicht angeheuert werden kann (null = geht). */
+export function buyBlock(state, index) {
+  const offer = state.market?.offers[index];
+  if (!offer) return 'Schon rekrutiert';
+  if (state.roster.length >= rosterCapacity(state)) return 'Kader voll';
+  if (hiresLeft(state) <= 0) return 'Kontingent leer';
+  if (state.credits < offerPrice(state, offer)) return 'Zu wenig Credits';
+  return null;
 }
 
 export function canBuy(state, index) {
-  const offer = state.market?.offers[index];
-  return !!offer && state.roster.length < MAX_ROSTER && state.credits >= offerPrice(state, offer);
+  return !buyBlock(state, index);
 }
 
 export function buyOffer(state, index) {
@@ -352,36 +982,139 @@ export function buyOffer(state, index) {
     credits: state.credits - cost,
     roster: [...state.roster, c],
     team,
-    market: { ...state.market, offers },
+    market: { ...state.market, offers, hires: (state.market.hires ?? 0) + 1 },
     lastRecruit: c.id,
   });
 }
 
 export function rerollMarket(state, rng = Math.random) {
   const cost = rerollCost(state);
-  if (state.credits < cost) return state;
-  return { ...state, credits: state.credits - cost, market: rollMarket(state, rng) };
+  if (state.credits < cost || rerollsLeft(state) <= 0) return state;
+  // Neue Kandidaten, aber Kontingent und Timer der Runde bleiben
+  const fresh = rollMarket(state, rng);
+  const m = state.market;
+  return {
+    ...state,
+    credits: state.credits - cost,
+    market: { ...fresh, refreshIn: m.refreshIn, hires: m.hires ?? 0, rerolls: (m.rerolls ?? 0) + 1 },
+  };
+}
+
+/** Abfindung beim Entlassen: ein Teil der Upgrade-Kosten kommt zurück. */
+export function dismissRefund(c) {
+  return Math.floor(investedCredits(c) * DISMISS_REFUND);
 }
 
 /** Entlässt ein Crewmitglied, das nicht im Team ist (schafft Platz im Kader). */
 export function dismiss(state, charId) {
-  if (state.team.includes(charId) || state.roster.length <= 1) return state;
-  if (!state.roster.some((c) => c.id === charId)) return state;
-  return { ...state, roster: state.roster.filter((c) => c.id !== charId) };
-}
-
-export function upgrade(state, charId) {
+  if (state.team.includes(charId) || state.roster.length <= 1 || isGarrisoned(state, charId)) return state;
   const c = state.roster.find((x) => x.id === charId);
   if (!c) return state;
-  const cost = upgradeCost(c);
+  const stats = { ...state.stats, dismissed: (state.stats?.dismissed ?? 0) + 1 };
+  // Der frei gewordene Platz darf in dieser Runde wieder besetzt werden: eine Anwerbung kommt zurück.
+  // Gegen endloses Würfeln schützen weiter die begrenzten Kandidaten und Neuauswahlen pro Runde.
+  const market = state.market ? { ...state.market, hires: Math.max(0, (state.market.hires ?? 0) - 1) } : state.market;
+  return { ...state, credits: state.credits + dismissRefund(c), roster: state.roster.filter((x) => x.id !== charId), stats, market };
+}
+
+/**
+ * Upgradet um n Level. n = 'max' kauft so viele wie bezahlbar.
+ * Bei fester Menge wird nur gekauft, wenn alle n bezahlbar sind.
+ */
+export function upgrade(state, charId, n = 1) {
+  const c = state.roster.find((x) => x.id === charId);
+  if (!c) return state;
+  const count = n === 'max' ? maxUpgrades(c, state.credits) : n;
+  if (count < 1) return state;
+  const cost = upgradeCost(c, count);
   if (state.credits < cost) return state;
-  const roster = state.roster.map((x) => (x.id === charId ? { ...x, level: x.level + 1 } : x));
+  const roster = state.roster.map((x) => (x.id === charId ? { ...x, level: x.level + count } : x));
   return withTeamHpScaled(state, { ...state, credits: state.credits - cost, roster });
 }
 
 /** Einsatzplätze; später erweitern Fahrzeuge diese Werte. */
-export function teamSlots() {
-  return { ...TEAM_SLOTS };
+export function teamSlots(state) {
+  const v = activeVehicle(state);
+  const extra = v ? VEHICLES[v.id].slots : {};
+  return { ground: TEAM_SLOTS.ground + (extra.ground ?? 0), air: TEAM_SLOTS.air + (extra.air ?? 0) };
+}
+
+// ---------- Fahrzeuge ----------
+
+export function garage(state) {
+  return state.vehicles ?? { owned: {}, active: null };
+}
+
+/** Hangar ist nach dem ersten besiegten Boss offen. */
+/** Hangar mit Bodenfahrzeugen nach dem Gebietsboss von Gebiet 1. */
+export function hangarUnlocked(state) {
+  return regionCleared(state, 'p1', 'r1');
+}
+
+/** Luftfahrzeuge erst nach Gebiet 3. */
+export function vehicleUnlocked(state, id) {
+  const v = VEHICLES[id];
+  if (!v || !hangarUnlocked(state)) return false;
+  return v.kind === 'ground' || regionCleared(state, 'p1', 'r3');
+}
+
+export function activeVehicle(state) {
+  const g = garage(state);
+  if (!g.active || !g.owned[g.active]) return null;
+  return { id: g.active, level: g.owned[g.active] };
+}
+
+/** Prozent-Boni des aktiven Fahrzeugs; wachsen um 25 % des Grundwerts pro Level. */
+export function vehicleBonus(state, v = activeVehicle(state)) {
+  if (!v) return {};
+  const scale = 1 + 0.25 * (v.level - 1);
+  return Object.fromEntries(Object.entries(VEHICLES[v.id].bonus).map(([k, x]) => [k, x * scale]));
+}
+
+export function vehicleCost(id) {
+  return VEHICLES[id].cost;
+}
+
+export function vehicleUpgradeCost(id, level) {
+  return Math.ceil(VEHICLES[id].cost * 0.5 * Math.pow(1.6, level - 1));
+}
+
+/** Kürzt das Team, falls nach einem Fahrzeugwechsel Plätze fehlen (vorne bleibt). */
+function fitTeam(state) {
+  let team = [...state.team];
+  const fits = (t) => {
+    const u = slotUsage({ ...state, team: t });
+    return u.ground <= u.slots.ground && u.air <= u.slots.air;
+  };
+  while (team.length > 1 && !fits(team)) team = team.slice(0, -1);
+  return team;
+}
+
+export function buyVehicle(state, id) {
+  const g = garage(state);
+  if (!VEHICLES[id] || g.owned[id] || !vehicleUnlocked(state, id)) return state;
+  const cost = vehicleCost(id);
+  if (state.credits < cost) return state;
+  const vehicles = { owned: { ...g.owned, [id]: 1 }, active: g.active ?? id };
+  return withTeamHpScaled(state, { ...state, credits: state.credits - cost, vehicles });
+}
+
+export function upgradeVehicle(state, id) {
+  const g = garage(state);
+  const level = g.owned[id];
+  if (!level || level >= VEHICLE_MAX_LEVEL) return state;
+  const cost = vehicleUpgradeCost(id, level);
+  if (state.credits < cost) return state;
+  return withTeamHpScaled(state, { ...state, credits: state.credits - cost, vehicles: { ...g, owned: { ...g.owned, [id]: level + 1 } } });
+}
+
+/** Fahrzeug einsetzen (id) oder abziehen (null). */
+export function setVehicle(state, id) {
+  const g = garage(state);
+  if (id !== null && !g.owned[id]) return state;
+  if (g.active === id) return state;
+  const next = { ...state, vehicles: { ...g, active: id } };
+  return withTeamHpScaled(state, { ...next, team: fitTeam(next) });
 }
 
 /** Belegung: Flieger füllen zuerst den Luftplatz, alle anderen brauchen Bodenplätze. */
@@ -406,7 +1139,7 @@ export function toggleTeam(state, charId) {
     team = state.team.filter((id) => id !== charId);
   } else {
     const c = state.roster.find((x) => x.id === charId);
-    if (!c || !canJoinTeam(state, c)) return state;
+    if (!c || !canJoinTeam(state, c) || isGarrisoned(state, charId)) return state;
     team = [...state.team, charId];
   }
   return withTeamHpScaled(state, { ...state, team });
@@ -447,6 +1180,17 @@ export function migrate(s) {
     });
     s = { ...s, roster, version: 3 };
     s = { ...s, market: rollMarket(s) };
+  }
+  if (s.version === 3) {
+    // Zonen 1-20 pro Gebiet: alte Zonen-IDs ('z1') bekommen den vollen Schlüssel
+    const loc = s.location ?? {};
+    const index = loc.zoneIndex ?? (parseInt(String(loc.zone ?? 'z1').replace(/\D/g, ''), 10) || 1);
+    const planet = loc.planet ?? 'p1';
+    const region = loc.region ?? 'r1';
+    const zones = {};
+    for (const [k, v] of Object.entries(s.zones ?? {})) zones[k.includes('-') ? k : zoneKey(planet, region, parseInt(k.slice(1), 10) || 1)] = v;
+    s = { ...s, version: 4, zones, autoAdvance: s.autoAdvance ?? true, location: { planet, region, zone: `z${index}`, zoneIndex: index } };
+    if (s.battle) s = resetBattle(s);
   }
   return s;
 }

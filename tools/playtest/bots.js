@@ -1,0 +1,353 @@
+// Bot-Spieler mit unterschiedlichen Strategien. Jeder Bot bekommt in step() den Zustand
+// und gibt einen neuen zurück. Aktionen laufen über ctx.act(), damit der Runner zählt,
+// prüft und bei Fehlern die letzte Aktion kennt.
+import * as G from '../../src/game/engine.js';
+import { RARITIES, VEHICLES, WORLD } from '../../src/game/data.js';
+import * as B from '../../src/game/balance.js';
+
+/** Sturmbefehl (ab 0.9.5) zünden, sobald bereit. */
+function rally(s, ctx) {
+  if (G.startRally && G.rallyStatus(s).phase === 'ready') return ctx.act('startRally', G.startRally, s);
+  return s;
+}
+
+// ---------- Hilfen ----------
+
+/** Probekampf auf einer Kopie: gewinnt das Team (gegen Boss oder normalen Gegner)? */
+export function scout(state, { boss = true, maxSec = 150, dt = 0.5 } = {}) {
+  let s = boss ? G.challengeBoss(state) : G.resetBattle(state, false);
+  if (boss && s === state) return { win: false, time: Infinity, left: 1 };
+  s = { ...s, market: s.market && { ...s.market, refreshIn: 1e9 }, war: undefined, autoAdvance: false };
+  if (state.war) s.war = { ...state.war, joined: false };
+  const startHp = s.battle.enemy.maxHp;
+  for (let t = 0; t < maxSec; t += dt) {
+    const r = G.tick(s, dt, () => 0.5);
+    if (boss ? r.events.bossKilled : r.events.kills > 0) return { win: true, time: t, left: 0 };
+    if (r.events.defeated) return { win: false, time: t, left: s.battle.enemy.hp / startHp };
+    s = r.state;
+  }
+  return { win: false, time: maxSec, left: s.battle.enemy.hp / startHp };
+}
+
+/** Bewertung eines Teams gegen den aktuellen Gegner (höher = besser). */
+function teamScore(state, team, boss) {
+  const s = G.resetBattle({ ...state, team }, false);
+  const r = scout(s, { boss, maxSec: boss ? 90 : 30 });
+  return r.win ? 2 - r.time / 1000 : 1 - r.left;
+}
+
+/** Gieriges Aufstellen: pro Platz den Kandidaten nehmen, der die Bewertung am meisten hebt. */
+export function bestTeam(state, { boss } = {}) {
+  const pool = state.roster.filter((c) => !isGarrisoned(state, c.id));
+  const useBoss = boss ?? (G.currentZone(state).boss != null);
+  let team = [];
+  for (;;) {
+    let best = null, bestScore = -Infinity;
+    for (const c of pool) {
+      if (team.includes(c.id)) continue;
+      const trial = { ...state, team };
+      if (team.length && !G.canJoinTeam(trial, c)) continue;
+      const sc = teamScore(state, [...team, c.id], useBoss && G.canChallengeBoss({ ...state, team: [...team, c.id] }));
+      if (sc > bestScore) { bestScore = sc; best = c; }
+    }
+    if (!best) break;
+    team = [...team, best.id];
+  }
+  return team.length ? team : state.team;
+}
+
+function isGarrisoned(state, id) {
+  return Object.values(state.war?.garrisons ?? {}).some((l) => l.includes(id));
+}
+
+/** Team setzen über die echten Aktionen (toggleTeam), damit deren Regeln greifen. */
+export function applyTeam(state, ctx, team) {
+  let s = state;
+  for (const id of s.team) if (!team.includes(id) && s.team.length > 1) s = ctx.act('toggleTeam', G.toggleTeam, s, id);
+  for (const id of team) if (!s.team.includes(id)) s = ctx.act('toggleTeam', G.toggleTeam, s, id);
+  for (const id of s.team) if (!team.includes(id) && s.team.length > 1) s = ctx.act('toggleTeam', G.toggleTeam, s, id);
+  return s;
+}
+
+/** Günstigstes Upgrade im Team kaufen, solange das Budget reicht. */
+function spendOnUpgrades(state, ctx, budget, ids = state.team) {
+  let s = state;
+  let spent = 0;
+  for (let guard = 0; guard < 500; guard++) {
+    const members = s.roster.filter((c) => ids.includes(c.id));
+    if (!members.length) break;
+    const c = members.reduce((a, b) => (G.upgradeCost(a) <= G.upgradeCost(b) ? a : b));
+    const cost = G.upgradeCost(c);
+    if (spent + cost > budget || s.credits < cost) break;
+    s = ctx.act('upgrade', G.upgrade, s, c.id, 1);
+    spent += cost;
+  }
+  return s;
+}
+
+const rarityRank = (r) => Object.keys(RARITIES).indexOf(r);
+
+function warStep(s, ctx, { attack = true, garrison = true, skills = true } = {}) {
+  const W = ctx.W;
+  if (!W) return s;
+  if (!W.warUnlocked(s)) return s;
+  if (!s.war?.joined) s = ctx.act('joinWar', W.joinWar, s);
+  if (attack && !s.war.op) {
+    let best = null;
+    for (const p of ctx.SECTOR.planets) {
+      // ab 0.9.8: HQ (Index W.HQ) nach Gebietsmehrheit; HQ zuerst, es macht den Planeten deins
+      const idxs = W.HQ !== undefined ? [W.HQ, ...p.regions.map((_, i) => i)] : p.regions.map((_, i) => i);
+      idxs.forEach((idx) => {
+        if (!W.canAttack(s, p.id, idx)) return;
+        const ch = W.attackChance ? W.attackChance(s, p.id, idx) : W.winChance(W.teamPower(s), W.defensePower(s, p.id, idx));
+        const score = ch + (idx === W.HQ ? 0.2 : 0);
+        if (ch >= 0.6 && (!best || score > best.score)) best = { pid: p.id, idx, ch, score };
+      });
+    }
+    if (best) s = ctx.act('startOperation', W.startOperation, s, best.pid, best.idx);
+    // Sprungpunkte (ab 0.9.0): Blockade freikämpfen, wenn sicher, sonst Tor bauen, wenn reichlich Geld da ist
+    else if (ctx.JUMPS && W.canBreach) {
+      for (const jid of Object.keys(ctx.JUMPS)) {
+        if (W.canSeize && W.canSeize(s, jid) && (W.jumpChance ? W.jumpChance(s, jid, true) : W.winChance(W.teamPower(s), W.seizePower(s, jid))) >= 0.6) { s = ctx.act('startSeize', W.startSeize, s, jid); break; }
+        if (W.canBreach(s, jid) && (W.jumpChance ? W.jumpChance(s, jid) : W.winChance(W.teamPower(s), W.blockadePower(jid))) >= 0.6) { s = ctx.act('startBreach', W.startBreach, s, jid); break; }
+        if (W.canBuildGate(s, jid) && W.gateCost(jid) < s.credits * 0.3) { s = ctx.act('buildGate', W.buildGate, s, jid); break; }
+      }
+    }
+  }
+  if (garrison) {
+    const bench = s.roster.filter((c) => !s.team.includes(c.id) && !isGarrisoned(s, c.id)).sort((a, b) => b.level - a.level);
+    for (const pid of W.heldPlanets(s)) {
+      while (W.garrisonOf(s, pid).length < ctx.WAR.garrisonSize && bench.length) {
+        s = ctx.act('toggleGarrison', W.toggleGarrison, s, pid, bench.shift().id);
+      }
+    }
+  }
+  // Prestige: bei Überdehnung den schwächsten eroberten Planeten aufgeben (Skillpunkte)
+  if (W.overextension && W.overextension(s) > 0) {
+    // nur wenn es Punkte gibt (sonst sinnlos, ab 0.9.9 Mindest-Haltezeit)
+    const claimed = ctx.SECTOR.planets.filter((p) => s.war.sector[p.id]?.claimed && W.abandonPoints(s, p.id) > 0).sort((a, b) => a.tier - b.tier);
+    if (claimed.length) s = ctx.act('abandonPlanet', W.abandonPlanet, s, claimed[0].id, ctx.rng);
+  }
+  if (skills) {
+    const ids = Object.keys(ctx.COMMAND_TREE);
+    for (let guard = 0; guard < 20; guard++) {
+      const id = ids.filter((k) => W.skillCost(s, k) <= s.command.points).sort((a, b) => W.skillCost(s, a) - W.skillCost(s, b))[0];
+      if (!id) break;
+      s = ctx.act('buySkill', W.buySkill, s, id);
+    }
+  }
+  return s;
+}
+
+// ---------- Strategien ----------
+
+/** Aktiv und optimiert: schaut alle 15 s rein, plant mit Probekämpfen, nutzt Synergien und Fahrzeuge. */
+function makeOptimizer({ id, label, tactics }) {
+  return {
+  id,
+  label,
+  interval: 15,
+  init: () => ({ lastTeam: -1e9, bossFails: 0, lastBossTry: -1e9 }),
+  step(state, ctx, mem) {
+    let s = state;
+    if (G.nextRegionStep(s)?.kind === 'buy' || G.nextRegionStep(s)?.kind === 'travel') s = ctx.act('advanceRegion', G.advanceRegion, s);
+
+    // Fahrzeuge: Bodenfahrzeug mit Bonus, später Luft; aktives Fahrzeug aufrüsten
+    if (G.hangarUnlocked(s)) {
+      for (const id of ['transport', 'walker', 'medevac', 'gunship']) {
+        if (!G.garage(s).owned[id] && G.vehicleUnlocked(s, id) && s.credits > G.vehicleCost(id) * 2) s = ctx.act('buyVehicle', G.buyVehicle, s, id);
+      }
+      const av = G.activeVehicle(s);
+      if (av && av.level < 10 && s.credits > G.vehicleUpgradeCost(av.id, av.level) * 3) s = ctx.act('upgradeVehicle', G.upgradeVehicle, s, av.id);
+    }
+
+    // Rekrutieren: beste Seltenheit, passend zur Team-Herkunft, wenn bezahlbar mit Reserve
+    if (G.hiresLeft(s) > 0 && s.roster.length < G.rosterCapacity(s)) {
+      const teamOrigins = s.roster.filter((c) => s.team.includes(c.id)).map((c) => c.origin);
+      const scored = s.market.offers
+        .map((o, i) => o && { i, o, price: G.offerPrice(s, o), score: rarityRank(o.rarity) * 2 + teamOrigins.filter((x) => x === o.origin).length + (o.classId === 'medic' || o.classId === 'guardian' ? 1 : 0) })
+        .filter((x) => x && x.price <= s.credits * 0.7)
+        .sort((a, b) => b.score - a.score);
+      if (scored.length) { s = ctx.act('buyOffer', G.buyOffer, s, scored[0].i); mem.lastTeam = -1e9; }
+      else if (G.rerollsLeft(s) > 0 && G.rerollCost(s) < s.credits * 0.05) s = ctx.act('rerollMarket', G.rerollMarket, s, ctx.rng);
+    } else if (s.roster.length >= G.rosterCapacity(s)) {
+      // Kader voll: schwächsten Ersatzmann entlassen, um Platz für Besseres zu schaffen
+      const bench = s.roster.filter((c) => !s.team.includes(c.id) && !isGarrisoned(s, c.id));
+      const good = s.market.offers.some((o) => o && rarityRank(o.rarity) >= 2);
+      // Prestige: Veteranen lieber in den Ruhestand (Skillpunkte + Ausbilder) als entlassen
+      const vet = ctx.W?.canRetire && bench.filter((c) => ctx.W.canRetire(s, c.id)).sort((a, b) => ctx.W.retirePoints(b) - ctx.W.retirePoints(a))[0];
+      if (vet && good) {
+        s = ctx.act('retireVeteran', ctx.W.retireVeteran, s, vet.id);
+      } else if (bench.length && good) {
+        const worst = bench.reduce((a, b) => (rarityRank(a.rarity) * 100 + a.level <= rarityRank(b.rarity) * 100 + b.level ? a : b));
+        s = ctx.act('dismiss', G.dismiss, s, worst.id);
+        ctx.checkRecruitAfterDismiss(s);
+      }
+    }
+
+    // Team neu aufstellen (alle 5 Minuten oder nach Kauf)
+    if (ctx.t - mem.lastTeam > 300) {
+      s = applyTeam(s, ctx, bestTeam(s));
+      mem.lastTeam = ctx.t;
+    }
+
+    // Upgrades: 80 % des Guthabens ins Team
+    s = spendOnUpgrades(s, ctx, s.credits * 0.8);
+
+    s = rally(s, ctx);
+
+    // Boss nur angreifen, wenn der Probekampf gewinnt (oder alle 5 Min., Zermürbung macht ihn schwächer)
+    if (G.canChallengeBoss(s) && !G.zoneProgress(s).cleared) {
+      // Taktiker: vorher fehlende Konter aus Kader oder Markt einsetzen (wie die Balancing-Simulation)
+      if (tactics && B.adaptForBoss) {
+        const before = s;
+        let t = B.adaptForBoss(s);
+        if (!B.bossLooksWinnable(t) && G.rerollsLeft(t) > 0 && G.rerollCost(t) < t.credits * 0.5) t = B.adaptForBoss(G.rerollMarket(t, ctx.rng));
+        if (t !== before) { ctx.act('adaptForBoss', () => t, before); s = t; mem.lastTeam = ctx.t; }
+      }
+      const r = scout(s, { maxSec: 900 });
+      if ((r.win && s.battle.teamHp >= G.teamStats(s).hp * 0.9) || ctx.t - mem.lastBossTry > 300) {
+        s = ctx.act('challengeBoss', G.challengeBoss, s);
+        mem.lastBossTry = ctx.t;
+      }
+    }
+
+    // Zu schwer? Eine Zone zurück zum Farmen, wenn 5 Minuten lang nichts reinkommt (wie ein Mensch es täte)
+    if (ctx.recentDefeats(300) >= 3 && ctx.incomeLast(300) <= 0 && s.location.zoneIndex > 1 && !s.battle.enemy.boss) {
+      const { planet, region, zoneIndex } = s.location;
+      s = ctx.act('setAutoAdvance', G.setAutoAdvance, s, false);
+      s = ctx.act('travel', G.travel, s, planet, region, zoneIndex - 1);
+      mem.farmUntil = ctx.t + 1800;
+    }
+    if (mem.farmUntil && ctx.t > mem.farmUntil) {
+      mem.farmUntil = 0;
+      s = ctx.act('setAutoAdvance', G.setAutoAdvance, s, true);
+      const f = ctx.frontierZone(s);
+      if (f) s = ctx.act('travel', G.travel, s, ...f);
+    }
+
+    s = warStep(s, ctx);
+    return s;
+  },
+  };
+}
+
+export const optimizer = makeOptimizer({ id: 'optimizer', label: 'Aktiv & optimiert' });
+/** Wie optimizer, wirbt aber vor dem Boss gezielt fehlende Konter an (Boss-Aufklärung). */
+export const tactician = makeOptimizer({ id: 'tactician', label: 'Taktiker (Konter vor dem Boss)', tactics: true });
+
+/** Idle-lastig: alle 2 h für 3 Minuten online, sonst Offline-Fortschritt. Kauft dann pauschal ein. */
+export const idler = {
+  id: 'idler',
+  label: 'Idle (alle 2 h kurz rein)',
+  interval: 30,
+  schedule: { online: 180, offline: 2 * 3600 },
+  init: () => ({ sessionDone: -1 }),
+  step(state, ctx, mem) {
+    let s = state;
+    if (mem.sessionDone === ctx.session) {
+      // Während der Session nur den Haupt-Knopf drücken (wie ein Mensch, der kurz zuschaut)
+      s = rally(s, ctx);
+      if (G.canChallengeBoss(s) && !G.zoneProgress(s).cleared) s = ctx.act('challengeBoss', G.challengeBoss, s);
+      return s;
+    }
+    mem.sessionDone = ctx.session;
+    const step = G.nextRegionStep(s);
+    if (step && (step.kind === 'buy' || step.kind === 'travel')) s = ctx.act('advanceRegion', G.advanceRegion, s);
+    // Billigste Rekruten nehmen, bis Team-Plätze voll sind
+    for (let i = 0; i < 3; i++) {
+      if (s.team.length >= G.teamSlots(s).ground + G.teamSlots(s).air) break;
+      const cheap = s.market.offers.map((o, idx) => o && { idx, p: G.offerPrice(s, o) }).filter(Boolean).sort((a, b) => a.p - b.p)[0];
+      if (cheap && G.canBuy(s, cheap.idx)) s = ctx.act('buyOffer', G.buyOffer, s, cheap.idx);
+    }
+    s = spendOnUpgrades(s, ctx, s.credits);
+    if (G.canChallengeBoss(s) && !G.zoneProgress(s).cleared) s = ctx.act('challengeBoss', G.challengeBoss, s);
+    s = warStep(s, ctx, { garrison: true, skills: true });
+    return s;
+  },
+};
+
+/** Brute Force: nur Soldaten (höchster Grundschaden), ignoriert Konter/Synergien, alles in Level. */
+export const brute = {
+  id: 'brute',
+  label: 'Brute Force (nur Soldaten, nur Level)',
+  interval: 20,
+  init: () => ({ lastBossTry: -1e9 }),
+  step(state, ctx, mem) {
+    let s = state;
+    const step = G.nextRegionStep(s);
+    if (step && (step.kind === 'buy' || step.kind === 'travel')) s = ctx.act('advanceRegion', G.advanceRegion, s);
+    if (s.team.length < G.teamSlots(s).ground && G.hiresLeft(s) > 0) {
+      const idx = s.market.offers.findIndex((o) => o && o.classId === 'soldier');
+      if (idx >= 0 && G.canBuy(s, idx)) s = ctx.act('buyOffer', G.buyOffer, s, idx);
+      else if (idx < 0 && G.rerollsLeft(s) > 0 && G.rerollCost(s) <= s.credits * 0.1) s = ctx.act('rerollMarket', G.rerollMarket, s, ctx.rng);
+    }
+    s = spendOnUpgrades(s, ctx, s.credits);
+    if (G.canChallengeBoss(s) && !G.zoneProgress(s).cleared && ctx.t - mem.lastBossTry > 300) {
+      s = ctx.act('challengeBoss', G.challengeBoss, s);
+      mem.lastBossTry = ctx.t;
+    }
+    return s;
+  },
+};
+
+/** Chaos: zufällige Aktionen in zufälligen Abständen, auch unsinnige. Sucht Abstürze und kaputte Zustände. */
+export const chaos = {
+  id: 'chaos',
+  label: 'Chaos (zufällige Aktionen)',
+  interval: 7,
+  noStallCheck: true, // zufällige Reisen/Teamwechsel sind kein Fortschrittsmaß
+  init: () => ({}),
+  step(state, ctx) {
+    let s = state;
+    const r = ctx.rng;
+    const any = (arr) => arr[Math.floor(r() * arr.length)];
+    const W = ctx.W;
+    const n = 1 + Math.floor(r() * 3);
+    for (let k = 0; k < n; k++) {
+      const roll = r();
+      const char = any(s.roster);
+      if (roll < 0.14) s = ctx.act('buyOffer', G.buyOffer, s, Math.floor(r() * 5));
+      else if (roll < 0.2) s = ctx.act('rerollMarket', G.rerollMarket, s, r);
+      else if (roll < 0.3) {
+        s = ctx.act('dismiss', G.dismiss, s, char.id);
+        ctx.checkRecruitAfterDismiss(s);
+      } else if (roll < 0.42) s = ctx.act('toggleTeam', G.toggleTeam, s, char.id);
+      else if (roll < 0.55) s = ctx.act('upgrade', G.upgrade, s, char.id, any([1, 10, 'max']));
+      else if (roll < 0.6) s = ctx.act('buyVehicle', G.buyVehicle, s, any(Object.keys(VEHICLES)));
+      else if (roll < 0.63) s = ctx.act('upgradeVehicle', G.upgradeVehicle, s, any(Object.keys(VEHICLES)));
+      else if (roll < 0.67) s = ctx.act('setVehicle', G.setVehicle, s, any([...Object.keys(VEHICLES), null]));
+      else if (roll < 0.73) {
+        const p = any(WORLD);
+        const reg = any(p.regions);
+        s = ctx.act('travel', G.travel, s, p.id, reg.id, 1 + Math.floor(r() * 20));
+      } else if (roll < 0.76) s = ctx.act('setAutoAdvance', G.setAutoAdvance, s, r() < 0.7);
+      else if (roll < 0.83) s = ctx.act('challengeBoss', G.challengeBoss, s);
+      else if (roll < 0.86) s = ctx.act('advanceRegion', G.advanceRegion, s);
+      else if (roll < 0.87 && G.startRally) s = ctx.act('startRally', G.startRally, s);
+      else if (roll < 0.9) s = ctx.reload(s);
+      else if (roll < 0.92) s = ctx.offline(s, Math.floor(r() * 4 * 3600));
+      else if (W) {
+        const wr = r();
+        const p = any(ctx.SECTOR.planets);
+        if (wr < 0.2) s = ctx.act('joinWar', W.joinWar, s);
+        else if (wr < 0.4) s = ctx.act('startOperation', W.startOperation, s, p.id, Math.floor(r() * 4) - 1);
+        else if (wr < 0.45 && W.startSeize) s = ctx.act('startSeize', W.startSeize, s, any(Object.keys(ctx.JUMPS ?? { j1: 1 })));
+        else if (wr < 0.5) s = ctx.act('cancelOperation', W.cancelOperation, s);
+        else if (wr < 0.7) s = ctx.act('toggleGarrison', W.toggleGarrison, s, p.id, char.id);
+        else if (wr < 0.8) s = ctx.act('abandonPlanet', W.abandonPlanet, s, p.id, r);
+        else if (wr < 0.9) s = ctx.act('retireVeteran', W.retireVeteran, s, char.id);
+        else if (wr < 0.95 || !ctx.JUMPS) s = ctx.act('buySkill', W.buySkill, s, any(Object.keys(ctx.COMMAND_TREE)));
+        else {
+          const jid = any(Object.keys(ctx.JUMPS));
+          s = r() < 0.5 ? ctx.act('buildGate', W.buildGate, s, jid) : ctx.act('startBreach', W.startBreach, s, jid);
+        }
+      }
+    }
+    // Damit der Chaos-Bot nicht ewig in Zone 1 hängt: meistens trotzdem upgraden
+    if (r() < 0.5) s = spendOnUpgrades(s, ctx, s.credits * 0.5);
+    return s;
+  },
+};
+
+export const BOTS = { optimizer, tactician, idler, brute, chaos };

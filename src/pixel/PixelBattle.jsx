@@ -1,6 +1,13 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { drawText, shortNum } from './sprites.js';
-import { getRig, rigFor, frameAt } from './rig/rig.js';
+import { getRig, rigFor, frameAt, hasCharacter, CHARACTERS } from './rig/rig.js';
+import './rig/enemies.js';
+import { attackInfo, LEAD } from './enemyAttacks.js';
+import { sceneFor, drawBiome, enemyRigId, spawnWeather, stepWeather } from './biomes.js';
+import { getVehicle } from './rig/vehicles.js';
+import { collectBonuses } from './bonusFx.js';
+import { glow, glowLine } from './softFx.js';
+import { bonusFlags, fxBack, fxFront, fxEnemy, fxSky, stepAirBomb, decorateShot, onKill, playEvents } from './bonusScene.js';
 import { charStats, teamMembers, SPAWN_DELAY } from '../game/engine.js';
 
 // Logische Höhe der Szene in Pixelart-Pixeln. Die Breite ergibt sich aus dem Platz.
@@ -15,125 +22,6 @@ const ATTACK = {
   medic: { period: 1.3, kind: 'heal' },
 };
 const FRONT_ORDER = { guardian: 0, soldier: 1, hunter: 2, engineer: 3, sniper: 4, medic: 5 };
-
-// Deterministisches Rauschen für Hintergrund-Ebenen
-function hash(n) {
-  const x = Math.sin(n * 127.1) * 43758.5453;
-  return x - Math.floor(x);
-}
-function ridge(x, scale, amp, seed) {
-  const i = Math.floor(x / scale);
-  const f = x / scale - i;
-  const a = hash(i + seed);
-  const b = hash(i + 1 + seed);
-  const t = f * f * (3 - 2 * f);
-  return Math.round((a + (b - a) * t) * amp);
-}
-
-const SKY = ['#120c14', '#1c1117', '#2a1519', '#3d1c1b', '#5a261d', '#82341f', '#b04a22'];
-
-function drawBackground(ctx, W, H, groundY, scroll, t, sky) {
-  // Himmel in Bändern (Pixelart-Stil)
-  const bandH = Math.ceil(groundY / sky.length);
-  sky.forEach((c, i) => {
-    ctx.fillStyle = c;
-    ctx.fillRect(0, i * bandH, W, bandH + 1);
-  });
-  // Sterne
-  for (let i = 0; i < 40; i++) {
-    const x = Math.floor(hash(i) * W);
-    const y = Math.floor(hash(i + 99) * groundY * 0.5);
-    const tw = Math.sin(t * 2 + i) > 0.6;
-    ctx.fillStyle = tw ? '#ffffff' : '#ffffff88';
-    ctx.fillRect(x, y, 1, 1);
-  }
-  // Blasser Mond hinter Rauchschleiern
-  const px = W * 0.4;
-  const py = groundY * 0.28;
-  const r = 9;
-  for (let y = -r; y <= r; y++) {
-    const half = Math.floor(Math.sqrt(r * r - y * y));
-    ctx.fillStyle = y < -3 ? '#c9b49a' : y < 3 ? '#a8907a' : '#7a6458';
-    ctx.fillRect(Math.round(px - half), Math.round(py + y), half * 2, 1);
-  }
-  // Ferne Ruinen und Wracks
-  for (let x = 0; x < W; x++) {
-    const wx = x + scroll * 0.12;
-    const seg = Math.floor(wx / 9);
-    const hgt = hash(seg + 7) > 0.55 ? 6 + Math.floor(hash(seg) * 18) : 3 + Math.floor(hash(seg + 3) * 4);
-    const broken = hash(seg * 3 + Math.floor(wx) % 3) > 0.8 ? 2 : 0;
-    ctx.fillStyle = '#24131a';
-    ctx.fillRect(x, groundY - hgt + broken, 1, hgt - broken);
-    if (hgt > 12 && hash(seg + 11) > 0.6 && Math.floor(wx) % 9 === 4 && Math.sin(t * 3 + seg) > 0) {
-      ctx.fillStyle = '#ff9e3d';
-      ctx.fillRect(x, groundY - hgt + 4, 1, 1);
-    }
-  }
-  // Rauchsäulen von Bränden
-  for (let i = -1; i < W / 70 + 1; i++) {
-    const seg = Math.floor(scroll * 0.4 / 70) + i;
-    const bx = seg * 70 - scroll * 0.4 + hash(seg + 21) * 40;
-    for (let k = 0; k < 9; k++) {
-      const rise = (t * 6 + k * 5) % 45;
-      const rr = 2 + rise / 9;
-      const sx = bx + Math.sin(t * 0.7 + k + seg) * 2 + rise * 0.35;
-      const sy = groundY - 6 - rise;
-      ctx.fillStyle = `rgba(30,22,24,${0.55 - rise / 100})`;
-      for (let dy = -rr; dy <= rr; dy++) {
-        const half = Math.floor(Math.sqrt(rr * rr - dy * dy));
-        ctx.fillRect(Math.round(sx - half), Math.round(sy + dy), half * 2, 1);
-      }
-    }
-    // Glut am Fuß der Säule
-    ctx.fillStyle = Math.sin(t * 9 + seg) > 0 ? '#ff7a2a' : '#d9441f';
-    ctx.fillRect(Math.round(bx - 2), groundY - 3, 4, 2);
-  }
-  // Nähere Trümmerhügel
-  for (let x = 0; x < W; x++) {
-    const v = ridge(x + scroll * 0.4, 14, 10, 41);
-    const h = Math.max(0, v - 4);
-    if (h > 0) {
-      ctx.fillStyle = '#3a221d';
-      ctx.fillRect(x, groundY - h, 1, h);
-      ctx.fillStyle = '#5a3326';
-      ctx.fillRect(x, groundY - h, 1, 1);
-    }
-  }
-  // Verbrannter Boden
-  ctx.fillStyle = '#4a3328';
-  ctx.fillRect(0, groundY, W, H - groundY);
-  ctx.fillStyle = '#6b4a36';
-  ctx.fillRect(0, groundY, W, 1);
-  for (let x = 0; x < W; x++) {
-    const wx = Math.floor(x + scroll);
-    for (let row = 0; row < 4; row++) {
-      if (hash(wx * 7 + row * 131) > 0.84) {
-        ctx.fillStyle = row % 2 ? '#2e1f19' : '#6b4a36';
-        ctx.fillRect(x, groundY + 3 + row * 4 + (wx % 3), 1, 1);
-      }
-    }
-  }
-  // Krater und Trümmer
-  for (let i = -1; i < W / 46 + 1; i++) {
-    const seg = Math.floor(scroll / 46) + i;
-    const sx = Math.round(seg * 46 - scroll + Math.floor(hash(seg) * 26));
-    const sy = groundY + 5 + Math.floor(hash(seg + 5) * Math.max(1, H - groundY - 10));
-    if (hash(seg + 9) > 0.5) {
-      ctx.fillStyle = '#2a1c17';
-      ctx.fillRect(sx - 4, sy, 9, 2);
-      ctx.fillRect(sx - 3, sy + 2, 7, 1);
-      ctx.fillStyle = '#7a563f';
-      ctx.fillRect(sx - 5, sy - 1, 2, 1);
-      ctx.fillRect(sx + 4, sy - 1, 2, 1);
-    } else {
-      ctx.fillStyle = '#5a616d';
-      ctx.fillRect(sx, sy, 3, 1);
-      ctx.fillStyle = '#2d3038';
-      ctx.fillRect(sx + 1, sy - 1, 1, 1);
-      ctx.fillRect(sx + 3, sy, 2, 1);
-    }
-  }
-}
 
 function shadow(ctx, cx, y, w) {
   ctx.fillStyle = '#00000044';
@@ -162,6 +50,16 @@ function drawFrame(ctx, f, x, y, { flip = false, scale = 1, white = false, alpha
 export default function PixelBattle({ game }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
+  const calloutRef = useRef(null);
+  const [bonusList, setBonusList] = useState([]);
+  const bonusKey = useRef('');
+  const [bonusInfo, setBonusInfo] = useState(null);
+  const infoTimer = useRef(null);
+  const showBonus = (e) => {
+    setBonusInfo({ ...e, at: Date.now() });
+    clearTimeout(infoTimer.current);
+    infoTimer.current = setTimeout(() => setBonusInfo(null), 2600);
+  };
   const gameRef = useRef(game);
   gameRef.current = game;
 
@@ -199,7 +97,10 @@ export default function PixelBattle({ game }) {
       flashes: [],
       tracers: [],
       embers: [],
+      weather: [],
+      puddles: [],
       enemy: { flash: 0, atkT: 0, attackT: 9, hurtT: 0 },
+      veh: { atkT: 0, attackT: 9 },
       shake: 0,
       lastKills: null,
       lastBossKills: null,
@@ -221,7 +122,7 @@ export default function PixelBattle({ game }) {
         vs.enemy.lastFlash = vs.t;
       }
       vs.enemy.hurtT = 0.18;
-      addNumber(vs.enemyPos.x + (Math.random() * 6 - 3), vs.enemyPos.y - vs.enemyPos.h - 3, shortNum(dmg), color);
+      if (dmg != null) addNumber(vs.enemyPos.x + (Math.random() * 6 - 3), vs.enemyPos.y - vs.enemyPos.h - 3, shortNum(dmg), color);
       burst(x, y, [color, '#ffffff'], 4, 35);
     };
 
@@ -239,8 +140,10 @@ export default function PixelBattle({ game }) {
       const traveling = !recovering && b.spawnIn > 0;
       const fighting = !recovering && !traveling && b.enemy.hp > 0;
       const boss = b.enemy.boss;
-      const enemyRigId = boss ? 'raider' : 'scrapbot';
-      const enemyRig = getRig(enemyRigId);
+      const scene = sceneFor(g.location);
+      const enemyRigName = enemyRigId(scene, b.enemy, hasCharacter);
+      const enemyRig = getRig(enemyRigName);
+      const enemyMelee = CHARACTERS[enemyRigName]?.stance === 'melee';
       const eScale = boss ? 2 : 1;
 
       // Kills erkennen -> Gegner fällt um, Funken und Münzen
@@ -251,6 +154,7 @@ export default function PixelBattle({ game }) {
         const wasBoss = bossKills > vs.lastBossKills;
         vs.corpses.push({ rig: e.rig, x: e.x, y: e.y, scale: e.scale, t: 0 });
         burst(e.x, e.y - e.h / 2, ['#ffffff', '#ffd24d', '#ff8a3d', '#8d96b5'], wasBoss ? 40 : 12, wasBoss ? 70 : 40);
+        if (vs.S) onKill(vs.S, e.x, e.y, wasBoss);
         for (let i = 0; i < (wasBoss ? 8 : 3); i++) vs.particles.push({ x: e.x, y: e.y - 6, vx: (Math.random() - 0.5) * 30, vy: -50 - Math.random() * 30, life: 0.8, color: '#ffcf5c', g: 160, size: 2 });
         if (wasBoss) vs.shake = 0.5;
       }
@@ -263,14 +167,27 @@ export default function PixelBattle({ game }) {
 
       // Team-Positionen (Wächter vorne)
       const members = [...teamMembers(g)].sort((a, c) => FRONT_ORDER[c.classId] - FRONT_ORDER[a.classId]);
-      const spacing = Math.min(28, Math.max(18, (W * 0.55) / Math.max(1, members.length)));
-      const startX = Math.max(9, W * 0.06);
+      const activeVeh = g.vehicles?.active ?? null;
+      const reserve = activeVeh === 'transport' ? 30 : activeVeh === 'walker' ? 26 : 0;
+      const spacing = Math.min(28, Math.max(17, (W * 0.55 - reserve * 0.6) / Math.max(1, members.length)));
+      const baseX = Math.max(9, W * 0.06);
+      const startX = baseX + reserve;
       const team = members.map((c, i) => {
         const rig = rigFor(c);
         const fly = rig.flying && !recovering ? 14 + Math.round(Math.sin(vs.t * 2.5 + i) * 1.5) : 0;
         return { c, x: startX + i * spacing, y: groundY - (i % 2 ? 0 : 2) - fly, ground: groundY - (i % 2 ? 0 : 2), rig, fly };
       });
       const front = team[team.length - 1];
+      // Aktive Boni (alle 0,5 s neu berechnen)
+      if (!vs.bonus || vs.t - vs.bonusT > 0.5) {
+        vs.bonus = collectBonuses(g, members);
+        vs.bonusT = vs.t;
+        const key = vs.bonus.list.map((e) => e.id).join('|');
+        if (key !== bonusKey.current) { bonusKey.current = key; setBonusList(vs.bonus.list); }
+      }
+      const bonus = vs.bonus;
+      const flags = bonusFlags(bonus);
+      const shieldUp = flags.has('s:guardian') || flags.has('guardian-any');
 
       // Gegner-Position
       const eW = 14 * eScale;
@@ -299,7 +216,7 @@ export default function PixelBattle({ game }) {
         const hx = m.x + mz[0];
         const hy = m.y + mz[1];
         if (a.kind === 'shot') {
-          vs.projectiles.push({ x: hx, y: hy, delay: 0.1, color: a.color, speed: a.speed, dmg });
+          for (const pr of decorateShot({ flags, boss }, m, { x: hx, y: hy, delay: 0.1, color: a.color, speed: a.speed, dmg })) vs.projectiles.push(pr);
         } else if (a.kind === 'beam') {
           vs.projectiles.push({ x: hx, y: hy, delay: 0.1, color: a.color, beam: 0.18, dmg, hit: false });
         } else if (a.kind === 'melee') {
@@ -311,35 +228,197 @@ export default function PixelBattle({ game }) {
         }
       }
 
+      // Fahrzeug: Position und Aktionen (rein optisch, die Werte rechnet die Spiellogik)
+      const vid = g.vehicles?.active ?? null;
+      const veh = vid ? getVehicle(vid) : null;
+      let vPos = null;
+      if (veh) {
+        const vv = vs.veh;
+        vv.attackT += dt;
+        if (veh.walker) vPos = { x: baseX + 8, y: groundY - 1 };
+        else if (veh.hover) vPos = { x: Math.max(30, W * 0.24), y: groundY - (vid === 'gunship' ? 58 : 50) + Math.round(Math.sin(vs.t * 2) * 2) };
+        else vPos = { x: baseX + 12, y: groundY + 1 - (traveling ? Math.floor(vs.t * 12) % 2 : 0) };
+        if (fighting) {
+          vv.atkT += dt;
+          const period = vid === 'gunship' ? 0.35 : vid === 'walker' ? 1.6 : vid === 'medevac' ? 1.5 : 0;
+          if (period && vv.atkT >= period) {
+            vv.atkT = 0;
+            vv.attackT = 0;
+            if (vid === 'medevac') {
+              for (const o of team) vs.particles.push({ x: o.x, y: o.y - 30, vx: 0, vy: -14, life: 0.8, color: '#5dff8f', g: 0, plus: true });
+            } else {
+              const mz = veh.walker ? veh.rig.attack[1].muzzle ?? [14, -30] : veh.muzzle;
+              vs.projectiles.push({ x: vPos.x + mz[0], y: vPos.y + mz[1], delay: 0, color: vid === 'gunship' ? '#ff5c3d' : '#ffd24d', speed: 300, dmg: null, vy: vid === 'gunship' ? (ey - 14 - (vPos.y + mz[1])) / Math.max(20, ex - vPos.x) * 300 : 0 });
+            }
+          }
+        }
+      }
+
       // Angriffe des Gegners
       const en = vs.enemy;
       en.flash = Math.max(0, en.flash - dt);
       en.hurtT = Math.max(0, en.hurtT - dt);
       en.attackT += dt;
-      if (fighting && front) {
-        const period = boss ? 1.6 : 1.2;
-        en.atkT += dt;
-        if (en.atkT >= period) {
-          en.atkT = 0;
-          en.attackT = 0;
-          const fm = vs.members[front.c.id];
-          if (fm) { fm.flash = 0.08; fm.hurtT = 0.2; }
-          addNumber(front.x, front.y - 36, `-${shortNum(b.enemy.atk * period)}`, '#ff5c7a');
-          burst(front.x + 4, front.y - 14, ['#ff5c7a', '#ffffff'], 4, 25);
-          if (boss) {
-            vs.shake = Math.max(vs.shake, 0.15);
-            vs.projectiles.push({ enemyShot: true, x: ex - 16, y: ey - 34, tx: front.x + 4, color: '#ff4d4d', speed: -260 });
-          }
+      const enemyColor = scene.biome.fx.tracers[1];
+      // Treffer auf eine Figur des Teams: Aufblitzen, Zahl und Funken
+      const hitMember = (m, dmg, color = '#ff5c7a') => {
+        const ms = vs.members[m.c.id];
+        if (ms) { ms.flash = 0.08; ms.hurtT = 0.2; }
+        if (dmg != null && dmg > 0) addNumber(m.x, m.y - 36, `-${shortNum(dmg)}`, color);
+        burst(m.x + 4, m.y - 14, [color, '#ffffff'], 5, 28);
+      };
+      const muzzleAt = () => {
+        const mf = enemyRig.attack[1];
+        const mz = mf.muzzle ?? [8, -16];
+        return { x: ex - mz[0] * eScale - en.lunge, y: ey + mz[1] * eScale };
+      };
+      const say = (text, cls = '') => {
+        const el = calloutRef.current;
+        if (!el) return;
+        el.textContent = text;
+        el.className = 'boss-callout';
+        void el.offsetWidth;
+        el.className = `boss-callout show ${cls}`;
+      };
+      const groundTeam = team.filter((m) => !m.fly);
+      en.lunge = 0;
+      en.aim = null;
+      const cast = b.enemy.cast;
+      if (fighting && front && cast) {
+        const info = attackInfo(cast.id);
+        const kind = info.kind;
+        // Neuer Angriff? (t springt zurück oder andere ID)
+        if (!en.cast || cast.t < en.cast.t - 0.01 || cast.id !== en.cast.id) {
+          en.cast = { id: cast.id, released: 0 };
         }
+        en.cast.t = cast.t;
+        const left = cast.wind - cast.t;
+        const k = Math.min(1, cast.t / cast.wind);
+        en.aim = { kind, k, color: info.color, tx: kind === 'blast' || kind === 'toxic' ? (groundTeam[Math.floor(groundTeam.length / 2)] ?? front).x : front.x };
+        const lead = LEAD[kind] ?? 0;
+        // Geschosse so starten, dass sie beim Treffer ankommen
+        if (kind === 'volley') {
+          const n = Math.min(8, info.hits);
+          const due = left <= lead ? Math.min(n, 1 + Math.floor((lead - left) / (lead / n))) : 0;
+          while (en.cast.released < due) {
+            en.cast.released++;
+            en.attackT = 0;
+            const mz = muzzleAt();
+            const tgt = team[Math.max(0, team.length - 1 - ((en.cast.released - 1) % Math.min(2, team.length)))];
+            const fl = Math.max(0.08, left);
+            vs.projectiles.push({ enemyShot: true, x: mz.x, y: mz.y + ((en.cast.released % 3) - 1), tx: tgt.x + 4, ty: tgt.y - 14, speed: -(mz.x - tgt.x) / fl, color: info.color, big: boss });
+            burst(mz.x, mz.y, [info.color, '#ffffff'], 2, 20);
+          }
+        } else if ((kind === 'toxic' || kind === 'blast') && left <= lead && !en.cast.released) {
+          en.cast.released = 1;
+          en.attackT = 0;
+          const mz = muzzleAt();
+          const fl = Math.max(0.15, left);
+          if (kind === 'blast' && enemyMelee) {
+            // Nahkämpfer: Schockwelle über den Boden
+            vs.projectiles.push({ shockwave: true, x: ex - eW / 2, tx: (team[0]?.x ?? 0) - 8, speed: -((ex - eW / 2) - ((team[0]?.x ?? 0) - 8)) / fl, color: info.color });
+          } else {
+            vs.projectiles.push({ enemyShell: true, toxic: kind === 'toxic', x: mz.x, y: mz.y, vx: (en.aim.tx - mz.x) / fl, vy: (groundY - mz.y) / fl - 0.5 * 220 * fl, tx: en.aim.tx, color: info.color, life: fl });
+          }
+          burst(mz.x, mz.y, ['#ffffff', info.color], 5, 30);
+        }
+        // Ansturm im Nahkampf
+        if (kind === 'melee') {
+          const reach = Math.max(0, ex - eW / 2 - (front.x + 8));
+          if (left > lead) en.lunge = k > 0.6 ? -((k - 0.6) / 0.4) * 2 : 0;
+          else en.lunge = reach * (1 - left / lead);
+        }
+        if (en.recoil > 0) en.lunge = Math.max(en.lunge, en.recoilReach * (en.recoil / 0.25));
       } else {
-        en.atkT = 0;
+        en.cast = null;
       }
+      en.recoil = Math.max(0, (en.recoil ?? 0) - dt);
+
+      // Treffer aus der Spiellogik
+      const seq = b.enemy.hitSeq ?? 0;
+      if (vs.lastHitSeq == null || !fighting) vs.lastHitSeq = seq;
+      if (seq > vs.lastHitSeq && front) {
+        vs.lastHitSeq = seq;
+        const h = b.enemy.lastHit ?? {};
+        const info = attackInfo(h.id);
+        en.attackT = 0;
+        en.lastKind = h.kind;
+        if (h.interrupted) {
+          say('Unterbrochen!', 'good');
+          burst(ex, ey - eH * 0.7, ['#ffffff', '#ffd24d', '#3ee0ff'], 18, 50);
+          vs.shake = Math.max(vs.shake, 0.2);
+        } else if (h.kind === 'plating') {
+          burst(ex, ey - eH / 2, [info.color, '#ffffff'], 16, 40);
+        } else {
+          const targets = h.kind === 'melee' || h.kind === 'volley' ? [front]
+            : h.kind === 'blast' ? groundTeam
+            : h.kind === 'toxic' ? team.filter((m) => Math.abs(m.x - (en.aim?.tx ?? front.x)) < 30)
+            : team;
+          const list = targets.length ? targets : [front];
+          const each = (h.dmg ?? 0) / list.length;
+          for (const m of list) hitMember(m, each, h.kind === 'toxic' ? '#9dff3d' : '#ff5c7a');
+          if (h.kind === 'blast' && h.evaded) for (const m of team.filter((m) => m.fly)) vs.particles.push({ x: m.x, y: m.y - 30, vx: 0, vy: -20, life: 0.6, color: '#bfe3ff', g: 0, size: 2 });
+          if (h.kind === 'melee') {
+            en.recoil = 0.25;
+            en.recoilReach = Math.max(0, ex - eW / 2 - (front.x + 8));
+            for (let i = 0; i < 6; i++) vs.particles.push({ x: front.x + 6, y: front.y - 22 + i * 3, vx: -40 - i * 6, vy: -10 + i * 6, life: 0.2, color: info.color, g: 0 });
+          }
+          if (h.kind === 'charge') {
+            const mz = muzzleAt();
+            vs.projectiles.push({ enemyBeam: 0.45, x: mz.x, y: mz.y, color: info.color });
+            vs.shake = Math.max(vs.shake, 0.45);
+          }
+          if (boss && (h.kind === 'melee' || h.kind === 'blast')) vs.shake = Math.max(vs.shake, 0.2);
+          if (shieldUp && h.kind !== 'blast') vs.domeFlash = 0.35;
+          if (h.blocked > 0) {
+            vs.shield = { m: front.c.id, life: 0.5 };
+            if (h.blocked >= 0.3 && (boss || h.blocked >= 0.6) && vs.t - (vs.lastSay ?? -9) > 5) { vs.lastSay = vs.t; say(h.blocked >= 0.6 ? 'Geblockt!' : 'Abgeschwächt', 'good'); }
+          }
+          if (h.evaded && boss) say('Ausgewichen!', 'good');
+        }
+      }
+      // Gift wirkt nach
+      if ((b.dot?.left ?? 0) > 0 && Math.random() < dt * 8) {
+        const m = team[Math.floor(Math.random() * team.length)];
+        if (m) vs.particles.push({ x: m.x - 3 + Math.random() * 8, y: m.y - 20 - Math.random() * 10, vx: 0, vy: 10, life: 0.6, color: Math.random() < 0.5 ? '#9dff3d' : '#5ac828', g: 60 });
+      }
+      if (vs.shield) vs.shield.life -= dt;
 
       // Projektile
       const hitX = ex - eW / 2;
       vs.projectiles = vs.projectiles.filter((p) => {
         if (p.delay > 0) { p.delay -= dt; return true; }
-        if (p.enemyShot) { p.x += p.speed * dt; return p.x > p.tx; }
+        if (p.enemyShot) {
+          p.x += p.speed * dt;
+          p.y += ((p.ty ?? p.y) - p.y) * Math.min(1, dt * 8);
+          if (p.x <= p.tx) { burst(p.tx, p.ty ?? p.y, [p.color, '#ffffff'], 3, 25); return false; }
+          return true;
+        }
+        if (p.enemyShell) {
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 220 * dt;
+          if ((p.life -= dt) <= 0 || p.y >= groundY) {
+            // Einschlag (Schaden kommt aus der Spiellogik)
+            if (p.toxic) {
+              burst(p.tx, groundY - 3, [p.color, '#5ac828', '#eaffb0'], boss ? 24 : 12, 40);
+              vs.puddles.push({ x: p.tx, life: 3 });
+            } else {
+              vs.flashes.push({ x: p.tx, y: groundY - 4, life: 0.6, r: boss ? 10 : 7 });
+              burst(p.tx, groundY - 4, ['#ffffff', p.color, '#ffcf5c', '#3a3030'], boss ? 26 : 14, 60);
+              vs.shake = Math.max(vs.shake, boss ? 0.3 : 0.12);
+            }
+            return false;
+          }
+          return true;
+        }
+        if (p.enemyBeam !== undefined) { p.enemyBeam -= dt; return p.enemyBeam > 0; }
+        if (p.airBomb) return stepAirBomb(p, dt, groundY, vs);
+        if (p.shockwave) {
+          p.x += p.speed * dt;
+          if (Math.random() < 0.6) vs.particles.push({ x: p.x, y: groundY - 1, vx: (Math.random() - 0.5) * 20, vy: -30 - Math.random() * 30, life: 0.35, color: Math.random() < 0.5 ? p.color : '#5a4a3a', g: 200 });
+          return p.x > p.tx;
+        }
         if (p.melee) {
           if (fighting) hitEnemy(hitX, ey - eH / 2, p.dmg, '#bfe3ff');
           return false;
@@ -351,6 +430,7 @@ export default function PixelBattle({ game }) {
           return p.beam > 0;
         }
         p.x += p.speed * dt;
+        if (p.vy) p.y += p.vy * dt;
         if (p.x >= hitX) {
           if (fighting) hitEnemy(hitX, p.y, p.dmg, '#ffe066');
           return false;
@@ -383,15 +463,17 @@ export default function PixelBattle({ game }) {
       const sx = vs.shake > 0 ? Math.round((Math.random() - 0.5) * 3) : 0;
       const sy = vs.shake > 0 ? Math.round((Math.random() - 0.5) * 2) : 0;
       ctx.translate(sx, sy);
-      drawBackground(ctx, W + 2, H + 2, groundY, vs.scroll, vs.t, SKY);
+      drawBiome(ctx, W + 2, H + 2, groundY, vs.scroll, vs.t, scene);
 
       // Ferne Gefechte: Explosionen, Leuchtspuren und Glut
-      if (Math.random() < dt * 0.7) vs.flashes.push({ x: Math.random() * W, y: groundY - 6 - Math.random() * 16, life: 0.6, r: 3 + Math.random() * 4 });
-      if (Math.random() < dt * 1.4) {
+      const fx = scene.biome.fx;
+      const bat = scene.battle;
+      if (Math.random() < dt * 1.4 * bat) vs.flashes.push({ x: Math.random() * W, y: groundY - 6 - Math.random() * 16, life: 0.6, r: 3 + Math.random() * 4 });
+      if (Math.random() < dt * 2.8 * bat) {
         const fromLeft = Math.random() < 0.5;
-        vs.tracers.push({ x: fromLeft ? -6 : W + 6, y: 8 + Math.random() * (groundY - 34), vx: (fromLeft ? 1 : -1) * (150 + Math.random() * 90), vy: -8 + Math.random() * 16, color: fromLeft ? '#ff7a3d' : '#ff3d3d' });
+        vs.tracers.push({ x: fromLeft ? -6 : W + 6, y: 8 + Math.random() * (groundY - 34), vx: (fromLeft ? 1 : -1) * (150 + Math.random() * 90), vy: -8 + Math.random() * 16, color: fx.tracers[fromLeft ? 0 : 1] });
       }
-      if (Math.random() < dt * 6) vs.embers.push({ x: Math.random() * W, y: groundY - Math.random() * 4, vx: 3 + Math.random() * 6, vy: -8 - Math.random() * 10, life: 2 + Math.random() * 2 });
+      if (Math.random() < dt * 8 * bat) vs.embers.push({ x: Math.random() * W, y: groundY - Math.random() * 4, vx: 3 + Math.random() * 6, vy: -8 - Math.random() * 10, life: 2 + Math.random() * 2 });
       vs.flashes = vs.flashes.filter((f) => (f.life -= dt) > 0);
       vs.tracers = vs.tracers.filter((tr) => {
         tr.x += tr.vx * dt;
@@ -406,7 +488,7 @@ export default function PixelBattle({ game }) {
       for (const f of vs.flashes) {
         const a = f.life / 0.6;
         const rr = f.r * (1.4 - a * 0.4);
-        ctx.fillStyle = `rgba(255,${Math.round(120 + a * 100)},60,${a * 0.85})`;
+        ctx.fillStyle = `rgba(${fx.flash[0]},${Math.round(fx.flash[1] * (0.6 + a * 0.4))},${fx.flash[2]},${a * 0.85})`;
         for (let dy = -rr; dy <= rr; dy++) {
           const half = Math.floor(Math.sqrt(rr * rr - dy * dy));
           ctx.fillRect(Math.round(f.x - half), Math.round(f.y + dy), half * 2, 1);
@@ -417,11 +499,13 @@ export default function PixelBattle({ game }) {
         ctx.fillRect(Math.round(tr.x) - (tr.vx > 0 ? 4 : 0), Math.round(tr.y), 5, 1);
       }
       for (const e of vs.embers) {
-        ctx.fillStyle = Math.sin(vs.t * 12 + e.x) > 0 ? '#ffb13d' : '#e8452a';
+        ctx.fillStyle = fx.embers[Math.sin(vs.t * 12 + e.x) > 0 ? 0 : 1];
         ctx.globalAlpha = Math.min(1, e.life);
         ctx.fillRect(Math.round(e.x), Math.round(e.y), 1, 1);
       }
       ctx.globalAlpha = 1;
+      spawnWeather(vs.weather, scene, W, groundY, dt);
+      vs.weather = stepWeather(ctx, vs.weather, dt, vs.t);
       if (boss) {
         ctx.fillStyle = `rgba(255,40,80,${0.08 + Math.sin(vs.t * 3) * 0.04})`;
         ctx.fillRect(0, 0, W, H);
@@ -433,6 +517,26 @@ export default function PixelBattle({ game }) {
         shadow(ctx, c.x, c.y, 10 * c.scale);
         drawFrame(ctx, f, c.x, c.y, { flip: true, scale: c.scale, alpha: Math.min(1, (1.1 - c.t) * 3) });
       }
+
+      // Fahrzeug (hinter dem Team)
+      if (veh && vPos) {
+        if (veh.walker) {
+          const vv = vs.veh;
+          const f = traveling ? frameAt(veh.rig, 'walk', vs.t, 8) : vv.attackT < 0.4 ? frameAt(veh.rig, 'attack', vv.attackT, 10, false) : frameAt(veh.rig, 'idle', vs.t, 3);
+          shadow(ctx, vPos.x, groundY, 18);
+          drawFrame(ctx, f, vPos.x, vPos.y);
+        } else {
+          const fi = veh.hover ? Math.floor(vs.t * 10) % 2 : traveling ? Math.floor(vs.t * 10) % 2 : 0;
+          const f = veh.frames[fi];
+          shadow(ctx, vPos.x, groundY, veh.hover ? 14 : f.w - 6);
+          drawFrame(ctx, f, vPos.x, vPos.y);
+        }
+      }
+
+      // Bonus-Effekte: Szene-Zustand für alle Ebenen
+      const S = { vs, t: vs.t, dt, team, front, groundY, W, H, ex: ex - (en.lunge ?? 0), ey, eW, eH, boss, fighting, recovering, flags, battle: b };
+      vs.S = S;
+      fxBack(ctx, S);
 
       // Team
       for (const m of team) {
@@ -447,20 +551,151 @@ export default function PixelBattle({ game }) {
         drawFrame(ctx, f, m.x, m.y, { white: ms.flash > 0 });
       }
 
+      fxFront(ctx, S);
+
       // Gegner
       if (!(traveling && enter > 0.97)) {
         let f;
         if (traveling) f = frameAt(enemyRig, 'walk', vs.t, 12);
         else if (en.hurtT > 0 && !boss) f = frameAt(enemyRig, 'hurt', 0.18 - en.hurtT, 10, false);
-        else if (en.attackT < 0.4) f = frameAt(enemyRig, 'attack', en.attackT, 10, false);
+        else if ((b.enemy.stagger ?? 0) > 0) f = frameAt(enemyRig, 'hurt', 0.05 + (Math.sin(vs.t * 8) > 0 ? 0.1 : 0), 10, false);
+        else if (en.attackT < 0.4) f = frameAt(enemyRig, en.lastKind === 'charge' || (boss && en.lastKind === 'blast') ? 'special' : 'attack', en.attackT, 10, false);
+        else if (en.aim && (en.aim.kind === 'charge' || en.aim.kind === 'plating' || en.aim.k > 0.7)) f = frameAt(enemyRig, 'charge', vs.t, en.aim.kind === 'charge' ? 6 + en.aim.k * 14 : 12);
         else f = frameAt(enemyRig, 'idle', vs.t, 4);
-        shadow(ctx, ex, ey, (boss ? 14 : 10) * eScale);
-        drawFrame(ctx, f, ex, ey, { flip: true, scale: eScale, white: en.flash > 0 });
+        const lx = ex - en.lunge;
+        shadow(ctx, lx, ey, (boss ? 14 : 10) * eScale);
+        // Vorwarnung: Aufladen an der Waffe, Zielmarkierung, Warnsymbol bei Ladeangriffen
+        if (en.aim && en.aim.k > 0.5 && en.aim.kind !== 'melee' && en.aim.kind !== 'plating') {
+          const k = (en.aim.k - 0.5) / 0.5;
+          const blink = Math.sin(vs.t * (en.aim.kind === 'charge' ? 10 + k * 30 : 30)) > 0;
+          const mf = enemyRig.attack[1].muzzle ?? [8, -16];
+          const mx = lx - mf[0] * eScale;
+          const my = ey + mf[1] * eScale;
+          ctx.fillStyle = en.aim.color;
+          ctx.globalAlpha = 0.5 + k * 0.5;
+          const rr = Math.round(1 + k * (en.aim.kind === 'charge' ? 6 : boss ? 3 : 2));
+          ctx.fillRect(Math.round(mx) - rr, Math.round(my) - rr, rr * 2, rr * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(mx) - 1, Math.round(my) - 1, 2, 2);
+          ctx.globalAlpha = 1;
+          if (en.aim.kind === 'blast' || en.aim.kind === 'toxic') {
+            ctx.fillStyle = blink ? '#ff3d3d' : '#ffcf3d';
+            const tx = Math.round(en.aim.tx);
+            const r = Math.round(6 + (1 - k) * 10);
+            ctx.fillRect(tx - r, groundY + 1, 3, 1); ctx.fillRect(tx + r - 2, groundY + 1, 3, 1);
+            ctx.fillRect(tx - 1, groundY + 1, 2, 1);
+          }
+          if (en.aim.kind === 'charge') {
+            ctx.globalAlpha = 0.2 + k * 0.4;
+            ctx.fillStyle = en.aim.color;
+            ctx.fillRect(0, Math.round(my), Math.round(mx), 1);
+            ctx.globalAlpha = 1;
+          }
+        }
+        if (en.aim && en.aim.kind === 'charge') {
+          // Warnsymbol über dem Kopf, blinkt schneller, je näher der Treffer
+          const k = en.aim.k;
+          if (Math.sin(vs.t * (6 + k * 26)) > -0.2) {
+            const hx = Math.round(lx), hy = Math.round(ey - eH - 10);
+            ctx.fillStyle = '#ffcf3d';
+            for (let r = 0; r < 6; r++) ctx.fillRect(hx - r, hy + r, r * 2 + 1, 1);
+            ctx.fillStyle = '#1a1010';
+            ctx.fillRect(hx, hy + 2, 1, 2);
+            ctx.fillRect(hx, hy + 5, 1, 1);
+          }
+          // Funken, die zur Waffe gezogen werden
+          if (Math.random() < 0.5) {
+            const mf = enemyRig.attack[1].muzzle ?? [8, -16];
+            const a = Math.random() * Math.PI * 2;
+            vs.particles.push({ x: lx - mf[0] * eScale + Math.cos(a) * 14, y: ey + mf[1] * eScale + Math.sin(a) * 14, vx: -Math.cos(a) * 40, vy: -Math.sin(a) * 40, life: 0.3, color: en.aim.color, g: 0 });
+          }
+        }
+        drawFrame(ctx, f, lx, ey, { flip: true, scale: eScale, white: en.flash > 0 });
+        if ((b.enemy.plating ?? 0) > 0) {
+          // Panzer-Schimmer
+          drawFrame(ctx, f, lx, ey, { flip: true, scale: eScale, white: true, alpha: 0.25 + Math.sin(vs.t * 6) * 0.12 });
+          if (Math.random() < 0.3) vs.particles.push({ x: lx - eW / 2 + Math.random() * eW, y: ey - Math.random() * eH, vx: 0, vy: -6, life: 0.4, color: '#e6f4ff', g: 0 });
+        }
+        fxEnemy(ctx, S);
+        if ((b.enemy.stagger ?? 0) > 0) {
+          for (let i = 0; i < 3; i++) {
+            const a = vs.t * 5 + (i * Math.PI * 2) / 3;
+            ctx.fillStyle = i % 2 ? '#ffd24d' : '#ffffff';
+            ctx.fillRect(Math.round(lx + Math.cos(a) * 6 * eScale * 0.7), Math.round(ey - eH - 3 + Math.sin(a) * 2), 1, 1);
+          }
+        }
+      }
+
+      // Säurepfützen und Schildblase
+      vs.puddles = vs.puddles.filter((pd) => (pd.life -= dt) > 0);
+      for (const pd of vs.puddles) {
+        ctx.globalAlpha = Math.min(1, pd.life);
+        ctx.fillStyle = '#5ac828';
+        ctx.fillRect(Math.round(pd.x) - 7, groundY + 1, 14, 1);
+        ctx.fillStyle = '#9dff3d';
+        ctx.fillRect(Math.round(pd.x) - 5, groundY + 1, 10, 1);
+        if (Math.sin(vs.t * 5 + pd.x) > 0.7) ctx.fillRect(Math.round(pd.x) - 2 + Math.round(Math.sin(pd.x) * 3), groundY, 1, 1);
+      }
+      ctx.globalAlpha = 1;
+      if (vs.shield && vs.shield.life > 0) {
+        const m = team.find((t) => t.c.id === vs.shield.m);
+        if (m) {
+          ctx.globalAlpha = Math.min(1, vs.shield.life * 3);
+          ctx.fillStyle = '#7fd8ff';
+          const r = 14;
+          for (let dy = -r; dy <= r; dy++) {
+            const half = Math.floor(Math.sqrt(r * r - dy * dy));
+            ctx.fillRect(Math.round(m.x + 2 + half), Math.round(m.y - 14 + dy), 1, 1);
+          }
+          ctx.globalAlpha = 1;
+        }
       }
 
       // Projektile
       for (const p of vs.projectiles) {
         if (p.delay > 0 || p.melee) continue;
+        if (p.airBomb) {
+          ctx.fillStyle = '#2a2d36';
+          ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 3, 2);
+          ctx.fillStyle = '#ff7a2a';
+          ctx.fillRect(Math.round(p.x) - 2, Math.round(p.y) - 1, 1, 1);
+          continue;
+        }
+        if (p.shockwave) {
+          ctx.fillStyle = p.color;
+          ctx.fillRect(Math.round(p.x) - 2, groundY - 3, 3, 3);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(p.x) - 1, groundY - 2, 1, 1);
+          continue;
+        }
+        if (p.enemyShell) {
+          ctx.fillStyle = p.toxic ? '#2a4a18' : '#3a3030';
+          ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 3, 3);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(Math.round(p.x), Math.round(p.y) - 1, 1, 1);
+          ctx.globalAlpha = 0.5;
+          ctx.fillRect(Math.round(p.x - p.vx * 0.03), Math.round(p.y - p.vy * 0.03), 1, 1);
+          ctx.globalAlpha = 1;
+          continue;
+        }
+        if (p.enemyBeam !== undefined) {
+          const a = Math.min(1, p.enemyBeam * 6);
+          ctx.globalAlpha = a;
+          ctx.fillStyle = p.color;
+          ctx.fillRect(0, Math.round(p.y) - 3, Math.round(p.x), 7);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, Math.round(p.y) - 1, Math.round(p.x), 3);
+          ctx.globalAlpha = 1;
+          continue;
+        }
+        if (p.enemyShot) {
+          const s = p.big ? 2 : 1;
+          ctx.fillStyle = p.color;
+          ctx.fillRect(Math.round(p.x), Math.round(p.y) - (s - 1), 5 * s, s + (s > 1 ? 1 : 0));
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(p.x), Math.round(p.y), s, 1);
+          continue;
+        }
         if (p.beam !== undefined) {
           const len = Math.round(p.tx - p.x);
           ctx.globalAlpha = Math.min(1, p.beam * 8);
@@ -469,6 +704,10 @@ export default function PixelBattle({ game }) {
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(Math.round(p.x), Math.round(p.y), len, 1);
           ctx.globalAlpha = 1;
+        } else if (p.big) {
+          // Überladung: leuchtendes Geschoss mit weichem Schweif
+          glow(ctx, p.x, p.y + 0.5, 6, p.color, 0.7);
+          glowLine(ctx, [[p.x - 7, p.y + 0.5], [p.x, p.y + 0.5]], p.color, 0.95, 1.6);
         } else {
           ctx.fillStyle = p.color;
           ctx.fillRect(Math.round(p.x) - 3, Math.round(p.y), 4, 1);
@@ -477,7 +716,27 @@ export default function PixelBattle({ game }) {
         }
       }
 
+      fxSky(ctx, S);
+      playEvents(S, b.fx, say);
+
       for (const p of vs.particles) {
+        if (p.soft) {
+          // Bonus-Partikel: weich und rund statt Pixelquadrate
+          const a = Math.min(1, p.life * 3);
+          const s = p.size ?? 1;
+          glow(ctx, p.x, p.y, s * 2.6 + 1, p.color, a * 0.45);
+          ctx.globalAlpha = a;
+          ctx.fillStyle = p.color;
+          if (p.plus) {
+            ctx.fillRect(p.x - 0.5, p.y - 1.6, 1, 3.2);
+            ctx.fillRect(p.x - 1.6, p.y - 0.5, 3.2, 1);
+          } else {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, s * 0.55, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          continue;
+        }
         ctx.fillStyle = p.color;
         ctx.globalAlpha = Math.min(1, p.life * 3);
         if (p.plus) {
@@ -508,6 +767,23 @@ export default function PixelBattle({ game }) {
   return (
     <div className="pixel-scene" ref={wrapRef}>
       <canvas ref={canvasRef} />
+      <div className="boss-callout" ref={calloutRef} />
+      {bonusList.length > 0 && (
+        <div className="bonus-bar" aria-label="Aktive Boni">
+          {bonusList.map((e) => (
+            <button
+              key={e.id}
+              type="button"
+              className={`bonus-chip ${e.kind}`}
+              title={`${e.name}: ${e.text}`}
+              onClick={() => showBonus(e)}
+            >
+              {e.icon}
+            </button>
+          ))}
+        </div>
+      )}
+      {bonusInfo && <div className="bonus-info" key={bonusInfo.id + bonusInfo.at}><b>{bonusInfo.name}</b> {bonusInfo.text}</div>}
     </div>
   );
 }

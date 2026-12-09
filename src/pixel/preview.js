@@ -141,3 +141,74 @@ for (const id of Object.keys(CHARACTERS)) {
   }
   out.appendChild(row);
 }
+
+// Gebiete: je Gebiet die vier Abschnitte und die Boss-Zone mit Gegner
+{
+  const { BIOMES, sceneFor, drawBiome, enemyRigId, spawnWeather, stepWeather } = await import('./biomes.js');
+  await import('./rig/enemies.js');
+  const { hasCharacter } = await import('./rig/rig.js');
+  const wrap = document.createElement('div');
+  wrap.id = 'biomes';
+  for (const region of Object.keys(BIOMES)) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.dataset.region = region;
+    for (const zone of [1, 8, 13, 18, 20]) {
+      const W = 150, H = 112, groundY = H - 16;
+      const sc = sceneFor({ planet: 'p1', region, zone: 'z' + zone, zoneIndex: zone });
+      const c = document.createElement('canvas');
+      c.width = W * 3;
+      c.height = H * 3;
+      c.title = `${sc.biome.name} Zone ${zone}`;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.setTransform(3, 0, 0, 3, 0, 0);
+      const t = zone * 0.7;
+      drawBiome(ctx, W, H, groundY, zone * 37, t, sc);
+      let wl = [];
+      for (let i = 0; i < 40; i++) { spawnWeather(wl, sc, W, groundY, 0.1); wl.forEach((p) => { p.x += p.vx * 0.1; p.y += p.vy * 0.1; }); }
+      wl = stepWeather(ctx, wl, 0, t);
+      const boss = zone === 20;
+      const enemy = getRig(enemyRigId(sc, { boss, section: sc.stage }, hasCharacter));
+      const hero = getRig('soldier');
+      const draw = (f, x, flip, s = 1) => {
+        ctx.save();
+        ctx.translate(x, groundY);
+        if (flip) ctx.scale(-1, 1);
+        ctx.drawImage(f.img, -f.ax * s, -f.ay * s, f.w * s, f.h * s);
+        ctx.restore();
+      };
+      draw(hero.idle[0], 30, false);
+      draw(enemy.idle[0], boss ? 112 : 118, true, boss ? 2 : 1);
+      if (boss) { ctx.fillStyle = 'rgba(255,40,80,0.1)'; ctx.fillRect(0, 0, W, H); }
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#fff';
+      ctx.font = '12px monospace';
+      ctx.fillText(`${sc.biome.name} Z${zone}`, 6, 14);
+      row.appendChild(c);
+    }
+    wrap.appendChild(row);
+  }
+  out.appendChild(wrap);
+}
+
+// Lade- und Spezialposen der Gegner
+{
+  await import('./rig/enemies.js');
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.id = 'poses';
+  row.style.background = '#2a2030';
+  for (const id of ['raiderHeavy', 'crystalBrute', 'hiveQueen', 'emberLord', 'warforge', 'bogCrawler']) {
+    const a = getRig(id);
+    for (const f of [a.idle[0], a.charge[0], a.charge[1], a.special[1], a.special[2]]) {
+      const c = document.createElement('canvas');
+      c.width = f.w * 4; c.height = f.h * 4; c.title = id;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(f.img, 0, 0, c.width, c.height);
+      row.appendChild(c);
+    }
+  }
+  out.appendChild(row);
+}

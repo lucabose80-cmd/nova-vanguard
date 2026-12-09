@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import * as G from './game/engine.js';
-import { loadGame, saveGame, deleteSave } from './game/save.js';
+import { loadGame, saveGame, deleteSave, exportCode, importCode } from './game/save.js';
 import BattlePanel from './components/BattlePanel.jsx';
+import BattleStrip from './components/BattleStrip.jsx';
+import { useWide } from './components/useWide.js';
 import CrewPanel from './components/CrewPanel.jsx';
 import MarketPanel from './components/MarketPanel.jsx';
 import MapPanel from './components/MapPanel.jsx';
@@ -9,12 +11,17 @@ import SettingsPanel from './components/SettingsPanel.jsx';
 import OfflineModal from './components/OfflineModal.jsx';
 import CloudChoiceModal from './components/CloudChoiceModal.jsx';
 import { useCloudSync } from './online/useCloudSync.js';
+import DevPanel from './components/DevPanel.jsx';
+import * as W from './game/war.js';
+import * as D from './game/dev.js';
 import { fmt } from './components/format.js';
 
 const OFFLINE_THRESHOLD = 10; // Sekunden: längere Lücken zählen als Offline-Zeit
 
-/** Holt einen geladenen Stand auf die aktuelle Zeit (Offline-Fortschritt). */
-function catchUp(saved, now = Date.now()) {
+function initGame() {
+  const now = Date.now();
+  const saved = loadGame();
+  if (!saved) return { game: { ...G.newGame(now), lastTick: now }, offline: null };
   const elapsed = (now - (saved.lastTick ?? now)) / 1000;
   if (elapsed > OFFLINE_THRESHOLD) {
     const { state, summary } = G.simulateOffline(saved, elapsed);
@@ -23,14 +30,24 @@ function catchUp(saved, now = Date.now()) {
   return { game: { ...saved, lastTick: now }, offline: null };
 }
 
-function initGame() {
-  const now = Date.now();
-  const saved = loadGame();
-  if (!saved) return { game: { ...G.newGame(now), lastTick: now }, offline: null };
-  return catchUp(saved, now);
+function readStore(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function writeStore(key, value) {
+  try { value == null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch { /* ignore */ }
+}
+
+// Test-Modus: einschalten mit ?dev=1 (bleibt gespeichert), ausschalten mit ?dev=0
+function initDev() {
+  const on = D.devEnabledFromUrl(window.location.search, readStore(D.DEV_FLAG_KEY));
+  writeStore(D.DEV_FLAG_KEY, on ? '1' : null);
+  let settings = { speed: 1, infinite: false };
+  try { settings = { ...settings, ...JSON.parse(readStore(D.DEV_SETTINGS_KEY) ?? '{}') }; } catch { /* ignore */ }
+  return { on, ...settings };
 }
 
 const TABS = [
+  { id: 'battle', label: 'Kampf', icon: '⚔️', phoneOnly: true },
   { id: 'crew', label: 'Crew', icon: '👥' },
   { id: 'market', label: 'Markt', icon: '🏪' },
   { id: 'map', label: 'Karte', icon: '🗺️' },
@@ -41,11 +58,22 @@ export default function App() {
   const [init] = useState(initGame);
   const [game, setGame] = useState(init.game);
   const [offline, setOffline] = useState(init.offline);
-  const [tab, setTab] = useState('crew');
+  const wide = useWide();
+  const [tabState, setTab] = useState(() => (window.matchMedia?.('(min-width: 860px) and (orientation: landscape)').matches ? 'crew' : 'battle'));
+  // Am PC gibt es keinen eigenen Kampf-Tab (der Kampf steht immer links)
+  const tab = wide && tabState === 'battle' ? 'crew' : tabState;
+  const battleMode = !wide && tab === 'battle';
+  const [dev, setDevState] = useState(initDev);
   const gameRef = useRef(game);
   gameRef.current = game;
+  const devRef = useRef(dev);
+  devRef.current = dev;
 
-  // Online-Spielstand (Firebase); übernimmt geladene Stände inkl. Offline-Fortschritt
+  const setDev = (next) => {
+    setDevState(next);
+    writeStore(D.DEV_FLAG_KEY, next.on ? '1' : null);
+    writeStore(D.DEV_SETTINGS_KEY, next.on ? JSON.stringify({ speed: next.speed, infinite: next.infinite }) : null);
+  };
   const cloud = useCloudSync(gameRef, (saved) => {
     const next = catchUp(saved);
     gameRef.current = next.game;
@@ -53,6 +81,8 @@ export default function App() {
     saveGame(next.game);
     if (next.offline && next.offline.kills > 0) setOffline(next.offline);
   });
+
+  const toggleDev = () => setDev(dev.on ? { on: false, speed: 1, infinite: false } : { ...dev, on: true });
 
   // Spielschleife
   useEffect(() => {
@@ -66,7 +96,18 @@ export default function App() {
           if (summary.kills > 0) setOffline(summary);
           return { ...state, lastTick: now };
         }
-        return { ...G.tick(g, dt).state, lastTick: now };
+        const d = devRef.current;
+        if (!d.on) return { ...G.tick(g, dt).state, lastTick: now };
+        // Test-Modus: schneller laufen (in kleinen Schritten) und Credits auffüllen
+        let s = g;
+        let left = dt * d.speed;
+        while (left > 0) {
+          const step = Math.min(left, 0.25);
+          s = G.tick(s, step).state;
+          left -= step;
+        }
+        if (d.infinite) s = D.topUpCredits(s);
+        return { ...s, lastTick: now };
       });
     }, 100);
     return () => clearInterval(id);
@@ -91,10 +132,38 @@ export default function App() {
     buyOffer: act(G.buyOffer),
     rerollMarket: act(G.rerollMarket),
     dismiss: act(G.dismiss),
+    buyVehicle: act(G.buyVehicle),
+    upgradeVehicle: act(G.upgradeVehicle),
+    setVehicle: act(G.setVehicle),
+    travel: act(G.travel),
+    setAutoAdvance: act(G.setAutoAdvance),
     openMarket: () => setTab('market'),
     upgrade: act(G.upgrade),
     toggleTeam: act(G.toggleTeam),
     challengeBoss: act(G.challengeBoss),
+    startRally: act(G.startRally),
+    advanceRegion: act(G.advanceRegion),
+    joinWar: act(W.joinWar),
+    startOperation: act(W.startOperation),
+    cancelOperation: act(W.cancelOperation),
+    toggleGarrison: act(W.toggleGarrison),
+    abandonPlanet: act(W.abandonPlanet),
+    retireVeteran: act(W.retireVeteran),
+    buySkill: act(W.buySkill),
+    buildGate: act(W.buildGate),
+    startBreach: act(W.startBreach),
+    startSeize: act(W.startSeize),
+    toggleDev,
+    exportSave: () => exportCode(gameRef.current),
+    // Gibt true zurück, wenn der Code gültig war; der Stand läuft ab jetzt weiter (keine doppelte Offline-Zeit)
+    importSave: (text) => {
+      const s = importCode(text);
+      if (!s) return false;
+      const next = { ...s, lastTick: Date.now() };
+      saveGame(next);
+      setGame(next);
+      return true;
+    },
     reset: () => {
       deleteSave();
       setGame(G.newGame());
@@ -109,33 +178,52 @@ export default function App() {
         </div>
         <div className="credits" title="Credits">
           💰 <b>{fmt(game.credits)}</b>
-          {cloud.user && (
-            <span className={`cloud-dot s-${cloud.status}`} title={`Online-Spielstand: ${cloud.status}`}>☁️</span>
-          )}
         </div>
       </header>
 
-      <main className="layout">
+      <main className={`layout ${battleMode ? 'mode-battle' : 'mode-panel'}`}>
         <section className="battle-col">
-          <BattlePanel game={game} actions={actions} />
+          {wide || battleMode ? (
+            <BattlePanel game={game} actions={actions} />
+          ) : (
+            <BattleStrip game={game} actions={actions} onOpen={() => setTab('battle')} />
+          )}
         </section>
         <section className="side-col">
           <nav className="tabs">
-            {TABS.map((t) => (
+            {TABS.filter((t) => !(wide && t.phoneOnly)).map((t) => (
               <button key={t.id} className={tab === t.id ? 'tab active' : 'tab'} onClick={() => setTab(t.id)}>
                 <span className="tab-icon">{t.icon}</span>
                 <span>{t.label}</span>
               </button>
             ))}
           </nav>
-          <div className="panel-scroll">
-            {tab === 'crew' && <CrewPanel game={game} actions={actions} />}
-            {tab === 'market' && <MarketPanel game={game} actions={actions} />}
-            {tab === 'map' && <MapPanel game={game} />}
-            {tab === 'settings' && <SettingsPanel game={game} actions={actions} cloud={cloud} />}
-          </div>
+          {!battleMode && (
+            <div className="panel-scroll">
+              {tab === 'crew' && <CrewPanel game={game} actions={actions} />}
+              {tab === 'market' && <MarketPanel game={game} actions={actions} />}
+              {tab === 'map' && <MapPanel game={game} actions={actions} />}
+              {tab === 'settings' && <SettingsPanel game={game} actions={actions} cloud={cloud} />}
+            </div>
+          )}
         </section>
       </main>
+
+      {dev.on && (
+        <DevPanel
+          game={game}
+          apply={(fn) => setGame((g) => ({ ...fn(g), lastTick: g.lastTick }))}
+          dev={dev}
+          setDev={setDev}
+          onOffline={(sec) => {
+            const { state, summary } = G.simulateOffline(gameRef.current, sec);
+            setGame({ ...state, lastTick: Date.now() });
+            setOffline(summary);
+          }}
+          onReset={actions.reset}
+          onDisable={toggleDev}
+        />
+      )}
 
       {cloud.choice && <CloudChoiceModal choice={cloud.choice} onPick={cloud.resolveChoice} />}
       {!cloud.choice && offline && <OfflineModal summary={offline} onClose={() => setOffline(null)} />}

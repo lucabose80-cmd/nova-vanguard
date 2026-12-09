@@ -264,7 +264,39 @@ function kneel() {
     grounded: true, legs: { front: [70, 110], back: [10, 100] }, arms: { front: [20, 20], back: [10, 10] }, lean: 1 };
 }
 
-const ANIMS = { idle: [idle, 4], walk: [walk, 8], attack: [attack, 4], hurt: [hurt, 2] };
+// Aufladen (Schleife, 2 Bilder): breitbeinig, Waffe hoch bzw. angelegt, leichtes Zittern
+function charge(def, i) {
+  const base = idle(def, 0);
+  const shake = i % 2;
+  const legs = { front: [28, 30], back: [-26, 28] };
+  if (def.stance === 'ranged') {
+    return { ...base, legs, dx: -1 - shake, lean: -2, arms: { front: [72 + shake * 2, 24], back: [50, 46] } };
+  }
+  return { ...base, legs, dx: -1, lean: -2 - shake, arms: { front: [165 - shake * 6, 15], back: [120, 60] } };
+}
+
+// Spezialangriff der Bosse (4 Bilder): großer Rückstoß bzw. wuchtiger Schlag nach unten
+function special(def, i) {
+  const base = idle(def, 0);
+  if (def.stance === 'ranged') {
+    const f = [
+      { dx: -1, sh: 70, flash: false, lean: -1 },
+      { dx: -3, sh: 78, flash: true, lean: -3 },
+      { dx: -3, sh: 74, flash: true, lean: -2 },
+      { dx: -1, sh: 64, flash: false, lean: 0 },
+    ][i];
+    return { ...base, dx: f.dx, lean: f.lean, flash: f.flash, legs: { front: [24, 20], back: [-24, 20] }, arms: { front: [f.sh, 26], back: [46, 48] } };
+  }
+  const f = [
+    { sh: 170, el: 10, dx: -1, lean: -2 },
+    { sh: 120, el: 5, dx: 1, lean: 1 },
+    { sh: 40, el: 10, dx: 3, lean: 4 },
+    { sh: 30, el: 20, dx: 3, lean: 3 },
+  ][i];
+  return { ...base, dx: f.dx, lean: f.lean, legs: { front: [30, 30], back: [-24, 20] }, arms: { front: [f.sh, f.el], back: [60, 40] } };
+}
+
+const ANIMS = { idle: [idle, 4], walk: [walk, 8], attack: [attack, 4], hurt: [hurt, 2], charge: [charge, 2], special: [special, 4] };
 
 // ---------- Figuren ----------
 
@@ -407,6 +439,8 @@ export function rigFor(c) {
 
 // Unbekannte Klassen bekommen eine Figur aus einer Vorlage, eingefärbt nach ihrem Namen.
 // Eigene Figuren lassen sich mit registerCharacter() ergänzen.
+export const hasCharacter = (id) => Object.prototype.hasOwnProperty.call(CHARACTERS, id);
+
 export function registerCharacter(id, def) {
   CHARACTERS[id] = def;
   for (const k of Object.keys(cache)) if (k.startsWith(id)) delete cache[k];
