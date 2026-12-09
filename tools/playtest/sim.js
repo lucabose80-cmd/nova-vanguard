@@ -1,0 +1,208 @@
+// Ein einzelner Bot-Lauf über die Engine (ohne Browser). Von run.js und dem Test genutzt.
+import * as G from '../../src/game/engine.js';
+import { WORLD, ZONES_PER_REGION } from '../../src/game/data.js';
+import { install, restore } from './rng.js';
+import { checkState, checkRoundtrip, frontier } from './invariants.js';
+import { scout } from './bots.js';
+
+// Galaxiekrieg ist optional (erst ab v0.8.0 vorhanden)
+export let W = null, WD = null;
+try {
+  W = await import('../../src/game/war.js');
+  WD = await import('../../src/game/warData.js');
+} catch { /* ohne Krieg */ }
+
+export const REGION_LIST = WORLD.flatMap((p) => p.regions.map((r) => ({ planet: p.id, region: r.id, name: `${p.name} / ${r.name}` })));
+export const fmtH = (sec) => (sec / 3600).toFixed(sec < 36000 ? 2 : 1) + ' h';
+export const zoneLabel = (n) => {
+  if (n <= 0) return '–';
+  const r = REGION_LIST[Math.floor((n - 1) / ZONES_PER_REGION)];
+  return r ? `${r.name} Z${((n - 1) % ZONES_PER_REGION) + 1}` : `#${n}`;
+};
+
+// ---------- Ein Lauf ----------
+export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {}) {
+  const HOURS = hours, DT = dt, STALL_H = stallHours;
+  const rng = install(seed * 7919 + bot.id.length * 104729);
+  const end = HOURS * 3600;
+  const findings = new Map(); // code -> { code, severity, msg, count, first }
+  const lastActions = [];
+  const defeats = [];
+  const run = {
+    bot: bot.id, seed, crashed: null, actions: {}, noops: {},
+    regionClears: {}, bossFails: 0, defeats: 0, earned: 0, offlineEarned: 0,
+    recruitBlocked: { count: 0, waited: 0 }, stalls: [], checkpoints: [],
+  };
+  let s = G.newGame(0);
+  let t = 0;
+  let lastFrontier = 0, lastProgressT = 0, stallReported = -1;
+  const incomeWindow = []; // [t, credits]
+
+  const find = (code, severity, msg, extra = {}) => {
+    const f = findings.get(code);
+    if (f) { f.count++; return; }
+    findings.set(code, { code, severity, msg, count: 1, first: { t, seed, bot: bot.id, location: { ...s.location }, lastActions: lastActions.slice(-8), ...extra } });
+  };
+  const check = (state, where) => {
+    for (const v of checkState(state)) find(v.code, 'hart', `${v.msg} (${where})`);
+  };
+
+  const ctx = {
+    rng, W, SECTOR: WD?.SECTOR, WAR: WD?.WAR, COMMAND_TREE: WD?.COMMAND_TREE,
+    get t() { return t; },
+    session: 0,
+    act(name, fn, state, ...a) {
+      run.actions[name] = (run.actions[name] ?? 0) + 1;
+      const before = name === 'advanceRegion' ? G.nextRegionStep(state) : null;
+      const next = fn(state, ...a);
+      lastActions.push(`${fmtH(t)} ${name}(${a.filter((x) => typeof x !== 'function').map((x) => JSON.stringify(x)).join(', ')})${next === state ? ' → nichts' : ''}`);
+      if (lastActions.length > 20) lastActions.shift();
+      if (next === state) run.noops[name] = (run.noops[name] ?? 0) + 1;
+      if (name === 'advanceRegion' && before && (before.kind === 'buy' || before.kind === 'travel') && next === state) {
+        find('advance-noop', 'hart', `Weiter-Knopf (${before.kind}) zeigt Aktion, aber advanceRegion tut nichts`);
+      }
+      if (next !== state) check(next, `nach ${name}`);
+      return next;
+    },
+    /** Nach dem Entlassen: kann man den frei gewordenen Platz sofort neu besetzen? */
+    checkRecruitAfterDismiss(state) {
+      if (state.roster.length >= G.rosterCapacity(state)) return;
+      const offers = state.market.offers.map((o, i) => o && { i, price: G.offerPrice(state, o) }).filter(Boolean);
+      const affordable = offers.filter((o) => o.price <= state.credits);
+      if (G.hiresLeft(state) <= 0 || offers.length === 0) {
+        run.recruitBlocked.count++;
+        run.recruitBlocked.waited += state.market.refreshIn;
+        find('recruit-quota-after-dismiss', 'UX', `Nach dem Entlassen ist ein Kaderplatz frei, aber der Markt lässt bis zur nächsten Runde (${Math.round(state.market.refreshIn / 60)} min) niemanden zu: ${G.hiresLeft(state) <= 0 ? 'Anwerbe-Kontingent aufgebraucht' : 'alle Angebote schon gekauft'}`);
+      } else if (affordable.length && !affordable.some((o) => G.canBuy(state, o.i))) {
+        find('recruit-blocked', 'hart', 'Nach dem Entlassen: Platz frei, Geld da, Kontingent da, aber canBuy() = false');
+      }
+    },
+    incomeLast(sec) {
+      const old = incomeWindow.find(([ts]) => ts >= t - sec);
+      return old ? run.earned - old[1] : run.earned;
+    },
+    recentDefeats(sec) {
+      return defeats.filter((d) => d > t - sec).length;
+    },
+    frontierZone(state) {
+      for (const p of WORLD) for (const r of p.regions) for (let i = 1; i <= ZONES_PER_REGION; i++) {
+        if (G.zoneUnlocked(state, p.id, r.id, i) && !state.zones[G.zoneKey(p.id, r.id, i)]?.cleared) return [p.id, r.id, i];
+      }
+      return null;
+    },
+    reload(state) {
+      for (const v of checkRoundtrip(state)) find(v.code, 'hart', v.msg);
+      return G.deserialize(G.serialize(state)) ?? state;
+    },
+    offline(state, sec) {
+      const before = state.credits;
+      const r = G.simulateOffline(state, sec);
+      run.offlineEarned += r.state.credits - before;
+      t += r.summary.seconds;
+      check(r.state, 'nach Offline-Fortschritt');
+      return r.state;
+    },
+  };
+
+  const mem = bot.init();
+  let nextAct = 0;
+  let nextCheck = 0, nextRoundtrip = 1800, nextCheckpoint = 3600;
+  let onlineUntil = bot.schedule ? bot.schedule.online : Infinity;
+
+  try {
+    while (t < end) {
+      if (t >= onlineUntil) {
+        s = ctx.offline(s, bot.schedule.offline);
+        ctx.session++;
+        onlineUntil = t + bot.schedule.online;
+        nextAct = t;
+      }
+      if (t >= nextAct) {
+        s = bot.step(s, ctx, mem);
+        nextAct = t + bot.interval;
+      }
+      const prevLoc = s.location;
+      const r = G.tick(s, DT, rng);
+      const e = r.events;
+      s = r.state;
+      t += DT;
+      run.earned += e.credits;
+      if (e.defeated) {
+        run.defeats++;
+        defeats.push(t);
+        if (defeats.length > 200) defeats.shift();
+        if (r.state.battle.enemy.boss) run.bossFails++;
+      }
+      if (e.bossKilled) {
+        const key = `${prevLoc.planet}-${prevLoc.region}`;
+        if (!run.regionClears[key]) run.regionClears[key] = t;
+        // Softlock-Prüfung nach dem Gebietsboss
+        const next = G.nextRegionOf(prevLoc.planet, prevLoc.region);
+        if (next && s.autoAdvance !== false && G.ownsGroundVehicle(s) && s.location.region === prevLoc.region) {
+          find('boss-no-advance', 'hart', 'Nach dem Gebietsboss mit Fahrzeug und Auto-Weiter bleibt das Team im alten Gebiet');
+        }
+        if (next && !G.ownsGroundVehicle(s) && !G.nextRegionStep(s)) {
+          find('boss-no-next-step', 'hart', 'Nach dem Gebietsboss ohne Fahrzeug gibt es keinen Weiter-Schritt (kein Knopf)');
+        }
+      }
+      if (e.war?.failed) run.warFails = (run.warFails ?? 0) + 1;
+      if (e.war?.captured) run.warCaptures = (run.warCaptures ?? 0) + 1;
+
+      if (t >= nextCheck) {
+        check(s, 'Kampf-Tick');
+        nextCheck = t + 10;
+        // Fortschritt / Hänger
+        const f = frontier(s);
+        if (f > lastFrontier) { lastFrontier = f; lastProgressT = t; }
+        incomeWindow.push([t, run.earned]);
+        while (incomeWindow.length && incomeWindow[0][0] < t - 3600) incomeWindow.shift();
+        if (!bot.noStallCheck && t - lastProgressT > STALL_H * 3600 && stallReported !== lastFrontier && lastFrontier < REGION_LIST.length * ZONES_PER_REGION) {
+          stallReported = lastFrontier;
+          const inc = run.earned - incomeWindow[0][1];
+          const z = G.currentZone(s);
+          const bossScout = z.boss ? scout({ ...s, zones: { ...s.zones, [z.key]: { ...G.zoneProgress(s), kills: z.waves } } }) : null;
+          const st = G.nextRegionStep(s);
+          const stall = {
+            since: lastProgressT, frontier: zoneLabel(lastFrontier), at: `${s.location.planet}-${s.location.region}-z${s.location.zoneIndex}`,
+            incomePerH: Math.round(inc), credits: Math.round(s.credits), autoAdvance: s.autoAdvance,
+            bossScout: bossScout && { win: bossScout.win, left: +bossScout.left.toFixed(2) }, nextStep: st?.kind ?? null,
+            team: s.team.length, maxLevel: Math.max(...s.roster.map((c) => c.level)),
+          };
+          run.stalls.push(stall);
+          if (inc <= 0) find(`stall-no-income`, 'hart', `Hängt ohne Einnahmen (${stall.frontier}): Team kommt weder vor noch zurück`, { stall });
+          else if (st?.kind === 'poor') find('stall-vehicle', 'Balancing', `Hängt beim Fahrzeugkauf nach ${stall.frontier}`, { stall });
+          else if (bossScout && !bossScout.win) find(`stall-boss-${bot.id}`, 'Balancing', `${bot.label}: Gebietsboss-Wand bei ${stall.frontier} (Boss behält ${Math.round(bossScout.left * 100)} % HP)`, { stall });
+          else find(`stall-${bot.id}`, 'Balancing', `${bot.label}: ${STALL_H} h ohne neue Zone bei ${stall.frontier}`, { stall });
+        }
+      }
+      if (t >= nextRoundtrip) {
+        for (const v of checkRoundtrip(s)) find(v.code, 'hart', v.msg);
+        nextRoundtrip = t + 1800;
+      }
+      while (t >= nextCheckpoint) {
+        run.checkpoints.push(snapshot(s, t));
+        nextCheckpoint += 3600;
+      }
+    }
+  } catch (err) {
+    run.crashed = { t, message: err.message, stack: err.stack?.split('\n').slice(0, 6).join('\n'), lastActions: lastActions.slice(-10) };
+    findings.set('crash', { code: 'crash', severity: 'hart', msg: `Absturz: ${err.message}`, count: 1, first: { t, seed, bot: bot.id, location: s?.location, lastActions: lastActions.slice(-10), stack: run.crashed.stack } });
+  }
+  restore();
+  run.final = snapshot(s, t);
+  run.finalState = s;
+  run.findings = [...findings.values()];
+  return run;
+}
+
+export function snapshot(s, t) {
+  const f = frontier(s);
+  return {
+    t, frontier: f, frontierLabel: zoneLabel(f), credits: Math.round(s.credits), roster: s.roster.length, team: s.team.length,
+    maxLevel: Math.max(...s.roster.map((c) => c.level)), avgTeamLevel: Math.round(G.teamMembers(s).reduce((a, c) => a + c.level, 0) / Math.max(1, s.team.length)),
+    vehicles: Object.keys(G.garage(s).owned), kills: s.stats.kills, bossKills: s.stats.bossKills,
+    power: W ? Math.round(W.teamPower(s)) : null,
+    war: W && s.war?.joined ? { planets: W.heldPlanets(s).length, points: s.command?.earned ?? 0, regions: WD.SECTOR.planets.reduce((n, p) => n + W.playerRegions(s.war, p.id), 0) } : null,
+  };
+}
+
