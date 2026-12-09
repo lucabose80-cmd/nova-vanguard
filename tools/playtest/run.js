@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { BOTS } from './bots.js';
 import { runOne, W, REGION_LIST, fmtH } from './sim.js';
+import { scanMatchups } from './matchup-scan.js';
 
 // ---------- Argumente ----------
 const args = process.argv.slice(2);
@@ -54,6 +55,12 @@ function report(runs) {
 
   // Befunde zusammenführen
   const all = new Map();
+  const scan = scanMatchups();
+  if (scan) for (const f of scan.findings) {
+    const prev = all.get(f.code);
+    if (prev) prev.count++;
+    else all.set(f.code, { ...f, count: 1, runs: new Set(['matchup']), first: { bot: 'matchup', seed: 1, t: 0, location: null } });
+  }
   for (const r of runs) for (const f of r.findings) {
     const k = f.code;
     const prev = all.get(k);
@@ -67,10 +74,11 @@ function report(runs) {
   for (const f of list) {
     L.push(`### [${f.severity}] ${f.msg}`);
     L.push(`- Code \`${f.code}\`, ${f.count}× in ${[...f.runs].join(', ')}`);
-    L.push(`- Erstes Auftreten: ${f.first.bot} Seed ${f.first.seed} bei ${fmtH(f.first.t)}, Ort ${JSON.stringify(f.first.location)}`);
+    if (f.first.bot !== 'matchup') L.push(`- Erstes Auftreten: ${f.first.bot} Seed ${f.first.seed} bei ${fmtH(f.first.t)}, Ort ${JSON.stringify(f.first.location)}`);
     if (f.first.stall) L.push(`- Lage: \`${JSON.stringify(f.first.stall)}\``);
     if (f.first.stack) L.push('```', f.first.stack, '```');
     if (f.first.lastActions?.length) L.push(`- Letzte Aktionen: ${f.first.lastActions.map((a) => `\`${a}\``).join(' · ')}`);
+    if (f.first.bot === 'matchup') { L.push('- Repro: Abschnitt „Krieg/PvP-Aufstellungen“ unten, `tools/playtest/matchup-scan.js`', ''); continue; }
     L.push(`- Repro: \`npm run playtest -- --bots ${f.first.bot} --seeds ${f.first.seed} --hours ${Math.ceil(f.first.t / 3600)}\``, '');
   }
 
@@ -107,6 +115,22 @@ function report(runs) {
     L.push('', 'Kampfkraft am Ende: ' + runs.filter((r) => r.seed === 1).map((r) => `${r.bot} ${fmtN(r.final.power)}`).join(', '), '');
   }
 
+  if (runs.some((r) => r.warEvents)) {
+    L.push('## Krieg-Ereignisse', '');
+    L.push('| Lauf | Ereignisse | Maut gezahlt | Maut / verdient |');
+    L.push('|---|---|---|---|');
+    for (const r of runs) if (r.warEvents) L.push(`| ${r.bot}#${r.seed} | ${Object.entries(r.warEvents).map(([k, v]) => `${k} ${v}`).join(', ')} | ${r.tolls ?? 0}× ${fmtN(r.tollPaid ?? 0)} | ${((100 * (r.tollPaid ?? 0)) / Math.max(1, r.earned)).toFixed(2)} % |`);
+    L.push('');
+  }
+  if (scan) {
+    L.push(`## Krieg/PvP-Aufstellungen (${scan.teams} Trupps, Level 100, selten; Kampfkraft × Gefechtsvorteil)`, '');
+    L.push('| Trupp | Siegquote | knappstes Duell | gegen | Kraft roh |');
+    L.push('|---|---|---|---|---|');
+    for (const r of scan.rows.slice(0, 12)) L.push(`| ${r.name} | ${Math.round(r.winRate * 100)} % | ${r.worst.r.toFixed(2)} | ${r.worst.by} | ${fmtN(r.raw)} |`);
+    L.push('| … | | | | |');
+    for (const r of scan.rows.slice(-5)) L.push(`| ${r.name} | ${Math.round(r.winRate * 100)} % | ${r.worst.r.toFixed(2)} | ${r.worst.by} | ${fmtN(r.raw)} |`);
+    L.push('');
+  }
   L.push('## Aktionen (ausgeführt / davon ohne Wirkung)', '');
   for (const r of runs) {
     L.push(`- **${r.bot}#${r.seed}**: ${Object.entries(r.actions).map(([k, v]) => `${k} ${v}/${r.noops[k] ?? 0}`).join(', ')}`);

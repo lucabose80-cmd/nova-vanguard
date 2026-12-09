@@ -1,14 +1,22 @@
-export const APP_VERSION = '0.9.13';
+export const APP_VERSION = '0.9.14';
 
 export const CHANGELOG = [
   {
-    version: '0.9.13',
+    version: '0.9.14',
     date: '2026-12-09',
     changes: [
       'Kriegskämpfe sind jetzt echte Gefechte: Teamwerte, Konter, Synergien und Fahrzeuge zählen wie im Planetenkampf',
       'Jede Fraktion hat ihren Kampfstil (Rostklingen: Salven und Sturmangriff, Schwarm: Säure und Gift, Eisenkonzern: Raketen, Panzerung und Orbitalschlag). Die Planetenkarte zeigt ihn an',
       'Ein passend aufgestellter Trupp gewinnt deutlich öfter als ein gleich starker ohne Konter. Garnisonen verteidigen mit denselben Regeln',
       'Maut durch fremde Tore: jetzt die Hälfte der Beute pro Operation (vorher kaum spürbar)',
+    ],
+  },
+  {
+    version: '0.9.13',
+    date: '2026-12-09',
+    changes: [
+      'Neu: Spielstand exportieren und importieren (Optionen > Spielstand). Der Code lässt sich sichern oder auf ein anderes Gerät mitnehmen',
+      'Große Zahlen: nach T (Billionen) geht es mit Qa, Qi, Sx … weiter statt mit „2400T“, ganz große Werte in e-Schreibweise',
     ],
   },
   {

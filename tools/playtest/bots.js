@@ -124,9 +124,9 @@ function warStep(s, ctx, { attack = true, garrison = true, skills = true } = {})
   }
   // Prestige: bei Überdehnung den schwächsten eroberten Planeten aufgeben (Skillpunkte)
   if (W.overextension && W.overextension(s) > 0) {
-    const claimed = ctx.SECTOR.planets.filter((p) => s.war.sector[p.id]?.claimed).sort((a, b) => a.tier - b.tier);
-    const worth = claimed.filter((p) => W.abandonPoints(s, p.id) > 0);
-    if (worth.length) s = ctx.act('abandonPlanet', W.abandonPlanet, s, worth[0].id, ctx.rng);
+    // nur wenn es Punkte gibt (sonst sinnlos, ab 0.9.9 Mindest-Haltezeit)
+    const claimed = ctx.SECTOR.planets.filter((p) => s.war.sector[p.id]?.claimed && W.abandonPoints(s, p.id) > 0).sort((a, b) => a.tier - b.tier);
+    if (claimed.length) s = ctx.act('abandonPlanet', W.abandonPlanet, s, claimed[0].id, ctx.rng);
   }
   if (skills) {
     const ids = Object.keys(ctx.COMMAND_TREE);
