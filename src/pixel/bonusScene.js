@@ -208,7 +208,8 @@ export function fxFront(ctx, S) {
     }
     vs.barrierFill = fill;
     if (fill > 0.02) {
-      const k = (bigShield ? 0.6 : 1) * c;
+      vs.barrierHit = Math.max(0, (vs.barrierHit ?? 0) - dt);
+      const k = Math.min(1.2, (bigShield ? 0.6 : 1) * c + vs.barrierHit * 1.5);
       for (const m of team) {
         const cx = m.x + 1, cy = m.y - 15;
         ctx.save();
@@ -540,9 +541,18 @@ export function playEvents(S, list, say) {
     if (seen.has(key)) continue;
     seen.add(key);
     if (seen.size > 200) seen.clear();
-    if (e.type === 'intercepted') {
+    if (e.type === 'intercept' || e.type === 'intercepted') {
       // Schilddrohne fängt Geschosse ab
       for (let i = 0; i < 8; i++) vs.particles.push({ x: front.x + 15, y: front.y - 30 + Math.random() * 28, vx: 20 + Math.random() * 30, vy: (Math.random() - 0.5) * 40, life: 0.3, color: i % 2 ? '#3ee0ff' : '#ffffff', g: 0, soft: true });
+    } else if (e.type === 'barrier') {
+      // Barriere schluckt einen Treffer: Blasen leuchten kurz auf
+      vs.barrierHit = 0.3;
+    } else if (e.type === 'barrierBreak') {
+      vs.barrierHit = 0.3;
+      say?.('Barriere gebrochen', 'danger');
+    } else if (e.type === 'rush') {
+      say?.('Sturmangriff!', 'good');
+      for (const m of team) for (let i = 0; i < 4; i++) vs.particles.push({ x: m.x - 8, y: m.y - 6 - i * 6, vx: -50 - Math.random() * 30, vy: 0, life: 0.35, color: i % 2 ? '#ffd24d' : '#ff7a3d', g: 0, soft: true });
     } else if (e.type === 'burst') {
       for (const m of holders(S, 'overcharge')) {
         vs.projectiles.push({ x: m.x + 8, y: m.y - 17, delay: 0, color: '#fff36b', speed: 380, dmg: null, big: true });
