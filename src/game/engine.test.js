@@ -390,8 +390,9 @@ function greedy(s) {
   const boss = G.currentZone(s).boss;
   if (boss && G.canChallengeBoss(s)) {
     const ts = G.teamStats(s);
-    const survive = ts.hp / Math.max(0.01, boss.atk * (1 - ts.armor) - ts.heal);
-    if (s.battle.teamHp >= ts.hp * 0.9 && ts.bossAtk * survive > boss.hp * 1.1) s = G.challengeBoss(s);
+    const threat = G.threatReport(boss.attacks, boss.atk, ts);
+    const survive = ts.hp / Math.max(0.01, threat.dps - ts.heal);
+    if (s.battle.teamHp >= ts.hp * 0.9 && ts.bossAtk * threat.dmgFactor * survive > boss.hp * 1.1) s = G.challengeBoss(s);
   }
   return s;
 }
@@ -413,5 +414,93 @@ describe('balancing', () => {
     expect(G.regionCleared(s, 'p1', 'r1')).toBe(true);
     expect(t).toBeGreaterThan(8 * 60);
     expect(t).toBeLessThan(2 * 3600);
+  });
+});
+
+describe('Gegnerangriffe und Konter', () => {
+  const ts = (members) => G.teamStats(withTeam(members));
+  const atkOf = (id, members, enemyAtk = 100) => G.resolveAttack(id, enemyAtk, ts(members));
+  const plain = [sub('soldier', 'vanguard', [])];
+
+  it('Schaden kommt nur beim sichtbaren Treffer, nicht kontinuierlich', () => {
+    let s = G.newGame();
+    const e = s.battle.enemy;
+    expect(e.cast.id).toBe('claw');
+    const full = s.battle.teamHp;
+    s = G.tick(s, e.cast.wind * 0.9).state;
+    expect(s.battle.teamHp).toBe(full);
+    expect(s.battle.enemy.hitSeq).toBe(0);
+    s = G.tick(s, e.cast.wind * 0.2).state;
+    expect(s.battle.enemy.hitSeq).toBe(1);
+    expect(s.battle.enemy.lastHit.kind).toBe('melee');
+    expect(s.battle.teamHp).toBeLessThan(full);
+  });
+
+  it('Bollwerk blockt Nahkampf, aber keine Flächenschläge', () => {
+    const wall = [sub('guardian', 'colossus', []), sub('soldier', 'vanguard', [])];
+    expect(atkOf('bash', wall).blocked).toBeCloseTo(0.55);
+    expect(atkOf('bash', wall).dmg).toBeLessThan(atkOf('bash', plain).dmg * 0.5);
+    expect(atkOf('flame', wall).blocked).toBe(0);
+  });
+
+  it('Schilde fangen Salven ab, Sanitäter reinigen Gift, Flieger weichen Flächenschlägen aus', () => {
+    expect(atkOf('burst', [sub('soldier', 'vanguard', ['shield'])]).blocked).toBeGreaterThan(0.25);
+    const medic = atkOf('acidSpray', [sub('medic', 'fieldmedic', []), sub('soldier', 'vanguard', [])]);
+    const none = atkOf('acidSpray', [sub('soldier', 'vanguard', []), sub('soldier', 'vanguard', [])]);
+    expect(medic.dot.dps).toBeLessThan(none.dot.dps * 0.7);
+    const fly = atkOf('quake', [sub('hunter', 'jetpack', []), sub('soldier', 'vanguard', [])]);
+    expect(fly.evaded).toBe(true);
+    expect(fly.blocked).toBeCloseTo(0.5);
+  });
+
+  it('Ladeangriff: Scharfschütze unterbricht, Boss taumelt und nimmt mehr Schaden', () => {
+    const team = [sub('sniper', 'marksman', []), sub('soldier', 'vanguard', [])];
+    const hit = atkOf('warCharge', team);
+    expect(hit.interrupted).toBe(true);
+    expect(hit.dmg).toBe(0);
+    expect(atkOf('warCharge', plain).dmg).toBeCloseTo(800);
+    // Kristalltyrann braucht mehr als einen Scharfschützen
+    expect(atkOf('prismBeam', team).interrupted).toBe(false);
+    expect(atkOf('prismBeam', [...team, sub('engineer', 'saboteur', [])]).interrupted).toBe(true);
+    expect(G.damageFactor({ stagger: 2 }, ts(team))).toBeCloseTo(G.STAGGER.mult);
+  });
+
+  it('Panzerung bremst normale Waffen, Scharfschützen schlagen durch', () => {
+    const plated = { plating: 3 };
+    const soldiers = ts([sub('soldier', 'vanguard', []), sub('soldier', 'vanguard', [])]);
+    const snipers = ts([sub('sniper', 'marksman', []), sub('sniper', 'marksman', [])]);
+    expect(G.damageFactor(plated, soldiers)).toBeCloseTo(1 - G.PLATING_REDUCTION);
+    expect(G.damageFactor(plated, snipers)).toBeCloseTo(1);
+  });
+
+  it('passendes Team schlägt den Gebietsboss, reine Feuerkraft gleicher Stufe nicht', () => {
+    const fight = (members) => {
+      let s = withTeam(members);
+      s = { ...s, location: { planet: 'p1', region: 'r1', zone: 'z20', zoneIndex: 20 }, zones: { 'p1-r1-z20': { kills: 15, cleared: false } } };
+      s = G.challengeBoss(G.travel(s, 'p1', 'r1', 20));
+      for (let t = 0; t < 600; t += 0.1) {
+        const r = G.tick(s, 0.1);
+        s = r.state;
+        if (r.events.bossKilled) return true;
+        if (r.events.defeated) return false;
+      }
+      return false;
+    };
+    const lvl = (c) => ({ ...c, level: 4 });
+    const brute = [sub('soldier', 'grenadier', ['overcharge']), sub('soldier', 'grenadier', ['overcharge']), sub('soldier', 'vanguard', ['overcharge']), sub('soldier', 'grenadier', ['overcharge']), sub('soldier', 'vanguard', ['leader'])].map(lvl);
+    const tactic = [sub('guardian', 'colossus', ['shield']), sub('medic', 'fieldmedic', ['leader']), sub('sniper', 'marksman', ['overcharge']), sub('engineer', 'saboteur', ['shieldDrone']), sub('hunter', 'jetpack', ['overcharge'])].map(lvl);
+    expect(G.teamStats(withTeam(brute)).bossAtk).toBeGreaterThan(G.teamStats(withTeam(tactic)).bossAtk);
+    expect(fight(brute)).toBe(false);
+    expect(fight(tactic)).toBe(true);
+  });
+
+  it('Boss-Aufklärung zeigt pro Angriff, ob das Team einen Konter hat', () => {
+    const zone = G.zoneInfo('p1', 'r1', 20);
+    const r = G.threatReport(zone.boss.attacks, zone.boss.atk, ts([sub('sniper', 'marksman', []), sub('guardian', 'colossus', [])]));
+    const byId = Object.fromEntries(r.rows.map((x) => [x.id, x]));
+    expect(byId.warCharge.countered).toBe(true);
+    expect(byId.buttStrike.countered).toBe(true);
+    expect(byId.firebomb.countered).toBe(false);
+    expect(r.dps).toBeLessThan(r.rawDps);
   });
 });
