@@ -158,3 +158,9 @@
 .gx { cursor: pointer; }
 .gx.locked > g, .gx.locked > ellipse:first-of-type { filter: grayscale(0.4) brightness(0.6); }
 @media (prefers-reduced-motion: reduce) { .sm-sunglow { animation: none; } }
+
+/* Galaxiekrieg auf der Karte */
+.sm-jump { fill: #1a0a10; stroke: #ff5c7a; stroke-width: 1.5; }
+.sm-jump.open { fill: #08202a; stroke: #3ee0ff; }
+.sm-exit { cursor: pointer; }
+.war-bar { display: flex; flex-direction: column; gap: 6px; }

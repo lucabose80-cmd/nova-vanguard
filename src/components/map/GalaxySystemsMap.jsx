@@ -1,0 +1,137 @@
+import { useMemo, useState } from 'react';
+import * as W from '../../game/war.js';
+import { PLAYER, FACTIONS, JUMPS, SYSTEMS } from '../../game/warData.js';
+import { SYSTEM_MAPS, systemOfBody, starfield } from './mapLayout.js';
+import { fmt, fmtDuration } from '../format.js';
+
+const ownerColor = (o) => (o === PLAYER ? '#3ee0ff' : FACTIONS[o]?.color ?? '#888');
+const pct = (x) => `${Math.round(x * 100)} %`;
+
+/** Galaxiekarte: Systeme und Sprungpunkte. Hier baut man Tore oder kämpft Blockaden frei. */
+export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
+  const Wd = wide ? 640 : 360;
+  const H = wide ? 340 : 400;
+  const war = W.getWar(game);
+  const home = systemOfBody(game.location.planet);
+  const [sel, setSel] = useState({ kind: 'system', id: home.id });
+  const stars = useMemo(() => starfield('nova-gal', Wd, H, wide ? 160 : 120), [Wd, H, wide]);
+  const at = (sys) => ({ x: (0.08 + sys.pos.x * 0.84) * Wd, y: (0.1 + sys.pos.y * 0.8) * H });
+  const power = W.teamPower(game);
+
+  const sysInfo = (sys) => {
+    const ids = sys.orbits.map((o) => o.war).filter(Boolean);
+    const mine = ids.filter((id) => W.playerRegions(war, id) > 0).length;
+    return { ids, mine };
+  };
+
+  const curSys = sel.kind === 'system' ? SYSTEM_MAPS.find((s) => s.id === sel.id) : null;
+  const curJump = sel.kind === 'jump' ? { id: sel.id, ...JUMPS[sel.id] } : null;
+
+  return (
+    <div className={`star-map ${wide ? 'wide' : ''}`}>
+      <div className="rm-head">
+        <div>
+          <div className="rm-title">✦ Nova-Galaxie</div>
+          <div className="muted">{SYSTEM_MAPS.length} Systeme · Sprungpunkte öffnen per Tor oder Angriff</div>
+        </div>
+      </div>
+      <div className="rm-layout">
+        <div className="rm-svgwrap">
+          <svg viewBox={`0 0 ${Wd} ${H}`} className="sm-svg" role="img" aria-label="Galaxiekarte mit Systemen">
+            <rect width={Wd} height={H} fill="#020309" />
+            {stars.map((s, i) => <circle key={i} cx={s.x} cy={s.y} r={s.r * 0.8} fill="#fff" opacity={s.o * 0.6} />)}
+            {Object.entries(JUMPS).map(([jid, j]) => {
+              const a = at(systemOfBody(j.from));
+              const b = at(systemOfBody(j.to));
+              const open = W.jumpOpen(game, jid);
+              const mx = (a.x + b.x) / 2;
+              const my = (a.y + b.y) / 2;
+              return (
+                <g key={jid} className="sm-exit" onClick={() => setSel({ kind: 'jump', id: jid })}>
+                  <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} className={`sm-route ${open ? 'open' : ''}`} />
+                  <circle cx={mx} cy={my} r={14} fill="transparent" />
+                  <circle cx={mx} cy={my} r={9} className={`sm-jump ${open ? 'open' : ''}`} />
+                  {sel.kind === 'jump' && sel.id === jid && <circle cx={mx} cy={my} r={14} className="zn-selring" />}
+                  <text x={mx} y={my + 4} textAnchor="middle" className="sm-q">{open ? '⛩' : '✕'}</text>
+                </g>
+              );
+            })}
+            {SYSTEM_MAPS.map((sys) => {
+              const { x, y } = at(sys);
+              const info = sysInfo(sys);
+              const [c0, c1] = sys.star.colors;
+              return (
+                <g key={sys.id} className="sm-planet" onClick={() => setSel({ kind: 'system', id: sys.id })}>
+                  <circle cx={x} cy={y} r={30} fill="transparent" />
+                  <circle cx={x} cy={y} r={18} fill={c1} opacity="0.25" />
+                  <circle cx={x} cy={y} r={8} fill={c0} />
+                  {sel.kind === 'system' && sel.id === sys.id && <circle cx={x} cy={y} r={22} className="zn-selring" />}
+                  {sys.orbits.filter((o) => o.war).map((o, k, arr) => {
+                    const a = (k / arr.length) * Math.PI * 2 - Math.PI / 2;
+                    const owners = war.sector[o.war].owners;
+                    const mine = owners.filter((w) => w === PLAYER).length;
+                    const col = mine >= 2 ? ownerColor(PLAYER) : ownerColor(owners.find((w) => w !== PLAYER) ?? PLAYER);
+                    return <circle key={o.war} cx={x + Math.cos(a) * 15} cy={y + Math.sin(a) * 15} r={3.2} fill={col} stroke="#000" strokeWidth="0.8" />;
+                  })}
+                  {sys.id === home.id && <path d={`M${x},${y - 24} l-6,-9 h12 Z`} className="zn-squad" />}
+                  <text x={x} y={y + 34} textAnchor="middle" className="sm-name">{sys.name.toUpperCase()}</text>
+                  <text x={x} y={y + 45} textAnchor="middle" className="sm-sub">
+                    {SYSTEMS[sys.id]?.home ? 'HEIMAT · ' : ''}{info.mine}/{info.ids.length} Planeten
+                  </text>
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+
+        <div className="rm-info card">
+          {curSys && (
+            <>
+              <div className="rm-info-head">
+                <span className={`rm-badge ${SYSTEMS[curSys.id]?.home ? 'active' : 'open'}`}>{SYSTEMS[curSys.id]?.home ? 'Heimatsystem' : 'Umkämpft'}</span>
+                <b>☀ {curSys.name}</b>
+              </div>
+              <p className="muted">{SYSTEMS[curSys.id]?.desc}</p>
+              <button className="btn btn-primary rm-go" onClick={() => onOpen(curSys.id)}>☀ System öffnen</button>
+            </>
+          )}
+          {curJump && <JumpInfo game={game} jump={curJump} power={power} actions={actions} />}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function JumpInfo({ game, jump, power, actions }) {
+  const war = W.getWar(game);
+  const open = W.jumpOpen(game, jump.id);
+  const a = systemOfBody(jump.from);
+  const b = systemOfBody(jump.to);
+  const def = W.blockadePower(jump.id);
+  const cost = W.gateCost(jump.id);
+  const side = W.hasPresence(game, jump.from) || W.hasPresence(game, jump.to);
+  const f = FACTIONS[jump.faction];
+  return (
+    <>
+      <div className="rm-info-head">
+        <span className={`rm-badge ${open ? 'cleared' : 'locked'}`}>{open ? (war.jumps[jump.id] === 'gate' ? 'Tor gebaut' : 'Freigekämpft') : 'Blockiert'}</span>
+        <b>⛩ {jump.name}</b>
+      </div>
+      <p className="muted">{a.name} ↔ {b.name}</p>
+      {open && <p className="muted">Der Weg ist offen. Achtung: Feinde kommen jetzt auch zu dir.</p>}
+      {!open && (
+        <>
+          <p className="muted">{f?.icon} {f?.name} blockieren den Sprung (Abwehr {fmt(def)}).</p>
+          {!war.joined && <p className="muted">🔒 Erst nach ganz Kepler-7 und dem Beitritt zum Krieg.</p>}
+          {war.joined && !side && <p className="muted">🔒 Erst einen Planeten an diesem Sprungpunkt halten.</p>}
+          <button className="btn btn-primary rm-go" disabled={!W.canBuildGate(game, jump.id)} onClick={() => actions.buildGate(jump.id)}>
+            ⛩ Sprungtor bauen <small>💰 {fmt(cost)}</small>
+          </button>
+          <button className="btn rm-go" disabled={!W.canBreach(game, jump.id)} onClick={() => actions.startBreach(jump.id)}>
+            💥 Freikämpfen <small>{pct(W.winChance(power, def))} · {fmtDuration(45 * jump.tier)}</small>
+          </button>
+        </>
+      )}
+    </>
+  );
+}
