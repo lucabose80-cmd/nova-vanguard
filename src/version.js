@@ -1,6 +1,11 @@
-export const APP_VERSION = '0.3.0';
+export const APP_VERSION = '0.3.1';
 
 export const CHANGELOG = [
+  {
+    version: '0.3.1',
+    date: '2026-12-09',
+    changes: ['Figuren mit Licht- und Schattenkanten und farbigen Umrissen', 'Soldat trägt jetzt einen Rucksack'],
+  },
   {
     version: '0.3.0',
     date: '2026-12-09',

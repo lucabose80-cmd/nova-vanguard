@@ -1,21 +1,41 @@
 // Baukasten-Rig: Figuren aus Teilen auf einem gemeinsamen Skelett.
 // Ein Skelett, viele Figuren: neue Figuren entstehen nur aus Teilen + Palette.
 import { Bitmap, rotateGrid, rotatePoint } from './bitmap.js';
-import { HEADS, TORSOS, PAULDRONS, WEAPONS, SHIELDS } from './parts.js';
+import { HEADS, TORSOS, PAULDRONS, WEAPONS, SHIELDS, BACKS } from './parts.js';
+import { shadeLayer, selOutline } from './shading.js';
 
 const OUTLINE = '#1a1028';
-const W = 44;
-const H = 46;
-const GROUND = 42;
-const CX = 20;
+// Grundmaße bei Auflösung 1; Figuren mit res 2 bekommen alles doppelt
+const BASE = { W: 44, H: 46, GROUND: 42, CX: 20 };
+let W = BASE.W;
+let H = BASE.H;
+let GROUND = BASE.GROUND;
+let CX = BASE.CX;
 
 const rad = (d) => (d * Math.PI) / 180;
 const dir = (deg, len) => [Math.sin(rad(deg)) * len, Math.cos(rad(deg)) * len];
 
 /** Setzt eine Pose zu einem Bild zusammen. Pose-Winkel in Grad: 0 = nach unten, positiv = nach vorn. */
-export function compose(def, pose) {
-  const bm = new Bitmap(W, H);
-  const sk = { thigh: 5, shin: 5, upper: 4, fore: 4, legW: 3, armW: 2, ...def.skeleton };
+export function compose(def, pose, opts = {}) {
+  const res = def.res ?? 1;
+  W = BASE.W * res;
+  H = BASE.H * res;
+  GROUND = BASE.GROUND * res;
+  CX = BASE.CX * res;
+  const detail = opts.detail ?? def.detail ?? 2;
+  const main = new Bitmap(W, H);
+  // Jedes Teil wird auf eine eigene Ebene gezeichnet, schattiert und dann eingefügt
+  let bm = main;
+  const layer = (fn) => {
+    bm = new Bitmap(W, H);
+    fn();
+    if (detail >= 2) shadeLayer(bm, res > 1 ? 0.8 : 1);
+    for (let i = 0; i < bm.px.length; i++) if (bm.px[i]) main.px[i] = bm.px[i];
+    bm = main;
+  };
+  const r = (v) => v * res;
+  const sk0 = { thigh: 5, shin: 5, upper: 4, fore: 4, legW: 3, armW: 2, ...def.skeleton };
+  const sk = { ...sk0, thigh: sk0.thigh * res, shin: sk0.shin * res, upper: sk0.upper * res, fore: sk0.fore * res, legW: Math.round(sk0.legW * (res > 1 ? res * 0.75 : 1)), armW: sk0.armW * res };
   const pal = def.pal;
   const lm = def.limbs;
 
@@ -27,12 +47,12 @@ export function compose(def, pose) {
   };
   const lf = leg(pose.legs.front);
   const lb = leg(pose.legs.back);
-  const hipX = CX + (pose.dx ?? 0);
-  const hipY = GROUND - Math.max(lf.foot[1], lb.foot[1]) - 1;
+  const hipX = CX + (pose.dx ?? 0) * res;
+  const hipY = GROUND - Math.max(lf.foot[1], lb.foot[1]) - res;
 
   const torso = TORSOS[def.torso];
   const head = HEADS[def.head];
-  const lean = pose.lean ?? 0;
+  const lean = (pose.lean ?? 0) * res;
   const tx = hipX + Math.round(lean / 2);
   const shoulder = [tx + torso.shoulder[0] - torso.anchor[0] + Math.round(lean / 2), hipY + torso.shoulder[1] - torso.anchor[1]];
   const neck = [tx + torso.neck[0] - torso.anchor[0] + Math.round(lean / 2), hipY + torso.neck[1] - torso.anchor[1]];
@@ -49,10 +69,8 @@ export function compose(def, pose) {
     bm.line(hx, hy, kx, ky, sk.legW, () => pants);
     bm.line(kx, ky, fx, fy, sk.legW, (t) => (t > 0.45 ? boot : pants));
     // Fuß nach vorn
-    bm.set(fx + 1, fy + 1, boot);
-    bm.set(fx + 2, fy + 1, boot);
-    bm.set(fx, fy + 1, boot);
-    bm.set(fx - 1, fy + 1, boot);
+    for (let dx = -res; dx <= 2 * res; dx++) for (let dy = 1; dy <= res; dy++) bm.set(fx + dx, fy + dy, boot);
+    if (res > 1) for (let dx = 0; dx <= 2 * res + 1; dx++) bm.set(fx + dx, fy + res, shade ? lm.bootShade : lm.sole ?? lm.bootShade);
   };
 
   const arm = ([sh, el], origin) => {
@@ -64,53 +82,56 @@ export function compose(def, pose) {
   };
   const drawArm = (A, origin, shade) => {
     const sleeve = shade ? lm.armShade : lm.arm;
+    const fore = shade ? lm.foreShade ?? lm.armShade : lm.fore ?? lm.arm;
     bm.line(origin[0], origin[1], A.elbow[0], A.elbow[1], sk.armW, () => sleeve);
-    bm.line(A.elbow[0], A.elbow[1], A.hand[0], A.hand[1], sk.armW, () => sleeve);
+    bm.line(A.elbow[0], A.elbow[1], A.hand[0], A.hand[1], sk.armW, () => fore);
   };
   const drawHand = (A, shade) => {
     const c = shade ? lm.handShade : lm.hand;
-    bm.set(A.hand[0], A.hand[1], c);
-    bm.set(A.hand[0] + 1, A.hand[1], c);
-    bm.set(A.hand[0], A.hand[1] + 1, c);
-    bm.set(A.hand[0] + 1, A.hand[1] + 1, c);
+    const n = res > 1 ? 3 : 2;
+    for (let dx = 0; dx < n; dx++) for (let dy = 0; dy < n; dy++) bm.set(A.hand[0] + dx - (n > 2 ? 1 : 0), A.hand[1] + dy - (n > 2 ? 1 : 0), c);
   };
 
-  const backOrigin = [shoulder[0] - 1, shoulder[1] + 1];
-  const frontOrigin = [shoulder[0] + 1, shoulder[1] + 1];
+  const backOrigin = [shoulder[0] - res, shoulder[1] + res];
+  const frontOrigin = [shoulder[0] + res, shoulder[1] + res];
   const ab = arm(pose.arms.back, backOrigin);
   const af = arm(pose.arms.front, frontOrigin);
 
   // Hinten
-  drawArm(ab, backOrigin, true);
-  drawHand(ab, true);
-  drawLeg(lb, -1, true);
-  drawLeg(lf, 1, false);
+  layer(() => { drawArm(ab, backOrigin, true); drawHand(ab, true); });
+  layer(() => drawLeg(lb, -res, true));
+  layer(() => drawLeg(lf, res, false));
+  if (def.back) layer(() => bm.blit(BACKS[def.back].rows, pal, shoulder[0] - 3 * res, shoulder[1] + res, BACKS[def.back].anchor));
   // Körper
-  bm.blit(torso.rows, pal, tx, hipY, torso.anchor);
-  bm.blit(head.rows, pal, neck[0] + Math.round(lean / 2), neck[1] + 1, head.anchor);
+  layer(() => bm.blit(torso.rows, pal, tx, hipY, torso.anchor));
+  layer(() => bm.blit(head.rows, pal, neck[0] + Math.round(lean / 2), neck[1] + res, head.anchor));
 
   // Waffe in der vorderen Hand
   let muzzle = null;
   if (def.weapon) {
     const wp = WEAPONS[def.weapon];
     const angle = 90 - af.foreAngle + (pose.tilt ?? def.tilt ?? 0);
-    for (const [x, y, c] of rotateGrid(wp.rows, wp.pal, angle, wp.grip)) bm.set(af.hand[0] + x, af.hand[1] + y, c);
+    layer(() => {
+      for (const [x, y, c] of rotateGrid(wp.rows, wp.pal, angle, wp.grip)) bm.set(af.hand[0] + x, af.hand[1] + y, c);
+    });
     const t = rotatePoint(wp.tip, wp.grip, angle);
     muzzle = [af.hand[0] + t[0], af.hand[1] + t[1]];
   }
-  drawArm(af, frontOrigin, false);
-  drawHand(af, false);
-  if (def.pauldron) bm.blit(PAULDRONS[def.pauldron].rows, pal, frontOrigin[0], frontOrigin[1], PAULDRONS[def.pauldron].anchor);
+  layer(() => { drawArm(af, frontOrigin, false); drawHand(af, false); });
+  if (def.pauldron) layer(() => bm.blit(PAULDRONS[def.pauldron].rows, pal, frontOrigin[0], frontOrigin[1], PAULDRONS[def.pauldron].anchor));
   if (def.shield) {
     const sd = SHIELDS[def.shield];
-    bm.blit(sd.rows, sd.pal, ab.hand[0] + 3, ab.hand[1], sd.anchor);
+    layer(() => bm.blit(sd.rows, sd.pal, ab.hand[0] + 3 * res, ab.hand[1], sd.anchor));
   }
   if (pose.flash && muzzle) {
     const [mx, my] = muzzle;
-    for (const [dx, dy, c] of [[1, 0, '#ffffff'], [2, 0, '#ffe066'], [3, 0, '#ffb13d'], [1, -1, '#ffe066'], [1, 1, '#ffe066'], [2, -1, '#ffb13d'], [2, 1, '#ffb13d']]) bm.set(mx + dx, my + dy, c);
+    for (const [dx, dy, c] of [[1, 0, '#ffffff'], [2, 0, '#ffe066'], [3, 0, '#ffb13d'], [1, -1, '#ffe066'], [1, 1, '#ffe066'], [2, -1, '#ffb13d'], [2, 1, '#ffb13d']]) {
+      for (let a2 = 0; a2 < res; a2++) for (let b2 = 0; b2 < res; b2++) bm.set(mx + dx * res + a2, my + dy * res + b2, c);
+    }
   }
 
-  bm.outline(OUTLINE);
+  if (detail >= 2) selOutline(bm);
+  else bm.outline(OUTLINE);
   return { bm, anchor: [CX, GROUND], muzzle: muzzle ? [muzzle[0] - CX, muzzle[1] - GROUND] : null };
 }
 
@@ -194,9 +215,15 @@ const SKIN = { s: '#ffd6b0', S: '#e8a987', e: '#1a1028', w: '#ffffff' };
 
 export const CHARACTERS = {
   soldier: {
-    head: 'helmet', torso: 'armor', pauldron: 'plate', weapon: 'rifle', stance: 'ranged',
+    head: 'helmet', torso: 'armor', pauldron: 'plate', weapon: 'rifle', back: 'pack', stance: 'ranged',
     pal: { ...SKIN, 1: '#4f8a4a', 2: '#33603a', 3: '#8fcf6a', a: '#ffcf5c', v: '#3ee0ff', b: '#3a2f2a', p: '#2f4f35' },
     limbs: { arm: '#4f8a4a', armShade: '#33603a', hand: '#3a2f2a', handShade: '#2a211d', leg: '#2f4f35', legShade: '#22392a', boot: '#3a2f2a', bootShade: '#2a211d' },
+  },
+  soldierHD: {
+    res: 2, head: 'helmetHD', torso: 'armorHD', pauldron: 'plateHD', weapon: 'rifleHD', back: 'packHD', stance: 'ranged',
+    skeleton: { thigh: 4.5, shin: 4.5, legW: 4, armW: 2 },
+    pal: { 1: '#4f8a4a', 2: '#33603a', 3: '#8fcf6a', 4: '#22402a', a: '#ffcf5c', v: '#3ee0ff', V: '#1d6f8a', w: '#e6fdff', b: '#3a2f2a', B: '#c9a24a', p: '#2f4f35', q: '#22392a' },
+    limbs: { arm: '#4f8a4a', armShade: '#33603a', fore: '#2f4f35', foreShade: '#22392a', hand: '#3a2f2a', handShade: '#2a211d', leg: '#2f4f35', legShade: '#22392a', boot: '#3a2f2a', bootShade: '#2a211d', sole: '#1f1815' },
   },
   guardian: {
     head: 'heavy', torso: 'armor', pauldron: 'spiked', weapon: 'baton', shield: 'energy', stance: 'melee', tilt: -70,
@@ -242,9 +269,10 @@ function toFrame({ bm, anchor, muzzle }) {
 const cache = {};
 
 /** Alle Animationen einer Figur, einmal vorberechnet. */
-export function getRig(id) {
-  if (cache[id]) return cache[id];
-  const def = CHARACTERS[id];
+export function getRig(id, detail) {
+  const key = id + (detail ?? '');
+  if (cache[key]) return cache[key];
+  const def = detail ? { ...CHARACTERS[id], detail } : CHARACTERS[id];
   const anims = {};
   for (const [name, [fn, n]] of Object.entries(ANIMS)) {
     anims[name] = Array.from({ length: n }, (_, i) => toFrame(compose(def, fn(def, i, n))));
@@ -257,7 +285,7 @@ export function getRig(id) {
     toFrame(compose(def, kneel(def))),
     toFrame({ bm: lying, anchor: groundAnchor(lying), muzzle: null }),
   ];
-  cache[id] = anims;
+  cache[key] = anims;
   return anims;
 }
 
