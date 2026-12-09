@@ -161,7 +161,7 @@ export function bossLooksWinnable(s, margin = 1.1) {
  * Taktik vor dem Boss: probiert Bank-Figuren und Marktangebote (auf Teamlevel gebracht) als Ersatz
  * und übernimmt den besten Tausch, wenn er die Boss-Aussicht deutlich verbessert.
  */
-function adaptForBoss(s) {
+export function adaptForBoss(s) {
   const base = bossScore(s);
   const team = G.teamMembers(s);
   const lvl = Math.min(...team.map((c) => c.level));
@@ -235,6 +235,7 @@ export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600,
   let t = 0, nextDecision = 0, bossTries = 0, defeatsHere = 0, earned = 0, spent0 = 0;
   let offline = null;
   let lastOptimize = 0;
+  let bossReadyAt = null;
   const zoneTimes = {};
   let zoneStart = 0;
   while (t < maxTime) {
@@ -254,6 +255,7 @@ export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600,
         if (canHandle(ahead)) s = ahead;
       }
       const zone = G.currentZone(s);
+      if (zone.boss && G.canChallengeBoss(s) && bossReadyAt == null) bossReadyAt = t;
       if (zone.boss && G.canChallengeBoss(s) && !bossLooksWinnable(s)) {
         s = adaptForBoss(s);
         // Kein passender Konter im Angebot: neu auswählen, wenn es nicht zu teuer ist
@@ -274,9 +276,10 @@ export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600,
           regions.push({
             name: p.regions[ri].name, clearedAt: t, bossTries,
             avgLevel: team.reduce((a, c) => a + c.level, 0) / team.length,
-            creditsLeft: s.credits, earned, idleShare: 0, zoneTimes: { ...zoneTimes },
+            creditsLeft: s.credits, earned, idleShare: 0, bossWait: t - (bossReadyAt ?? t), zoneTimes: { ...zoneTimes },
           });
           bossTries = 0;
+          bossReadyAt = null;
           earned = 0;
           if (ri === p.regions.length - 1) return { regions, done: true, time: t, offline, state: s };
           // Fahrzeug besorgen (notfalls farmen), dann weiter

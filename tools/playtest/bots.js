@@ -3,6 +3,13 @@
 // prüft und bei Fehlern die letzte Aktion kennt.
 import * as G from '../../src/game/engine.js';
 import { RARITIES, VEHICLES, WORLD } from '../../src/game/data.js';
+import * as B from '../../src/game/balance.js';
+
+/** Sturmbefehl (ab 0.9.5) zünden, sobald bereit. */
+function rally(s, ctx) {
+  if (G.startRally && G.rallyStatus(s).phase === 'ready') return ctx.act('startRally', G.startRally, s);
+  return s;
+}
 
 // ---------- Hilfen ----------
 
@@ -130,9 +137,10 @@ function warStep(s, ctx, { attack = true, garrison = true, skills = true } = {})
 // ---------- Strategien ----------
 
 /** Aktiv und optimiert: schaut alle 15 s rein, plant mit Probekämpfen, nutzt Synergien und Fahrzeuge. */
-export const optimizer = {
-  id: 'optimizer',
-  label: 'Aktiv & optimiert',
+function makeOptimizer({ id, label, tactics }) {
+  return {
+  id,
+  label,
   interval: 15,
   init: () => ({ lastTeam: -1e9, bossFails: 0, lastBossTry: -1e9 }),
   step(state, ctx, mem) {
@@ -181,10 +189,19 @@ export const optimizer = {
     // Upgrades: 80 % des Guthabens ins Team
     s = spendOnUpgrades(s, ctx, s.credits * 0.8);
 
-    // Boss nur angreifen, wenn der Probekampf gewinnt (oder lange nichts ging)
+    s = rally(s, ctx);
+
+    // Boss nur angreifen, wenn der Probekampf gewinnt (oder alle 5 Min., Zermürbung macht ihn schwächer)
     if (G.canChallengeBoss(s) && !G.zoneProgress(s).cleared) {
-      const r = scout(s);
-      if (r.win || ctx.t - mem.lastBossTry > 1800) {
+      // Taktiker: vorher fehlende Konter aus Kader oder Markt einsetzen (wie die Balancing-Simulation)
+      if (tactics && B.adaptForBoss) {
+        const before = s;
+        let t = B.adaptForBoss(s);
+        if (!B.bossLooksWinnable(t) && G.rerollsLeft(t) > 0 && G.rerollCost(t) < t.credits * 0.5) t = B.adaptForBoss(G.rerollMarket(t, ctx.rng));
+        if (t !== before) { ctx.act('adaptForBoss', () => t, before); s = t; mem.lastTeam = ctx.t; }
+      }
+      const r = scout(s, { maxSec: 900 });
+      if ((r.win && s.battle.teamHp >= G.teamStats(s).hp * 0.9) || ctx.t - mem.lastBossTry > 300) {
         s = ctx.act('challengeBoss', G.challengeBoss, s);
         mem.lastBossTry = ctx.t;
       }
@@ -207,7 +224,12 @@ export const optimizer = {
     s = warStep(s, ctx);
     return s;
   },
-};
+  };
+}
+
+export const optimizer = makeOptimizer({ id: 'optimizer', label: 'Aktiv & optimiert' });
+/** Wie optimizer, wirbt aber vor dem Boss gezielt fehlende Konter an (Boss-Aufklärung). */
+export const tactician = makeOptimizer({ id: 'tactician', label: 'Taktiker (Konter vor dem Boss)', tactics: true });
 
 /** Idle-lastig: alle 2 h für 3 Minuten online, sonst Offline-Fortschritt. Kauft dann pauschal ein. */
 export const idler = {
@@ -220,6 +242,7 @@ export const idler = {
     let s = state;
     if (mem.sessionDone === ctx.session) {
       // Während der Session nur den Haupt-Knopf drücken (wie ein Mensch, der kurz zuschaut)
+      s = rally(s, ctx);
       if (G.canChallengeBoss(s) && !G.zoneProgress(s).cleared) s = ctx.act('challengeBoss', G.challengeBoss, s);
       return s;
     }
@@ -295,7 +318,8 @@ export const chaos = {
         s = ctx.act('travel', G.travel, s, p.id, reg.id, 1 + Math.floor(r() * 20));
       } else if (roll < 0.76) s = ctx.act('setAutoAdvance', G.setAutoAdvance, s, r() < 0.7);
       else if (roll < 0.83) s = ctx.act('challengeBoss', G.challengeBoss, s);
-      else if (roll < 0.87) s = ctx.act('advanceRegion', G.advanceRegion, s);
+      else if (roll < 0.86) s = ctx.act('advanceRegion', G.advanceRegion, s);
+      else if (roll < 0.87 && G.startRally) s = ctx.act('startRally', G.startRally, s);
       else if (roll < 0.9) s = ctx.reload(s);
       else if (roll < 0.92) s = ctx.offline(s, Math.floor(r() * 4 * 3600));
       else if (W) {
@@ -320,4 +344,4 @@ export const chaos = {
   },
 };
 
-export const BOTS = { optimizer, idler, brute, chaos };
+export const BOTS = { optimizer, tactician, idler, brute, chaos };
