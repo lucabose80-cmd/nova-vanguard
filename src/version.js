@@ -11,6 +11,21 @@ export const CHANGELOG = [
       'Anwerbungen, Neuauswahl und Luftfahrzeuge kosten im späteren Spiel mehr, damit Credits nie wertlos werden',
       'Bosse bleiben Taktik-Prüfungen: Mit passenden Kontern klappt es meist beim ersten Versuch, reine Feuerkraft braucht einige Level mehr',
       'Hinweis: In alten Spielständen sind Gegner ab Gebiet 2 stärker. Falls es hakt, ein paar Zonen zurück und farmen',
+  {
+    version: '0.7.8',
+    date: '2026-12-09',
+    changes: [
+      'Fehler behoben: Nach dem Entlassen konnte man oft niemanden mehr anheuern, weil das Kontingent der Runde schon verbraucht war. Entlassen gibt jetzt eine Anwerbung zurück',
+      'Der Anheuern-Knopf sagt, was fehlt: Kader voll, Kontingent leer oder schon rekrutiert',
+    ],
+  },
+  {
+    version: '0.7.7',
+    date: '2026-12-09',
+    changes: [
+      'Boni sind im Kampf sichtbar: Schildkuppel über dem Team (Bollwerk, Schildgenerator, Schilddrohne, Stahlverbund), glühender Boden bei Schadensboni, grüne Pluszeichen bei Heilung und Regeneration, Goldfunken bei Beuteboni',
+      'Zielerfassung auf Bossen, Sabotage-Funken am Gegner, Stern über dem Anführer, Blitze bei Überladung, Panzerplatten bei Panzerhaut',
+      'Bonus-Leiste oben links in der Kampfszene: zeigt alle aktiven Eigenschaften, Synergien, Fraktions- und Fahrzeugboni; antippen erklärt den Bonus',
     ],
   },
   {

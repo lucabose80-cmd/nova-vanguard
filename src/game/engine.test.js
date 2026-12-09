@@ -563,3 +563,28 @@ describe('Übergang ins nächste Gebiet', () => {
     expect(s.location).toMatchObject({ region: 'r2', zoneIndex: 1 });
   });
 });
+
+describe('Rekrutieren nach dem Entlassen', () => {
+  it('voller Kader mit aufgebrauchtem Kontingent: nach dem Entlassen geht wieder eine Anwerbung', () => {
+    let s = { ...G.newGame(), credits: 1e9 };
+    // Kader bis zur Kapazität füllen, Kontingent der Runde ist dabei aufgebraucht
+    while (s.roster.length < G.rosterCapacity(s)) s.roster = [...s.roster, G.makeCharacter('soldier', 'common', 'R' + s.roster.length)];
+    s = { ...s, market: { ...G.rollMarket(s), hires: 3 } };
+    expect(G.buyBlock(s, 0)).toBe('Kader voll');
+    const out = s.roster.find((c) => !s.team.includes(c.id));
+    s = G.dismiss(s, out.id);
+    expect(G.hiresLeft(s)).toBe(1);
+    expect(G.buyBlock(s, 0)).toBe(null);
+    const n = s.roster.length;
+    s = G.buyOffer(s, 0);
+    expect(s.roster.length).toBe(n + 1);
+    expect(G.buyBlock(s, 1)).toBe('Kader voll');
+  });
+
+  it('buyBlock nennt den Grund', () => {
+    const s = G.newGame();
+    expect(G.buyBlock({ ...s, credits: 0 }, 0)).toBe('Zu wenig Credits');
+    expect(G.buyBlock({ ...s, credits: 1e9, market: { ...s.market, hires: 3 } }, 0)).toBe('Kontingent leer');
+    expect(G.buyBlock({ ...s, market: { ...s.market, offers: [null] } }, 0)).toBe('Schon rekrutiert');
+  });
+});
