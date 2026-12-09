@@ -88,7 +88,14 @@ export const WAR = {
   fortifyMax: 1.0,
   // Operation (Angriff auf ein Gebiet)
   opBaseTime: 240, // Sekunden pro Stufe (Stufe 5 = 20 Min.)
-  roll: [0.85, 1.15], // Zufallsfaktor auf die Angriffsstärke
+  roll: [0.85, 1.15], // (alt, nur noch für Anzeigen) Zufallsfaktor auf die Angriffsstärke
+  // Siegchance = r^k / (r^k + 1) mit r = Angriff / Abwehr: gleich stark 50 %, 1,2x ≈ 75 %, 1,5x ≈ 92 %.
+  // So entscheidet bei ähnlicher Stärke nicht immer derselbe (Bot-Test: vorher 88 % bei ähnlicher Stärke).
+  winSteep: 6,
+  // Hauptquartier: Erst wer die Mehrheit der Gebiete hält, kann es angreifen. Es ist hqMult-mal so stark wie ein Gebiet.
+  // Bonus des Planeten: hqShare für das HQ, der Rest anteilig nach Gebieten.
+  hqMult: 2,
+  hqShare: 0.5,
   // Herrschaft
   diminish: 0.8, // n-ter Planet zählt 0.8^(n-1)
   baseCommandLimit: 2, // so viele Planeten ohne Überdehnung
@@ -127,6 +134,11 @@ export const WAR = {
   // Sprungpunkte: Blockade so stark wie ein Gebiet der Stufe x blockade; Tor kostet x Kepler-7-Endboss-Belohnung
   blockade: 2.5,
   gate: { base: 3, step: 3 },
+  // Tor-Kontrolle: Wer ein Tor gebaut/freigekämpft oder besetzt hat, reist frei.
+  // Alle anderen zahlen Maut (Anteil der Baukosten) und brauchen länger.
+  toll: { cost: 0.1, delay: 1.5 },
+  // Ein fremd kontrolliertes Tor besetzen: Abwehr = Blockade x seize
+  seize: 0.6,
 };
 
 /** Kommando-Baum: dauerhafte Skills. cost(n) = Punkte für Stufe n. */
