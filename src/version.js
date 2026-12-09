@@ -1,6 +1,16 @@
-export const APP_VERSION = '0.6.2';
+export const APP_VERSION = '0.7.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.7.0',
+    date: '2026-12-09',
+    changes: [
+      'Upgrades in Mengen: +1, +10, +100 oder Max',
+      'Kaderplätze begrenzt: 8 zu Beginn, +2 für jedes eroberte Gebiet',
+      'Rekrutierungsmarkt: 3 Anwerbungen und 3 Neuauswahlen pro Runde, damit man nicht endlos würfelt',
+      'Entlassen mit Bestätigung, 30 % der Upgrade-Kosten kommen als Abfindung zurück',
+    ],
+  },
   {
     version: '0.6.2',
     date: '2026-12-09',

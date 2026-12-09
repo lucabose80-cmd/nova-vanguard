@@ -341,3 +341,5 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .zone-cell.boss { background: #ff3d6e26; border-color: #ff3d6e88; }
 .zone-cell.active { background: var(--accent); border-color: var(--accent); }
 .zone-cell:disabled:not(.active) { opacity: 0.35; cursor: default; }
+.amount-row { display: flex; gap: 6px; align-items: center; margin: 4px 0 6px; flex-wrap: wrap; }
+.market-limits { display: flex; justify-content: space-between; gap: 8px; font-size: 0.8rem; flex-wrap: wrap; }
