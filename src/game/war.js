@@ -385,9 +385,11 @@ export function toggleGarrison(state, pid, charId) {
 export function abandonPoints(state, pid) {
   const war = getWar(state);
   const sp = war.sector[pid];
-  if (!sp?.claimed) return 0;
+  if (!sp?.claimed || sp.held < WAR.minHoldHours * H) return 0;
   const hold = Math.min(WAR.holdBonusMax, sp.held / (WAR.holdBonusHours * H));
-  return Math.round(WAR.abandonPointsPerTier * planetDef(pid).tier * share(war, pid) * (1 + hold));
+  const now = war.time ?? 0;
+  const recent = (getCommand(state).abandonLog?.[pid] ?? []).filter((t) => now - t < WAR.repeatWindow).length;
+  return Math.round(WAR.abandonPointsPerTier * planetDef(pid).tier * share(war, pid) * (1 + hold) * Math.pow(WAR.repeatFactor, recent));
 }
 
 /** Prestige 1: Planet aufgeben. Eine KI-Fraktion übernimmt ihn befestigt. */
@@ -408,7 +410,16 @@ export function abandonPlanet(state, pid, rng = Math.random) {
   if (war.op?.planet === pid) war.op = null;
   addWarLog(war, `🏳️ ${p.name} aufgegeben: +${pts} Skillpunkte. ${FACTIONS[taker].name} übernehmen.`);
   const cmd = getCommand(state);
-  return { ...state, war, command: { ...cmd, points: cmd.points + pts, earned: cmd.earned + pts, abandoned: (cmd.abandoned ?? 0) + 1 } };
+  const now = war.time ?? 0;
+  const log = (cmd.abandonLog?.[pid] ?? []).filter((t) => now - t < WAR.repeatWindow);
+  const next = {
+    ...state,
+    war,
+    command: { ...cmd, points: cmd.points + pts, earned: cmd.earned + pts, abandoned: (cmd.abandoned ?? 0) + 1, abandonLog: { ...(cmd.abandonLog ?? {}), [pid]: [...log, now] } },
+  };
+  // Der Herrschaftsbonus fällt weg: Team-HP nicht über dem neuen Maximum lassen
+  if (next.battle) next.battle = { ...next.battle, teamHp: Math.min(next.battle.teamHp, teamStats(next).hp) };
+  return next;
 }
 
 export function retirePoints(c) {
@@ -466,7 +477,7 @@ function pickAiTarget(state, war, rng) {
 export function advanceWar(state, dt, rng = Math.random) {
   if (!state.war?.joined) return { state, events: {} };
   const events = {};
-  let war = { ...state.war, sector: { ...state.war.sector } };
+  let war = { ...state.war, sector: { ...state.war.sector }, time: (state.war.time ?? 0) + dt };
   let credits = state.credits;
 
   for (const p of SECTOR.planets) {

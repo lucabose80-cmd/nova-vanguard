@@ -14,6 +14,15 @@ export const RECOVER_TIME = 5; // Sekunden Rückzug nach Niederlage
 // nach so vielen Abschüssen dort neuer Versuch.
 export const RETREAT = { afterDefeats: 3, retryKills: 15 };
 export const OFFLINE_CAP = 8 * 3600; // maximal 8 Stunden Offline-Fortschritt
+// Offline gibt es weniger Credits als bei offener App: aktives Spielen soll sich lohnen.
+export const OFFLINE_RATE = 0.75;
+
+// Sturmbefehl: aktive Fähigkeit nur für PvE. Wirkt in tick() gegen normale Gegner, NICHT in
+// teamStats, damit Galaxiekrieg/PvP (rechnen mit teamStats) davon unberührt bleiben.
+// Zermürbung: Jede verlorene Bossschlacht kostet den Gebietsboss dauerhaft etwas Leben (bis max).
+// Schutz für schwächere oder weniger taktische Spieler: Niemand bleibt ewig vor einem Boss hängen.
+export const BOSS_WEAR = { step: 0.04, max: 0.4 };
+export const RALLY = { duration: 90, cooldown: 90, atk: 0.3, credits: 0.5 };
 
 let idCounter = 0;
 const newId = () => `c${Date.now().toString(36)}${(idCounter++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -55,7 +64,7 @@ export function isFlying(c) {
 export const LEVEL = { lin: 0.1, exp: 1.07 };
 // Upgrade-Kosten: base × Seltenheit × growth^(Level−1). growth muss zu LEVEL.exp und SCALE passen,
 // sonst entsteht eine Upgrade-Wand (siehe scripts/balance-sim.mjs).
-export const COST = { base: 60, growth: 1.095 };
+export const COST = { base: 60, growth: 1.1 };
 export const levelMult = (level) => (1 + LEVEL.lin * (level - 1)) * Math.pow(LEVEL.exp, level - 1);
 
 /** Werte eines einzelnen Charakters inkl. Unterklasse und eigener Eigenschaften (ohne Team-Boni). */
@@ -328,7 +337,7 @@ export function threatReport(attacks, enemyAtk, ts) {
 // pro Zone (LEVEL.exp 1,07); deren Kosten (COST.growth^2) wachsen etwas schneller als die Belohnung
 // (+16 %/Zone), deshalb werden Zonen sanft länger statt an einer Wand zu enden.
 // Skalierung pro Zone (über alle Gebiete fortlaufend)
-export const SCALE = { waves: WAVES_PER_ZONE, hp: 1.15, atk: 1.15, reward: 1.16, regionSteps: [4, 2, 1.15], bossHp: 20, bossAtk: 3.6, bossReward: 60 };
+export const SCALE = { waves: WAVES_PER_ZONE, hp: 1.15, atk: 1.15, reward: 1.16, regionSteps: [4, 2, 1.15], bossHp: 10, bossAtk: 2.5, bossRelief: { hp: 0.8, atk: 0.8 }, bossReward: 60 };
 
 /**
  * Zusätzlicher Faktor auf Gegnerleben/-angriff ab dem n-ten Gebiet. SCALE.regionSteps[i] ist der
@@ -342,6 +351,14 @@ export function regionDifficulty(ordinal) {
   return f;
 }
 
+/**
+ * Bosse späterer Gebiete werden relativ etwas leichter: Dort dauert jedes zusätzliche Level länger,
+ * sonst wächst die Wartezeit vor dem Boss von Gebiet zu Gebiet (gemessen: 0/1/20/50/90 Min.).
+ */
+export function bossRelief(ordinal) {
+  return { hp: Math.pow(SCALE.bossRelief.hp, ordinal), atk: Math.pow(SCALE.bossRelief.atk, ordinal) };
+}
+
 export const zoneKey = (planet, region, index) => `${planet}-${region}-z${index}`;
 /** Abschnitt 0-3 einer Zone (Zonen 1-5, 6-10, 11-15, 16-20). */
 export const sectionOf = (index) => Math.floor((index - 1) / ZONES_PER_SECTION);
@@ -352,10 +369,11 @@ export function zoneInfo(planetId, regionId, index) {
   const section = sectionOf(index);
   const sec = region.sections[section];
   const type = ENEMY_TYPES[sec.enemy];
-  const g = regionOrdinal(planetId, regionId) * ZONES_PER_REGION + (index - 1);
+  const ord = regionOrdinal(planetId, regionId);
+  const g = ord * ZONES_PER_REGION + (index - 1);
   // Jedes neue Gebiet macht einen Sprung (regionStep), damit Gebiete zunehmend länger dauern,
   // obwohl Team, Fahrzeuge und Synergien früh große Einmal-Schübe bringen.
-  const step = regionDifficulty(regionOrdinal(planetId, regionId));
+  const step = regionDifficulty(ord);
   const hp = 60 * Math.pow(SCALE.hp, g) * step;
   const atk = 3 * Math.pow(SCALE.atk, g) * step;
   const isBossZone = index === ZONES_PER_REGION;
@@ -367,7 +385,7 @@ export function zoneInfo(planetId, regionId, index) {
     waves: SCALE.waves,
     enemy: { sprite: sec.enemy, name: type.name, icon: type.icon, hp: hp * type.hp, atk: atk * type.atk, attacks: type.attacks ?? ['claw'] },
     boss: isBossZone
-      ? { sprite: region.boss.sprite, name: region.boss.name, icon: region.boss.icon, hp: hp * SCALE.bossHp, atk: atk * SCALE.bossAtk, attacks: region.boss.attacks ?? ['buttStrike', 'chaingun'] }
+      ? { sprite: region.boss.sprite, name: region.boss.name, icon: region.boss.icon, hp: hp * SCALE.bossHp * bossRelief(ord).hp, atk: atk * SCALE.bossAtk * bossRelief(ord).atk, attacks: region.boss.attacks ?? ['buttStrike', 'chaingun'] }
       : null,
     reward: 5 * Math.pow(SCALE.reward, g),
     bossReward: isBossZone ? Math.round(5 * Math.pow(SCALE.reward, g) * SCALE.bossReward) : 0,
@@ -511,13 +529,20 @@ export function zoneProgress(state, key = currentZone(state).key) {
   return state.zones[key] ?? { kills: 0, cleared: false };
 }
 
+/** Anteil Boss-Leben, den verlorene Schlachten schon gekostet haben (0 bis BOSS_WEAR.max). */
+export function bossWear(state, key = currentZone(state).key) {
+  return Math.min(BOSS_WEAR.max, state.zones?.[key]?.bossWear ?? 0);
+}
+
 export function resetBattle(state, boss = false) {
   const zone = currentZone(state);
   const ts = teamStats(state);
+  const enemy = spawnEnemy(zone, boss);
+  if (boss) enemy.hp *= 1 - bossWear(state, zone.key);
   return {
     ...state,
     battle: {
-      enemy: spawnEnemy(zone, boss),
+      enemy,
       teamHp: ts.hp,
       spawnIn: 0,
       recoverIn: 0,
@@ -545,6 +570,9 @@ export function tick(state, dt, rng = Math.random) {
   const b = s.battle;
   const zone = currentZone(s);
   const events = { kills: 0, credits: 0, bossKilled: false, defeated: false, marketRefreshed: false };
+  const rallyOn = (s.rally?.left ?? 0) > 0 && !s.battle.enemy.boss;
+  if (s.rally) s.rally = advanceRally(s.rally, dt);
+
 
   // Galaxiekrieg läuft nebenher (Operationen, KI-Angriffe). Vor teamStats, damit gewonnene
   // oder verlorene Herrschaftsboni sofort in Leben/Schaden zählen (sonst kurz HP über Maximum).
@@ -607,7 +635,7 @@ export function tick(state, dt, rng = Math.random) {
   const rush = b.rush > 0 ? RUSH.mult : 1;
   if (b.rush > 0) b.rush = Math.max(0, b.rush - dt);
   const dmgF = damageFactor(e, ts) * rush;
-  e.hp -= (e.boss ? ts.bossAtk : ts.atk) * dmgF * dt;
+  e.hp -= (e.boss ? ts.bossAtk : ts.atk * (rallyOn ? 1 + RALLY.atk : 1)) * dmgF * dt;
   // Überladung: regelmäßiger Einzelschuss
   if (ts.burst > 0) {
     b.burstIn = (b.burstIn ?? BURST.every) - dt;
@@ -698,7 +726,7 @@ export function tick(state, dt, rng = Math.random) {
       addLog(b, `💀 Gebietsboss besiegt: ${b.enemy.name}! +${reward} Credits`);
       events.regionCleared = true;
     } else {
-      const reward = zone.reward * ts.creditMult;
+      const reward = zone.reward * ts.creditMult * (rallyOn ? 1 + RALLY.credits : 1) * (s.offline ? OFFLINE_RATE : 1);
       prog.kills += 1;
       b.lossStreak = 0;
       if (b.retreatFrom) b.farmKills = (b.farmKills ?? 0) + 1;
@@ -753,6 +781,13 @@ export function tick(state, dt, rng = Math.random) {
   } else if (b.teamHp <= 0) {
     events.defeated = true;
     addLog(b, b.enemy.boss ? `💥 Gegen ${b.enemy.name} verloren. Rückzug!` : '💥 Team besiegt. Rückzug!');
+    if (b.enemy.boss) {
+      const prog = { ...zoneProgress(s, zone.key) };
+      prog.bossWear = Math.min(BOSS_WEAR.max, (prog.bossWear ?? 0) + BOSS_WEAR.step);
+      s.zones[zone.key] = prog;
+      events.bossWorn = prog.bossWear;
+      addLog(b, `🩸 ${b.enemy.name} ist zermürbt: nächstes Mal −${Math.round(prog.bossWear * 100)} % Leben`);
+    }
     b.teamHp = 0;
     b.dot = null;
     b.recoverIn = RECOVER_TIME * ts.recoverMult;
@@ -776,21 +811,48 @@ export function tick(state, dt, rng = Math.random) {
   return { state: s, events };
 }
 
-/** Offline-Fortschritt: Simulation in 1-Sekunden-Schritten (nur normale Gegner). */
-export function simulateOffline(state, seconds) {
+/** Offline-Fortschritt: Simulation in 1-Sekunden-Schritten (nur normale Gegner, OFFLINE_RATE Credits). */
+export function simulateOffline(state, seconds, rng = Math.random) {
   const cap = OFFLINE_CAP + offlineBonusHours(state) * 3600;
   const total = Math.min(Math.max(0, Math.floor(seconds)), cap);
-  let s = state;
+  // Ein laufender Sturmbefehl endet beim Verlassen der App
+  let s = { ...state, offline: true, rally: state.rally ? { left: 0, cooldown: 0 } : state.rally };
   if (s.battle.enemy.boss) s = resetBattle(s, false);
   const before = { credits: s.credits, kills: s.stats.kills };
   for (let i = 0; i < total; i++) {
-    s = tick(s, 1).state;
+    s = tick(s, 1, rng).state;
     // Offline wird nie ein Boss gekämpft
   }
+  delete s.offline;
   return {
     state: s,
     summary: { seconds: total, credits: s.credits - before.credits, kills: s.stats.kills - before.kills },
   };
+}
+
+// ---------- Sturmbefehl (aktive Fähigkeit) ----------
+
+function advanceRally(r, dt) {
+  if (r.left > 0) {
+    const left = r.left - dt;
+    return left > 0 ? { left, cooldown: 0 } : { left: 0, cooldown: Math.max(0, RALLY.cooldown + left) };
+  }
+  return { left: 0, cooldown: Math.max(0, (r.cooldown ?? 0) - dt) };
+}
+
+/** Zustand des Sturmbefehls: ready, active (left Sekunden) oder cooldown (left Sekunden). */
+export function rallyStatus(state) {
+  const r = state.rally ?? { left: 0, cooldown: 0 };
+  if (r.left > 0) return { phase: 'active', left: r.left };
+  if (r.cooldown > 0) return { phase: 'cooldown', left: r.cooldown };
+  return { phase: 'ready', left: 0 };
+}
+
+export function startRally(state) {
+  if (rallyStatus(state).phase !== 'ready') return state;
+  const s = { ...state, rally: { left: RALLY.duration, cooldown: 0 }, stats: { ...state.stats, rallies: (state.stats?.rallies ?? 0) + 1 } };
+  addLog(s.battle = { ...s.battle }, `⚡ Sturmbefehl! +${Math.round(RALLY.atk * 100)} % Schaden, +${Math.round(RALLY.credits * 100)} % Credits`);
+  return s;
 }
 
 export function canChallengeBoss(state) {

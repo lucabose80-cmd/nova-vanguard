@@ -107,7 +107,7 @@ export function bossScore(s) {
   const ts = G.teamStats(s);
   const threat = G.threatReport(boss.attacks, boss.atk, ts);
   const survive = Math.min(600, ts.hp / Math.max(0.01, threat.dps - ts.heal));
-  return (ts.bossAtk * threat.dmgFactor * survive) / boss.hp;
+  return (ts.bossAtk * threat.dmgFactor * survive) / (boss.hp * (1 - G.bossWear(s)));
 }
 
 /** Wie gut farmt das Team die aktuelle Zone? Kills pro Sekunde, abgewertet, wenn es umfällt. */
@@ -161,7 +161,7 @@ export function bossLooksWinnable(s, margin = 1.1) {
  * Taktik vor dem Boss: probiert Bank-Figuren und Marktangebote (auf Teamlevel gebracht) als Ersatz
  * und übernimmt den besten Tausch, wenn er die Boss-Aussicht deutlich verbessert.
  */
-function adaptForBoss(s) {
+export function adaptForBoss(s) {
   const base = bossScore(s);
   const team = G.teamMembers(s);
   const lvl = Math.min(...team.map((c) => c.level));
@@ -219,7 +219,7 @@ function nextRegion(s) {
  * Spielt Kepler-7 durch. every: Sekunden zwischen zwei Entscheidungen (10 = aktiv, 1800 = gelegentlich).
  * Liefert Zeit bis zu jedem Gebietsboss und Kennzahlen.
  */
-export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600, seed = 7, offlineProbe = false, planet = 'p1' } = {}) {
+export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600, seed = 7, offlineProbe = false, planet = 'p1', rally = every < 600, away = every >= 600 } = {}) {
   const rng = mulberry(seed);
   const arch = archetype ? ARCHETYPES[archetype] : null;
   let s = G.newGame(0);
@@ -235,6 +235,7 @@ export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600,
   let t = 0, nextDecision = 0, bossTries = 0, defeatsHere = 0, earned = 0, spent0 = 0;
   let offline = null;
   let lastOptimize = 0;
+  let bossReadyAt = null;
   const zoneTimes = {};
   let zoneStart = 0;
   while (t < maxTime) {
@@ -254,6 +255,7 @@ export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600,
         if (canHandle(ahead)) s = ahead;
       }
       const zone = G.currentZone(s);
+      if (zone.boss && G.canChallengeBoss(s) && bossReadyAt == null) bossReadyAt = t;
       if (zone.boss && G.canChallengeBoss(s) && !bossLooksWinnable(s)) {
         s = adaptForBoss(s);
         // Kein passender Konter im Angebot: neu auswählen, wenn es nicht zu teuer ist
@@ -274,9 +276,10 @@ export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600,
           regions.push({
             name: p.regions[ri].name, clearedAt: t, bossTries,
             avgLevel: team.reduce((a, c) => a + c.level, 0) / team.length,
-            creditsLeft: s.credits, earned, idleShare: 0, zoneTimes: { ...zoneTimes },
+            creditsLeft: s.credits, earned, idleShare: 0, bossWait: t - (bossReadyAt ?? t), zoneTimes: { ...zoneTimes },
           });
           bossTries = 0;
+          bossReadyAt = null;
           earned = 0;
           if (ri === p.regions.length - 1) return { regions, done: true, time: t, offline, state: s };
           // Fahrzeug besorgen (notfalls farmen), dann weiter
@@ -300,7 +303,17 @@ export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600,
         }
         if (!r.won) defeatsHere++;
       }
+      // Aktiver Spieler zündet den Sturmbefehl, sobald er bereit ist
+      if (rally) s = G.startRally(s);
       nextDecision = t + every;
+      if (away) {
+        // App zu: bis zur nächsten Entscheidung läuft der Offline-Fortschritt
+        const before = s.credits;
+        s = G.simulateOffline(s, every, rng).state;
+        earned += s.credits - before;
+        t += every;
+        continue;
+      }
     }
     const before = s.location.zoneIndex;
     const r = G.tick(s, 1, rng);

@@ -5,7 +5,7 @@ import { WORLD } from './data.js';
 import { PLAYER, SECTOR, WAR, JUMPS } from './warData.js';
 
 /** Spielstand mit ganz Kepler-7 erobert und starkem Team. */
-function veteranGame(level = 170) {
+function veteranGame(level = 200) {
   let s = G.newGame();
   const zones = {};
   for (const r of WORLD[0].regions) for (let i = 1; i <= 20; i++) zones[G.zoneKey('p1', r.id, i)] = { kills: 15, cleared: true };
@@ -211,6 +211,18 @@ describe('Fairness', () => {
 });
 
 describe('Prestige', () => {
+  it('Aufgeben gibt erst nach Mindest-Haltezeit Punkte, Wiederholung halbiert', () => {
+    let s = joinOpen(320);
+    for (let i = 0; i < 3; i++) s = capture(s, 'h1', i);
+    expect(W.abandonPoints(s, 'h1')).toBe(0);
+    s = { ...s, war: { ...s.war, time: 100 * 3600, sector: { ...s.war.sector, h1: { ...s.war.sector.h1, held: WAR.minHoldHours * 3600 } } } };
+    const first = W.abandonPoints(s, 'h1');
+    expect(first).toBeGreaterThan(0);
+    s = W.abandonPlanet(s, 'h1');
+    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, h1: { ...s.war.sector.h1, owners: [PLAYER, PLAYER, PLAYER], claimed: true, held: WAR.minHoldHours * 3600 } } } };
+    expect(W.abandonPoints(s, 'h1')).toBeLessThan(first);
+  });
+
   it('Planet aufgeben gibt Punkte, KI übernimmt befestigt', () => {
     let s = joinOpen();
     for (let i = 0; i < 3; i++) s = capture(s, 'w1', i);
@@ -224,6 +236,17 @@ describe('Prestige', () => {
     expect(s.war.sector.w1.fort).toBeCloseTo(WAR.fortifyOnAbandon);
     expect(W.canAttack(s, 'w1', 0)).toBe(false); // Sperrfrist
     expect(W.warBonus(s).credits ?? 0).toBe(0);
+  });
+
+  it('Planet mit Leben-Bonus aufgeben: Team-HP bleibt im neuen Maximum', () => {
+    let s = joinOpen();
+    // Thal-9 gibt +Leben
+    const pid = SECTOR.planets.find((p) => p.bonus.hpPct).id;
+    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, [pid]: { ...s.war.sector[pid], owners: [PLAYER, PLAYER, PLAYER], claimed: true, claimSeq: 1 } } } };
+    s = G.resetBattle(s);
+    expect(s.battle.teamHp).toBeCloseTo(G.teamStats(s).hp);
+    s = W.abandonPlanet(s, pid);
+    expect(s.battle.teamHp).toBeLessThanOrEqual(G.teamStats(s).hp + 1e-6);
   });
 
   it('Veteranen-Ruhestand: Punkte, Ausbilder-Bonus, Charakter weg', () => {

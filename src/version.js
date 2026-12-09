@@ -1,6 +1,67 @@
-export const APP_VERSION = '0.9.2';
+export const APP_VERSION = '0.9.8';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.8',
+    date: '2026-12-09',
+    changes: [
+      'Jeder Bonus wirkt jetzt anders, keine zwei tun mehr dasselbe',
+      'Schildgenerator: Barriere-Kuppel schluckt Schaden und lädt nach einer Pause auf. Abfangdrohne holt Geschosse aus Salven',
+      'Androiden: Reaktivpanzer wirft Treffer auf den Gegner zurück. Schildwall halbiert Ladeangriffe',
+      'Sanitäter-Synergie: Notfall-Stim lässt das Team einen tödlichen Treffer überleben. Jäger-Synergie: Exekution angeschlagener Gegner',
+      'Anführer: Sturmangriff zu Beginn jedes Bosskampfs. Überladung: großer Schuss alle 6 s. Sabotage: Gegner holen langsamer aus',
+      'Scharfschützen: Bosse taumeln doppelt so lange. Soldaten: stärker gegen normale Gegner. Flieger: mehr Unterbrechung. Gemischter Trupp: stärkere Konter',
+      'Händlerkontakte (früher Plünderer): Markt billiger und eine Neuauswahl mehr. Kopfgeld: nur noch Boss-Credits',
+      'Fahrzeuge: Kampfläufer durchschlägt Panzerung und deckt gegen Flächenschläge, Sanitätsgleiter verkürzt den Rückzug, Kanonenboot stärkt Flieger',
+    ],
+  },
+  {
+    version: '0.9.7',
+    date: '2026-12-09',
+    changes: [
+      'Gebietsbosse sind keine Grind-Wand mehr: Vor dem Boss musste man in späten Gebieten bis zu 1,5 Std. farmen, jetzt meist unter 15 Min.',
+      'Bosse haben weniger Leben und Angriff (10x statt 20x Leben, 2,5x statt 3,6x Angriff), spätere Gebiete etwas weniger',
+      'Konter bleiben entscheidend: Ein passendes Team schlägt den ersten Boss schon mit Level 3, reine Feuerkraft braucht Level 9',
+    ],
+  },
+  {
+    version: '0.9.6',
+    date: '2026-12-09',
+    changes: [
+      'Jeder Bonus hat einen eigenen, deutlichen Effekt in der Szene: Bollwerk-Schild, Kriegsbanner der Legion, Stahlnetz der Androiden, Xeno-Ranken, Lazarett-Kreuz mit Heilwelle, Fadenkreuz, Jagdmarken, Werkstatt-Funken, Jäger-Überflug mit Bomben, Formationsabzeichen',
+      'Eigenschaften an der Figur: Barriere-Blasen (zerspringen bei 0), Schirm der Schilddrohne, Blitze und gelbe Schüsse bei Überladung, Laservisier, Panzerplatten, Wimpel und Stern, Münzmagnet, Steckbrief über dem Boss, EMP-Blitze, Drohnenschüsse und Heilstrahlen',
+      'Ereignisse aus dem Kampf sichtbar: abgefangene Geschosse, Überladungsschuss, Reaktivpanzer, Notfall-Stim, Exekution',
+    ],
+  },
+  {
+    version: '0.9.5',
+    date: '2026-12-09',
+    changes: [
+      'Neu: ⚡ Sturmbefehl unter der Kampfszene. 90 Sekunden lang +30 % Schaden und +50 % Credits gegen normale Gegner, danach 90 Sekunden Abklingzeit',
+      'Der Sturmbefehl wirkt nur in Kämpfen auf den Planeten, nicht bei Bossen und nicht im Galaxiekrieg',
+      'Offline gibt es jetzt 75 % der Credits. Wer aktiv spielt, kommt etwa doppelt so schnell voran',
+      'Upgrades steigen um 10 % pro Level (vorher 9,5 %), damit die Zielkurve für aktive Spieler gleich bleibt (Kepler-7 ~9 Std.)',
+      'Zermürbung: Jede verlorene Bossschlacht kostet den Gebietsboss dauerhaft 4 % Leben (bis −40 %). So bleibt niemand ewig vor einem Boss hängen',
+    ],
+  },
+  {
+    version: '0.9.4',
+    date: '2026-12-09',
+    changes: [
+      'Galaxiekrieg nachbalanciert nach Bot-Test: Planeten höherer Stufe sind deutlich stärker besetzt (x5 pro Stufe statt x2,5), Stufe 3 eher an Tag 2 als nach wenigen Stunden',
+      'Operationen dauern länger: 4 Minuten pro Planetenstufe (Stufe 5: 20 Minuten)',
+      'Prestige: Aufgeben bringt erst nach 6 Std. Haltezeit Punkte, wer denselben Planeten innerhalb von 7 Tagen erneut aufgibt, bekommt jeweils die Hälfte (keine Aufgeben-Zurückerobern-Schleife)',
+      'Blockaden an Sprungpunkten sind härter, Sprungtore dafür halb so teuer: Bauen lohnt sich jetzt als Alternative zum Freikämpfen',
+    ],
+  },
+  {
+    version: '0.9.3',
+    date: '2026-12-09',
+    changes: [
+      'Planet aufgeben: Team-Leben bleibt im neuen Maximum, wenn ein Leben-Bonus wegfällt',
+      'Intern: Playtest-Bots nutzen jetzt auch Prestige (Ruhestand, Planet aufgeben) und Sprungpunkte, Fairness-Tabelle mit Underdog-Bonus und Zielsperre',
+    ],
+  },
   {
     version: '0.9.2',
     date: '2026-12-09',
