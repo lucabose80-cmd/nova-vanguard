@@ -303,7 +303,7 @@ export function threatReport(attacks, enemyAtk, ts) {
 // pro Zone (LEVEL.exp 1,07); deren Kosten (COST.growth^2) wachsen etwas schneller als die Belohnung
 // (+16 %/Zone), deshalb werden Zonen sanft länger statt an einer Wand zu enden.
 // Skalierung pro Zone (über alle Gebiete fortlaufend)
-export const SCALE = { waves: WAVES_PER_ZONE, hp: 1.15, atk: 1.15, reward: 1.16, regionSteps: [4, 2, 1.15], bossHp: 20, bossAtk: 3.6, bossReward: 60 };
+export const SCALE = { waves: WAVES_PER_ZONE, hp: 1.15, atk: 1.15, reward: 1.16, regionSteps: [4, 2, 1.15], bossHp: 10, bossAtk: 2.5, bossRelief: { hp: 0.8, atk: 0.8 }, bossReward: 60 };
 
 /**
  * Zusätzlicher Faktor auf Gegnerleben/-angriff ab dem n-ten Gebiet. SCALE.regionSteps[i] ist der
@@ -317,6 +317,14 @@ export function regionDifficulty(ordinal) {
   return f;
 }
 
+/**
+ * Bosse späterer Gebiete werden relativ etwas leichter: Dort dauert jedes zusätzliche Level länger,
+ * sonst wächst die Wartezeit vor dem Boss von Gebiet zu Gebiet (gemessen: 0/1/20/50/90 Min.).
+ */
+export function bossRelief(ordinal) {
+  return { hp: Math.pow(SCALE.bossRelief.hp, ordinal), atk: Math.pow(SCALE.bossRelief.atk, ordinal) };
+}
+
 export const zoneKey = (planet, region, index) => `${planet}-${region}-z${index}`;
 /** Abschnitt 0-3 einer Zone (Zonen 1-5, 6-10, 11-15, 16-20). */
 export const sectionOf = (index) => Math.floor((index - 1) / ZONES_PER_SECTION);
@@ -327,10 +335,11 @@ export function zoneInfo(planetId, regionId, index) {
   const section = sectionOf(index);
   const sec = region.sections[section];
   const type = ENEMY_TYPES[sec.enemy];
-  const g = regionOrdinal(planetId, regionId) * ZONES_PER_REGION + (index - 1);
+  const ord = regionOrdinal(planetId, regionId);
+  const g = ord * ZONES_PER_REGION + (index - 1);
   // Jedes neue Gebiet macht einen Sprung (regionStep), damit Gebiete zunehmend länger dauern,
   // obwohl Team, Fahrzeuge und Synergien früh große Einmal-Schübe bringen.
-  const step = regionDifficulty(regionOrdinal(planetId, regionId));
+  const step = regionDifficulty(ord);
   const hp = 60 * Math.pow(SCALE.hp, g) * step;
   const atk = 3 * Math.pow(SCALE.atk, g) * step;
   const isBossZone = index === ZONES_PER_REGION;
@@ -342,7 +351,7 @@ export function zoneInfo(planetId, regionId, index) {
     waves: SCALE.waves,
     enemy: { sprite: sec.enemy, name: type.name, icon: type.icon, hp: hp * type.hp, atk: atk * type.atk, attacks: type.attacks ?? ['claw'] },
     boss: isBossZone
-      ? { sprite: region.boss.sprite, name: region.boss.name, icon: region.boss.icon, hp: hp * SCALE.bossHp, atk: atk * SCALE.bossAtk, attacks: region.boss.attacks ?? ['buttStrike', 'chaingun'] }
+      ? { sprite: region.boss.sprite, name: region.boss.name, icon: region.boss.icon, hp: hp * SCALE.bossHp * bossRelief(ord).hp, atk: atk * SCALE.bossAtk * bossRelief(ord).atk, attacks: region.boss.attacks ?? ['buttStrike', 'chaingun'] }
       : null,
     reward: 5 * Math.pow(SCALE.reward, g),
     bossReward: isBossZone ? Math.round(5 * Math.pow(SCALE.reward, g) * SCALE.bossReward) : 0,
