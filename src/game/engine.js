@@ -10,7 +10,19 @@ export const SAVE_VERSION = 4;
 export const SPAWN_DELAY = 1.2; // Sekunden bis zum nächsten Gegner
 export const BREATHER_REGEN = 0.12; // Anteil der max. HP pro Sekunde zwischen Gegnern
 export const RECOVER_TIME = 5; // Sekunden Rückzug nach Niederlage
+// Softlock-Schutz bei Auto-Weiter: nach so vielen Niederlagen ohne Abschuss eine Zone zurück,
+// nach so vielen Abschüssen dort neuer Versuch.
+export const RETREAT = { afterDefeats: 3, retryKills: 15 };
 export const OFFLINE_CAP = 8 * 3600; // maximal 8 Stunden Offline-Fortschritt
+// Offline gibt es weniger Credits als bei offener App: aktives Spielen soll sich lohnen.
+export const OFFLINE_RATE = 0.75;
+
+// Sturmbefehl: aktive Fähigkeit nur für PvE. Wirkt in tick() gegen normale Gegner, NICHT in
+// teamStats, damit Galaxiekrieg/PvP (rechnen mit teamStats) davon unberührt bleiben.
+// Zermürbung: Jede verlorene Bossschlacht kostet den Gebietsboss dauerhaft etwas Leben (bis max).
+// Schutz für schwächere oder weniger taktische Spieler: Niemand bleibt ewig vor einem Boss hängen.
+export const BOSS_WEAR = { step: 0.04, max: 0.4 };
+export const RALLY = { duration: 90, cooldown: 90, atk: 0.3, credits: 0.5 };
 
 let idCounter = 0;
 const newId = () => `c${Date.now().toString(36)}${(idCounter++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -52,7 +64,7 @@ export function isFlying(c) {
 export const LEVEL = { lin: 0.1, exp: 1.07 };
 // Upgrade-Kosten: base × Seltenheit × growth^(Level−1). growth muss zu LEVEL.exp und SCALE passen,
 // sonst entsteht eine Upgrade-Wand (siehe scripts/balance-sim.mjs).
-export const COST = { base: 60, growth: 1.095 };
+export const COST = { base: 60, growth: 1.1 };
 export const levelMult = (level) => (1 + LEVEL.lin * (level - 1)) * Math.pow(LEVEL.exp, level - 1);
 
 /** Werte eines einzelnen Charakters inkl. Unterklasse und eigener Eigenschaften (ohne Team-Boni). */
@@ -64,6 +76,7 @@ export function charStats(c) {
   const droneHeal = sumSelf(c, 'healFlat') * m;
   const own = cls.atk * m * (mods.atk ?? 1) * (1 + sumSelf(c, 'atk'));
   return {
+    burst: own * sumSelf(c, 'burst'),
     atk: own + drone,
     hp: cls.hp * m * (mods.hp ?? 1) * (1 + sumSelf(c, 'hp')),
     heal: cls.heal * m * (mods.heal ?? 1) + droneHeal,
@@ -87,10 +100,14 @@ export function synergyStatus(members) {
 }
 
 export function synergyBonuses(members) {
-  const bonus = { atk: 0, armor: 0, regen: 0, credits: 0, heal: 0, boss: 0, hpPct: 0, drone: 0, bossCredits: 0 };
+  const bonus = {
+    atk: 0, armor: 0, regen: 0, credits: 0, heal: 0, boss: 0, hpPct: 0, drone: 0, bossCredits: 0,
+    reflect: 0, trash: 0, chargeBlock: 0, stim: 0, staggerTime: 0, execute: 0, interruptMult: 0, counterMult: 0,
+    pierce: 0, blastCut: 0, recover: 0, flyerAtk: 0,
+  };
   for (const s of synergyStatus(members)) {
     if (!s.active) continue;
-    for (const [k, v] of Object.entries(s.tiers[s.tier].bonus)) bonus[k] += v;
+    for (const [k, v] of Object.entries(s.tiers[s.tier].bonus)) bonus[k] = (bonus[k] ?? 0) + v;
   }
   return bonus;
 }
@@ -140,33 +157,47 @@ export function teamStats(state) {
   for (const [k, v] of Object.entries(vb)) syn[k] = (syn[k] ?? 0) + v;
   // Galaxiekrieg (Herrschaftsboni) und Kommando-Baum
   for (const [k, v] of Object.entries(prestigeBonus(state))) syn[k] = (syn[k] ?? 0) + v;
-  let atk = 0, bossAtk = 0, hp = 0, heal = 0, pierceAtk = 0;
+  let atk = 0, bossAtk = 0, hp = 0, heal = 0, pierceAtk = 0, burst = 0;
   for (const c of members) {
     const s = charStats(c);
     // Ausbilder im Ruhestand stärken ihre Klasse
     const mm = state.command ? mentorMult(state, c.classId) : 1;
-    if (mm !== 1) { s.atk *= mm; s.drone *= mm; s.hp *= mm; }
+    if (mm !== 1) { s.atk *= mm; s.drone *= mm; s.hp *= mm; s.burst *= mm; }
+    // Kanonenboot: Flieger schießen stärker
+    const fly = isFlying(c) ? 1 + syn.flyerAtk : 1;
     // Drohnen/Geschütze profitieren von der Techniker-Synergie
-    const a = s.atk + s.drone * syn.drone;
+    const a = (s.atk + s.drone * syn.drone) * fly;
+    burst += s.burst * fly;
     atk += a;
     if (PIERCE_CLASSES.includes(c.classId)) pierceAtk += a;
     bossAtk += a * (1 + s.boss);
     hp += s.hp;
     heal += s.heal + s.droneHeal * syn.drone;
   }
-  const atkMult = (1 + sumTeam(members, 'atk') + syn.atk) * (1 + sumTeam(members, 'weaken'));
+  const atkMult = 1 + sumTeam(members, 'atk') + syn.atk;
   hp *= 1 + syn.hpPct;
   const regen = syn.regen * hp;
   return {
-    atk: atk * atkMult,
+    atk: atk * atkMult * (1 + syn.trash),
     bossAtk: bossAtk * atkMult * (1 + syn.boss),
+    // Eigene Mechaniken (jede nur aus einer Quelle)
+    burst: burst * atkMult, // Überladungsschuss alle BURST.every Sekunden
+    barrier: sumTeam(members, 'barrier') * hp, // Barriere-Pool (Schildgenerator)
+    intercept: sumTeam(members, 'intercept'), // abgefangene Geschosse pro Salve
+    reflect: syn.reflect, // Anteil zurückgeworfener Treffer (Androiden)
+    stim: syn.stim, // Notfall-Stim (Sanitäter-Synergie)
+    staggerMult: 1 + syn.staggerTime, // Taumeldauer (Scharfschützen)
+    execute: syn.execute > 0, // Exekution (Jäger)
+    rush: sumTeam(members, 'rush') > 0, // Sturmangriff (Anführer)
+    slow: Math.min(0.5, sumTeam(members, 'slow')), // langsameres Ausholen (Sabotage)
+    recoverMult: 1 - Math.min(0.85, syn.recover), // Rückzugsdauer (Sanitätsgleiter)
     hp,
     heal: heal * (1 + syn.heal) + regen,
     regen,
     armor: Math.min(MAX_ARMOR, sumTeam(members, 'armor') + syn.armor),
     creditMult: 1 + sumTeam(members, 'credits') + syn.credits,
     bossCreditMult: 1 + sumTeam(members, 'credits') + syn.credits + sumTeam(members, 'bossCredits') + syn.bossCredits,
-    defense: teamDefense(members, atk > 0 ? pierceAtk / atk : 0),
+    defense: teamDefense(members, atk > 0 ? pierceAtk / atk : 0, syn),
   };
 }
 
@@ -176,6 +207,12 @@ export const PIERCE_CLASSES = ['sniper', 'hunter'];
 export const COUNTER_CAP = { volley: 0.75, melee: 0.75, toxic: 0.85, blast: 0.7 };
 export const PLATING_REDUCTION = 0.75; // Panzerung schluckt 75 % des Schadens ohne Durchschlag
 export const STAGGER = { time: 4, mult: 1.75 }; // unterbrochener Boss taumelt und nimmt mehr Schaden
+// Eigene Bonus-Mechaniken (siehe TRAITS/SYNERGIES in data.js)
+export const BURST = { every: 6 }; // Überladung: Schuss alle 6 s
+export const RUSH = { time: 10, mult: 1.4 }; // Anführer: Sturmangriff
+export const BARRIER = { delay: 4, rate: 0.25 }; // Barriere lädt nach 4 s ohne Treffer mit 25 %/s
+export const EXECUTE = { trash: 0.25, boss: 0.05 }; // Jäger-Synergie
+const FX_TTL = 1.5; // Sekunden, die ein Effekt in battle.fx bleibt
 const INTERRUPT_BY_SUB = { marksman: 1, scout: 1, saboteur: 1.5, trapper: 1, grenadier: 0.5 };
 
 /**
@@ -183,7 +220,7 @@ const INTERRUPT_BY_SUB = { marksman: 1, scout: 1, saboteur: 1.5, trapper: 1, gre
  * volley/melee/toxic/blast: Schadensreduktion, chargeBlock: Block gegen Ladeangriffe,
  * interrupt: Unterbrechungskraft, pierce: Anteil Schaden, der Panzerung durchschlägt.
  */
-export function teamDefense(members, pierceShare = 0) {
+export function teamDefense(members, pierceShare = 0, syn = {}) {
   const d = { volley: 0, melee: 0, toxic: 0, blast: 0, interrupt: 0, pierce: 0, sources: { volley: [], melee: [], toxic: [], blast: [], charge: [], plating: [] } };
   const add = (kind, v, who, key = kind) => { d[kind] += v; d.sources[key].push(who); };
   const has = (c, t) => (c.traits ?? []).includes(t);
@@ -196,22 +233,25 @@ export function teamDefense(members, pierceShare = 0) {
       add('volley', 0.15, who);
       guards++;
     }
-    if (has(c, 'shield')) add('volley', 0.3, who);
-    if (has(c, 'shieldDrone')) add('volley', 0.2, who);
-    if (has(c, 'combatDrone')) add('volley', 0.1, who);
+    if (has(c, 'shieldDrone')) d.sources.volley.push(who);
     if (c.subclassId === 'fieldmedic') add('toxic', 0.4, who);
     else if (c.subclassId === 'dronedoc') add('toxic', 0.3, who);
-    else if (has(c, 'healDrone')) add('toxic', 0.15, who);
     if (isFlying(c)) add('blast', 1 / Math.max(1, members.length), who);
-    if (has(c, 'tough')) add('blast', 0.08, who);
     const intr = INTERRUPT_BY_SUB[c.subclassId] ?? 0;
     if (intr) add('interrupt', intr, who, 'charge');
     if (PIERCE_CLASSES.includes(c.classId) || has(c, 'sabotage')) d.sources.plating.push(who);
   }
   if (synergyStatus(members).some((x) => x.id === 'xeno' && x.active)) add('toxic', 0.2, 'Schwarmbewusstsein');
-  for (const k of Object.keys(COUNTER_CAP)) d[k] = Math.min(COUNTER_CAP[k], d[k]);
-  d.chargeBlock = d.melee / 2;
-  d.pierce = Math.min(1, pierceShare + (members.some((c) => has(c, 'sabotage')) ? 0.25 : 0));
+  if (syn.blastCut) add('blast', syn.blastCut, 'Kampfläufer');
+  // Gemischter Trupp verstärkt alle Konter
+  const cm = 1 + (syn.counterMult ?? 0);
+  for (const k of Object.keys(COUNTER_CAP)) d[k] = Math.min(COUNTER_CAP[k], d[k] * cm);
+  d.interrupt *= 1 + (syn.interruptMult ?? 0);
+  if (syn.chargeBlock) d.sources.charge.push('Schildwall');
+  d.chargeBlock = 1 - (1 - d.melee / 2) * (1 - (syn.chargeBlock ?? 0));
+  d.pierce = Math.min(1, pierceShare + (members.some((c) => has(c, 'sabotage')) ? 0.25 : 0) + (syn.pierce ?? 0));
+  if (syn.pierce) d.sources.plating.push('Kampfläufer');
+  d.intercept = members.reduce((n, c) => n + (has(c, 'shieldDrone') ? TRAITS.shieldDrone.team.intercept : 0), 0);
   return d;
 }
 
@@ -241,6 +281,12 @@ export function resolveAttack(attackId, enemyAtk, ts) {
     counter = 1 - (1 - 0.5 * (d.interrupt / need)) * (1 - d.chargeBlock);
   } else {
     counter = d[a.kind] ?? 0;
+    // Abfangdrohnen holen einzelne Geschosse einer Salve vom Himmel
+    if (a.kind === 'volley' && d.intercept > 0) {
+      const hits = a.hits ?? 3;
+      out.intercepted = Math.min(hits, d.intercept);
+      counter = Math.min(0.85, 1 - (1 - counter) * (1 - out.intercepted / hits));
+    }
   }
   out.evaded = a.kind === 'blast' && counter > 0 && d.sources.blast.length > 0;
   out.blocked = counter;
@@ -291,7 +337,7 @@ export function threatReport(attacks, enemyAtk, ts) {
 // pro Zone (LEVEL.exp 1,07); deren Kosten (COST.growth^2) wachsen etwas schneller als die Belohnung
 // (+16 %/Zone), deshalb werden Zonen sanft länger statt an einer Wand zu enden.
 // Skalierung pro Zone (über alle Gebiete fortlaufend)
-export const SCALE = { waves: WAVES_PER_ZONE, hp: 1.15, atk: 1.15, reward: 1.16, regionSteps: [4, 2, 1.15], bossHp: 20, bossAtk: 3.6, bossReward: 60 };
+export const SCALE = { waves: WAVES_PER_ZONE, hp: 1.15, atk: 1.15, reward: 1.16, regionSteps: [4, 2, 1.15], bossHp: 10, bossAtk: 2.5, bossRelief: { hp: 0.8, atk: 0.8 }, bossReward: 60 };
 
 /**
  * Zusätzlicher Faktor auf Gegnerleben/-angriff ab dem n-ten Gebiet. SCALE.regionSteps[i] ist der
@@ -305,6 +351,14 @@ export function regionDifficulty(ordinal) {
   return f;
 }
 
+/**
+ * Bosse späterer Gebiete werden relativ etwas leichter: Dort dauert jedes zusätzliche Level länger,
+ * sonst wächst die Wartezeit vor dem Boss von Gebiet zu Gebiet (gemessen: 0/1/20/50/90 Min.).
+ */
+export function bossRelief(ordinal) {
+  return { hp: Math.pow(SCALE.bossRelief.hp, ordinal), atk: Math.pow(SCALE.bossRelief.atk, ordinal) };
+}
+
 export const zoneKey = (planet, region, index) => `${planet}-${region}-z${index}`;
 /** Abschnitt 0-3 einer Zone (Zonen 1-5, 6-10, 11-15, 16-20). */
 export const sectionOf = (index) => Math.floor((index - 1) / ZONES_PER_SECTION);
@@ -315,10 +369,11 @@ export function zoneInfo(planetId, regionId, index) {
   const section = sectionOf(index);
   const sec = region.sections[section];
   const type = ENEMY_TYPES[sec.enemy];
-  const g = regionOrdinal(planetId, regionId) * ZONES_PER_REGION + (index - 1);
+  const ord = regionOrdinal(planetId, regionId);
+  const g = ord * ZONES_PER_REGION + (index - 1);
   // Jedes neue Gebiet macht einen Sprung (regionStep), damit Gebiete zunehmend länger dauern,
   // obwohl Team, Fahrzeuge und Synergien früh große Einmal-Schübe bringen.
-  const step = regionDifficulty(regionOrdinal(planetId, regionId));
+  const step = regionDifficulty(ord);
   const hp = 60 * Math.pow(SCALE.hp, g) * step;
   const atk = 3 * Math.pow(SCALE.atk, g) * step;
   const isBossZone = index === ZONES_PER_REGION;
@@ -330,7 +385,7 @@ export function zoneInfo(planetId, regionId, index) {
     waves: SCALE.waves,
     enemy: { sprite: sec.enemy, name: type.name, icon: type.icon, hp: hp * type.hp, atk: atk * type.atk, attacks: type.attacks ?? ['claw'] },
     boss: isBossZone
-      ? { sprite: region.boss.sprite, name: region.boss.name, icon: region.boss.icon, hp: hp * SCALE.bossHp, atk: atk * SCALE.bossAtk, attacks: region.boss.attacks ?? ['buttStrike', 'chaingun'] }
+      ? { sprite: region.boss.sprite, name: region.boss.name, icon: region.boss.icon, hp: hp * SCALE.bossHp * bossRelief(ord).hp, atk: atk * SCALE.bossAtk * bossRelief(ord).atk, attacks: region.boss.attacks ?? ['buttStrike', 'chaingun'] }
       : null,
     reward: 5 * Math.pow(SCALE.reward, g),
     bossReward: isBossZone ? Math.round(5 * Math.pow(SCALE.reward, g) * SCALE.bossReward) : 0,
@@ -474,20 +529,35 @@ export function zoneProgress(state, key = currentZone(state).key) {
   return state.zones[key] ?? { kills: 0, cleared: false };
 }
 
+/** Anteil Boss-Leben, den verlorene Schlachten schon gekostet haben (0 bis BOSS_WEAR.max). */
+export function bossWear(state, key = currentZone(state).key) {
+  return Math.min(BOSS_WEAR.max, state.zones?.[key]?.bossWear ?? 0);
+}
+
 export function resetBattle(state, boss = false) {
   const zone = currentZone(state);
   const ts = teamStats(state);
+  const enemy = spawnEnemy(zone, boss);
+  if (boss) enemy.hp *= 1 - bossWear(state, zone.key);
   return {
     ...state,
     battle: {
-      enemy: spawnEnemy(zone, boss),
+      enemy,
       teamHp: ts.hp,
       spawnIn: 0,
       recoverIn: 0,
       dot: null,
       log: state.battle?.log ?? [],
+      rush: boss && ts.rush ? RUSH.time : 0,
+      time: 0,
+      fx: [],
     },
   };
+}
+
+/** Effekt für die Grafik merken (battle.fx, einige Sekunden sichtbar). */
+function pushFx(b, type, amount) {
+  b.fx = [...(b.fx ?? []), { type, amount, t: b.time ?? 0 }];
 }
 
 function addLog(battle, text) {
@@ -499,8 +569,20 @@ export function tick(state, dt, rng = Math.random) {
   const s = { ...state, battle: { ...state.battle, enemy: { ...state.battle.enemy } }, zones: { ...state.zones }, stats: { ...state.stats } };
   const b = s.battle;
   const zone = currentZone(s);
-  const ts = teamStats(s);
   const events = { kills: 0, credits: 0, bossKilled: false, defeated: false, marketRefreshed: false };
+  const rallyOn = (s.rally?.left ?? 0) > 0 && !s.battle.enemy.boss;
+  if (s.rally) s.rally = advanceRally(s.rally, dt);
+
+
+  // Galaxiekrieg läuft nebenher (Operationen, KI-Angriffe). Vor teamStats, damit gewonnene
+  // oder verlorene Herrschaftsboni sofort in Leben/Schaden zählen (sonst kurz HP über Maximum).
+  if (s.war?.joined) {
+    const w = advanceWar(s, dt, rng);
+    s.war = w.state.war;
+    s.credits = w.state.credits;
+    events.war = w.events;
+  }
+  const ts = teamStats(s);
 
   // Rekrutierungsmarkt erneuert sich mit der Zeit (auch offline)
   if (s.market) {
@@ -513,23 +595,31 @@ export function tick(state, dt, rng = Math.random) {
     }
   }
 
-  // Galaxiekrieg läuft nebenher (Operationen, KI-Angriffe)
-  if (s.war?.joined) {
-    const w = advanceWar(s, dt, rng);
-    s.war = w.state.war;
-    s.credits = w.state.credits;
-    events.war = w.events;
-  }
-
   if (ts.atk <= 0) return { state: s, events };
   b.teamHp = Math.min(b.teamHp, ts.hp);
+  b.time = (b.time ?? 0) + dt;
+  if (b.fx?.length) b.fx = b.fx.filter((f) => b.time - f.t < FX_TTL);
+  // Barriere-Kuppel (Schildgenerator): Pool wächst mit, lädt nach einer Pause ohne Treffer nach
+  if (ts.barrier > 0) {
+    const bar = b.barrier ? { ...b.barrier } : { hp: ts.barrier, max: ts.barrier, idle: 0 };
+    bar.max = ts.barrier;
+    bar.idle += dt;
+    if (bar.idle >= BARRIER.delay) bar.hp = Math.min(bar.max, bar.hp + bar.max * BARRIER.rate * dt);
+    bar.hp = Math.min(bar.hp, bar.max);
+    b.barrier = bar;
+  } else if (b.barrier) {
+    b.barrier = null;
+  }
 
   if (b.recoverIn > 0) {
     b.recoverIn = Math.max(0, b.recoverIn - dt);
-    b.teamHp = Math.min(ts.hp, b.teamHp + (ts.hp / RECOVER_TIME) * dt);
+    b.teamHp = Math.min(ts.hp, b.teamHp + (ts.hp / (RECOVER_TIME * ts.recoverMult)) * dt);
     if (b.recoverIn === 0) {
       b.teamHp = ts.hp;
       b.enemy = spawnEnemy(zone, false);
+      b.stimUsed = false;
+      if (b.barrier) b.barrier = { ...b.barrier, hp: b.barrier.max };
+      if (ts.rush) { b.rush = RUSH.time; pushFx(b, 'rush'); }
     }
     return { state: s, events };
   }
@@ -542,7 +632,21 @@ export function tick(state, dt, rng = Math.random) {
   }
 
   const e = b.enemy;
-  e.hp -= (e.boss ? ts.bossAtk : ts.atk) * damageFactor(e, ts) * dt;
+  const rush = b.rush > 0 ? RUSH.mult : 1;
+  if (b.rush > 0) b.rush = Math.max(0, b.rush - dt);
+  const dmgF = damageFactor(e, ts) * rush;
+  e.hp -= (e.boss ? ts.bossAtk : ts.atk * (rallyOn ? 1 + RALLY.atk : 1)) * dmgF * dt;
+  // Überladung: regelmäßiger Einzelschuss
+  if (ts.burst > 0) {
+    b.burstIn = (b.burstIn ?? BURST.every) - dt;
+    if (b.burstIn <= 0) {
+      const shot = ts.burst * dmgF;
+      e.hp -= shot;
+      b.burstIn += BURST.every;
+      pushFx(b, 'burst', shot);
+      events.burst = (events.burst ?? 0) + shot;
+    }
+  }
   e.plating = Math.max(0, (e.plating ?? 0) - dt);
   e.stagger = Math.max(0, (e.stagger ?? 0) - dt);
   // Nachschaden (Gift/Säure)
@@ -556,14 +660,34 @@ export function tick(state, dt, rng = Math.random) {
   if (e.hp > 0) {
     const attacks = e.attacks ?? ['claw'];
     let cast = e.cast ? { ...e.cast } : newCast(attacks, e.pattern ?? 0);
-    cast.t += dt;
+    // Sabotage: Gegner holen langsamer aus
+    cast.t += dt * (1 - ts.slow);
     while (cast.t >= cast.wind) {
       const over = cast.t - cast.wind;
       const hit = resolveAttack(cast.id, e.atk, ts);
-      hpLoss += hit.dmg;
+      let dmg = hit.dmg;
+      if (hit.intercepted) pushFx(b, 'intercept', hit.intercepted);
+      // Reaktivpanzer (Androiden): Teil des Treffers geht an den Gegner zurück
+      if (ts.reflect > 0 && dmg > 0) {
+        const back = dmg * ts.reflect;
+        e.hp -= back;
+        pushFx(b, 'reflect', back);
+        events.reflected = (events.reflected ?? 0) + back;
+      }
+      // Barriere schluckt zuerst
+      if (b.barrier && dmg > 0) {
+        b.barrier.idle = 0;
+        const soak = Math.min(b.barrier.hp, dmg);
+        if (soak > 0) {
+          b.barrier.hp -= soak;
+          dmg -= soak;
+          pushFx(b, b.barrier.hp <= 0 ? 'barrierBreak' : 'barrier', soak);
+        }
+      }
+      hpLoss += dmg;
       if (hit.dot) b.dot = { dps: Math.max(hit.dot.dps, b.dot?.left > 0 ? b.dot.dps : 0), left: hit.dot.dur };
       if (hit.plating) e.plating = hit.plating;
-      if (hit.interrupted) e.stagger = STAGGER.time;
+      if (hit.interrupted) e.stagger = STAGGER.time * ts.staggerMult;
       e.hitSeq = (e.hitSeq ?? 0) + 1;
       e.lastHit = { id: hit.id, kind: hit.kind, dmg: hit.dmg, raw: hit.raw, blocked: hit.blocked, interrupted: hit.interrupted, evaded: hit.evaded };
       events.hits = (events.hits ?? 0) + 1;
@@ -575,6 +699,20 @@ export function tick(state, dt, rng = Math.random) {
     e.cast = cast;
   }
   b.teamHp = Math.min(ts.hp, b.teamHp - hpLoss + ts.heal * dt);
+  // Jäger-Synergie: angeschlagene Gegner werden exekutiert
+  if (ts.execute && e.hp > 0 && e.hp <= e.maxHp * (e.boss ? EXECUTE.boss : EXECUTE.trash)) {
+    e.hp = 0;
+    pushFx(b, 'execute');
+    events.executed = true;
+  }
+  // Notfall-Stim (Sanitäter-Synergie): einmal pro Gegner den tödlichen Treffer überleben
+  if (b.teamHp <= 0 && e.hp > 0 && ts.stim > 0 && !b.stimUsed) {
+    b.stimUsed = true;
+    b.teamHp = ts.hp * ts.stim;
+    pushFx(b, 'stim');
+    events.stim = true;
+    addLog(b, '💉 Notfall-Stim! Das Team rappelt sich auf.');
+  }
 
   if (b.enemy.hp <= 0) {
     const prog = { ...zoneProgress(s, zone.id) };
@@ -588,8 +726,10 @@ export function tick(state, dt, rng = Math.random) {
       addLog(b, `💀 Gebietsboss besiegt: ${b.enemy.name}! +${reward} Credits`);
       events.regionCleared = true;
     } else {
-      const reward = zone.reward * ts.creditMult;
+      const reward = zone.reward * ts.creditMult * (rallyOn ? 1 + RALLY.credits : 1) * (s.offline ? OFFLINE_RATE : 1);
       prog.kills += 1;
+      b.lossStreak = 0;
+      if (b.retreatFrom) b.farmKills = (b.farmKills ?? 0) + 1;
       s.credits += reward;
       events.credits += reward;
       events.kills += 1;
@@ -603,6 +743,7 @@ export function tick(state, dt, rng = Math.random) {
     }
     s.zones[zone.key] = prog;
     b.dot = null;
+    b.stimUsed = false;
     b.enemy = spawnEnemy(zone, false);
     b.spawnIn = SPAWN_DELAY;
     // Automatisch weiter in die nächste Zone
@@ -624,31 +765,94 @@ export function tick(state, dt, rng = Math.random) {
         addLog(b, `🚙 Weiter nach ${next.name}!`);
       }
     }
+    // Nach einem Rückzug: genug gefarmt, neuer Versuch in der schwereren Zone
+    if (!events.advanced && b.retreatFrom && s.autoAdvance !== false && (b.farmKills ?? 0) >= RETREAT.retryKills) {
+      const { planet, region } = s.location;
+      const target = Math.min(b.retreatFrom, s.location.zoneIndex + 1);
+      b.retreatFrom = target < b.retreatFrom ? b.retreatFrom : 0;
+      b.farmKills = 0;
+      if (zoneUnlocked(s, planet, region, target)) {
+        s.location = { planet, region, zone: `z${target}`, zoneIndex: target };
+        b.enemy = spawnEnemy(currentZone(s), false);
+        events.advanced = true;
+        addLog(b, `↪️ Neuer Versuch in Zone ${target}`);
+      }
+    }
   } else if (b.teamHp <= 0) {
     events.defeated = true;
     addLog(b, b.enemy.boss ? `💥 Gegen ${b.enemy.name} verloren. Rückzug!` : '💥 Team besiegt. Rückzug!');
+    if (b.enemy.boss) {
+      const prog = { ...zoneProgress(s, zone.key) };
+      prog.bossWear = Math.min(BOSS_WEAR.max, (prog.bossWear ?? 0) + BOSS_WEAR.step);
+      s.zones[zone.key] = prog;
+      events.bossWorn = prog.bossWear;
+      addLog(b, `🩸 ${b.enemy.name} ist zermürbt: nächstes Mal −${Math.round(prog.bossWear * 100)} % Leben`);
+    }
     b.teamHp = 0;
     b.dot = null;
-    b.recoverIn = RECOVER_TIME;
+    b.recoverIn = RECOVER_TIME * ts.recoverMult;
+    // Auto-Weiter darf das Team nicht in eine Zone schieben, in der es nichts mehr verdient:
+    // nach mehreren Niederlagen ohne Abschuss eine Zone zurück zum Farmen (Softlock-Schutz).
+    if (!b.enemy.boss) {
+      b.lossStreak = (b.lossStreak ?? 0) + 1;
+      const { planet, region, zoneIndex } = s.location;
+      if (s.autoAdvance !== false && b.lossStreak >= RETREAT.afterDefeats && zoneIndex > 1) {
+        const back = zoneIndex - 1;
+        s.location = { planet, region, zone: `z${back}`, zoneIndex: back };
+        b.retreatFrom = b.retreatFrom && b.retreatFrom > zoneIndex ? b.retreatFrom : zoneIndex;
+        b.lossStreak = 0;
+        b.farmKills = 0;
+        b.enemy = spawnEnemy(currentZone(s), false);
+        events.retreated = true;
+        addLog(b, `↩️ Zu stark: Rückzug nach Zone ${back} zum Farmen`);
+      }
+    }
   }
   return { state: s, events };
 }
 
-/** Offline-Fortschritt: Simulation in 1-Sekunden-Schritten (nur normale Gegner). */
-export function simulateOffline(state, seconds) {
+/** Offline-Fortschritt: Simulation in 1-Sekunden-Schritten (nur normale Gegner, OFFLINE_RATE Credits). */
+export function simulateOffline(state, seconds, rng = Math.random) {
   const cap = OFFLINE_CAP + offlineBonusHours(state) * 3600;
   const total = Math.min(Math.max(0, Math.floor(seconds)), cap);
-  let s = state;
+  // Ein laufender Sturmbefehl endet beim Verlassen der App
+  let s = { ...state, offline: true, rally: state.rally ? { left: 0, cooldown: 0 } : state.rally };
   if (s.battle.enemy.boss) s = resetBattle(s, false);
   const before = { credits: s.credits, kills: s.stats.kills };
   for (let i = 0; i < total; i++) {
-    s = tick(s, 1).state;
+    s = tick(s, 1, rng).state;
     // Offline wird nie ein Boss gekämpft
   }
+  delete s.offline;
   return {
     state: s,
     summary: { seconds: total, credits: s.credits - before.credits, kills: s.stats.kills - before.kills },
   };
+}
+
+// ---------- Sturmbefehl (aktive Fähigkeit) ----------
+
+function advanceRally(r, dt) {
+  if (r.left > 0) {
+    const left = r.left - dt;
+    return left > 0 ? { left, cooldown: 0 } : { left: 0, cooldown: Math.max(0, RALLY.cooldown + left) };
+  }
+  return { left: 0, cooldown: Math.max(0, (r.cooldown ?? 0) - dt) };
+}
+
+/** Zustand des Sturmbefehls: ready, active (left Sekunden) oder cooldown (left Sekunden). */
+export function rallyStatus(state) {
+  const r = state.rally ?? { left: 0, cooldown: 0 };
+  if (r.left > 0) return { phase: 'active', left: r.left };
+  if (r.cooldown > 0) return { phase: 'cooldown', left: r.cooldown };
+  return { phase: 'ready', left: 0 };
+}
+
+export function startRally(state) {
+  if (rallyStatus(state).phase !== 'ready') return state;
+  const s = { ...state, rally: { left: RALLY.duration, cooldown: 0 }, stats: { ...state.stats, rallies: (state.stats?.rallies ?? 0) + 1 } };
+  addLog(s.battle = { ...s.battle }, `⚡ Sturmbefehl! +${Math.round(RALLY.atk * 100)} % Schaden, +${Math.round(RALLY.credits * 100)} % Credits`);
+  return s;
 }
 
 export function canChallengeBoss(state) {
@@ -711,7 +915,8 @@ export function rosterCapacity(state) {
 }
 
 export const hiresLeft = (state) => MARKET_HIRES - (state.market?.hires ?? 0);
-export const rerollsLeft = (state) => MARKET_REROLLS - (state.market?.rerolls ?? 0);
+export const marketRerolls = (state) => MARKET_REROLLS + sumTeam(teamMembers(state), 'rerolls');
+export const rerollsLeft = (state) => marketRerolls(state) - (state.market?.rerolls ?? 0);
 
 export function rollMarket(state, rng = Math.random) {
   const focus = state.roster?.length ? teamFocusOrigin(state) : undefined;
@@ -743,7 +948,8 @@ export const PRICE = { hire: 40, hireGrowth: 1.5, kills: 5, reroll: 15, rerollKi
 
 export function offerPrice(state, offer) {
   const bySize = PRICE.hire * Math.pow(PRICE.hireGrowth, state.roster.length - 1);
-  return Math.ceil(RARITIES[offer.rarity].price * Math.max(bySize, PRICE.kills * frontierReward(state)) * (1 - marketDiscount(state)));
+  const discount = Math.min(0.6, marketDiscount(state) + sumTeam(teamMembers(state), 'discount'));
+  return Math.ceil(RARITIES[offer.rarity].price * Math.max(bySize, PRICE.kills * frontierReward(state)) * (1 - discount));
 }
 
 export function rerollCost(state) {

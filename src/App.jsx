@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import * as G from './game/engine.js';
-import { loadGame, saveGame, deleteSave } from './game/save.js';
+import { loadGame, saveGame, deleteSave, exportCode, importCode } from './game/save.js';
 import BattlePanel from './components/BattlePanel.jsx';
+import BattleStrip from './components/BattleStrip.jsx';
+import { useWide } from './components/useWide.js';
 import CrewPanel from './components/CrewPanel.jsx';
 import MarketPanel from './components/MarketPanel.jsx';
 import MapPanel from './components/MapPanel.jsx';
 import SettingsPanel from './components/SettingsPanel.jsx';
 import OfflineModal from './components/OfflineModal.jsx';
+import CloudChoiceModal from './components/CloudChoiceModal.jsx';
+import { useCloudSync } from './online/useCloudSync.js';
 import DevPanel from './components/DevPanel.jsx';
 import * as W from './game/war.js';
 import * as D from './game/dev.js';
@@ -43,6 +47,7 @@ function initDev() {
 }
 
 const TABS = [
+  { id: 'battle', label: 'Kampf', icon: '⚔️', phoneOnly: true },
   { id: 'crew', label: 'Crew', icon: '👥' },
   { id: 'market', label: 'Markt', icon: '🏪' },
   { id: 'map', label: 'Karte', icon: '🗺️' },
@@ -53,7 +58,11 @@ export default function App() {
   const [init] = useState(initGame);
   const [game, setGame] = useState(init.game);
   const [offline, setOffline] = useState(init.offline);
-  const [tab, setTab] = useState('crew');
+  const wide = useWide();
+  const [tabState, setTab] = useState(() => (window.matchMedia?.('(min-width: 860px) and (orientation: landscape)').matches ? 'crew' : 'battle'));
+  // Am PC gibt es keinen eigenen Kampf-Tab (der Kampf steht immer links)
+  const tab = wide && tabState === 'battle' ? 'crew' : tabState;
+  const battleMode = !wide && tab === 'battle';
   const [dev, setDevState] = useState(initDev);
   const gameRef = useRef(game);
   gameRef.current = game;
@@ -65,6 +74,14 @@ export default function App() {
     writeStore(D.DEV_FLAG_KEY, next.on ? '1' : null);
     writeStore(D.DEV_SETTINGS_KEY, next.on ? JSON.stringify({ speed: next.speed, infinite: next.infinite }) : null);
   };
+  const cloud = useCloudSync(gameRef, (saved) => {
+    const next = catchUp(saved);
+    gameRef.current = next.game;
+    setGame(next.game);
+    saveGame(next.game);
+    if (next.offline && next.offline.kills > 0) setOffline(next.offline);
+  });
+
   const toggleDev = () => setDev(dev.on ? { on: false, speed: 1, infinite: false } : { ...dev, on: true });
 
   // Spielschleife
@@ -124,6 +141,7 @@ export default function App() {
     upgrade: act(G.upgrade),
     toggleTeam: act(G.toggleTeam),
     challengeBoss: act(G.challengeBoss),
+    startRally: act(G.startRally),
     advanceRegion: act(G.advanceRegion),
     joinWar: act(W.joinWar),
     startOperation: act(W.startOperation),
@@ -134,7 +152,18 @@ export default function App() {
     buySkill: act(W.buySkill),
     buildGate: act(W.buildGate),
     startBreach: act(W.startBreach),
+    startSeize: act(W.startSeize),
     toggleDev,
+    exportSave: () => exportCode(gameRef.current),
+    // Gibt true zurück, wenn der Code gültig war; der Stand läuft ab jetzt weiter (keine doppelte Offline-Zeit)
+    importSave: (text) => {
+      const s = importCode(text);
+      if (!s) return false;
+      const next = { ...s, lastTick: Date.now() };
+      saveGame(next);
+      setGame(next);
+      return true;
+    },
     reset: () => {
       deleteSave();
       setGame(G.newGame());
@@ -152,25 +181,31 @@ export default function App() {
         </div>
       </header>
 
-      <main className="layout">
+      <main className={`layout ${battleMode ? 'mode-battle' : 'mode-panel'}`}>
         <section className="battle-col">
-          <BattlePanel game={game} actions={actions} />
+          {wide || battleMode ? (
+            <BattlePanel game={game} actions={actions} />
+          ) : (
+            <BattleStrip game={game} actions={actions} onOpen={() => setTab('battle')} />
+          )}
         </section>
         <section className="side-col">
           <nav className="tabs">
-            {TABS.map((t) => (
+            {TABS.filter((t) => !(wide && t.phoneOnly)).map((t) => (
               <button key={t.id} className={tab === t.id ? 'tab active' : 'tab'} onClick={() => setTab(t.id)}>
                 <span className="tab-icon">{t.icon}</span>
                 <span>{t.label}</span>
               </button>
             ))}
           </nav>
-          <div className="panel-scroll">
-            {tab === 'crew' && <CrewPanel game={game} actions={actions} />}
-            {tab === 'market' && <MarketPanel game={game} actions={actions} />}
-            {tab === 'map' && <MapPanel game={game} actions={actions} />}
-            {tab === 'settings' && <SettingsPanel game={game} actions={actions} />}
-          </div>
+          {!battleMode && (
+            <div className="panel-scroll">
+              {tab === 'crew' && <CrewPanel game={game} actions={actions} />}
+              {tab === 'market' && <MarketPanel game={game} actions={actions} />}
+              {tab === 'map' && <MapPanel game={game} actions={actions} />}
+              {tab === 'settings' && <SettingsPanel game={game} actions={actions} cloud={cloud} />}
+            </div>
+          )}
         </section>
       </main>
 
@@ -190,7 +225,8 @@ export default function App() {
         />
       )}
 
-      {offline && <OfflineModal summary={offline} onClose={() => setOffline(null)} />}
+      {cloud.choice && <CloudChoiceModal choice={cloud.choice} onPick={cloud.resolveChoice} />}
+      {!cloud.choice && offline && <OfflineModal summary={offline} onClose={() => setOffline(null)} />}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { glow, glowArc, rgba } from './softFx.js';
 // Sichtbare Boni in der Kampfszene. Jede Bonusquelle (Eigenschaften, Synergien,
 // Fraktionen, Fahrzeug, später Herrschaft/Kommando) liefert Werte mit denselben
 // Schlüsseln wie teamStats (atk, armor, regen, heal, credits, boss, drone, weaken, hpPct).
@@ -5,9 +6,10 @@
 // bekommen zusätzlich einen Effekt direkt an dieser Figur.
 import { TRAITS, VEHICLES, SYNERGIES, CLASSES } from '../game/data.js';
 import { synergyStatus, vehicleBonus, activeVehicle } from '../game/engine.js';
+import { prestigeBonus } from '../game/war.js';
 
 // Weitere Quellen (z. B. Galaxiekrieg): registerBonusSource('Herrschaft', '👑', (g) => ({ atk: 0.1 }))
-const EXTRA = [];
+const EXTRA = [{ name: 'Herrschaft & Kommando', icon: '👑', fn: (g) => prestigeBonus(g) }];
 export function registerBonusSource(name, icon, fn) {
   EXTRA.push({ name, icon, fn });
 }
@@ -88,48 +90,72 @@ function synergyIcon(s) {
 
 // ---------- Zeichnen ----------
 
-/** Schildkuppel über dem Team. Stärke 0..1 bestimmt Deckkraft und Muster. */
-export function drawDome(ctx, x0, x1, groundY, t, strength, hitFlash, color = '#6ec8ff') {
-  const cx = (x0 + x1) / 2;
-  const rx = Math.max(14, (x1 - x0) / 2);
-  const ry = Math.min(46, Math.max(30, rx * 0.75));
-  const base = 0.1 + strength * 0.25;
-  let prev = 0;
-  for (let y = Math.round(groundY - ry); y <= groundY; y++) {
-    const dy = (groundY - y) / ry;
-    const half = Math.round(rx * Math.sqrt(Math.max(0, 1 - dy * dy)));
-    // Zarte Füllung
-    ctx.globalAlpha = base * 0.35 + hitFlash * 0.4;
-    ctx.fillStyle = color;
-    ctx.fillRect(Math.round(cx - half), y, half * 2, 1);
-    // Wabenmuster, wandert langsam nach oben
-    ctx.globalAlpha = base * 0.9 + hitFlash * 0.5;
-    for (let x = -half + 1; x < half; x++) {
-      const hx = Math.round(cx + x);
-      if ((hx + Math.floor((y + Math.floor(t * 4)) / 3) * 3) % 7 === 0 && (y + Math.floor(t * 4)) % 3 !== 1) ctx.fillRect(hx, y, 1, 1);
-    }
-    // Durchgehender Rand
-    ctx.globalAlpha = Math.min(1, 0.45 + strength * 0.4 + hitFlash);
-    const w = Math.max(1, half - prev);
-    ctx.fillRect(Math.round(cx - half), y, w, 1);
-    ctx.fillRect(Math.round(cx + half) - w + 1, y, w, 1);
-    prev = half;
+// Schild als Viertelkreis: Mittelpunkt unten links am Boden, Bogen von oben links
+// bis zum Boden vor dem vordersten Teammitglied. Weich und halbtransparent gezeichnet
+// (volle Geräteauflösung), damit er sich nicht mit den Pixel-Figuren beißt.
+/** Schild-Viertelkreis über dem Team. strength 0..1, flash 0..0.35 nach Treffern. */
+export function drawShield(ctx, R, groundY, t, strength, flash, color = '#6ec8ff', hitY = null, dim = 1) {
+  R = Math.max(30, R);
+  const ry = Math.max(40, groundY - 6);
+  const k = (0.55 + strength * 0.45) * dim;
+  ctx.save();
+  // Energiefeld: innen fast durchsichtig, zum Rand hin dichter
+  ctx.save();
+  ctx.translate(0, groundY);
+  ctx.scale(R, ry);
+  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+  g.addColorStop(0, rgba(color, 0));
+  g.addColorStop(0.62, rgba(color, 0.05 * k));
+  g.addColorStop(0.9, rgba(color, 0.16 * k + flash * 0.3));
+  g.addColorStop(1, rgba(color, 0.32 * k + flash * 0.5));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.arc(0, 0, 1, -Math.PI / 2, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  // Feine Innenringe statt Pixelwaben
+  for (const f of [0.93, 0.84]) glowArc(ctx, 0, groundY, R * f, ry * f, -Math.PI / 2, 0, color, 0.12 * k, 0.4);
+  // Heller Rand
+  glowArc(ctx, 0, groundY, R, ry, -Math.PI / 2, 0, '#dff4ff', 0.75 * k + flash, 0.9);
+  // Wandernde Lichtreflexe
+  for (let i = 0; i < 2; i++) {
+    const pos = (t * 0.18 + i * 0.5) % 1;
+    const th = -Math.PI / 2 + pos * (Math.PI / 2);
+    glowArc(ctx, 0, groundY, R, ry, Math.max(-Math.PI / 2, th - 0.08), Math.min(0, th + 0.08), '#ffffff', 0.8 * k, 1.3);
   }
-  // Glanzlicht oben links
-  ctx.globalAlpha = 0.35 + strength * 0.3;
-  ctx.fillStyle = '#e6f8ff';
-  for (let i = 0; i < 5; i++) ctx.fillRect(Math.round(cx - rx * 0.55 + i), Math.round(groundY - ry * 0.8 + i * 0.6 - 1), 1, 1);
-  ctx.globalAlpha = 1;
+  // Treffer: Ring breitet sich an der Einschlagstelle aus
+  if (flash > 0 && hitY != null) {
+    const sy = Math.max(0, Math.min(1, (groundY - hitY) / ry));
+    const th = Math.asin(sy);
+    const hx = Math.cos(th) * R;
+    const hy = groundY - Math.sin(th) * ry;
+    const p = 1 - flash / 0.35;
+    glowArc(ctx, hx, hy, 2 + p * 9, 3 + p * 14, 0, Math.PI * 2, '#ffffff', Math.min(1, flash * 3), 0.7);
+    glow(ctx, hx, hy, 6, color, flash * 2.4);
+  }
+  ctx.restore();
 }
 
-/** Leuchtende Streifen unter dem Team bei Schadensbonus. */
+/** Warmes Glühen unter den Füßen bei Schadensboni, dazu aufsteigende Funken. */
 export function drawWarGround(ctx, team, groundY, t, amount, color) {
+  const k = Math.min(1, 0.4 + amount * 1.5);
   for (const m of team) {
-    const p = (Math.sin(t * 5 + m.x * 0.3) + 1) / 2;
-    ctx.globalAlpha = 0.25 + p * 0.35 * Math.min(1, amount * 2);
+    const p = 0.75 + Math.sin(t * 4 + m.x * 0.3) * 0.25;
+    const x = Math.round(m.x);
     ctx.fillStyle = color;
-    ctx.fillRect(Math.round(m.x) - 5, groundY + 1, 11, 1);
-    ctx.fillRect(Math.round(m.x) - 2, groundY + 2, 5, 1);
+    ctx.globalAlpha = 0.18 * k * p;
+    ctx.fillRect(x - 9, groundY - 1, 19, 3);
+    ctx.globalAlpha = 0.35 * k * p;
+    ctx.fillRect(x - 6, groundY, 13, 2);
+    ctx.globalAlpha = 0.6 * k * p;
+    ctx.fillRect(x - 3, groundY, 7, 1);
+    // aufsteigender Funke
+    const ph = (t * 0.9 + m.x * 0.07) % 1;
+    ctx.globalAlpha = (1 - ph) * 0.9 * k;
+    ctx.fillStyle = ph < 0.4 ? '#fff1a8' : color;
+    ctx.fillRect(x - 4 + Math.round(Math.sin(m.x + t) * 4), Math.round(groundY - 2 - ph * 22), 1, 1);
   }
   ctx.globalAlpha = 1;
 }
@@ -146,11 +172,23 @@ export function drawReticle(ctx, x, y, r, t, color) {
   }
 }
 
-/** Stern über dem Anführer. */
-export function drawStar(ctx, x, y, t) {
-  const c = Math.sin(t * 3) > 0 ? '#ffd24d' : '#fff1a8';
-  ctx.fillStyle = c;
-  ctx.fillRect(x, y - 2, 1, 5);
-  ctx.fillRect(x - 2, y, 5, 1);
-  ctx.fillRect(x - 1, y - 1, 3, 3);
+/** Stern über dem Anführer (weich gezeichnet). */
+export function drawStar(ctx, x, y, t, a = 1) {
+  const r = 2.8 + Math.sin(t * 3) * 0.25;
+  glow(ctx, x, y, 6, '#ffd24d', 0.35 * a);
+  ctx.save();
+  ctx.globalAlpha *= a;
+  ctx.fillStyle = '#ffd24d';
+  ctx.strokeStyle = '#7a5a10';
+  ctx.lineWidth = 0.4;
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const rr = i % 2 ? r * 0.45 : r;
+    const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+    ctx.lineTo(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
 }

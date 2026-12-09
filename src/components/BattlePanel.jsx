@@ -4,7 +4,7 @@ import PixelBattle from '../pixel/PixelBattle.jsx';
 import Bar from './Bar.jsx';
 import BossIntel from './BossIntel.jsx';
 import Sheet from './Sheet.jsx';
-import { primaryAction, rematchAction } from './primaryAction.js';
+import { primaryAction, rematchAction, rallyNote } from './primaryAction.js';
 import { useWide } from './useWide.js';
 import { ATTACKS, ATTACK_KINDS } from '../game/data.js';
 import { fmt } from './format.js';
@@ -21,7 +21,7 @@ function BattleLog({ log }) {
 
 export default function BattlePanel({ game, actions }) {
   const wide = useWide();
-  const [sheet, setSheet] = useState(null); // 'intel' | 'log' | null (nur Handy)
+  const [sheet, setSheet] = useState(null); // 'intel' | null (nur Handy)
   const zone = G.currentZone(game);
   const { planet, region } = zone;
   const b = game.battle;
@@ -76,11 +76,6 @@ export default function BattlePanel({ game, actions }) {
           )}
         </div>
         {recovering && <div className="scene-banner">Rückzug… {Math.ceil(b.recoverIn)}s</div>}
-        {!wide && b.log[0] && (
-          <button className="scene-ticker" onClick={() => setSheet('log')} aria-label="Kampflog öffnen">
-            {b.log[0]}
-          </button>
-        )}
       </div>
 
       <div className="team-row">
@@ -99,7 +94,7 @@ export default function BattlePanel({ game, actions }) {
             {main.sub && <small className="btn-main-sub">{main.sub}</small>}
           </button>
         ) : (
-          <div className="auto-note muted">⚙️ Kampf läuft automatisch</div>
+          <div className={`auto-note muted ${G.rallyStatus(game).phase === 'active' ? 'rally-on' : ''}`}>{rallyNote(game) ?? '⚙️ Kampf läuft automatisch'}</div>
         )}
         {rematch && (
           <button className="btn chip" onClick={rematch.onClick} aria-label={rematch.label} title={rematch.label}>
@@ -111,15 +106,10 @@ export default function BattlePanel({ game, actions }) {
             🔎 <b>{intelCount}</b>
           </button>
         )}
-        {!wide && (
-          <button className="btn chip" onClick={() => setSheet('log')} aria-label="Kampflog">
-            📜
-          </button>
-        )}
       </div>
 
       {wide && showIntel && <BossIntel game={game} boss={zone.boss} />}
-      {wide && <BattleLog log={b.log} />}
+      <BattleLog log={b.log} />
 
       {!wide && sheet === 'intel' && showIntel && (
         <Sheet title="Boss-Aufklärung" onClose={() => setSheet(null)}>
@@ -129,11 +119,6 @@ export default function BattlePanel({ game, actions }) {
               <span>{main.icon} {main.label}</span>
             </button>
           )}
-        </Sheet>
-      )}
-      {!wide && sheet === 'log' && (
-        <Sheet title="Kampflog" onClose={() => setSheet(null)}>
-          <BattleLog log={b.log} />
         </Sheet>
       )}
     </div>

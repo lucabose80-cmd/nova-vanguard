@@ -41,3 +41,56 @@ describe('Balancing Kepler-7', () => {
     expect(G.frontierReward(late)).toBeGreaterThan(G.frontierReward(early));
   });
 });
+
+describe('Aktiv gegen Idle', () => {
+  it('Sturmbefehl: +Schaden/+Credits nur gegen normale Gegner, danach Abklingzeit, nicht in teamStats', () => {
+    let s = G.newGame();
+    const atk = G.teamStats(s).atk;
+    s = G.startRally(s);
+    expect(G.rallyStatus(s).phase).toBe('active');
+    expect(G.teamStats(s).atk).toBe(atk); // Galaxiekrieg/PvP rechnen mit teamStats
+    expect(G.startRally(s)).toBe(s);
+    s = G.tick(s, G.RALLY.duration + 1).state;
+    expect(G.rallyStatus(s).phase).toBe('cooldown');
+    s = G.tick(s, G.RALLY.cooldown).state;
+    expect(G.rallyStatus(s).phase).toBe('ready');
+  });
+
+  it('Sturmbefehl bringt mehr Credits pro Kill', () => {
+    const s0 = { ...G.newGame(), market: null };
+    const earn = (s) => { let c = 0; for (let i = 0; i < 300; i++) { const r = G.tick(s, 0.2, () => 0.5); s = r.state; c += r.events.credits; } return c; };
+    expect(earn(G.startRally(s0))).toBeGreaterThan(earn(s0) * 1.4);
+  });
+
+  it('offline gibt es OFFLINE_RATE der Credits, ein laufender Sturmbefehl endet', () => {
+    const s0 = { ...G.newGame(), market: null };
+    const off = G.simulateOffline(G.startRally(s0), 600, () => 0.5);
+    let on = s0; let c = 0;
+    for (let i = 0; i < 600; i++) { const r = G.tick(on, 1, () => 0.5); on = r.state; c += r.events.credits; }
+    expect(off.summary.credits).toBeCloseTo(c * G.OFFLINE_RATE, 0);
+    expect(off.state.offline).toBeUndefined();
+  });
+
+  it('Zermürbung: jede verlorene Bossschlacht kostet den Boss dauerhaft Leben (gedeckelt)', () => {
+    let s = G.newGame();
+    s = { ...s, zones: Object.fromEntries(Array.from({ length: 19 }, (_, i) => [G.zoneKey('p1', 'r1', i + 1), { kills: 15, cleared: true }])) };
+    s = G.travel(s, 'p1', 'r1', 20);
+    s = { ...s, zones: { ...s.zones, [G.zoneKey('p1', 'r1', 20)]: { kills: 15, cleared: false } } };
+    const full = G.challengeBoss(s).battle.enemy.hp;
+    let lost = 0;
+    for (let round = 0; round < 15; round++) {
+      s = G.challengeBoss(G.resetBattle(s));
+      for (let i = 0; i < 5000; i++) { const r = G.tick(s, 0.5); s = r.state; if (r.events.defeated) { lost++; break; } }
+    }
+    expect(lost).toBe(15);
+    expect(G.bossWear(s)).toBeCloseTo(G.BOSS_WEAR.max);
+    expect(G.challengeBoss(G.resetBattle(s)).battle.enemy.hp).toBeCloseTo(full * (1 - G.BOSS_WEAR.max));
+  });
+
+  it('gelegentlicher Spieler (alle 30 Min., dazwischen offline) kommt durch, braucht aber deutlich länger', () => {
+    const casual = simulateRun({ every: 1800, seed: 1, maxTime: 60 * h });
+    const active = simulateRun({ every: 10, seed: 1, maxTime: 20 * h });
+    expect(casual.done).toBe(true);
+    expect(casual.time).toBeGreaterThan(active.time * 1.5);
+  }, 60000);
+});

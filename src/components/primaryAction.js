@@ -21,6 +21,26 @@ export function primaryAction(game, actions) {
       onClick: actions.challengeBoss,
     };
   }
+  // Sonst: Sturmbefehl, sobald er bereit ist (belohnt aktives Spielen, nur gegen normale Gegner)
+  if (G.rallyStatus(game).phase === 'ready' && !game.battle.enemy.boss) {
+    return {
+      kind: 'rally',
+      icon: '⚡',
+      label: 'Sturmbefehl',
+      short: 'Sturmbefehl',
+      sub: `${Math.round(G.RALLY.duration)} s: +${Math.round(G.RALLY.atk * 100)} % Schaden, +${Math.round(G.RALLY.credits * 100)} % Credits`,
+      onClick: actions.startRally,
+    };
+  }
+  return null;
+}
+
+/** Text für die Leiste, wenn keine Haupt-Aktion ansteht (Sturmbefehl läuft oder lädt). */
+export function rallyNote(game) {
+  const r = G.rallyStatus(game);
+  const t = Math.ceil(r.left);
+  if (r.phase === 'active') return `⚡ Sturmbefehl aktiv: noch ${t} s`;
+  if (r.phase === 'cooldown') return `⚡ Sturmbefehl wieder bereit in ${t} s`;
   return null;
 }
 

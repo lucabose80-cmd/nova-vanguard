@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as G from './engine.js';
-import { MARKET_REFRESH, MARKET_HIRES, MARKET_REROLLS, ROSTER, MARKET_SIZE, MAX_ARMOR, TEAM_SLOTS, VEHICLES, WORLD, ENEMY_TYPES, CLASSES, SUBCLASSES, subclassesOf } from './data.js';
+import { TRAITS as TRAITS_ALL, SYNERGIES as SYNERGIES_ALL, VEHICLES as VEHICLES_ALL, MARKET_REFRESH, MARKET_HIRES, MARKET_REROLLS, ROSTER, MARKET_SIZE, MAX_ARMOR, TEAM_SLOTS, VEHICLES, WORLD, ENEMY_TYPES, CLASSES, SUBCLASSES, subclassesOf } from './data.js';
 
 const run = (s, seconds, dt = 0.1) => {
   for (let t = 0; t < seconds; t += dt) s = G.tick(s, dt).state;
@@ -149,20 +149,23 @@ const withTeam = (members) => {
 describe('Eigenschaften und Synergien', () => {
   it('Überladung und Panzerhaut wirken auf den Charakter selbst', () => {
     const plain = G.charStats(char('soldier', 'terran', []));
-    expect(G.charStats(char('soldier', 'terran', ['overcharge'])).atk).toBeCloseTo(plain.atk * 1.3);
+    const oc = G.charStats(char('soldier', 'terran', ['overcharge']));
+    expect(oc.atk).toBeCloseTo(plain.atk);
+    expect(oc.burst).toBeCloseTo(plain.atk * 2.5);
     expect(G.charStats(char('soldier', 'terran', ['tough'])).hp).toBeCloseTo(plain.hp * 1.35);
   });
 
-  it('Schildgenerator senkt den erlittenen Schaden, mit Obergrenze', () => {
-    expect(G.teamStats(withTeam([char('soldier', 'terran', ['shield'])])).armor).toBeCloseTo(0.1);
-    const tanks = ['android', 'android', 'android', 'android'].map(() => char('guardian', 'android', ['shield']));
-    expect(G.teamStats(withTeam(tanks)).armor).toBe(MAX_ARMOR);
+  it('Schildgenerator baut eine Barriere statt pauschaler Schadensreduktion', () => {
+    const ts = G.teamStats(withTeam([char('soldier', 'terran', ['shield'])]));
+    expect(ts.armor).toBe(0);
+    expect(ts.barrier).toBeCloseTo(ts.hp * 0.2);
+    expect(MAX_ARMOR).toBeGreaterThan(0);
   });
 
   it('Herkunft-Synergie ab 2 und stärker ab 3', () => {
     const base = G.teamStats(withTeam([char('soldier', 'terran', []), char('guardian', 'xeno', [])])).atk;
     const two = G.teamStats(withTeam([char('soldier', 'terran', []), char('guardian', 'terran', [])])).atk;
-    expect(two).toBeCloseTo(base * 1.15);
+    expect(two).toBeCloseTo(base * 1.2);
     const st = G.synergyStatus([char('soldier', 'terran', []), char('medic', 'terran', []), char('sniper', 'terran', [])]);
     expect(st.find((x) => x.id === 'terran').tier).toBe(1);
   });
@@ -172,7 +175,10 @@ describe('Eigenschaften und Synergien', () => {
     expect(st.find((x) => x.id === 'allround').active).toBe(true);
     expect(st.filter((x) => x.kind === 'origin').every((x) => !x.active)).toBe(true);
     const snipers = G.teamStats(withTeam([char('sniper', 'xeno', []), char('sniper', 'pirate', [])]));
-    expect(snipers.bossAtk).toBeCloseTo(snipers.atk * 1.4);
+    expect(snipers.staggerMult).toBe(2);
+    expect(snipers.bossAtk).toBeCloseTo(snipers.atk);
+    const mixed = G.teamStats(withTeam(['soldier', 'guardian', 'medic', 'sniper'].map((k) => char(k, 'terran', []))));
+    expect(mixed.atk).toBeGreaterThan(0);
   });
 
   it('Großwildjäger macht mehr Schaden am Boss', () => {
@@ -180,9 +186,14 @@ describe('Eigenschaften und Synergien', () => {
     expect(ts.bossAtk).toBeCloseTo(ts.atk * 1.6);
   });
 
-  it('Plünderer und Kolonisten bringen mehr Credits', () => {
-    const ts = G.teamStats(withTeam([char('soldier', 'pirate', ['scavenger']), char('soldier', 'pirate', [])]));
-    expect(ts.creditMult).toBeCloseTo(1 + 0.1 + 0.2);
+  it('Piraten bringen mehr Credits, Händlerkontakte verbilligen den Markt', () => {
+    const base = withTeam([char('soldier', 'pirate', []), char('soldier', 'pirate', [])]);
+    expect(G.teamStats(base).creditMult).toBeCloseTo(1.2);
+    const trader = withTeam([char('soldier', 'pirate', ['scavenger']), char('soldier', 'pirate', [])]);
+    expect(G.teamStats(trader).creditMult).toBeCloseTo(1.2);
+    const offer = base.market.offers[0];
+    expect(G.offerPrice(trader, offer)).toBeLessThan(G.offerPrice(base, offer));
+    expect(G.marketRerolls(trader)).toBe(G.marketRerolls(base) + 1);
   });
 });
 
@@ -235,14 +246,16 @@ describe('Klassen, Unterklassen und Einsatzplätze', () => {
     expect(one.atk).toBeGreaterThan(G.charStats(sub('soldier', 'vanguard')).atk + 7);
     const turret = G.charStats(sub('engineer', 'turret'));
     expect(turret.drone).toBeCloseTo(4);
-    // Feldwerkstatt verdoppelt die Drohne, Sabotage gibt +10 %
+    // Feldwerkstatt verdoppelt die Drohne; Sabotage verlangsamt Gegner statt Schaden zu geben
     const base = turret.atk + G.charStats(sub('engineer', 'saboteur')).atk;
-    expect(two.atk).toBeCloseTo((base + turret.drone) * 1.1);
+    expect(two.atk).toBeCloseTo(base + turret.drone);
+    expect(two.slow).toBeCloseTo(0.25);
   });
 
   it('Kopfgeld erhöht die Boss-Belohnung', () => {
     const ts = G.teamStats(withTeam([sub('hunter', 'trapper'), sub('hunter', 'jetpack', [], 'xeno')]));
-    expect(ts.bossCreditMult).toBeCloseTo(1 + 0.25 + 0.5);
+    expect(ts.bossCreditMult).toBeCloseTo(1 + 0.5);
+    expect(ts.execute).toBe(true);
     expect(ts.creditMult).toBe(1);
   });
 
@@ -307,15 +320,15 @@ describe('Fahrzeuge', () => {
 
   it('Kampfläufer-Bonus wächst mit dem Level', () => {
     let s = won(withTeam([sub('soldier', 'vanguard')]));
-    const base = G.teamStats(s).atk;
+    const base = G.teamStats(s).defense.pierce;
     s = G.buyVehicle(s, 'walker');
-    expect(G.teamStats(s).atk).toBeCloseTo(base * 1.2);
-    expect(G.teamStats(s).armor).toBeCloseTo(0.08);
+    expect(G.teamStats(s).defense.pierce).toBeCloseTo(base + 0.4);
+    expect(G.teamStats(s).defense.blast).toBeCloseTo(0.2);
     const cost = G.vehicleUpgradeCost('walker', 1);
     const before = s.credits;
     s = G.upgradeVehicle(s, 'walker');
     expect(before - s.credits).toBe(cost);
-    expect(G.teamStats(s).atk).toBeCloseTo(base * 1.25);
+    expect(G.teamStats(s).defense.pierce).toBeCloseTo(base + 0.5);
   });
 
   it('alte Spielstände ohne Fahrzeuge funktionieren', () => {
@@ -468,7 +481,9 @@ describe('Gegnerangriffe und Konter', () => {
   });
 
   it('Schilde fangen Salven ab, Sanitäter reinigen Gift, Flieger weichen Flächenschlägen aus', () => {
-    expect(atkOf('burst', [sub('soldier', 'vanguard', ['shield'])]).blocked).toBeGreaterThan(0.25);
+    const caught = atkOf('burst', [sub('soldier', 'vanguard', ['shieldDrone'])]);
+    expect(caught.intercepted).toBe(2);
+    expect(caught.blocked).toBeCloseTo(2 / 3);
     const medic = atkOf('acidSpray', [sub('medic', 'fieldmedic', []), sub('soldier', 'vanguard', [])]);
     const none = atkOf('acidSpray', [sub('soldier', 'vanguard', []), sub('soldier', 'vanguard', [])]);
     expect(medic.dot.dps).toBeLessThan(none.dot.dps * 0.7);
@@ -510,7 +525,7 @@ describe('Gegnerangriffe und Konter', () => {
       }
       return false;
     };
-    const lvl = (c) => ({ ...c, level: 10 }); // Bot erreicht den Boss mit ~L15; Feuerkraft braucht ~L14
+    const lvl = (c) => ({ ...c, level: 6 }); // Taktik-Team gewinnt ab ~L3, reine Feuerkraft erst ab ~L9
     const brute = [sub('soldier', 'grenadier', ['overcharge']), sub('soldier', 'grenadier', ['overcharge']), sub('soldier', 'vanguard', ['overcharge']), sub('soldier', 'grenadier', ['overcharge']), sub('soldier', 'vanguard', ['leader'])].map(lvl);
     const tactic = [sub('guardian', 'colossus', ['shield']), sub('medic', 'fieldmedic', ['leader']), sub('sniper', 'marksman', ['overcharge']), sub('engineer', 'saboteur', ['shieldDrone']), sub('hunter', 'jetpack', ['overcharge'])].map(lvl);
     expect(G.teamStats(withTeam(brute)).bossAtk).toBeGreaterThan(G.teamStats(withTeam(tactic)).bossAtk);
@@ -586,5 +601,142 @@ describe('Rekrutieren nach dem Entlassen', () => {
     expect(G.buyBlock({ ...s, credits: 0 }, 0)).toBe('Zu wenig Credits');
     expect(G.buyBlock({ ...s, credits: 1e9, market: { ...s.market, hires: 3 } }, 0)).toBe('Kontingent leer');
     expect(G.buyBlock({ ...s, market: { ...s.market, offers: [null] } }, 0)).toBe('Schon rekrutiert');
+  });
+});
+
+describe('Softlock-Schutz: Rückzug bei Auto-Weiter', () => {
+  // Starter-Team (Level 1) in Zone 19 von Gebiet 1: chancenlos, verdient dort nichts
+  function stuckState() {
+    let s = G.newGame(0);
+    const zones = { ...s.zones };
+    for (let i = 1; i <= 18; i++) zones[G.zoneKey('p1', 'r1', i)] = { kills: 15, cleared: true };
+    s = { ...s, zones, location: { planet: 'p1', region: 'r1', zone: 'z19', zoneIndex: 19 } };
+    return G.resetBattle(s);
+  }
+  const play = (s, sec) => {
+    const seen = { retreated: 0, retried: 0 };
+    for (let t = 0; t < sec; t += 0.5) {
+      const before = s.location.zoneIndex;
+      const r = G.tick(s, 0.5, () => 0.5);
+      if (r.events.retreated) seen.retreated++;
+      if (r.events.advanced && r.state.location.zoneIndex > before) seen.retried++;
+      s = r.state;
+    }
+    return { s, seen };
+  };
+
+  it('geht nach Niederlagen ohne Abschuss zurück, bis das Team wieder verdient', () => {
+    const { s, seen } = play(stuckState(), 3600);
+    expect(seen.retreated).toBeGreaterThan(0);
+    expect(s.location.zoneIndex).toBeLessThan(19);
+    expect(s.credits).toBeGreaterThan(0);
+    expect(s.stats.kills).toBeGreaterThan(0);
+  });
+
+  it('versucht es nach dem Farmen erneut eine Zone weiter', () => {
+    const { s, seen } = play(stuckState(), 3600);
+    expect(seen.retried).toBeGreaterThan(0);
+    expect(s.battle.log.join(' ')).toMatch(/Rückzug|Neuer Versuch/);
+  });
+
+  it('zieht sich ohne Auto-Weiter nicht zurück', () => {
+    const { s, seen } = play({ ...stuckState(), autoAdvance: false }, 120);
+    expect(seen.retreated).toBe(0);
+    expect(s.location.zoneIndex).toBe(19);
+  });
+
+  it('Boss-Niederlagen lösen keinen Rückzug aus', () => {
+    let s = G.newGame(0);
+    const zones = { ...s.zones };
+    for (let i = 1; i <= 19; i++) zones[G.zoneKey('p1', 'r1', i)] = { kills: 15, cleared: true };
+    zones[G.zoneKey('p1', 'r1', 20)] = { kills: 15, cleared: false };
+    s = G.resetBattle({ ...s, zones, location: { planet: 'p1', region: 'r1', zone: 'z20', zoneIndex: 20 } });
+    for (let k = 0; k < 4; k++) {
+      s = G.challengeBoss(s);
+      for (let t = 0; t < 200 && !s.battle.recoverIn; t += 0.5) s = G.tick(s, 0.5, () => 0.5).state;
+      expect(s.location.zoneIndex).toBe(20);
+      for (let t = 0; t < 6; t += 0.5) s = G.tick(s, 0.5, () => 0.5).state;
+    }
+  });
+});
+
+describe('Jeder Bonus hat eine eigene Mechanik', () => {
+  // Kampf mit festem Gegner: atk/hp vorgeben, ein Angriff, sofort bereit
+  const fight = (members, enemy = {}) => {
+    let s = G.resetBattle(withTeam(members));
+    s = { ...s, battle: { ...s.battle, enemy: { ...s.battle.enemy, hp: 1e9, maxHp: 1e9, atk: 10, attacks: ['claw'], cast: null, ...enemy } } };
+    return s;
+  };
+  const run = (s, secs, dt = 0.1) => {
+    const ev = [];
+    for (let t = 0; t < secs; t += dt) {
+      const r = G.tick(s, dt);
+      s = r.state;
+      ev.push(r.events);
+    }
+    return { s, ev };
+  };
+
+  it('Schildgenerator: Barriere schluckt Treffer und lädt nach einer Pause auf', () => {
+    const { s } = run(fight([char('guardian', 'terran', ['shield'])]), 1.3);
+    expect(s.battle.barrier.hp).toBeLessThan(s.battle.barrier.max);
+    expect(s.battle.teamHp).toBeCloseTo(G.teamStats(s).hp, 0);
+    expect(s.battle.fx.some((f) => f.type === 'barrier')).toBe(true);
+  });
+
+  it('Androiden: Reaktivpanzer wirft Schaden zurück', () => {
+    const team = [char('soldier', 'android', []), char('soldier', 'android', [])];
+    const { s, ev } = run(fight(team), 1.3);
+    expect(ev.some((e) => e.reflected > 0)).toBe(true);
+    expect(s.battle.fx.some((f) => f.type === 'reflect')).toBe(true);
+  });
+
+  it('Sanitäter-Synergie: Notfall-Stim fängt den tödlichen Treffer ab, einmal pro Gegner', () => {
+    const team = [char('medic', 'terran', []), char('medic', 'terran', [])];
+    let s = fight(team, { atk: 1e6 });
+    s = { ...s, battle: { ...s.battle, enemy: { ...s.battle.enemy, cast: { id: 'claw', t: 1.19, wind: 1.2 } } } };
+    let r = G.tick(s, 0.05);
+    expect(r.events.stim).toBe(true);
+    expect(r.state.battle.teamHp).toBeGreaterThan(0);
+    const { s: after } = run(r.state, 1.5);
+    expect(after.battle.recoverIn).toBeGreaterThan(0);
+  });
+
+  it('Jäger-Synergie: Exekution unter 25 % (normale Gegner)', () => {
+    const team = [char('hunter', 'terran', []), char('hunter', 'terran', [])];
+    let s = fight(team, { hp: 24, maxHp: 100 });
+    const r = G.tick(s, 0.01);
+    expect(r.events.executed).toBe(true);
+    expect(r.events.kills).toBe(1);
+  });
+
+  it('Überladung feuert alle 6 s einen großen Schuss', () => {
+    const { ev } = run(fight([char('soldier', 'terran', ['overcharge'])], { atk: 0 }), 12.2);
+    expect(ev.filter((e) => e.burst > 0)).toHaveLength(2);
+  });
+
+  it('Anführer: Sturmangriff am Anfang eines Bosskampfs', () => {
+    const zones = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [G.zoneKey('p1', 'r1', i + 1), { kills: 15, cleared: i < 19 }]));
+    let s = G.travel({ ...withTeam([char('soldier', 'terran', ['leader'])]), zones }, 'p1', 'r1', 20);
+    s = G.challengeBoss(s);
+    expect(s.battle.rush).toBe(10);
+  });
+
+  it('Sabotage: Gegner holen langsamer aus', () => {
+    const slow = run(fight([char('engineer', 'terran', ['sabotage'])]), 1.3).s.battle.enemy.hitSeq ?? 0;
+    const normal = run(fight([char('engineer', 'terran', [])]), 1.3).s.battle.enemy.hitSeq ?? 0;
+    expect(normal).toBe(1);
+    expect(slow).toBe(0);
+  });
+
+  it('keine zwei Eigenschaften oder Synergien teilen sich denselben Werteschlüssel', () => {
+    const seen = {};
+    const note = (key, who) => { (seen[key] ??= new Set()).add(who); };
+    // Eigenschaften
+    for (const [id, t] of Object.entries(TRAITS_ALL)) for (const k of Object.keys({ ...t.self, ...t.team })) note(k, `trait:${id}`);
+    for (const syn of SYNERGIES_ALL) for (const k of Object.keys(syn.tiers[0].bonus)) note(k, `syn:${syn.id}`);
+    for (const [id, v] of Object.entries(VEHICLES_ALL)) for (const k of Object.keys(v.bonus)) note(k, `veh:${id}`);
+    const dupes = Object.entries(seen).filter(([, who]) => who.size > 1).map(([k, who]) => `${k}: ${[...who].join(', ')}`);
+    expect(dupes).toEqual([]);
   });
 });

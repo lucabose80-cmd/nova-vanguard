@@ -4,6 +4,18 @@
 export const PLAYER = 'me';
 
 /** KI-Fraktionen, die Planeten halten, angreifen und aufgegebene Planeten übernehmen. */
+// Kampfstil der KI-Wachen im Krieg (wie Gebietsbosse): Angriffsmuster aus ATTACKS, Grundpanzerung
+export const FACTION_TACTICS = {
+  rust: { attacks: ['chaingun', 'buttStrike', 'firebomb', 'warCharge'] },
+  swarm: { attacks: ['acidSpray', 'broodSwarm', 'toxicCloud', 'broodCall'] },
+  iron: { attacks: ['rocketVolley', 'forgePlate', 'quake', 'orbitalStrike'], armor: 0.1 },
+};
+
+// Angriffsart je Klasse, wenn Spielertrupps gegeneinander kämpfen (PvP) oder eine Garnison verteidigt
+export const CLASS_ATTACK = {
+  soldier: 'burst', guardian: 'bash', medic: 'spit', sniper: 'warCharge', hunter: 'shards', engineer: 'flame',
+};
+
 export const FACTIONS = {
   rust: { name: 'Rostklingen', icon: '🏴‍☠️', color: '#d9822b', power: 1.0, desc: 'Piratenbanden, greifen oft an' },
   swarm: { name: 'Der Schwarm', icon: '🪲', color: '#8bc34a', power: 1.1, desc: 'Xeno-Brut, zähe Garnisonen' },
@@ -80,15 +92,22 @@ export const JUMPS = {
 export const WAR = {
   // Freischaltung: nach ganz Kepler-7 (wie Raumfahrt)
   // Garnisons-Stärke der KI pro Gebiet, gemessen am letzten Boss von Kepler-7 (Kampfkraft = Wurzel aus Schaden x Leben):
-  // Stufe 1 = 0,5x dieses Bosses, jede Stufe x2,5 (etwa 15-20 Level mehr pro Stufe)
-  garrison: { base: 0.5, step: 2.5 },
+  // Stufe 1 = 0,5x dieses Bosses, jede Stufe x4 (Bot-Playtest: x2,5 war zu flach)
+  garrison: { base: 0.6, step: 5 },
   // Beute pro erobertem Gebiet: Anteil der Kepler-7-Endboss-Belohnung, wächst je Stufe
   loot: { base: 0.5, step: 2 },
   fortifyOnAbandon: 0.2, // aufgegebener Planet: KI-Garnison +20 %
   fortifyMax: 1.0,
   // Operation (Angriff auf ein Gebiet)
-  opBaseTime: 45, // Sekunden pro Stufe
-  roll: [0.85, 1.15], // Zufallsfaktor auf die Angriffsstärke
+  opBaseTime: 240, // Sekunden pro Stufe (Stufe 5 = 20 Min.)
+  roll: [0.85, 1.15], // (alt, nur noch für Anzeigen) Zufallsfaktor auf die Angriffsstärke
+  // Siegchance = r^k / (r^k + 1) mit r = Angriff / Abwehr: gleich stark 50 %, 1,2x ≈ 75 %, 1,5x ≈ 92 %.
+  // So entscheidet bei ähnlicher Stärke nicht immer derselbe (Bot-Test: vorher 88 % bei ähnlicher Stärke).
+  winSteep: 6,
+  // Hauptquartier: Erst wer die Mehrheit der Gebiete hält, kann es angreifen. Es ist hqMult-mal so stark wie ein Gebiet.
+  // Bonus des Planeten: hqShare für das HQ, der Rest anteilig nach Gebieten.
+  hqMult: 2,
+  hqShare: 0.5,
   // Herrschaft
   diminish: 0.8, // n-ter Planet zählt 0.8^(n-1)
   baseCommandLimit: 2, // so viele Planeten ohne Überdehnung
@@ -106,6 +125,9 @@ export const WAR = {
   abandonPointsPerTier: 2, // pro Stufe bei voller Herrschaft
   holdBonusHours: 24, // +100 % Punkte pro 24 h gehalten
   holdBonusMax: 2, // höchstens +200 %
+  minHoldHours: 6, // vorher gibt Aufgeben keine Punkte (gegen Aufgeben-Zurückerobern-Schleifen)
+  repeatWindow: 7 * 24 * 3600, // erneutes Aufgeben desselben Planeten in diesem Zeitraum ...
+  repeatFactor: 0.5, // ... gibt jeweils nur halb so viele Punkte
   retireMinLevel: 25,
   retireLevelStep: 25, // 1 Punkt je 25 Level
   retireRarity: { common: 1, rare: 1.5, epic: 2, legendary: 3 },
@@ -122,8 +144,13 @@ export const WAR = {
   aiRelative: 0.8,
   minTargetRatio: 0.7,
   // Sprungpunkte: Blockade so stark wie ein Gebiet der Stufe x blockade; Tor kostet x Kepler-7-Endboss-Belohnung
-  blockade: 1.5,
-  gate: { base: 6, step: 3 },
+  blockade: 2.5,
+  gate: { base: 3, step: 3 },
+  // Tor-Kontrolle: Wer ein Tor gebaut/freigekämpft oder besetzt hat, reist frei.
+  // Alle anderen zahlen pro Operation Maut (Anteil der Beute am Zielplaneten) und brauchen länger.
+  toll: { lootShare: 0.5, delay: 1.5 },
+  // Ein fremd kontrolliertes Tor besetzen: Abwehr = Blockade x seize
+  seize: 0.6,
 };
 
 /** Kommando-Baum: dauerhafte Skills. cost(n) = Punkte für Stufe n. */

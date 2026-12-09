@@ -1,15 +1,17 @@
 {
   "name": "nova-vanguard",
   "private": true,
-  "version": "0.9.0",
+  "version": "0.9.16",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "playtest": "node tools/playtest/run.js"
   },
   "dependencies": {
+    "firebase": "^13.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
