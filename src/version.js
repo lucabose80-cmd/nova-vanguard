@@ -1,17 +1,30 @@
-export const APP_VERSION = '0.6.1';
+export const APP_VERSION = '0.6.3';
 
 export const CHANGELOG = [
   {
-    version: '0.6.1',
+    version: '0.6.3',
     date: '2026-12-09',
     changes: [
-      'Neue Einsatzkarte statt Menü: Sternenkarte, Weltkarte und Gebietskarte',
+      'Neue Einsatzkarte statt Menü: Galaxien, Sonnensystem, Weltkarte und Gebietskarte',
       'Gebietskarte: taktische Karte mit Raster, Höhenlinien, Frontlinien je Abschnitt, Marschroute, Landezone und Boss-Festung, Nebel über unerkundeten Zonen',
       'Einsatzbericht je Zone: Gegner, Bedrohung für deinen Trupp, Beute und Wellen, Trupp direkt verlegen',
       'Weltkarte: Planet als Kugel aus Sektoren, Gebiete färben sich mit der Befreiung von Rot zu Blau',
       'Sonnensystem: Planeten kreisen auf Umlaufbahnen um ihren Stern, dazu Asteroidengürtel und unerforschte Welten; Hyperion bleibt gesperrt, bis Kepler-7 erobert ist',
       'Galaxienkarte als oberste Ebene: weitere Galaxien sind sichtbar, aber erst später mit Hyperantrieb erreichbar',
       'Karte als Vollbild, am PC quer, am Handy hochkant',
+    ],
+  },
+  {
+    version: '0.6.2',
+    date: '2026-12-09',
+    changes: ['Alle Figuren haben eine Ladepose und einen Spezialangriff; Bosse holen sichtbar aus, bevor sie zuschlagen'],
+  },
+  {
+    version: '0.6.1',
+    date: '2026-12-09',
+    changes: [
+      'Gegner greifen sichtbar an: Ansturm im Nahkampf, Schuss, Salve und Granate im Bogen; Schaden erscheint erst beim Treffer',
+      'Bosse wechseln zwischen mehreren Angriffen, laden sichtbar auf, markieren das Ziel am Boden und kündigen den Angriff an',
     ],
   },
   {
