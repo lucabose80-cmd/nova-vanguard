@@ -6,6 +6,7 @@ import { attackInfo, LEAD } from './enemyAttacks.js';
 import { sceneFor, drawBiome, enemyRigId, spawnWeather, stepWeather } from './biomes.js';
 import { getVehicle } from './rig/vehicles.js';
 import { collectBonuses } from './bonusFx.js';
+import { glow, glowLine } from './softFx.js';
 import { bonusFlags, fxBack, fxFront, fxEnemy, fxSky, stepAirBomb, decorateShot, onKill, playEvents } from './bonusScene.js';
 import { charStats, teamMembers, SPAWN_DELAY } from '../game/engine.js';
 
@@ -704,10 +705,9 @@ export default function PixelBattle({ game }) {
           ctx.fillRect(Math.round(p.x), Math.round(p.y), len, 1);
           ctx.globalAlpha = 1;
         } else if (p.big) {
-          ctx.fillStyle = p.color;
-          ctx.fillRect(Math.round(p.x) - 5, Math.round(p.y) - 1, 6, 3);
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y), 2, 1);
+          // Überladung: leuchtendes Geschoss mit weichem Schweif
+          glow(ctx, p.x, p.y + 0.5, 6, p.color, 0.7);
+          glowLine(ctx, [[p.x - 7, p.y + 0.5], [p.x, p.y + 0.5]], p.color, 0.95, 1.6);
         } else {
           ctx.fillStyle = p.color;
           ctx.fillRect(Math.round(p.x) - 3, Math.round(p.y), 4, 1);
@@ -720,6 +720,23 @@ export default function PixelBattle({ game }) {
       playEvents(S, b.fx, say);
 
       for (const p of vs.particles) {
+        if (p.soft) {
+          // Bonus-Partikel: weich und rund statt Pixelquadrate
+          const a = Math.min(1, p.life * 3);
+          const s = p.size ?? 1;
+          glow(ctx, p.x, p.y, s * 2.6 + 1, p.color, a * 0.45);
+          ctx.globalAlpha = a;
+          ctx.fillStyle = p.color;
+          if (p.plus) {
+            ctx.fillRect(p.x - 0.5, p.y - 1.6, 1, 3.2);
+            ctx.fillRect(p.x - 1.6, p.y - 0.5, 3.2, 1);
+          } else {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, s * 0.55, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          continue;
+        }
         ctx.fillStyle = p.color;
         ctx.globalAlpha = Math.min(1, p.life * 3);
         if (p.plus) {
