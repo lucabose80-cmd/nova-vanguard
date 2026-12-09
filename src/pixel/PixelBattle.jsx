@@ -5,7 +5,7 @@ import './rig/enemies.js';
 import { attackInfo, LEAD } from './enemyAttacks.js';
 import { sceneFor, drawBiome, enemyRigId, spawnWeather, stepWeather } from './biomes.js';
 import { getVehicle } from './rig/vehicles.js';
-import { collectBonuses, drawDome, drawWarGround, drawReticle, drawStar, STAT_FX } from './bonusFx.js';
+import { collectBonuses, drawShield, drawWarGround, drawReticle, drawStar, STAT_FX } from './bonusFx.js';
 import { charStats, teamMembers, SPAWN_DELAY } from '../game/engine.js';
 
 // Logische Höhe der Szene in Pixelart-Pixeln. Die Breite ergibt sich aus dem Platz.
@@ -571,7 +571,7 @@ export default function PixelBattle({ game }) {
       if (!recovering && team.length) {
         if (domeStrength > 0) {
           vs.domeFlash = Math.max(0, (vs.domeFlash ?? 0) - dt);
-          drawDome(ctx, team[0].x - 13, front.x + 15, groundY, vs.t, domeStrength, vs.domeFlash ?? 0);
+          drawShield(ctx, front.x + 22, groundY, vs.t, domeStrength, vs.domeFlash ?? 0, STAT_FX.armor.color, front.y - 18);
         }
         const regenRate = ((bt.regen ?? 0) * 60 + (bt.heal ?? 0) * 3);
         if (regenRate > 0 && Math.random() < dt * Math.min(10, 1 + regenRate)) {

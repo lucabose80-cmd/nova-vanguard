@@ -1,14 +1,23 @@
-export const APP_VERSION = '0.9.2';
+export const APP_VERSION = '0.9.3';
 
 export const CHANGELOG = [
   {
-    version: '0.9.2',
+    version: '0.9.3',
     date: '2026-12-09',
     changes: [
       'Neu: ⚡ Sturmbefehl unter der Kampfszene. 90 Sekunden lang +30 % Schaden und +50 % Credits gegen normale Gegner, danach 90 Sekunden Abklingzeit',
       'Der Sturmbefehl wirkt nur in Kämpfen auf den Planeten, nicht bei Bossen und nicht im Galaxiekrieg',
       'Offline gibt es jetzt 75 % der Credits. Wer aktiv spielt, kommt etwa doppelt so schnell voran',
       'Upgrades steigen um 10 % pro Level (vorher 9,5 %), damit die Zielkurve für aktive Spieler gleich bleibt (Kepler-7 ~9 Std.)',
+    ],
+  },
+  {
+    version: '0.9.2',
+    date: '2026-12-09',
+    changes: [
+      'Schild neu: leuchtender Viertelkreis von oben links bis vor das vorderste Teammitglied, mit Lichtreflex und Trefferwelle',
+      'Schadensboni als warmes Glühen mit Funken unter den Füßen statt Streifen',
+      'Herrschafts- und Kommandoboni aus dem Galaxiekrieg erscheinen in der Bonus-Leiste und als Effekte im Kampf',
     ],
   },
   {
