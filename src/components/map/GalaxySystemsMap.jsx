@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import * as W from '../../game/war.js';
-import { PLAYER, FACTIONS, JUMPS, SYSTEMS } from '../../game/warData.js';
+import { PLAYER, FACTIONS, JUMPS, SYSTEMS, WAR } from '../../game/warData.js';
 import { SYSTEM_MAPS, systemOfBody, starfield } from './mapLayout.js';
 import { fmt, fmtDuration } from '../format.js';
 
@@ -128,7 +128,7 @@ function JumpInfo({ game, jump, power, actions }) {
             ⛩ Sprungtor bauen <small>💰 {fmt(cost)}</small>
           </button>
           <button className="btn rm-go" disabled={!W.canBreach(game, jump.id)} onClick={() => actions.startBreach(jump.id)}>
-            💥 Freikämpfen <small>{pct(W.winChance(power, def))} · {fmtDuration(45 * jump.tier)}</small>
+            💥 Freikämpfen <small>{pct(W.winChance(power, def))} · {fmtDuration(WAR.opBaseTime * jump.tier)}</small>
           </button>
         </>
       )}

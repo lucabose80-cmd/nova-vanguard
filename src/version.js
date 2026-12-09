@@ -1,13 +1,31 @@
-export const APP_VERSION = '0.9.3';
+export const APP_VERSION = '0.9.5';
 
 export const CHANGELOG = [
   {
-    version: '0.9.3',
+    version: '0.9.5',
     date: '2026-12-09',
     changes: [
       'Jeder Bonus hat einen eigenen, deutlichen Effekt in der Szene: Bollwerk-Schild, Kriegsbanner der Legion, Stahlnetz der Androiden, Xeno-Ranken, Lazarett-Kreuz mit Heilwelle, Fadenkreuz, Jagdmarken, Werkstatt-Funken, Jäger-Überflug mit Bomben, Formationsabzeichen',
       'Eigenschaften an der Figur: Barriere-Blasen (zerspringen bei 0), Schirm der Schilddrohne, Blitze und gelbe Schüsse bei Überladung, Laservisier, Panzerplatten, Wimpel und Stern, Münzmagnet, Steckbrief über dem Boss, EMP-Blitze, Drohnenschüsse und Heilstrahlen',
       'Ereignisse aus dem Kampf sichtbar: abgefangene Geschosse, Überladungsschuss, Reaktivpanzer, Notfall-Stim, Exekution',
+    ],
+  },
+  {
+    version: '0.9.4',
+    date: '2026-12-09',
+    changes: [
+      'Galaxiekrieg nachbalanciert nach Bot-Test: Planeten höherer Stufe sind deutlich stärker besetzt (x5 pro Stufe statt x2,5), Stufe 3 eher an Tag 2 als nach wenigen Stunden',
+      'Operationen dauern länger: 4 Minuten pro Planetenstufe (Stufe 5: 20 Minuten)',
+      'Prestige: Aufgeben bringt erst nach 6 Std. Haltezeit Punkte, wer denselben Planeten innerhalb von 7 Tagen erneut aufgibt, bekommt jeweils die Hälfte (keine Aufgeben-Zurückerobern-Schleife)',
+      'Blockaden an Sprungpunkten sind härter, Sprungtore dafür halb so teuer: Bauen lohnt sich jetzt als Alternative zum Freikämpfen',
+    ],
+  },
+  {
+    version: '0.9.3',
+    date: '2026-12-09',
+    changes: [
+      'Planet aufgeben: Team-Leben bleibt im neuen Maximum, wenn ein Leben-Bonus wegfällt',
+      'Intern: Playtest-Bots nutzen jetzt auch Prestige (Ruhestand, Planet aufgeben) und Sprungpunkte, Fairness-Tabelle mit Underdog-Bonus und Zielsperre',
     ],
   },
   {

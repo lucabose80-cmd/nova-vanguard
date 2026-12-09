@@ -80,14 +80,14 @@ export const JUMPS = {
 export const WAR = {
   // Freischaltung: nach ganz Kepler-7 (wie Raumfahrt)
   // Garnisons-Stärke der KI pro Gebiet, gemessen am letzten Boss von Kepler-7 (Kampfkraft = Wurzel aus Schaden x Leben):
-  // Stufe 1 = 0,5x dieses Bosses, jede Stufe x2,5 (etwa 15-20 Level mehr pro Stufe)
-  garrison: { base: 0.5, step: 2.5 },
+  // Stufe 1 = 0,5x dieses Bosses, jede Stufe x4 (Bot-Playtest: x2,5 war zu flach)
+  garrison: { base: 0.6, step: 5 },
   // Beute pro erobertem Gebiet: Anteil der Kepler-7-Endboss-Belohnung, wächst je Stufe
   loot: { base: 0.5, step: 2 },
   fortifyOnAbandon: 0.2, // aufgegebener Planet: KI-Garnison +20 %
   fortifyMax: 1.0,
   // Operation (Angriff auf ein Gebiet)
-  opBaseTime: 45, // Sekunden pro Stufe
+  opBaseTime: 240, // Sekunden pro Stufe (Stufe 5 = 20 Min.)
   roll: [0.85, 1.15], // Zufallsfaktor auf die Angriffsstärke
   // Herrschaft
   diminish: 0.8, // n-ter Planet zählt 0.8^(n-1)
@@ -106,6 +106,9 @@ export const WAR = {
   abandonPointsPerTier: 2, // pro Stufe bei voller Herrschaft
   holdBonusHours: 24, // +100 % Punkte pro 24 h gehalten
   holdBonusMax: 2, // höchstens +200 %
+  minHoldHours: 6, // vorher gibt Aufgeben keine Punkte (gegen Aufgeben-Zurückerobern-Schleifen)
+  repeatWindow: 7 * 24 * 3600, // erneutes Aufgeben desselben Planeten in diesem Zeitraum ...
+  repeatFactor: 0.5, // ... gibt jeweils nur halb so viele Punkte
   retireMinLevel: 25,
   retireLevelStep: 25, // 1 Punkt je 25 Level
   retireRarity: { common: 1, rare: 1.5, epic: 2, legendary: 3 },
@@ -122,8 +125,8 @@ export const WAR = {
   aiRelative: 0.8,
   minTargetRatio: 0.7,
   // Sprungpunkte: Blockade so stark wie ein Gebiet der Stufe x blockade; Tor kostet x Kepler-7-Endboss-Belohnung
-  blockade: 1.5,
-  gate: { base: 6, step: 3 },
+  blockade: 2.5,
+  gate: { base: 3, step: 3 },
 };
 
 /** Kommando-Baum: dauerhafte Skills. cost(n) = Punkte für Stufe n. */
