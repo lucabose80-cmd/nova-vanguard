@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.11';
+export const APP_VERSION = '0.9.12';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.12',
+    date: '2026-12-09',
+    changes: [
+      'Kriegsdoktrin: Piraten, Androiden und Xeno bekommen im Galaxiekrieg einen Ausgleich, weil ihre Boni teils Beute statt Kampfkraft bringen. Im Bot-Test gewinnen jetzt alle Fraktionen etwa gleich oft (vorher Piraten 22 %, Legion 71 %)',
+      'Sturmsoldaten-Spam abgeschwächt: Techniker-Geschütze und Bollwerke stoppen Sturmangriffe stärker, ein gemischter Trupp ist wieder überlegen',
+    ],
+  },
   {
     version: '0.9.11',
     date: '2026-12-09',
