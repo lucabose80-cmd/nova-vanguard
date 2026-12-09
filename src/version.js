@@ -1,14 +1,39 @@
-export const APP_VERSION = '0.9.8';
+export const APP_VERSION = '0.9.10';
 
 export const CHANGELOG = [
   {
-    version: '0.9.8',
+    version: '0.9.10',
     date: '2026-12-09',
     changes: [
       'Handy: neuer Tab Kampf mit großer Szene; in den anderen Tabs nur ein schmaler Kampfstreifen oben',
       'Crew und Markt als Kacheln mit Porträt, Stufe und Preis; Details, Team und Entlassen im Steckbrief auf Tippen',
       'Synergien, Hangar und Synergie-Übersicht als kleine Knöpfe mit Fenster statt langer Listen',
       'Optionen kompakt, Changelog zeigt nur die neueste Version',
+    ],
+  },
+  {
+    version: '0.9.9',
+    date: '2026-12-09',
+    changes: [
+      'Galaxiekrieg: Jeder Planet hat ein 🏛️ Hauptquartier. Angreifbar erst, wenn du die Mehrheit der Gebiete hältst, und doppelt so stark verteidigt',
+      'Wer das HQ hält, besitzt den Planeten. Der Bonus kommt zur Hälfte vom HQ, der Rest anteilig pro Gebiet (auch ohne HQ gibt es schon Teilboni)',
+      'Siegchance weicher: gleich stark = 50 %, deutlich stärker = fast sicher. Kein Würfelpech mehr bei knappen Kämpfen',
+      'Tor-Kontrolle: Wer ein Sprungtor baut, freikämpft oder besetzt, reist frei. Alle anderen zahlen Maut (10 % der Torkosten) und brauchen 50 % länger',
+      'Fremde Tore kannst du besetzen. Die Fraktionen besetzen deine Tore, wenn ihnen ein Endplanet gehört und dort keine starke Garnison steht. Tore am Heimatplaneten bleiben immer deins',
+    ],
+  },
+  {
+    version: '0.9.8',
+    date: '2026-12-09',
+    changes: [
+      'Jeder Bonus wirkt jetzt anders, keine zwei tun mehr dasselbe',
+      'Schildgenerator: Barriere-Kuppel schluckt Schaden und lädt nach einer Pause auf. Abfangdrohne holt Geschosse aus Salven',
+      'Androiden: Reaktivpanzer wirft Treffer auf den Gegner zurück. Schildwall halbiert Ladeangriffe',
+      'Sanitäter-Synergie: Notfall-Stim lässt das Team einen tödlichen Treffer überleben. Jäger-Synergie: Exekution angeschlagener Gegner',
+      'Anführer: Sturmangriff zu Beginn jedes Bosskampfs. Überladung: großer Schuss alle 6 s. Sabotage: Gegner holen langsamer aus',
+      'Scharfschützen: Bosse taumeln doppelt so lange. Soldaten: stärker gegen normale Gegner. Flieger: mehr Unterbrechung. Gemischter Trupp: stärkere Konter',
+      'Händlerkontakte (früher Plünderer): Markt billiger und eine Neuauswahl mehr. Kopfgeld: nur noch Boss-Credits',
+      'Fahrzeuge: Kampfläufer durchschlägt Panzerung und deckt gegen Flächenschläge, Sanitätsgleiter verkürzt den Rückzug, Kanonenboot stärkt Flieger',
     ],
   },
   {

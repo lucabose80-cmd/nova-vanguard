@@ -142,6 +142,7 @@ export default function App() {
     buySkill: act(W.buySkill),
     buildGate: act(W.buildGate),
     startBreach: act(W.startBreach),
+    startSeize: act(W.startSeize),
     toggleDev,
     reset: () => {
       deleteSave();

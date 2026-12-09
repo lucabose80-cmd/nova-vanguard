@@ -27,6 +27,12 @@ function capture(s, pid, idx, rng = fixed(0.99)) {
   return W.advanceWar(s, s.war.op.total + 1, rng).state;
 }
 
+/** Alle Gebiete und danach das HQ erobern. */
+function conquer(s, pid) {
+  for (let i = 0; i < W.planetDef(pid).regions.length; i++) s = capture(s, pid, i);
+  return capture(s, pid, W.HQ);
+}
+
 describe('Galaxiekrieg', () => {
   it('erst nach ganz Kepler-7 freigeschaltet', () => {
     expect(W.warUnlocked(G.newGame())).toBe(false);
@@ -56,12 +62,15 @@ describe('Galaxiekrieg', () => {
     expect(s.war.sector.w1.owners[0]).toBe('rust');
   });
 
-  it('Bonus nur bei kompletter Eroberung, schwächer bei Verlust', () => {
+  it('Teilbonus pro Gebiet, HQ macht den Planeten deins, schwächer bei Verlust', () => {
     let s = joinOpen();
     s = capture(s, 'w1', 0);
+    expect(W.warBonus(s).credits).toBeCloseTo(0.15 * 0.5 / 3);
     s = capture(s, 'w1', 1);
-    expect(W.warBonus(s).credits ?? 0).toBe(0);
     s = capture(s, 'w1', 2);
+    expect(s.war.sector.w1.claimed).toBe(false);
+    expect(W.warBonus(s).credits).toBeCloseTo(0.075);
+    s = capture(s, 'w1', W.HQ);
     expect(s.war.sector.w1.claimed).toBe(true);
     const full = W.warBonus(s).credits;
     expect(full).toBeCloseTo(0.15);
@@ -69,12 +78,13 @@ describe('Galaxiekrieg', () => {
     s = { ...s, war: { ...s.war, sector: { ...s.war.sector, w1: { ...s.war.sector.w1, shield: 0 } }, aiClock: 0 } };
     s = W.advanceWar(s, 1, fixed(0)).state;
     expect(W.playerRegions(s.war, 'w1')).toBe(2);
-    expect(W.warBonus(s).credits).toBeCloseTo(0.1);
+    expect(s.war.sector.w1.claimed).toBe(true); // HQ hält noch
+    expect(W.warBonus(s).credits).toBeCloseTo(0.15 * (0.5 + 0.5 * 2 / 3));
   });
 
   it('weitere Planeten zählen abnehmend', () => {
     let s = joinOpen(220);
-    for (const pid of ['w1', 'w2']) for (let i = 0; i < 3; i++) s = capture(s, pid, i);
+    for (const pid of ['w1', 'w2']) s = conquer(s, pid);
     const list = W.warBonusList(s);
     expect(list[0].factor).toBeCloseTo(1);
     expect(list[1].factor).toBeCloseTo(WAR.diminish);
@@ -83,7 +93,7 @@ describe('Galaxiekrieg', () => {
   it('Kampfboni aus Krieg und Kommando sind gedeckelt', () => {
     let s = joinOpen();
     s = { ...s, command: { ...s.command, skills: { firepower: 10, plating: 10 } } };
-    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, w2: { ...s.war.sector.w2, owners: [PLAYER, PLAYER, PLAYER], claimed: true, claimSeq: 1 } } } };
+    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, w2: { ...s.war.sector.w2, owners: [PLAYER, PLAYER, PLAYER], hq: PLAYER, claimed: true, claimSeq: 1 } } } };
     const b = W.prestigeBonus(s);
     expect(b.atk).toBeLessThanOrEqual(WAR.combatCap);
     expect(b.hpPct).toBeLessThanOrEqual(WAR.combatCap);
@@ -92,7 +102,7 @@ describe('Galaxiekrieg', () => {
 
   it('Garnison verteidigt; Garnisonierte können nicht ins Team', () => {
     let s = joinOpen(320);
-    for (let i = 0; i < 3; i++) s = capture(s, 'w1', i);
+    s = conquer(s, 'w1');
     const reserve = s.roster.slice(4).map((c) => c.id);
     s = W.setGarrison(s, 'w1', reserve);
     expect(W.garrisonOf(s, 'w1')).toEqual(reserve);
@@ -193,12 +203,12 @@ describe('Fairness', () => {
 
   it('KI greift nie stärker als deine eigene Teamstärke an', () => {
     let s = joinOpen(320);
-    for (let i = 0; i < 3; i++) s = capture(s, 'h1', i);
+    s = conquer(s, 'h1');
     // Garnison so stark wie das Team: hält gegen die gedeckelte KI immer
     const reserve = s.roster.slice(4).map((c) => c.id);
     s = { ...s, roster: s.roster.map((c) => (reserve.includes(c.id) ? { ...c, level: 330 } : c)) };
     s = W.setGarrison(s, 'h1', reserve);
-    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, h1: { ...s.war.sector.h1, shield: 0, fort: 1 } }, aiClock: 0 } };
+    s = { ...s, war: { ...s.war, jumps: { j1: 'breached' }, sector: { ...s.war.sector, h1: { ...s.war.sector.h1, shield: 0, fort: 1 } }, aiClock: 0 } };
     const r = W.advanceWar(s, 1, fixed(0.99));
     expect(r.events.defended).toBeDefined();
   });
@@ -213,21 +223,21 @@ describe('Fairness', () => {
 describe('Prestige', () => {
   it('Aufgeben gibt erst nach Mindest-Haltezeit Punkte, Wiederholung halbiert', () => {
     let s = joinOpen(320);
-    for (let i = 0; i < 3; i++) s = capture(s, 'h1', i);
+    s = conquer(s, 'h1');
     expect(W.abandonPoints(s, 'h1')).toBe(0);
     s = { ...s, war: { ...s.war, time: 100 * 3600, sector: { ...s.war.sector, h1: { ...s.war.sector.h1, held: WAR.minHoldHours * 3600 } } } };
     const first = W.abandonPoints(s, 'h1');
     expect(first).toBeGreaterThan(0);
     s = W.abandonPlanet(s, 'h1');
-    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, h1: { ...s.war.sector.h1, owners: [PLAYER, PLAYER, PLAYER], claimed: true, held: WAR.minHoldHours * 3600 } } } };
+    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, h1: { ...s.war.sector.h1, owners: [PLAYER, PLAYER, PLAYER], hq: PLAYER, claimed: true, held: WAR.minHoldHours * 3600 } } } };
     expect(W.abandonPoints(s, 'h1')).toBeLessThan(first);
   });
 
   it('Planet aufgeben gibt Punkte, KI übernimmt befestigt', () => {
     let s = joinOpen();
-    for (let i = 0; i < 3; i++) s = capture(s, 'w1', i);
+    s = conquer(s, 'w1');
     s = W.advanceWar(s, 24 * 3600, fixed(0.99)).state; // einen Tag gehalten (Schild/Limit egal: ohne Garnison verliert man evtl.)
-    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, w1: { ...s.war.sector.w1, owners: [PLAYER, PLAYER, PLAYER], claimed: true } } } };
+    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, w1: { ...s.war.sector.w1, owners: [PLAYER, PLAYER, PLAYER], hq: PLAYER, claimed: true } } } };
     const pts = W.abandonPoints(s, 'w1');
     expect(pts).toBeGreaterThanOrEqual(WAR.abandonPointsPerTier);
     s = W.abandonPlanet(s, 'w1');
@@ -242,7 +252,7 @@ describe('Prestige', () => {
     let s = joinOpen();
     // Thal-9 gibt +Leben
     const pid = SECTOR.planets.find((p) => p.bonus.hpPct).id;
-    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, [pid]: { ...s.war.sector[pid], owners: [PLAYER, PLAYER, PLAYER], claimed: true, claimSeq: 1 } } } };
+    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, [pid]: { ...s.war.sector[pid], owners: [PLAYER, PLAYER, PLAYER], hq: PLAYER, claimed: true, claimSeq: 1 } } } };
     s = G.resetBattle(s);
     expect(s.battle.teamHp).toBeCloseTo(G.teamStats(s).hp);
     s = W.abandonPlanet(s, pid);
@@ -288,5 +298,83 @@ describe('Prestige', () => {
     const s = G.tick(old, 1).state;
     expect(s.credits).toBeGreaterThanOrEqual(0);
     expect(W.heldPlanets(old)).toEqual([]);
+  });
+});
+
+describe('HQ und Gebietsmehrheit', () => {
+  it('HQ erst mit Mehrheit der Gebiete angreifbar', () => {
+    let s = joinOpen();
+    expect(W.canAttack(s, 'w1', W.HQ)).toBe(false);
+    s = capture(s, 'w1', 0);
+    expect(W.canAttack(s, 'w1', W.HQ)).toBe(false);
+    s = capture(s, 'w1', 1);
+    expect(W.canAttack(s, 'w1', W.HQ)).toBe(true);
+  });
+
+  it('HQ ist doppelt so stark verteidigt', () => {
+    const s = joinOpen();
+    expect(W.defensePower(s, 'w1', W.HQ)).toBeCloseTo(W.defensePower(s, 'w1', 0) * WAR.hqMult);
+  });
+
+  it('HQ-Verlust nimmt dir den Planeten, Gebiete bleiben', () => {
+    let s = joinOpen();
+    s = conquer(s, 'w1');
+    // KI holt sich zwei Gebiete (Mehrheit) und dann das HQ
+    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, w1: { ...s.war.sector.w1, owners: ['rust', 'rust', PLAYER], shield: 0 }, w2: { ...s.war.sector.w2, owners: [PLAYER, 'rust', 'rust'], shield: 1e9 } }, jumps: { j1: 'breached' } } };
+    for (let i = 0; i < 10 && s.war.sector.w1.claimed; i++) {
+      s = { ...s, war: { ...s.war, aiClock: 0, window: { left: 1e6, count: 0 } } };
+      s = W.advanceWar(s, 1, fixed(0)).state;
+    }
+    expect(s.war.sector.w1.claimed).toBe(false);
+  });
+});
+
+describe('Siegchance', () => {
+  it('gleich stark 50 %, steigt weich', () => {
+    expect(W.winChance(100, 100)).toBeCloseTo(0.5);
+    expect(W.winChance(120, 100)).toBeGreaterThan(0.7);
+    expect(W.winChance(120, 100)).toBeLessThan(0.9);
+    expect(W.winChance(200, 100)).toBeGreaterThan(0.98);
+    expect(W.winChance(50, 100)).toBeLessThan(0.02);
+  });
+});
+
+describe('Tor-Kontrolle', () => {
+  function atW1(owner) {
+    // Kepler-7 (p1) liegt am Sprungpunkt j1 nach Vesta Prime (w1)
+    const s = W.joinWar(veteranGame());
+    return { ...s, credits: 1e12, war: { ...s.war, jumps: { j1: { kind: 'gate', owner } } } };
+  }
+
+  it('eigenes Tor: frei und ohne Verzögerung', () => {
+    const s = atW1(PLAYER);
+    expect(W.routeTo(s, 'w1')).toEqual({ ok: true, toll: null });
+  });
+
+  it('fremdes Tor: Maut und längere Operation', () => {
+    const own = atW1(PLAYER);
+    const s = atW1('rust');
+    expect(W.routeTo(s, 'w1').toll).toBe('j1');
+    expect(W.opDuration(s, 'w1')).toBeCloseTo(W.opDuration(own, 'w1') * WAR.toll.delay);
+    const after = W.startOperation(s, 'w1', 0);
+    expect(after.credits).toBe(s.credits - W.tollCost('j1'));
+    expect(W.canAttack({ ...s, credits: 0 }, 'w1', 0)).toBe(false);
+  });
+
+  it('fremdes Tor besetzen', () => {
+    let s = atW1('rust');
+    expect(W.canSeize(s, 'j1')).toBe(true);
+    s = W.startSeize(s, 'j1');
+    s = W.advanceWar(s, s.war.op.total + 1, fixed(0.5)).state;
+    expect(W.gateOwner(s, 'j1')).toBe(PLAYER);
+  });
+
+  it('KI besetzt dein Tor, wenn ihr ein Endplanet gehört (nie am Heimatplaneten)', () => {
+    let s = joinOpen();
+    const w2 = { ...s.war.sector.w2, owners: [PLAYER, PLAYER, 'rust'], shield: 1e9 };
+    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, w2 }, jumps: { j2: { kind: 'gate', owner: PLAYER }, j1: { kind: 'gate', owner: PLAYER } }, aiClock: 0 } };
+    const r = W.advanceWar(s, 1, fixed(0));
+    expect(r.events.gateLost).toBe('j2');
+    expect(W.gateOwner(r.state, 'j1')).toBe(PLAYER);
   });
 });
