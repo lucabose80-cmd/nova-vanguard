@@ -1,6 +1,16 @@
-export const APP_VERSION = '0.4.0';
+export const APP_VERSION = '0.4.1';
 
 export const CHANGELOG = [
+  {
+    version: '0.4.1',
+    date: '2026-12-09',
+    changes: [
+      'Kriegerischer Look: Söldner-Rüstungen mit Gefechtsspuren, rostige Plünderer-Droiden',
+      'Schlachtfeld mit Rauchsäulen, Ruinen, Kratern, fernen Explosionen und Leuchtspurfeuer',
+      'Schwebende Figuren mit Jetpack, Drohnen-Begleiter und Geschütztürme',
+      'Grafik für Kopfgeldjäger, Techniker und alle Unterklassen vorbereitet',
+    ],
+  },
   {
     version: '0.4.0',
     date: '2026-12-09',

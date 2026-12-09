@@ -412,3 +412,129 @@ HEADS.hoodScarf = {
     '..aaa22...',
   ],
 };
+
+// ---------- Kriegerischer Look ----------
+
+// Jetpack (hinten) mit zwei Düsen; Flammen zeichnet das Rig dazu
+BACKS.jetpack = {
+  anchor: [3, 0],
+  nozzles: [[1, 9], [4, 9]],
+  rows: ['.2222.', '213312', '213112', '21aa12', '211112', '211112', '211112', '222222', '.2..2.', '.2..2.'],
+};
+
+// Kopfgeldjäger-Helm mit schmalem, schrägem Sehschlitz und Antenne
+HEADS.hunter = {
+  anchor: [4, 9],
+  rows: [
+    '.2........',
+    '.2.11111..',
+    '.213333111',
+    '.1333111111',
+    '1331111111',
+    '131vvvvvvv',
+    '1311111vv2',
+    '111111a112',
+    '.11112222.',
+    '..2222....',
+  ],
+};
+
+// Gefechtshelm des Sanitäters (statt Mütze)
+HEADS.medicHelmet = {
+  anchor: [4, 9],
+  rows: [
+    '..111111..',
+    '.1333a111.',
+    '.133aaa11.',
+    '13311a1111',
+    '1222222222',
+    'hhhssssss.',
+    'hhsssswes.',
+    'hhssssses.',
+    '.hsSsssss.',
+    '..sSsss...',
+  ],
+};
+
+WEAPONS.hunterPistol = {
+  grip: [1, 2],
+  tip: [8, 1],
+  rows: ['.22222..', '21111133', '21a.....', '22......'],
+  pal: { 1: '#4a4f5c', 2: '#2a2d36', 3: '#ff7a3d', a: '#ff7a3d' },
+};
+
+// ---------- Unterklassen, Techniker und Begleiter ----------
+
+HEADS.welder = {
+  anchor: [4, 9],
+  rows: [
+    '..111111..',
+    '.13333111.',
+    '1331111111',
+    '1vvv1vvv11',
+    '2vwv2vwv2.',
+    'hhsssssss.',
+    'hhsssswes.',
+    'hhssssses.',
+    '.hsSsssss.',
+    '..sSsss...',
+  ],
+};
+
+WEAPONS.launcher = {
+  grip: [4, 3],
+  tip: [13, 1],
+  rows: ['..2222222222..', '.211111111113a', '2211111111113a', '22aa2...22....', '.2..2.........'],
+  pal: { 1: '#4a5040', 2: '#2b2f25', 3: '#6b7360', a: '#e8742a' },
+};
+WEAPONS.cannon = {
+  grip: [3, 3],
+  tip: [14, 2],
+  rows: ['...22222222222.', '..2111113131313', '2221111111111a3', '22211aa11313131', '.22222222222...'],
+  pal: { 1: '#5a616d', 2: '#2d3038', 3: '#8f97a5', a: '#f2c230' },
+};
+WEAPONS.smg = {
+  grip: [2, 2],
+  tip: [9, 1],
+  rows: ['..2222....', '2111111133', '211a2.....', '.2.2......'],
+  pal: { 1: '#4a4f5c', 2: '#2a2d36', 3: '#ffb13d', a: '#ffb13d' },
+};
+WEAPONS.wrench = {
+  grip: [1, 1],
+  tip: [8, 1],
+  rows: ['......33', '22111113', '......33'],
+  pal: { 1: '#8f97a5', 2: '#5a3a2a', 3: '#c7cdd8' },
+};
+
+// Begleiter: 'air' schwebt hinter der Schulter, 'ground' steht vor den Füßen
+COMPANIONS.medDrone.pos = 'air';
+COMPANIONS.combatDrone = {
+  pos: 'air',
+  anchor: [3, 3],
+  rows: ['.2222.', '213312', '21ee12', '222222', '.2..33'],
+  pal: { 1: '#4a4f5c', 2: '#2a2d36', 3: '#8f97a5', e: '#ff3d3d' },
+};
+COMPANIONS.healDrone = { ...COMPANIONS.medDrone, pos: 'air' };
+COMPANIONS.shieldDrone = {
+  pos: 'air',
+  anchor: [3, 3],
+  rows: ['.3333.', '3wwww1', '31aa11', '.1111.', '..22..'],
+  pal: { 1: '#3f7fe0', 2: '#284f99', 3: '#9fd0ff', w: '#e6f4ff', a: '#ffffff' },
+};
+COMPANIONS.turret = {
+  pos: 'ground',
+  anchor: [4, 9],
+  rows: [
+    '..2222....',
+    '.2111133aa',
+    '.21aa1132.',
+    '.2111112..',
+    '..2222....',
+    '...22.....',
+    '..2112....',
+    '.211112...',
+    '22.22.22..',
+    '2..22..2..',
+  ],
+  pal: { 1: '#6f7784', 2: '#2d3038', 3: '#a3abb8', a: '#f2c230' },
+};
