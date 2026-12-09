@@ -5,7 +5,7 @@ import { WORLD } from './data.js';
 import { PLAYER, SECTOR, WAR, JUMPS } from './warData.js';
 
 /** Spielstand mit ganz Kepler-7 erobert und starkem Team. */
-function veteranGame(level = 170) {
+function veteranGame(level = 200) {
   let s = G.newGame();
   const zones = {};
   for (const r of WORLD[0].regions) for (let i = 1; i <= 20; i++) zones[G.zoneKey('p1', r.id, i)] = { kills: 15, cleared: true };
@@ -211,6 +211,18 @@ describe('Fairness', () => {
 });
 
 describe('Prestige', () => {
+  it('Aufgeben gibt erst nach Mindest-Haltezeit Punkte, Wiederholung halbiert', () => {
+    let s = joinOpen(320);
+    for (let i = 0; i < 3; i++) s = capture(s, 'h1', i);
+    expect(W.abandonPoints(s, 'h1')).toBe(0);
+    s = { ...s, war: { ...s.war, time: 100 * 3600, sector: { ...s.war.sector, h1: { ...s.war.sector.h1, held: WAR.minHoldHours * 3600 } } } };
+    const first = W.abandonPoints(s, 'h1');
+    expect(first).toBeGreaterThan(0);
+    s = W.abandonPlanet(s, 'h1');
+    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, h1: { ...s.war.sector.h1, owners: [PLAYER, PLAYER, PLAYER], claimed: true, held: WAR.minHoldHours * 3600 } } } };
+    expect(W.abandonPoints(s, 'h1')).toBeLessThan(first);
+  });
+
   it('Planet aufgeben gibt Punkte, KI übernimmt befestigt', () => {
     let s = joinOpen();
     for (let i = 0; i < 3; i++) s = capture(s, 'w1', i);
