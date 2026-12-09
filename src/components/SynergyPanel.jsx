@@ -1,0 +1,46 @@
+import * as G from '../game/engine.js';
+import { CLASSES, ORIGINS } from '../game/data.js';
+
+export const keyIcon = (s) =>
+  s.kind === 'origin' ? ORIGINS[s.key].icon : s.kind === 'class' ? CLASSES[s.key].icon : s.kind === 'flying' ? '✈️' : '🔷';
+export const keyName = (s) =>
+  s.kind === 'origin' ? ORIGINS[s.key].short : s.kind === 'class' ? CLASSES[s.key].name : s.kind === 'flying' ? 'Flieger' : 'verschiedene Klassen';
+
+/** Zeigt aktive Synergien und welche fast erreicht sind. */
+export default function SynergyPanel({ game, compact = false }) {
+  const status = G.synergyStatus(G.teamMembers(game));
+  const shown = status
+    .filter((s) => s.active || (s.count > 0 && s.kind !== 'distinct') || (s.kind === 'distinct' && s.count >= 3))
+    .sort((a, b) => Number(b.active) - Number(a.active) || b.count - a.count);
+  const ts = G.teamStats(game);
+
+  return (
+    <div className="card synergies">
+      <h3>Synergien</h3>
+      {shown.length === 0 && <p className="muted">Stelle Mitglieder mit gleicher Herkunft oder Klasse zusammen.</p>}
+      <ul>
+        {shown.map((s) => {
+          const target = s.next ?? s.tiers[s.tier];
+          return (
+            <li key={s.id} className={s.active ? 'syn active' : 'syn'}>
+              <span className="syn-icon">{keyIcon(s)}</span>
+              <span className="syn-body">
+                <b>{s.name}</b> <span className="muted">({s.count}/{target.count} {keyName(s)})</span>
+                <br />
+                <small>
+                  {s.active ? `✔ ${s.tiers[s.tier].text}` : `Ab ${target.count}: ${target.text}`}
+                  {s.active && s.next && ` · ab ${s.next.count}: ${s.next.text}`}
+                </small>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {!compact && (
+        <div className="syn-summary muted">
+          🛡️ {Math.round(ts.armor * 100)} % Schadensreduktion · 👑 Boss-Schaden ×{(ts.bossAtk / Math.max(1, ts.atk)).toFixed(2)} · 💰 Credits ×{ts.creditMult.toFixed(2)}
+        </div>
+      )}
+    </div>
+  );
+}

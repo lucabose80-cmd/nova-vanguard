@@ -1,24 +1,128 @@
 // Statische Spieldaten: Klassen, Seltenheiten, Namen und die Welt.
 
+// Klassen. rig: welche Figur im Kampf gezeichnet wird (bis eigene Figuren existieren).
 export const CLASSES = {
-  soldier: { name: 'Soldat', icon: '🔫', atk: 10, hp: 100, heal: 0, desc: 'Ausgewogener Kämpfer' },
-  guardian: { name: 'Wächter', icon: '🛡️', atk: 4, hp: 240, heal: 0, desc: 'Viele Lebenspunkte für das Team' },
-  medic: { name: 'Sanitäter', icon: '💉', atk: 3, hp: 90, heal: 5, desc: 'Heilt das Team jede Sekunde' },
-  sniper: { name: 'Scharfschütze', icon: '🎯', atk: 18, hp: 60, heal: 0, desc: 'Hoher Schaden, wenig Leben' },
+  soldier: { name: 'Sturmsoldat', icon: '🔫', atk: 10, hp: 100, heal: 0, desc: 'Rückgrat jedes Trupps', rig: 'soldier' },
+  guardian: { name: 'Bollwerk', icon: '🛡️', atk: 4, hp: 240, heal: 0, desc: 'Steht vorne und fängt Feuer ab', rig: 'guardian' },
+  medic: { name: 'Feldsanitäter', icon: '💉', atk: 3, hp: 90, heal: 5, desc: 'Hält den Trupp im Gefecht', rig: 'medic' },
+  sniper: { name: 'Scharfschütze', icon: '🎯', atk: 18, hp: 60, heal: 0, desc: 'Tödlich auf Distanz, wenig Leben', rig: 'sniper' },
+  hunter: { name: 'Kopfgeldjäger', icon: '🪖', atk: 14, hp: 85, heal: 0, desc: 'Jagt Ziele mit hohem Kopfgeld', rig: 'soldier' },
+  engineer: { name: 'Techniker', icon: '🔧', atk: 7, hp: 110, heal: 0, desc: 'Baut Geschütze und sabotiert den Feind', rig: 'soldier' },
 };
 
-export const RARITIES = {
-  common: { name: 'Gewöhnlich', mult: 1, weight: 70 },
-  rare: { name: 'Selten', mult: 1.5, weight: 25 },
-  epic: { name: 'Episch', mult: 2.25, weight: 5 },
+// Unterklassen: Werte-Faktoren, ggf. eine feste Eigenschaft (perk) und Flugfähigkeit.
+export const SUBCLASSES = {
+  vanguard: { classId: 'soldier', name: 'Frontkämpfer', desc: '+20 % Leben, +10 % Schaden', mods: { atk: 1.1, hp: 1.2 } },
+  grenadier: { classId: 'soldier', name: 'Grenadier', desc: '+30 % Schaden, −10 % Leben', mods: { atk: 1.3, hp: 0.9 } },
+  shieldbearer: { classId: 'guardian', name: 'Schildträger', desc: 'Trägt einen Schildgenerator', mods: {}, perk: 'shield' },
+  colossus: { classId: 'guardian', name: 'Koloss', desc: '+40 % Leben', mods: { hp: 1.4 } },
+  fieldmedic: { classId: 'medic', name: 'Sanitäter', desc: '+30 % Heilung', mods: { heal: 1.3 } },
+  dronedoc: { classId: 'medic', name: 'Drohnenarzt', desc: 'Begleitet von einer Heildrohne', mods: {}, perk: 'healDrone' },
+  marksman: { classId: 'sniper', name: 'Präzisionsschütze', desc: '+15 % Schaden', mods: { atk: 1.15 } },
+  scout: { classId: 'sniper', name: 'Späher', desc: 'Schwebt auf einer Plattform (Luftplatz)', mods: { hp: 0.9 }, flying: true },
+  jetpack: { classId: 'hunter', name: 'Jetpack-Jäger', desc: 'Fliegt mit Jetpack (Luftplatz), +10 % Schaden', mods: { atk: 1.1 }, flying: true },
+  trapper: { classId: 'hunter', name: 'Fallensteller', desc: 'Kassiert Kopfgeld bei Bossen', mods: {}, perk: 'bounty' },
+  turret: { classId: 'engineer', name: 'Geschützbauer', desc: 'Stellt ein Geschütz auf (braucht keinen Platz)', mods: {}, perk: 'combatDrone' },
+  saboteur: { classId: 'engineer', name: 'Saboteur', desc: 'Schwächt Gegner: Team macht mehr Schaden', mods: {}, perk: 'sabotage' },
 };
+
+export const subclassesOf = (classId) => Object.keys(SUBCLASSES).filter((k) => SUBCLASSES[k].classId === classId);
+
+// price: Preisfaktor im Rekrutierungsmarkt, traits: Anzahl Eigenschaften
+export const RARITIES = {
+  common: { name: 'Gewöhnlich', mult: 1, weight: 70, price: 1, traits: 1 },
+  rare: { name: 'Selten', mult: 1.5, weight: 25, price: 2.2, traits: 1 },
+  epic: { name: 'Episch', mult: 2.25, weight: 5, price: 5, traits: 2 },
+};
+
+// Fraktion (Herkunft): zweite Achse für Team-Synergien neben der Klasse.
+export const ORIGINS = {
+  terran: { name: 'Terranische Legion', short: 'Legion', icon: '🎖️', desc: 'Gedrillte Elitetruppen der Erde' },
+  android: { name: 'Kriegsandroiden', short: 'Androiden', icon: '🤖', desc: 'Gepanzerte Kampfmaschinen' },
+  xeno: { name: 'Xeno-Söldner', short: 'Xeno', icon: '👽', desc: 'Fremdwesen, die für Credits kämpfen und sich selbst heilen' },
+  pirate: { name: 'Randwelt-Piraten', short: 'Piraten', icon: '🏴‍☠️', desc: 'Plündern alles, was nicht festgeschraubt ist' },
+};
+
+// Eigenschaften: jeder Charakter hat 1 (Episch: 2). Werte werden in engine.js ausgewertet.
+// self: wirkt nur auf den Charakter selbst, team: wirkt auf das ganze Team.
+export const TRAITS = {
+  shield: { name: 'Schildgenerator', icon: '🛡️', desc: 'Team erleidet 10 % weniger Schaden', team: { armor: 0.1 } },
+  overcharge: { name: 'Überladung', icon: '⚡', desc: '+30 % eigener Schaden', self: { atk: 0.3 } },
+  bossHunter: { name: 'Großwildjäger', icon: '🎯', desc: '+60 % eigener Schaden gegen Bosse', self: { boss: 0.6 } },
+  tough: { name: 'Panzerhaut', icon: '🧱', desc: '+35 % eigene Lebenspunkte', self: { hp: 0.35 } },
+  leader: { name: 'Anführer', icon: '⭐', desc: 'Ganzes Team +8 % Schaden', team: { atk: 0.08 } },
+  scavenger: { name: 'Plünderer', icon: '💰', desc: '+10 % Credits aus Kämpfen', team: { credits: 0.1 } },
+  combatDrone: { name: 'Kampfdrohne', icon: '🛸', desc: 'Drohne schießt mit (+4 Schaden/s, braucht keinen Platz)', self: { droneAtk: 4 }, drone: true },
+  healDrone: { name: 'Heildrohne', icon: '✚', desc: 'Drohne heilt das Team (+3/s, braucht keinen Platz)', self: { healFlat: 3 }, drone: true },
+  shieldDrone: { name: 'Schilddrohne', icon: '🔰', desc: 'Drohne schirmt ab: Team −6 % Schaden', team: { armor: 0.06 }, drone: true },
+  jetpack: { name: 'Jetpack', icon: '🚀', desc: 'Kann fliegen und den Luftplatz besetzen', flying: true },
+  bounty: { name: 'Kopfgeld', icon: '💀', desc: '+40 % eigener Boss-Schaden, Team +25 % Boss-Credits', self: { boss: 0.4 }, team: { bossCredits: 0.25 } },
+  sabotage: { name: 'Sabotage', icon: '💣', desc: 'Gegner geschwächt: Team macht +10 % Schaden', team: { weaken: 0.1 } },
+};
+
+// Synergien: aktiv ab einer Anzahl passender Teammitglieder. Stufen steigen mit der Anzahl.
+export const SYNERGIES = [
+  { id: 'terran', kind: 'origin', key: 'terran', name: 'Legionsdoktrin', tiers: [
+    { count: 2, bonus: { atk: 0.15 }, text: '+15 % Schaden' },
+    { count: 3, bonus: { atk: 0.3 }, text: '+30 % Schaden' },
+    { count: 4, bonus: { atk: 0.5 }, text: '+50 % Schaden' },
+  ] },
+  { id: 'android', kind: 'origin', key: 'android', name: 'Stahlverbund', tiers: [
+    { count: 2, bonus: { armor: 0.12 }, text: '−12 % erlittener Schaden' },
+    { count: 3, bonus: { armor: 0.25 }, text: '−25 % erlittener Schaden' },
+    { count: 4, bonus: { armor: 0.4 }, text: '−40 % erlittener Schaden' },
+  ] },
+  { id: 'xeno', kind: 'origin', key: 'xeno', name: 'Schwarmbewusstsein', tiers: [
+    { count: 2, bonus: { regen: 0.015 }, text: 'Team regeneriert 1,5 % HP/s' },
+    { count: 3, bonus: { regen: 0.035 }, text: 'Team regeneriert 3,5 % HP/s' },
+    { count: 4, bonus: { regen: 0.06 }, text: 'Team regeneriert 6 % HP/s' },
+  ] },
+  { id: 'pirate', kind: 'origin', key: 'pirate', name: 'Beuterecht', tiers: [
+    { count: 2, bonus: { credits: 0.2 }, text: '+20 % Credits' },
+    { count: 3, bonus: { credits: 0.4 }, text: '+40 % Credits' },
+    { count: 4, bonus: { credits: 0.7 }, text: '+70 % Credits' },
+  ] },
+  { id: 'soldier', kind: 'class', key: 'soldier', name: 'Feuerlinie', tiers: [
+    { count: 2, bonus: { atk: 0.12 }, text: '+12 % Schaden' },
+  ] },
+  { id: 'guardian', kind: 'class', key: 'guardian', name: 'Schildwall', tiers: [
+    { count: 2, bonus: { armor: 0.15 }, text: '−15 % erlittener Schaden' },
+  ] },
+  { id: 'medic', kind: 'class', key: 'medic', name: 'Feldlazarett', tiers: [
+    { count: 2, bonus: { heal: 0.5 }, text: '+50 % Heilung' },
+  ] },
+  { id: 'sniper', kind: 'class', key: 'sniper', name: 'Kreuzfeuer', tiers: [
+    { count: 2, bonus: { boss: 0.4 }, text: '+40 % Schaden gegen Bosse' },
+  ] },
+  { id: 'hunter', kind: 'class', key: 'hunter', name: 'Jagdrudel', tiers: [
+    { count: 2, bonus: { boss: 0.25, bossCredits: 0.5 }, text: '+25 % Boss-Schaden, +50 % Boss-Credits' },
+  ] },
+  { id: 'engineer', kind: 'class', key: 'engineer', name: 'Feldwerkstatt', tiers: [
+    { count: 2, bonus: { drone: 1 }, text: 'Drohnen und Geschütze doppelt so stark' },
+  ] },
+  { id: 'air', kind: 'flying', key: 'flying', name: 'Luftunterstützung', tiers: [
+    { count: 2, bonus: { atk: 0.1 }, text: '2 Flieger im Team: +10 % Schaden' },
+  ] },
+  { id: 'allround', kind: 'distinct', key: 'classId', name: 'Gemischter Trupp', tiers: [
+    { count: 4, bonus: { atk: 0.1, hpPct: 0.1 }, text: '4 verschiedene Klassen: +10 % Schaden und Leben' },
+    { count: 5, bonus: { atk: 0.2, hpPct: 0.2 }, text: '5 verschiedene Klassen: +20 % Schaden und Leben' },
+  ] },
+];
+
+export const MAX_ARMOR = 0.6; // höchstens 60 % Schadensreduktion
+export const MAX_ROSTER = 20;
+export const MARKET_SIZE = 5;
+export const MARKET_REFRESH = 600; // Sekunden bis neue Kandidaten kommen
 
 export const NAMES = [
   'Vega', 'Orion', 'Lyra', 'Kael', 'Nova', 'Rhea', 'Juno', 'Talos', 'Zara', 'Ixar',
   'Mira', 'Dax', 'Sol', 'Ceres', 'Riven', 'Tycho', 'Asha', 'Bront', 'Elara', 'Kepler',
 ];
 
-export const MAX_TEAM_SIZE = 4;
+// Einsatz-Slots: 4 am Boden, 1 in der Luft (nur für Flieger). Flieger dürfen auch auf Bodenplätze.
+// Später erweitern Fahrzeuge die Plätze.
+export const TEAM_SLOTS = { ground: 4, air: 1 };
+export const MAX_TEAM_SIZE = TEAM_SLOTS.ground + TEAM_SLOTS.air;
 
 // Welt-Hierarchie: Planet > Gebiet > Zone.
 export const WORLD = [
@@ -36,7 +140,7 @@ export const WORLD = [
             name: 'Absturzstelle',
             waves: 15,
             enemy: { name: 'Schrott-Bot', icon: '🤖', hp: 60, atk: 3 },
-            boss: { name: 'Plünderer-Anführer', icon: '👹', hp: 6000, atk: 35 },
+            boss: { name: 'Kriegsherr Varok', icon: '👹', hp: 9000, atk: 40 },
             reward: 5,
             bossReward: 300,
           },

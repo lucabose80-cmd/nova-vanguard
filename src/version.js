@@ -1,6 +1,25 @@
-export const APP_VERSION = '0.4.1';
+export const APP_VERSION = '0.5.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.5.0',
+    date: '2026-12-09',
+    changes: [
+      'Rekrutierungsmarkt statt Zufallsrekrutierung: 5 Kandidaten zur Auswahl, gezielt anheuern',
+      'Markt erneuert sich alle 10 Minuten, gegen Credits sofort neu auswählbar',
+      'Eigenschaften wie Schildgenerator, Überladung, Großwildjäger, Panzerhaut, Anführer, Plünderer',
+      'Team-Synergien ab 2 gleichen Fraktionen oder Klassen, dazu Allrounder-Bonus',
+      'Crew-Mitglieder außerhalb des Teams können entlassen werden',
+      'Alte Spielstände werden übernommen',
+      'Steckbrief zeigt Herkunft und Eigenschaften',
+      '6 Klassen mit je 2 Unterklassen, neu: Kopfgeldjäger (Jetpack-Jäger, Fallensteller) und Techniker (Geschützbauer, Saboteur)',
+      'Einsatztrupp mit 4 Bodenplätzen und 1 Luftplatz für Flieger, Kader bis 20 Figuren',
+      'Drohnen (Kampf-, Heil-, Schilddrohne) und Geschütze kämpfen mit, ohne einen Platz zu belegen',
+      'Kriegerischer Ton: Fraktionen Terranische Legion, Kriegsandroiden, Xeno-Söldner, Randwelt-Piraten',
+      'Neue Synergien: Jagdrudel, Feldwerkstatt, Luftunterstützung, Gemischter Trupp; Fraktionsboni bis 4',
+      'Boss Kriegsherr Varok ist zäher und bringt Kopfgeld',
+    ],
+  },
   {
     version: '0.4.1',
     date: '2026-12-09',

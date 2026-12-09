@@ -1,15 +1,17 @@
 import * as G from '../game/engine.js';
-import { CLASSES, RARITIES, MAX_TEAM_SIZE } from '../game/data.js';
+import { CLASSES, RARITIES, MAX_ROSTER, SUBCLASSES } from '../game/data.js';
 import { fmt } from './format.js';
 import { useState } from 'react';
 import Portrait from '../pixel/Portrait.jsx';
+import CharTags, { TraitList } from './CharTags.jsx';
+import SynergyPanel from './SynergyPanel.jsx';
 import CharacterSheet from './CharacterSheet.jsx';
 
 export default function CrewPanel({ game, actions }) {
   const [sheetId, setSheetId] = useState(null);
   const sheetChar = game.roster.find((x) => x.id === sheetId);
-  const cost = G.recruitCost(game);
-  const canRecruit = game.credits >= cost;
+  const available = game.market.offers.filter(Boolean).length;
+  const usage = G.slotUsage(game);
   const roster = [...game.roster].sort((a, b) => Number(game.team.includes(b.id)) - Number(game.team.includes(a.id)));
 
   return (
@@ -17,18 +19,22 @@ export default function CrewPanel({ game, actions }) {
       <div className="card recruit">
         <div>
           <h3>Rekrutieren</h3>
-          <p className="muted">Zufällige Klasse. Chance auf Selten (25 %) oder Episch (5 %).</p>
+          <p className="muted">{available} Kandidaten im Markt. Kader {game.roster.length}/{MAX_ROSTER}.</p>
         </div>
-        <button className="btn btn-primary" disabled={!canRecruit} onClick={() => actions.recruit()}>
-          ➕ Rekrutieren
-          <small>💰 {fmt(cost)}</small>
+        <button className="btn btn-primary" onClick={() => actions.openMarket()}>
+          🏪 Zum Markt
         </button>
       </div>
 
+      <SynergyPanel game={game} />
+
       <h3 className="section-title">
-        Team <span className="muted">{game.team.length}/{MAX_TEAM_SIZE}</span>
+        Einsatztrupp{' '}
+        <span className="muted">
+          🥾 Boden {usage.ground}/{usage.slots.ground} · ✈️ Luft {usage.air}/{usage.slots.air}
+        </span>
       </h3>
-      <p className="muted hint">Tippe auf „Ins Team“ oder „Raus“, um dein Team zusammenzustellen.</p>
+      <p className="muted hint">Nur Flieger (Jetpack, Schweben) dürfen auf den Luftplatz. Drohnen und Geschütze brauchen keinen Platz.</p>
 
       <ul className="roster">
         {roster.map((c) => {
@@ -36,7 +42,7 @@ export default function CrewPanel({ game, actions }) {
           const s = G.charStats(c);
           const up = G.upgradeCost(c);
           const inTeam = game.team.includes(c.id);
-          const teamFull = game.team.length >= MAX_TEAM_SIZE;
+          const canJoin = G.canJoinTeam(game, c);
           const isNew = game.lastRecruit === c.id;
           return (
             <li key={c.id} className={`char card rarity-${c.rarity} ${inTeam ? 'in-team' : ''} ${isNew ? 'new' : ''}`}>
@@ -46,8 +52,9 @@ export default function CrewPanel({ game, actions }) {
                   {c.name} <span className="lvl">Lv. {c.level}</span>
                 </div>
                 <div className="char-meta">
-                  <span className={`rarity-tag rarity-${c.rarity}`}>{RARITIES[c.rarity].name}</span> {cls.name}
+                  <span className={`rarity-tag rarity-${c.rarity}`}>{RARITIES[c.rarity].name}</span> {cls.name} · {SUBCLASSES[c.subclassId]?.name}
                 </div>
+                <CharTags c={c} />
                 <div className="char-stats">
                   ⚔️ {fmt(s.atk)} · ❤️ {fmt(s.hp)}
                   {s.heal > 0 && <> · 💉 {fmt(s.heal)}</>}
@@ -59,17 +66,34 @@ export default function CrewPanel({ game, actions }) {
                 </button>
                 <button
                   className={`btn btn-small ${inTeam ? 'btn-ghost' : ''}`}
-                  disabled={inTeam ? game.team.length <= 1 : teamFull}
+                  disabled={inTeam ? game.team.length <= 1 : !canJoin}
                   onClick={() => actions.toggleTeam(c.id)}
                 >
                   {inTeam ? 'Raus' : 'Ins Team'}
                 </button>
+                {!inTeam && (
+                  <button className="btn btn-small btn-ghost" onClick={() => actions.dismiss(c.id)} title="Aus dem Kader entlassen">
+                    Entlassen
+                  </button>
+                )}
               </div>
             </li>
           );
         })}
       </ul>
-      {sheetChar && <CharacterSheet c={sheetChar} inTeam={game.team.includes(sheetChar.id)} onClose={() => setSheetId(null)} />}
+      {sheetChar && (
+        <CharacterSheet
+          c={sheetChar}
+          inTeam={game.team.includes(sheetChar.id)}
+          onClose={() => setSheetId(null)}
+          extra={
+            <div className="sheet-extra">
+              <CharTags c={sheetChar} />
+              <TraitList c={sheetChar} />
+            </div>
+          }
+        />
+      )}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import * as G from './game/engine.js';
 import { loadGame, saveGame, deleteSave } from './game/save.js';
 import BattlePanel from './components/BattlePanel.jsx';
 import CrewPanel from './components/CrewPanel.jsx';
+import MarketPanel from './components/MarketPanel.jsx';
 import MapPanel from './components/MapPanel.jsx';
 import SettingsPanel from './components/SettingsPanel.jsx';
 import OfflineModal from './components/OfflineModal.jsx';
@@ -24,6 +25,7 @@ function initGame() {
 
 const TABS = [
   { id: 'crew', label: 'Crew', icon: '👥' },
+  { id: 'market', label: 'Markt', icon: '🏪' },
   { id: 'map', label: 'Karte', icon: '🗺️' },
   { id: 'settings', label: 'Optionen', icon: '⚙️' },
 ];
@@ -70,7 +72,10 @@ export default function App() {
 
   const act = (fn) => (...args) => setGame((g) => fn(g, ...args));
   const actions = {
-    recruit: act(G.recruit),
+    buyOffer: act(G.buyOffer),
+    rerollMarket: act(G.rerollMarket),
+    dismiss: act(G.dismiss),
+    openMarket: () => setTab('market'),
     upgrade: act(G.upgrade),
     toggleTeam: act(G.toggleTeam),
     challengeBoss: act(G.challengeBoss),
@@ -106,6 +111,7 @@ export default function App() {
           </nav>
           <div className="panel-scroll">
             {tab === 'crew' && <CrewPanel game={game} actions={actions} />}
+            {tab === 'market' && <MarketPanel game={game} actions={actions} />}
             {tab === 'map' && <MapPanel game={game} />}
             {tab === 'settings' && <SettingsPanel game={game} actions={actions} />}
           </div>
