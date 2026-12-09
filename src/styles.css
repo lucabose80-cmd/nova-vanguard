@@ -341,3 +341,26 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .zone-cell.boss { background: #ff3d6e26; border-color: #ff3d6e88; }
 .zone-cell.active { background: var(--accent); border-color: var(--accent); }
 .zone-cell:disabled:not(.active) { opacity: 0.35; cursor: default; }
+
+/* Gegnerstatus, Angriffsankündigung und Boss-Aufklärung */
+.enemy-status { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
+.enemy-status .st { font-size: 0.65rem; padding: 1px 5px; border-radius: 5px; background: #000a; text-shadow: none; }
+.st.plating { color: #d0d6e8; border: 1px solid #8d96b5; }
+.st.stagger { color: #ffe066; border: 1px solid #ffe066; }
+.st.dot { color: #9dff3d; border: 1px solid #6bd13a; }
+.cast-bar { position: relative; margin-top: 3px; font-size: 0.7rem; font-weight: 700; padding: 1px 6px; border-radius: 5px; background: #000b; overflow: hidden; }
+.cast-bar span:first-child { position: relative; z-index: 1; text-shadow: 0 1px 2px #000; }
+.cast-bar .cast-fill { position: absolute; left: 0; top: 0; bottom: 0; background: #ffffff33; }
+.cast-bar.charge { color: #ff5c7a; border: 1px solid var(--danger); animation: pulse 0.8s infinite; }
+.cast-bar.charge .cast-fill { background: #ff3d6e66; }
+.boss-intel { margin-top: 8px; padding: 8px 10px; border: 1px solid #ff3d6e55; border-radius: 10px; background: #ff3d6e0f; font-size: 0.85rem; }
+.boss-intel .intel-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+.boss-intel ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.intel-row { display: flex; gap: 8px; align-items: flex-start; }
+.intel-row small { color: var(--muted); }
+.intel-row.ok small { color: var(--ok); }
+.intel-icon { font-size: 1.1rem; }
+.intel-verdict { margin-top: 6px; font-weight: 600; }
+.intel-verdict.ok { color: var(--ok); }
+.intel-verdict.close { color: #ffd24d; }
+.intel-verdict.bad { color: var(--danger); }

@@ -1,6 +1,18 @@
-export const APP_VERSION = '0.6.1';
+export const APP_VERSION = '0.7.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.7.0',
+    date: '2026-12-09',
+    changes: [
+      'Gegner und Bosse verursachen Schaden nur noch über ihre Angriffe: Erst ausholen, dann Treffer, kein Lebensverlust mehr ohne sichtbaren Angriff',
+      'Sechs Angriffsarten mit Kontern: Salven (Schilde), Nahkampf (Bollwerk blockt), Gift (Sanitäter reinigen), Flächenschläge (Flieger weichen aus), Ladeangriffe und Panzerung',
+      'Bosse kündigen Ladeangriffe an: Scharfschützen, Saboteure, Fallensteller und Grenadiere können sie unterbrechen, dann taumelt der Boss und nimmt mehr Schaden',
+      'Panzerung: Bosse nehmen zeitweise kaum Schaden, außer von Scharfschützen, Kopfgeldjägern und Sabotage',
+      'Jeder Gebietsboss hat eine eigene Angriffsfolge; mit passendem Trupp deutlich leichter, mit reiner Feuerkraft schwerer',
+      'Boss-Aufklärung in Zone 20: zeigt die Angriffe des Bosses, welche dein Trupp kontert und ob er reicht',
+    ],
+  },
   {
     version: '0.6.1',
     date: '2026-12-09',
