@@ -409,11 +409,14 @@ export function abandonPlanet(state, pid, rng = Math.random) {
   const cmd = getCommand(state);
   const now = war.time ?? 0;
   const log = (cmd.abandonLog?.[pid] ?? []).filter((t) => now - t < WAR.repeatWindow);
-  return {
+  const next = {
     ...state,
     war,
     command: { ...cmd, points: cmd.points + pts, earned: cmd.earned + pts, abandoned: (cmd.abandoned ?? 0) + 1, abandonLog: { ...(cmd.abandonLog ?? {}), [pid]: [...log, now] } },
   };
+  // Der Herrschaftsbonus fällt weg: Team-HP nicht über dem neuen Maximum lassen
+  if (next.battle) next.battle = { ...next.battle, teamHp: Math.min(next.battle.teamHp, teamStats(next).hp) };
+  return next;
 }
 
 export function retirePoints(c) {

@@ -1,14 +1,31 @@
-export const APP_VERSION = '0.9.2';
+export const APP_VERSION = '0.9.4';
 
 export const CHANGELOG = [
   {
-    version: '0.9.2',
+    version: '0.9.4',
     date: '2026-12-09',
     changes: [
       'Galaxiekrieg nachbalanciert nach Bot-Test: Planeten höherer Stufe sind deutlich stärker besetzt (x5 pro Stufe statt x2,5), Stufe 3 eher an Tag 2 als nach wenigen Stunden',
       'Operationen dauern länger: 4 Minuten pro Planetenstufe (Stufe 5: 20 Minuten)',
       'Prestige: Aufgeben bringt erst nach 6 Std. Haltezeit Punkte, wer denselben Planeten innerhalb von 7 Tagen erneut aufgibt, bekommt jeweils die Hälfte (keine Aufgeben-Zurückerobern-Schleife)',
       'Blockaden an Sprungpunkten sind härter, Sprungtore dafür halb so teuer: Bauen lohnt sich jetzt als Alternative zum Freikämpfen',
+    ],
+  },
+  {
+    version: '0.9.3',
+    date: '2026-12-09',
+    changes: [
+      'Planet aufgeben: Team-Leben bleibt im neuen Maximum, wenn ein Leben-Bonus wegfällt',
+      'Intern: Playtest-Bots nutzen jetzt auch Prestige (Ruhestand, Planet aufgeben) und Sprungpunkte, Fairness-Tabelle mit Underdog-Bonus und Zielsperre',
+    ],
+  },
+  {
+    version: '0.9.2',
+    date: '2026-12-09',
+    changes: [
+      'Schild neu: leuchtender Viertelkreis von oben links bis vor das vorderste Teammitglied, mit Lichtreflex und Trefferwelle',
+      'Schadensboni als warmes Glühen mit Funken unter den Füßen statt Streifen',
+      'Herrschafts- und Kommandoboni aus dem Galaxiekrieg erscheinen in der Bonus-Leiste und als Effekte im Kampf',
     ],
   },
   {

@@ -238,6 +238,17 @@ describe('Prestige', () => {
     expect(W.warBonus(s).credits ?? 0).toBe(0);
   });
 
+  it('Planet mit Leben-Bonus aufgeben: Team-HP bleibt im neuen Maximum', () => {
+    let s = joinOpen();
+    // Thal-9 gibt +Leben
+    const pid = SECTOR.planets.find((p) => p.bonus.hpPct).id;
+    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, [pid]: { ...s.war.sector[pid], owners: [PLAYER, PLAYER, PLAYER], claimed: true, claimSeq: 1 } } } };
+    s = G.resetBattle(s);
+    expect(s.battle.teamHp).toBeCloseTo(G.teamStats(s).hp);
+    s = W.abandonPlanet(s, pid);
+    expect(s.battle.teamHp).toBeLessThanOrEqual(G.teamStats(s).hp + 1e-6);
+  });
+
   it('Veteranen-Ruhestand: Punkte, Ausbilder-Bonus, Charakter weg', () => {
     let s = veteranGame(50);
     const vet = s.roster[5];
