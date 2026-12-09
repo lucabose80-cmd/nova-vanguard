@@ -110,7 +110,13 @@ export const SYNERGIES = [
 ];
 
 export const MAX_ARMOR = 0.6; // höchstens 60 % Schadensreduktion
-export const MAX_ROSTER = 20;
+// Kaderplätze: Start 8, +2 pro erobertem Gebiet (später Basis/Station/Schiff), höchstens 40.
+export const ROSTER = { base: 8, perRegion: 2, max: 40 };
+export const MAX_ROSTER = ROSTER.max;
+// Markt-Kontingent pro Runde (bis zur nächsten automatischen Auswahl)
+export const MARKET_HIRES = 3; // so viele Anwerbungen pro Runde
+export const MARKET_REROLLS = 3; // so oft gegen Credits neu auswählen pro Runde
+export const DISMISS_REFUND = 0.3; // Anteil der Upgrade-Kosten, der beim Entlassen zurückkommt
 export const MARKET_SIZE = 5;
 export const MARKET_REFRESH = 600; // Sekunden bis neue Kandidaten kommen
 

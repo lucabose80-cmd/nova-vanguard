@@ -1,6 +1,6 @@
 // Reine Spiellogik ohne React. Alle Funktionen geben einen neuen Zustand zurück.
 import {
-  CLASSES, SUBCLASSES, subclassesOf, RARITIES, ORIGINS, TRAITS, SYNERGIES, NAMES, TEAM_SLOTS, VEHICLES, VEHICLE_MAX_LEVEL, MAX_ARMOR, MAX_ROSTER,
+  CLASSES, SUBCLASSES, subclassesOf, RARITIES, ORIGINS, TRAITS, SYNERGIES, NAMES, TEAM_SLOTS, VEHICLES, VEHICLE_MAX_LEVEL, MAX_ARMOR, ROSTER, MARKET_HIRES, MARKET_REROLLS, DISMISS_REFUND,
   MARKET_SIZE, MARKET_REFRESH, WORLD, ENEMY_TYPES, ATTACKS, ZONES_PER_REGION, ZONES_PER_SECTION, WAVES_PER_ZONE,
   findRegion, regionOrdinal,
 } from './data.js';
@@ -91,8 +91,33 @@ export function synergyBonuses(members) {
   return bonus;
 }
 
-export function upgradeCost(c) {
-  return Math.ceil(12 * RARITIES[c.rarity].mult * Math.pow(1.25, c.level - 1));
+const levelCost = (c, level) => Math.ceil(12 * RARITIES[c.rarity].mult * Math.pow(1.25, level - 1));
+
+/** Kosten für n Upgrades ab dem aktuellen Level. */
+export function upgradeCost(c, n = 1) {
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += levelCost(c, c.level + i);
+  return sum;
+}
+
+/** Wie viele Upgrades sind mit diesen Credits bezahlbar (höchstens cap)? */
+export function maxUpgrades(c, credits, cap = 1000) {
+  let n = 0;
+  let sum = 0;
+  while (n < cap) {
+    const next = levelCost(c, c.level + n);
+    if (sum + next > credits) break;
+    sum += next;
+    n++;
+  }
+  return n;
+}
+
+/** Bisher in Upgrades investierte Credits. */
+export function investedCredits(c) {
+  let sum = 0;
+  for (let l = 1; l < c.level; l++) sum += levelCost(c, l);
+  return sum;
 }
 
 export function teamMembers(state) {
@@ -586,6 +611,15 @@ function teamFocusOrigin(state) {
   return best?.[0];
 }
 
+/** Kaderplätze wachsen mit eroberten Gebieten (später auch über Basis/Station). */
+export function rosterCapacity(state) {
+  const regions = WORLD.reduce((n, p) => n + p.regions.filter((r) => regionCleared(state, p.id, r.id)).length, 0);
+  return Math.min(ROSTER.max, ROSTER.base + ROSTER.perRegion * regions + (state.bonusRosterSlots ?? 0));
+}
+
+export const hiresLeft = (state) => MARKET_HIRES - (state.market?.hires ?? 0);
+export const rerollsLeft = (state) => MARKET_REROLLS - (state.market?.rerolls ?? 0);
+
 export function rollMarket(state, rng = Math.random) {
   const focus = state.roster?.length ? teamFocusOrigin(state) : undefined;
   const offers = [];
@@ -606,7 +640,7 @@ export function rerollCost(state) {
 
 export function canBuy(state, index) {
   const offer = state.market?.offers[index];
-  return !!offer && state.roster.length < MAX_ROSTER && state.credits >= offerPrice(state, offer);
+  return !!offer && state.roster.length < rosterCapacity(state) && hiresLeft(state) > 0 && state.credits >= offerPrice(state, offer);
 }
 
 export function buyOffer(state, index) {
@@ -620,30 +654,50 @@ export function buyOffer(state, index) {
     credits: state.credits - cost,
     roster: [...state.roster, c],
     team,
-    market: { ...state.market, offers },
+    market: { ...state.market, offers, hires: (state.market.hires ?? 0) + 1 },
     lastRecruit: c.id,
   });
 }
 
 export function rerollMarket(state, rng = Math.random) {
   const cost = rerollCost(state);
-  if (state.credits < cost) return state;
-  return { ...state, credits: state.credits - cost, market: rollMarket(state, rng) };
+  if (state.credits < cost || rerollsLeft(state) <= 0) return state;
+  // Neue Kandidaten, aber Kontingent und Timer der Runde bleiben
+  const fresh = rollMarket(state, rng);
+  const m = state.market;
+  return {
+    ...state,
+    credits: state.credits - cost,
+    market: { ...fresh, refreshIn: m.refreshIn, hires: m.hires ?? 0, rerolls: (m.rerolls ?? 0) + 1 },
+  };
+}
+
+/** Abfindung beim Entlassen: ein Teil der Upgrade-Kosten kommt zurück. */
+export function dismissRefund(c) {
+  return Math.floor(investedCredits(c) * DISMISS_REFUND);
 }
 
 /** Entlässt ein Crewmitglied, das nicht im Team ist (schafft Platz im Kader). */
 export function dismiss(state, charId) {
   if (state.team.includes(charId) || state.roster.length <= 1) return state;
-  if (!state.roster.some((c) => c.id === charId)) return state;
-  return { ...state, roster: state.roster.filter((c) => c.id !== charId) };
-}
-
-export function upgrade(state, charId) {
   const c = state.roster.find((x) => x.id === charId);
   if (!c) return state;
-  const cost = upgradeCost(c);
+  const stats = { ...state.stats, dismissed: (state.stats?.dismissed ?? 0) + 1 };
+  return { ...state, credits: state.credits + dismissRefund(c), roster: state.roster.filter((x) => x.id !== charId), stats };
+}
+
+/**
+ * Upgradet um n Level. n = 'max' kauft so viele wie bezahlbar.
+ * Bei fester Menge wird nur gekauft, wenn alle n bezahlbar sind.
+ */
+export function upgrade(state, charId, n = 1) {
+  const c = state.roster.find((x) => x.id === charId);
+  if (!c) return state;
+  const count = n === 'max' ? maxUpgrades(c, state.credits) : n;
+  if (count < 1) return state;
+  const cost = upgradeCost(c, count);
   if (state.credits < cost) return state;
-  const roster = state.roster.map((x) => (x.id === charId ? { ...x, level: x.level + 1 } : x));
+  const roster = state.roster.map((x) => (x.id === charId ? { ...x, level: x.level + count } : x));
   return withTeamHpScaled(state, { ...state, credits: state.credits - cost, roster });
 }
 
