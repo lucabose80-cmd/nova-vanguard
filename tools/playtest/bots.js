@@ -99,7 +99,7 @@ function warStep(s, ctx, { attack = true, garrison = true, skills = true } = {})
       const idxs = W.HQ !== undefined ? [W.HQ, ...p.regions.map((_, i) => i)] : p.regions.map((_, i) => i);
       idxs.forEach((idx) => {
         if (!W.canAttack(s, p.id, idx)) return;
-        const ch = W.winChance(W.teamPower(s), W.defensePower(s, p.id, idx));
+        const ch = W.attackChance ? W.attackChance(s, p.id, idx) : W.winChance(W.teamPower(s), W.defensePower(s, p.id, idx));
         const score = ch + (idx === W.HQ ? 0.2 : 0);
         if (ch >= 0.6 && (!best || score > best.score)) best = { pid: p.id, idx, ch, score };
       });
@@ -108,8 +108,8 @@ function warStep(s, ctx, { attack = true, garrison = true, skills = true } = {})
     // Sprungpunkte (ab 0.9.0): Blockade freikämpfen, wenn sicher, sonst Tor bauen, wenn reichlich Geld da ist
     else if (ctx.JUMPS && W.canBreach) {
       for (const jid of Object.keys(ctx.JUMPS)) {
-        if (W.canSeize && W.canSeize(s, jid) && W.winChance(W.teamPower(s), W.seizePower(s, jid)) >= 0.6) { s = ctx.act('startSeize', W.startSeize, s, jid); break; }
-        if (W.canBreach(s, jid) && W.winChance(W.teamPower(s), W.blockadePower(jid)) >= 0.6) { s = ctx.act('startBreach', W.startBreach, s, jid); break; }
+        if (W.canSeize && W.canSeize(s, jid) && (W.jumpChance ? W.jumpChance(s, jid, true) : W.winChance(W.teamPower(s), W.seizePower(s, jid))) >= 0.6) { s = ctx.act('startSeize', W.startSeize, s, jid); break; }
+        if (W.canBreach(s, jid) && (W.jumpChance ? W.jumpChance(s, jid) : W.winChance(W.teamPower(s), W.blockadePower(jid))) >= 0.6) { s = ctx.act('startBreach', W.startBreach, s, jid); break; }
         if (W.canBuildGate(s, jid) && W.gateCost(jid) < s.credits * 0.3) { s = ctx.act('buildGate', W.buildGate, s, jid); break; }
       }
     }
@@ -125,7 +125,8 @@ function warStep(s, ctx, { attack = true, garrison = true, skills = true } = {})
   // Prestige: bei Überdehnung den schwächsten eroberten Planeten aufgeben (Skillpunkte)
   if (W.overextension && W.overextension(s) > 0) {
     const claimed = ctx.SECTOR.planets.filter((p) => s.war.sector[p.id]?.claimed).sort((a, b) => a.tier - b.tier);
-    if (claimed.length) s = ctx.act('abandonPlanet', W.abandonPlanet, s, claimed[0].id, ctx.rng);
+    const worth = claimed.filter((p) => W.abandonPoints(s, p.id) > 0);
+    if (worth.length) s = ctx.act('abandonPlanet', W.abandonPlanet, s, worth[0].id, ctx.rng);
   }
   if (skills) {
     const ids = Object.keys(ctx.COMMAND_TREE);

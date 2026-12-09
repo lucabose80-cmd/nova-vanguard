@@ -113,7 +113,6 @@ function JumpInfo({ game, jump, power, actions }) {
   const f = FACTIONS[jump.faction];
   const ctl = W.gateOwner(game, jump.id);
   const ctlF = FACTIONS[ctl];
-  const seizeDef = W.seizePower(game, jump.id);
   return (
     <>
       <div className="rm-info-head">
@@ -122,12 +121,12 @@ function JumpInfo({ game, jump, power, actions }) {
       </div>
       <p className="muted">{a.name} ↔ {b.name}</p>
       {open && <p className="muted">Der Weg ist offen. Achtung: Feinde kommen jetzt auch zu dir.</p>}
-      {open && ctl === PLAYER && <p className="muted">⛩ Du kontrollierst das Tor und reist frei. Andere zahlen Maut ({fmt(W.tollCost(jump.id))}) und brauchen {pct(WAR.toll.delay - 1)} länger. Halte eine Garnison an einem Ende, sonst besetzen es die Fraktionen.</p>}
+      {open && ctl === PLAYER && <p className="muted">⛩ Du kontrollierst das Tor und reist frei. Andere zahlen pro Operation {pct(WAR.toll.lootShare)} der Beute als Maut und brauchen {pct(WAR.toll.delay - 1)} länger. Halte eine Garnison an einem Ende, sonst besetzen es die Fraktionen.</p>}
       {open && ctl !== PLAYER && (
         <>
-          <p className="muted">{ctlF?.icon} {ctlF?.name ?? 'Fremde'} kontrollieren das Tor. Durchreise kostet 💰 {fmt(W.tollCost(jump.id))} pro Operation und dauert {pct(WAR.toll.delay - 1)} länger.</p>
+          <p className="muted">{ctlF?.icon} {ctlF?.name ?? 'Fremde'} kontrollieren das Tor. Durchreise kostet pro Operation {pct(WAR.toll.lootShare)} der Beute und dauert {pct(WAR.toll.delay - 1)} länger.</p>
           <button className="btn btn-primary rm-go" disabled={!W.canSeize(game, jump.id)} onClick={() => actions.startSeize(jump.id)}>
-            ⛩ Tor besetzen <small>{pct(W.winChance(power, seizeDef))} · {fmtDuration(WAR.opBaseTime * jump.tier)}</small>
+            ⛩ Tor besetzen <small>{pct(W.jumpChance(game, jump.id, true))} · {fmtDuration(WAR.opBaseTime * jump.tier)}</small>
           </button>
         </>
       )}
@@ -140,7 +139,7 @@ function JumpInfo({ game, jump, power, actions }) {
             ⛩ Sprungtor bauen <small>💰 {fmt(cost)}</small>
           </button>
           <button className="btn rm-go" disabled={!W.canBreach(game, jump.id)} onClick={() => actions.startBreach(jump.id)}>
-            💥 Freikämpfen <small>{pct(W.winChance(power, def))} · {fmtDuration(WAR.opBaseTime * jump.tier)}</small>
+            💥 Freikämpfen <small>{pct(W.jumpChance(game, jump.id))} · {fmtDuration(WAR.opBaseTime * jump.tier)}</small>
           </button>
         </>
       )}

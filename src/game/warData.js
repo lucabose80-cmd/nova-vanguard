@@ -4,6 +4,18 @@
 export const PLAYER = 'me';
 
 /** KI-Fraktionen, die Planeten halten, angreifen und aufgegebene Planeten übernehmen. */
+// Kampfstil der KI-Wachen im Krieg (wie Gebietsbosse): Angriffsmuster aus ATTACKS, Grundpanzerung
+export const FACTION_TACTICS = {
+  rust: { attacks: ['chaingun', 'buttStrike', 'firebomb', 'warCharge'] },
+  swarm: { attacks: ['acidSpray', 'broodSwarm', 'toxicCloud', 'broodCall'] },
+  iron: { attacks: ['rocketVolley', 'forgePlate', 'quake', 'orbitalStrike'], armor: 0.1 },
+};
+
+// Angriffsart je Klasse, wenn Spielertrupps gegeneinander kämpfen (PvP) oder eine Garnison verteidigt
+export const CLASS_ATTACK = {
+  soldier: 'burst', guardian: 'bash', medic: 'spit', sniper: 'warCharge', hunter: 'shards', engineer: 'flame',
+};
+
 export const FACTIONS = {
   rust: { name: 'Rostklingen', icon: '🏴‍☠️', color: '#d9822b', power: 1.0, desc: 'Piratenbanden, greifen oft an' },
   swarm: { name: 'Der Schwarm', icon: '🪲', color: '#8bc34a', power: 1.1, desc: 'Xeno-Brut, zähe Garnisonen' },
@@ -135,8 +147,8 @@ export const WAR = {
   blockade: 2.5,
   gate: { base: 3, step: 3 },
   // Tor-Kontrolle: Wer ein Tor gebaut/freigekämpft oder besetzt hat, reist frei.
-  // Alle anderen zahlen Maut (Anteil der Baukosten) und brauchen länger.
-  toll: { cost: 0.1, delay: 1.5 },
+  // Alle anderen zahlen pro Operation Maut (Anteil der Beute am Zielplaneten) und brauchen länger.
+  toll: { lootShare: 0.5, delay: 1.5 },
   // Ein fremd kontrolliertes Tor besetzen: Abwehr = Blockade x seize
   seize: 0.6,
 };
