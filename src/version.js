@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.7.8';
+export const APP_VERSION = '0.7.9';
 
 export const CHANGELOG = [
+  {
+    version: '0.7.9',
+    date: '2026-12-09',
+    changes: [
+      'Schild neu: leuchtender Viertelkreis von oben links bis vor das vorderste Teammitglied, mit Lichtreflex und Trefferwelle',
+      'Schadensboni als warmes Glühen mit Funken unter den Füßen statt Streifen',
+    ],
+  },
   {
     version: '0.7.8',
     date: '2026-12-09',

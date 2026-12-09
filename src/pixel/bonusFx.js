@@ -88,48 +88,115 @@ function synergyIcon(s) {
 
 // ---------- Zeichnen ----------
 
-/** Schildkuppel über dem Team. Stärke 0..1 bestimmt Deckkraft und Muster. */
-export function drawDome(ctx, x0, x1, groundY, t, strength, hitFlash, color = '#6ec8ff') {
-  const cx = (x0 + x1) / 2;
-  const rx = Math.max(14, (x1 - x0) / 2);
-  const ry = Math.min(46, Math.max(30, rx * 0.75));
-  const base = 0.1 + strength * 0.25;
-  let prev = 0;
-  for (let y = Math.round(groundY - ry); y <= groundY; y++) {
-    const dy = (groundY - y) / ry;
-    const half = Math.round(rx * Math.sqrt(Math.max(0, 1 - dy * dy)));
-    // Zarte Füllung
-    ctx.globalAlpha = base * 0.35 + hitFlash * 0.4;
-    ctx.fillStyle = color;
-    ctx.fillRect(Math.round(cx - half), y, half * 2, 1);
-    // Wabenmuster, wandert langsam nach oben
-    ctx.globalAlpha = base * 0.9 + hitFlash * 0.5;
-    for (let x = -half + 1; x < half; x++) {
-      const hx = Math.round(cx + x);
-      if ((hx + Math.floor((y + Math.floor(t * 4)) / 3) * 3) % 7 === 0 && (y + Math.floor(t * 4)) % 3 !== 1) ctx.fillRect(hx, y, 1, 1);
+// Schild als Viertelkreis: Mittelpunkt unten links am Boden, Bogen von oben links
+// bis zum Boden vor dem vordersten Teammitglied. Das statische Bild wird einmal
+// pro Größe vorberechnet, Lichtreflexe und Treffer kommen live dazu.
+const shieldCache = { key: '', canvas: null };
+
+function hexRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function buildShield(R, ry, color) {
+  const c = document.createElement('canvas');
+  c.width = R + 2;
+  c.height = ry + 2;
+  const g = c.getContext('2d');
+  const img = g.createImageData(c.width, c.height);
+  const [r, gr, bl] = hexRgb(color);
+  const put = (x, y, rr, gg, bb, a) => {
+    const i = (y * c.width + x) * 4;
+    img.data[i] = rr; img.data[i + 1] = gg; img.data[i + 2] = bb; img.data[i + 3] = a;
+  };
+  for (let y = 0; y < c.height; y++) {
+    for (let x = 0; x < c.width; x++) {
+      const dx = x / R;
+      const dy = (c.height - 1 - y) / ry;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d > 1.0) continue;
+      // Abstand zum Rand in Pixeln (ungefähr)
+      const edge = (1 - d) * Math.min(R, ry);
+      if (edge < 1) put(x, y, 255, 255, 255, 235); // heller Innenrand
+      else if (edge < 2) put(x, y, Math.min(255, r + 70), Math.min(255, gr + 70), Math.min(255, bl + 70), 220);
+      else if (edge < 3.2) put(x, y, r, gr, bl, 170);
+      else {
+        // Energiefeld: nach innen auslaufend, mit Wabenmuster nahe am Rand
+        const fade = Math.max(0, 1 - edge / 26);
+        let a = 18 + fade * 55;
+        const hx = x + (Math.floor(y / 4) % 2) * 3;
+        if (edge < 22 && (hx % 6 === 0 || y % 4 === 0) && (hx % 6 === 0) !== (y % 4 === 0)) a += 22 * fade + 4;
+        put(x, y, r, gr, bl, Math.round(a));
+      }
     }
-    // Durchgehender Rand
-    ctx.globalAlpha = Math.min(1, 0.45 + strength * 0.4 + hitFlash);
-    const w = Math.max(1, half - prev);
-    ctx.fillRect(Math.round(cx - half), y, w, 1);
-    ctx.fillRect(Math.round(cx + half) - w + 1, y, w, 1);
-    prev = half;
   }
-  // Glanzlicht oben links
-  ctx.globalAlpha = 0.35 + strength * 0.3;
-  ctx.fillStyle = '#e6f8ff';
-  for (let i = 0; i < 5; i++) ctx.fillRect(Math.round(cx - rx * 0.55 + i), Math.round(groundY - ry * 0.8 + i * 0.6 - 1), 1, 1);
+  g.putImageData(img, 0, 0);
+  return c;
+}
+
+/** Schild-Viertelkreis über dem Team. strength 0..1, flash 0..0.35 nach Treffern. */
+export function drawShield(ctx, R, groundY, t, strength, flash, color = '#6ec8ff', hitY = null) {
+  R = Math.round(Math.max(30, R));
+  const ry = Math.round(Math.max(40, groundY - 6));
+  const key = `${R}|${ry}|${color}`;
+  if (shieldCache.key !== key) {
+    shieldCache.key = key;
+    shieldCache.canvas = buildShield(R, ry, color);
+  }
+  const top = groundY - ry - 1;
+  ctx.globalAlpha = Math.min(1, 0.55 + strength * 0.35 + flash);
+  ctx.drawImage(shieldCache.canvas, 0, top);
+  // Wandernder Lichtreflex entlang des Bogens
+  const pts = Math.round((R + ry) * 1.6);
+  for (let k = 0; k < 2; k++) {
+    const pos = ((t * 0.18 + k * 0.5) % 1);
+    for (let i = -6; i <= 6; i++) {
+      const th = (pos + i / pts) * (Math.PI / 2);
+      if (th < 0 || th > Math.PI / 2) continue;
+      const x = Math.round(Math.cos(th) * (R - 1));
+      const y = Math.round(groundY - Math.sin(th) * (ry - 1));
+      ctx.globalAlpha = (1 - Math.abs(i) / 7) * 0.9;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - 1, y, 2, 1);
+    }
+  }
+  // Treffer: Welle am Bogen auf Höhe des Treffers
+  if (flash > 0 && hitY != null) {
+    const sy = Math.max(0, Math.min(1, (groundY - hitY) / ry));
+    const th = Math.asin(sy);
+    const hx = Math.cos(th) * R;
+    const rr = 3 + (0.35 - flash) * 30;
+    ctx.globalAlpha = Math.min(1, flash * 3);
+    ctx.fillStyle = '#ffffff';
+    for (let a = -1.2; a <= 1.2; a += 0.12) {
+      const tt = th + a * (rr / Math.max(R, ry));
+      if (tt < 0 || tt > Math.PI / 2) continue;
+      ctx.fillRect(Math.round(Math.cos(tt) * R), Math.round(groundY - Math.sin(tt) * ry), 1, 1);
+    }
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(hx) - 2, Math.round(hitY) - 2, 4, 4);
+  }
   ctx.globalAlpha = 1;
 }
 
-/** Leuchtende Streifen unter dem Team bei Schadensbonus. */
+/** Warmes Glühen unter den Füßen bei Schadensboni, dazu aufsteigende Funken. */
 export function drawWarGround(ctx, team, groundY, t, amount, color) {
+  const k = Math.min(1, 0.4 + amount * 1.5);
   for (const m of team) {
-    const p = (Math.sin(t * 5 + m.x * 0.3) + 1) / 2;
-    ctx.globalAlpha = 0.25 + p * 0.35 * Math.min(1, amount * 2);
+    const p = 0.75 + Math.sin(t * 4 + m.x * 0.3) * 0.25;
+    const x = Math.round(m.x);
     ctx.fillStyle = color;
-    ctx.fillRect(Math.round(m.x) - 5, groundY + 1, 11, 1);
-    ctx.fillRect(Math.round(m.x) - 2, groundY + 2, 5, 1);
+    ctx.globalAlpha = 0.18 * k * p;
+    ctx.fillRect(x - 9, groundY - 1, 19, 3);
+    ctx.globalAlpha = 0.35 * k * p;
+    ctx.fillRect(x - 6, groundY, 13, 2);
+    ctx.globalAlpha = 0.6 * k * p;
+    ctx.fillRect(x - 3, groundY, 7, 1);
+    // aufsteigender Funke
+    const ph = (t * 0.9 + m.x * 0.07) % 1;
+    ctx.globalAlpha = (1 - ph) * 0.9 * k;
+    ctx.fillStyle = ph < 0.4 ? '#fff1a8' : color;
+    ctx.fillRect(x - 4 + Math.round(Math.sin(m.x + t) * 4), Math.round(groundY - 2 - ph * 22), 1, 1);
   }
   ctx.globalAlpha = 1;
 }
