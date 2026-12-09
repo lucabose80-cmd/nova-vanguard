@@ -1,8 +1,8 @@
-export const APP_VERSION = '0.4.0';
+export const APP_VERSION = '0.5.0';
 
 export const CHANGELOG = [
   {
-    version: '0.4.0',
+    version: '0.5.0',
     date: '2026-12-09',
     changes: [
       'Rekrutierungsmarkt statt Zufallsrekrutierung: 4 Kandidaten zur Auswahl, gezielt anheuern',
@@ -12,6 +12,16 @@ export const CHANGELOG = [
       'Team-Synergien ab 2 bzw. 3 gleichen Herkünften oder Klassen, dazu Allrounder-Bonus',
       'Crew-Mitglieder außerhalb des Teams können entlassen werden',
       'Alte Spielstände werden übernommen',
+      'Steckbrief zeigt Herkunft und Eigenschaften',
+    ],
+  },
+  {
+    version: '0.4.0',
+    date: '2026-12-09',
+    changes: [
+      'Jede Klasse hat eine eigene Silhouette: breiter Wächter mit Turmschild, schlanke Sanitäterin mit Drohne, große Scharfschützin mit Umhang',
+      'Neue frontale Pixel-Porträts für alle Klassen',
+      'Steckbrief: Tippe in der Crew-Liste auf ein Porträt',
     ],
   },
   {

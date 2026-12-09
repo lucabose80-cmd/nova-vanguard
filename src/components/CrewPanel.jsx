@@ -1,11 +1,15 @@
 import * as G from '../game/engine.js';
 import { CLASSES, RARITIES, MAX_TEAM_SIZE, MAX_ROSTER } from '../game/data.js';
 import { fmt } from './format.js';
+import { useState } from 'react';
 import Portrait from '../pixel/Portrait.jsx';
-import CharTags from './CharTags.jsx';
+import CharTags, { TraitList } from './CharTags.jsx';
 import SynergyPanel from './SynergyPanel.jsx';
+import CharacterSheet from './CharacterSheet.jsx';
 
 export default function CrewPanel({ game, actions }) {
+  const [sheetId, setSheetId] = useState(null);
+  const sheetChar = game.roster.find((x) => x.id === sheetId);
   const available = game.market.offers.filter(Boolean).length;
   const roster = [...game.roster].sort((a, b) => Number(game.team.includes(b.id)) - Number(game.team.includes(a.id)));
 
@@ -38,7 +42,7 @@ export default function CrewPanel({ game, actions }) {
           const isNew = game.lastRecruit === c.id;
           return (
             <li key={c.id} className={`char card rarity-${c.rarity} ${inTeam ? 'in-team' : ''} ${isNew ? 'new' : ''}`}>
-              <div className="char-icon"><Portrait classId={c.classId} /></div>
+              <button className="char-icon" onClick={() => setSheetId(c.id)} aria-label={`Steckbrief ${c.name}`}><Portrait classId={c.classId} /></button>
               <div className="char-info">
                 <div className="char-name">
                   {c.name} <span className="lvl">Lv. {c.level}</span>
@@ -73,6 +77,19 @@ export default function CrewPanel({ game, actions }) {
           );
         })}
       </ul>
+      {sheetChar && (
+        <CharacterSheet
+          c={sheetChar}
+          inTeam={game.team.includes(sheetChar.id)}
+          onClose={() => setSheetId(null)}
+          extra={
+            <div className="sheet-extra">
+              <CharTags c={sheetChar} />
+              <TraitList c={sheetChar} />
+            </div>
+          }
+        />
+      )}
     </div>
   );
 }
