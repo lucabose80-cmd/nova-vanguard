@@ -13,17 +13,17 @@ export const CLASSES = {
 // Unterklassen: Werte-Faktoren, ggf. eine feste Eigenschaft (perk) und Flugfähigkeit.
 export const SUBCLASSES = {
   vanguard: { classId: 'soldier', name: 'Frontkämpfer', desc: '+20 % Leben, +10 % Schaden', mods: { atk: 1.1, hp: 1.2 } },
-  grenadier: { classId: 'soldier', name: 'Grenadier', desc: '+30 % Schaden, −10 % Leben', mods: { atk: 1.3, hp: 0.9 } },
-  shieldbearer: { classId: 'guardian', name: 'Schildträger', desc: 'Trägt einen Schildgenerator', mods: {}, perk: 'shield' },
-  colossus: { classId: 'guardian', name: 'Koloss', desc: '+40 % Leben', mods: { hp: 1.4 } },
-  fieldmedic: { classId: 'medic', name: 'Sanitäter', desc: '+30 % Heilung', mods: { heal: 1.3 } },
-  dronedoc: { classId: 'medic', name: 'Drohnenarzt', desc: 'Begleitet von einer Heildrohne', mods: {}, perk: 'healDrone' },
-  marksman: { classId: 'sniper', name: 'Präzisionsschütze', desc: '+15 % Schaden', mods: { atk: 1.15 } },
-  scout: { classId: 'sniper', name: 'Späher', desc: 'Schwebt auf einer Plattform (Luftplatz)', mods: { hp: 0.9 }, flying: true },
+  grenadier: { classId: 'soldier', name: 'Grenadier', desc: '+30 % Schaden, −10 % Leben, stört Ladeangriffe etwas', mods: { atk: 1.3, hp: 0.9 } },
+  shieldbearer: { classId: 'guardian', name: 'Schildträger', desc: 'Trägt einen Schildgenerator, blockt Nahkampf', mods: {}, perk: 'shield' },
+  colossus: { classId: 'guardian', name: 'Koloss', desc: '+40 % Leben, blockt Nahkampf am stärksten', mods: { hp: 1.4 } },
+  fieldmedic: { classId: 'medic', name: 'Sanitäter', desc: '+30 % Heilung, reinigt Gift', mods: { heal: 1.3 } },
+  dronedoc: { classId: 'medic', name: 'Drohnenarzt', desc: 'Begleitet von einer Heildrohne, reinigt Gift', mods: {}, perk: 'healDrone' },
+  marksman: { classId: 'sniper', name: 'Präzisionsschütze', desc: '+15 % Schaden, unterbricht Ladeangriffe', mods: { atk: 1.15 } },
+  scout: { classId: 'sniper', name: 'Späher', desc: 'Schwebt (Luftplatz), unterbricht Ladeangriffe', mods: { hp: 0.9 }, flying: true },
   jetpack: { classId: 'hunter', name: 'Jetpack-Jäger', desc: 'Fliegt mit Jetpack (Luftplatz), +10 % Schaden', mods: { atk: 1.1 }, flying: true },
-  trapper: { classId: 'hunter', name: 'Fallensteller', desc: 'Kassiert Kopfgeld bei Bossen', mods: {}, perk: 'bounty' },
-  turret: { classId: 'engineer', name: 'Geschützbauer', desc: 'Stellt ein Geschütz auf (braucht keinen Platz)', mods: {}, perk: 'combatDrone' },
-  saboteur: { classId: 'engineer', name: 'Saboteur', desc: 'Schwächt Gegner: Team macht mehr Schaden', mods: {}, perk: 'sabotage' },
+  trapper: { classId: 'hunter', name: 'Fallensteller', desc: 'Kassiert Kopfgeld bei Bossen, Fallen unterbrechen Ladeangriffe', mods: {}, perk: 'bounty' },
+  turret: { classId: 'engineer', name: 'Geschützbauer', desc: 'Stellt ein Geschütz auf (braucht keinen Platz), lenkt Salven ab', mods: {}, perk: 'combatDrone' },
+  saboteur: { classId: 'engineer', name: 'Saboteur', desc: 'Schwächt Gegner, unterbricht Ladeangriffe stark', mods: {}, perk: 'sabotage' },
 };
 
 export const subclassesOf = (classId) => Object.keys(SUBCLASSES).filter((k) => SUBCLASSES[k].classId === classId);
@@ -46,18 +46,18 @@ export const ORIGINS = {
 // Eigenschaften: jeder Charakter hat 1 (Episch: 2). Werte werden in engine.js ausgewertet.
 // self: wirkt nur auf den Charakter selbst, team: wirkt auf das ganze Team.
 export const TRAITS = {
-  shield: { name: 'Schildgenerator', icon: '🛡️', desc: 'Team erleidet 10 % weniger Schaden', team: { armor: 0.1 } },
+  shield: { name: 'Schildgenerator', icon: '🛡️', desc: 'Team erleidet 10 % weniger Schaden, Salven −30 %', team: { armor: 0.1 } },
   overcharge: { name: 'Überladung', icon: '⚡', desc: '+30 % eigener Schaden', self: { atk: 0.3 } },
   bossHunter: { name: 'Großwildjäger', icon: '🎯', desc: '+60 % eigener Schaden gegen Bosse', self: { boss: 0.6 } },
-  tough: { name: 'Panzerhaut', icon: '🧱', desc: '+35 % eigene Lebenspunkte', self: { hp: 0.35 } },
+  tough: { name: 'Panzerhaut', icon: '🧱', desc: '+35 % eigene Lebenspunkte, Flächenschläge −8 %', self: { hp: 0.35 } },
   leader: { name: 'Anführer', icon: '⭐', desc: 'Ganzes Team +8 % Schaden', team: { atk: 0.08 } },
   scavenger: { name: 'Plünderer', icon: '💰', desc: '+10 % Credits aus Kämpfen', team: { credits: 0.1 } },
   combatDrone: { name: 'Kampfdrohne', icon: '🛸', desc: 'Drohne schießt mit (+4 Schaden/s, braucht keinen Platz)', self: { droneAtk: 4 }, drone: true },
   healDrone: { name: 'Heildrohne', icon: '✚', desc: 'Drohne heilt das Team (+3/s, braucht keinen Platz)', self: { healFlat: 3 }, drone: true },
-  shieldDrone: { name: 'Schilddrohne', icon: '🔰', desc: 'Drohne schirmt ab: Team −6 % Schaden', team: { armor: 0.06 }, drone: true },
+  shieldDrone: { name: 'Schilddrohne', icon: '🔰', desc: 'Drohne schirmt ab: Team −6 % Schaden, Salven −20 %', team: { armor: 0.06 }, drone: true },
   jetpack: { name: 'Jetpack', icon: '🚀', desc: 'Kann fliegen und den Luftplatz besetzen', flying: true },
   bounty: { name: 'Kopfgeld', icon: '💀', desc: '+40 % eigener Boss-Schaden, Team +25 % Boss-Credits', self: { boss: 0.4 }, team: { bossCredits: 0.25 } },
-  sabotage: { name: 'Sabotage', icon: '💣', desc: 'Gegner geschwächt: Team macht +10 % Schaden', team: { weaken: 0.1 } },
+  sabotage: { name: 'Sabotage', icon: '💣', desc: 'Gegner geschwächt: Team macht +10 % Schaden, durchschlägt Panzerung', team: { weaken: 0.1 } },
 };
 
 // Synergien: aktiv ab einer Anzahl passender Teammitglieder. Stufen steigen mit der Anzahl.

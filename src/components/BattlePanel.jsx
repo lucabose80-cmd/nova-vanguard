@@ -1,6 +1,8 @@
 import * as G from '../game/engine.js';
 import PixelBattle from '../pixel/PixelBattle.jsx';
 import Bar from './Bar.jsx';
+import BossIntel from './BossIntel.jsx';
+import { ATTACKS, ATTACK_KINDS } from '../game/data.js';
 import { fmt } from './format.js';
 
 export default function BattlePanel({ game, actions }) {
@@ -12,6 +14,10 @@ export default function BattlePanel({ game, actions }) {
   const members = G.teamMembers(game);
   const wave = Math.min(prog.kills, zone.waves);
   const recovering = b.recoverIn > 0;
+  const cast = b.enemy.cast;
+  const castAtk = cast ? ATTACKS[cast.id] : null;
+  // Gefährliche Angriffe (Ladeangriff, Panzerung) werden angekündigt
+  const telegraph = castAtk && !recovering && b.spawnIn <= 0 && (castAtk.kind === 'charge' || b.enemy.boss);
 
   return (
     <div className="battle card">
@@ -32,6 +38,17 @@ export default function BattlePanel({ game, actions }) {
             {b.enemy.boss && <span className="boss-tag">BOSS</span>} {b.enemy.name}
           </div>
           <Bar value={b.enemy.hp} max={b.enemy.maxHp} kind="enemy" label={`${fmt(Math.max(0, b.enemy.hp))} / ${fmt(b.enemy.maxHp)}`} />
+          <div className="enemy-status">
+            {b.enemy.plating > 0 && <span className="st plating">🔩 Gepanzert {Math.ceil(b.enemy.plating)}s</span>}
+            {b.enemy.stagger > 0 && <span className="st stagger">💫 Taumelt +{Math.round((G.STAGGER.mult - 1) * 100)} % Schaden</span>}
+            {b.dot?.left > 0 && <span className="st dot">☣️ Gift {fmt(b.dot.dps)}/s</span>}
+          </div>
+          {telegraph && (
+            <div className={`cast-bar ${castAtk.kind}`}>
+              <span>{ATTACK_KINDS[castAtk.kind].icon} {castAtk.name}</span>
+              <span className="cast-fill" style={{ width: `${Math.min(100, (cast.t / cast.wind) * 100)}%` }} />
+            </div>
+          )}
         </div>
         {recovering && <div className="scene-banner">Rückzug… {Math.ceil(b.recoverIn)}s</div>}
       </div>
@@ -43,6 +60,8 @@ export default function BattlePanel({ game, actions }) {
         {ts.heal > 0 && <span>💉 {fmt(ts.heal)}/s</span>}
         <span className="muted">{members.length} im Team</span>
       </div>
+
+      {zone.boss && !b.enemy.boss && <BossIntel game={game} boss={zone.boss} />}
 
       {G.canChallengeBoss(game) && (
         <button className="btn btn-boss" onClick={actions.challengeBoss}>
