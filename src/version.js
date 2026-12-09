@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.7.1';
+export const APP_VERSION = '0.7.2';
 
 export const CHANGELOG = [
+  {
+    version: '0.7.2',
+    date: '2026-12-09',
+    changes: [
+      'Gegnerangriffe folgen jetzt genau der Kampflogik: Ausholen, Geschoss und Treffer passen zum echten Schaden',
+      'Ladeangriffe mit Warnsymbol, Aufladen und Strahl; Panzer-Schimmer, Taumeln nach Unterbrechung, Säurepfützen und Gift-Tropfen',
+      'Rückmeldung im Kampf: Geblockt, Abgeschwächt, Unterbrochen, Ausgewichen',
+    ],
+  },
   {
     version: '0.7.1',
     date: '2026-12-09',
