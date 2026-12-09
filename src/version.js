@@ -1,6 +1,17 @@
-export const APP_VERSION = '0.9.8';
+export const APP_VERSION = '0.9.9';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.9',
+    date: '2026-12-09',
+    changes: [
+      'Galaxiekrieg: Jeder Planet hat ein 🏛️ Hauptquartier. Angreifbar erst, wenn du die Mehrheit der Gebiete hältst, und doppelt so stark verteidigt',
+      'Wer das HQ hält, besitzt den Planeten. Der Bonus kommt zur Hälfte vom HQ, der Rest anteilig pro Gebiet (auch ohne HQ gibt es schon Teilboni)',
+      'Siegchance weicher: gleich stark = 50 %, deutlich stärker = fast sicher. Kein Würfelpech mehr bei knappen Kämpfen',
+      'Tor-Kontrolle: Wer ein Sprungtor baut, freikämpft oder besetzt, reist frei. Alle anderen zahlen Maut (10 % der Torkosten) und brauchen 50 % länger',
+      'Fremde Tore kannst du besetzen. Die Fraktionen besetzen deine Tore, wenn ihnen ein Endplanet gehört und dort keine starke Garnison steht. Tore am Heimatplaneten bleiben immer deins',
+    ],
+  },
   {
     version: '0.9.8',
     date: '2026-12-09',

@@ -19,7 +19,7 @@ export const DAY = 24 * H;
 export function newWar() {
   const sector = {};
   for (const p of SECTOR.planets) {
-    sector[p.id] = { owners: p.regions.map(() => p.owner), fort: 0, claimed: false, claimSeq: 0, held: 0, shield: 0, cooldown: 0, lastAi: p.owner };
+    sector[p.id] = { owners: p.regions.map(() => p.owner), hq: p.owner, fort: 0, claimed: false, claimSeq: 0, held: 0, shield: 0, cooldown: 0, lastAi: p.owner };
   }
   return { sector, jumps: {}, op: null, garrisons: {}, aiClock: WAR.aiInterval, window: { left: DAY, count: 0 }, seq: 0, log: [] };
 }
@@ -53,7 +53,8 @@ export const jumpOpen = (state, jid) => !!getWar(state).jumps?.[jid];
 export function hasPresence(state, pid) {
   if (pid === HOME_PLANET) return warUnlocked(state);
   const war = getWar(state);
-  return !!war.sector[pid] && playerRegions(war, pid) > 0;
+  const sp = war.sector[pid];
+  return !!sp && (playerRegions(war, pid) > 0 || hqOwner(sp) === PLAYER);
 }
 
 /** Nachbarplaneten über Flugrouten und offene Sprungpunkte. */
@@ -75,6 +76,40 @@ export function neighbors(state, pid) {
 export function reachable(state, pid) {
   return hasPresence(state, pid) || neighbors(state, pid).some((n) => hasPresence(state, n));
 }
+
+/** Wer kontrolliert ein offenes Tor? Alte Spielstände ('gate'/'breached') gehören dir. */
+export function gateOwner(state, jid) {
+  const j = getWar(state).jumps?.[jid];
+  if (!j) return null;
+  return typeof j === 'string' ? PLAYER : j.owner;
+}
+export const gateKind = (state, jid) => {
+  const j = getWar(state).jumps?.[jid];
+  return typeof j === 'string' ? j : j?.kind ?? null;
+};
+
+/**
+ * Weg zu einem Planeten: frei über eigene Planeten, Flugrouten und eigene Tore.
+ * Geht es nur über ein fremdes Tor, kostet es Maut und Zeit (toll = Tor-ID).
+ */
+export function routeTo(state, pid) {
+  if (!reachable(state, pid)) return { ok: false, toll: null };
+  if (hasPresence(state, pid)) return { ok: true, toll: null };
+  for (const [a, b] of LANES) {
+    if ((a === pid && hasPresence(state, b)) || (b === pid && hasPresence(state, a))) return { ok: true, toll: null };
+  }
+  let toll = null;
+  for (const [jid, j] of Object.entries(JUMPS)) {
+    if (!jumpOpen(state, jid)) continue;
+    const other = j.from === pid ? j.to : j.to === pid ? j.from : null;
+    if (!other || !hasPresence(state, other)) continue;
+    if (gateOwner(state, jid) === PLAYER) return { ok: true, toll: null };
+    toll = toll ?? jid;
+  }
+  return { ok: true, toll };
+}
+
+export const tollCost = (jid) => Math.round(gateCost(jid) * WAR.toll.cost);
 
 /** Das Heimatsystem ist abgegrenzt, bis ein Sprungpunkt dorthin offen ist. */
 export function systemSealed(state, sysId) {
@@ -104,14 +139,33 @@ export function canBuildGate(state, jid) {
 /** Sprungtor bauen: kostet Credits, öffnet den Weg dauerhaft. */
 export function buildGate(state, jid) {
   if (!canBuildGate(state, jid)) return state;
-  const war = { ...getWar(state), jumps: { ...getWar(state).jumps, [jid]: 'gate' } };
-  addWarLog(war, `⛩️ Sprungtor gebaut: ${JUMPS[jid].name}.`);
+  const war = { ...getWar(state), jumps: { ...getWar(state).jumps, [jid]: { kind: 'gate', owner: PLAYER } } };
+  addWarLog(war, `⛩️ Sprungtor gebaut: ${JUMPS[jid].name}. Du kontrollierst es.`);
   return { ...state, credits: state.credits - gateCost(jid), war };
 }
 
 export function canBreach(state, jid) {
   const war = getWar(state);
   return !!war.joined && !war.op && !!JUMPS[jid] && !jumpOpen(state, jid) && jumpSide(state, jid);
+}
+
+/** Fremd kontrolliertes Tor besetzen: danach reist du frei, andere zahlen dir Maut. */
+export function canSeize(state, jid) {
+  const war = getWar(state);
+  return !!war.joined && !war.op && jumpOpen(state, jid) && gateOwner(state, jid) !== PLAYER && jumpSide(state, jid);
+}
+
+export function seizePower(state, jid) {
+  return blockadePower(jid) * WAR.seize;
+}
+
+export function startSeize(state, jid) {
+  if (!canSeize(state, jid)) return state;
+  const war = getWar(state);
+  const total = WAR.opBaseTime * JUMPS[jid].tier * (1 - skillValue(state, 'recon'));
+  const next = { ...war, op: { jump: jid, seize: true, left: total, total, power: teamPower(state) } };
+  addWarLog(next, `🚀 Angriff auf die Torwache am ${JUMPS[jid].name} gestartet.`);
+  return { ...state, war: next };
 }
 
 /** Blockade am Sprungpunkt freikämpfen (Operation mit dem Einsatzteam). */
@@ -163,32 +217,47 @@ export const offlineBonusHours = (state) => skillValue(state, 'standby');
 
 // ---------- Herrschaft ----------
 
+/** Index des Hauptquartiers in Operationen und Angriffen (Gebiete sind 0..n-1). */
+export const HQ = -1;
+export const hqOwner = (sp) => sp.hq ?? sp.owners[0];
+export const ownerAt = (sp, idx) => (idx === HQ ? hqOwner(sp) : sp.owners[idx]);
+
 export function playerRegions(war, pid) {
   return war.sector[pid].owners.filter((o) => o === PLAYER).length;
+}
+
+/** Hält jemand die Mehrheit der Gebiete (Voraussetzung für einen HQ-Angriff)? */
+export function holdsMajority(sp, owner) {
+  return sp.owners.filter((o) => o === owner).length * 2 > sp.owners.length;
 }
 
 export function share(war, pid) {
   return playerRegions(war, pid) / planetDef(pid).regions.length;
 }
 
-/** Planeten, auf denen du mindestens ein Gebiet hältst. */
+/** Planeten, auf denen du ein Gebiet oder das HQ hältst. */
 export function heldPlanets(state) {
   const war = getWar(state);
-  return SECTOR.planets.filter((p) => playerRegions(war, p.id) > 0).map((p) => p.id);
+  return SECTOR.planets.filter((p) => playerRegions(war, p.id) > 0 || hqOwner(war.sector[p.id]) === PLAYER).map((p) => p.id);
 }
 
 export function overextension(state) {
   return Math.max(0, heldPlanets(state).length - commandLimit(state));
 }
 
-/** Herrschaftsboni: nur komplett eroberte Planeten, anteilig nach gehaltenen Gebieten, abnehmend. */
+/**
+ * Herrschaftsboni: Das HQ bringt hqShare des Bonus, die Gebiete den Rest anteilig (Teilboni).
+ * Reihenfolge nach Eroberung des HQ, jeder weitere Planet zählt weniger.
+ */
 export function warBonusList(state) {
   const war = getWar(state);
-  const claimed = SECTOR.planets
-    .filter((p) => war.sector[p.id].claimed)
-    .sort((a, b) => war.sector[a.id].claimSeq - war.sector[b.id].claimSeq);
-  return claimed.map((p, i) => {
-    const f = Math.pow(WAR.diminish, i) * share(war, p.id);
+  const held = heldPlanets(state)
+    .map((id) => planetDef(id))
+    .sort((a, b) => (war.sector[a.id].claimed ? war.sector[a.id].claimSeq : 1e9) - (war.sector[b.id].claimed ? war.sector[b.id].claimSeq : 1e9));
+  return held.map((p, i) => {
+    const sp = war.sector[p.id];
+    const part = (sp.claimed ? WAR.hqShare : 0) + (1 - WAR.hqShare) * share(war, p.id);
+    const f = Math.pow(WAR.diminish, i) * part;
     return { id: p.id, factor: f, bonus: Object.fromEntries(Object.entries(p.bonus).map(([k, v]) => [k, v * f])) };
   });
 }
@@ -266,13 +335,15 @@ export function playerGarrisonPower(state, pid) {
 /** Verteidigung eines Gebiets, egal wem es gehört. */
 export function defensePower(state, pid, idx) {
   const war = getWar(state);
-  const owner = war.sector[pid].owners[idx];
-  if (owner === PLAYER) return playerGarrisonPower(state, pid);
-  return aiGarrisonPower(planetDef(pid).tier, owner, war.sector[pid].fort);
+  const owner = ownerAt(war.sector[pid], idx);
+  const mult = idx === HQ ? WAR.hqMult : 1;
+  if (owner === PLAYER) return playerGarrisonPower(state, pid) * mult;
+  return aiGarrisonPower(planetDef(pid).tier, owner, war.sector[pid].fort) * mult;
 }
 
 export function opDuration(state, pid) {
-  return WAR.opBaseTime * planetDef(pid).tier * (1 - skillValue(state, 'recon'));
+  const base = WAR.opBaseTime * planetDef(pid).tier * (1 - skillValue(state, 'recon'));
+  return routeTo(state, pid).toll ? base * WAR.toll.delay : base;
 }
 
 /** Beute bei Eroberung: etwa eine Boss-Belohnung der Garnisonszone. */
@@ -303,14 +374,12 @@ export function canTargetPlayer(attackerPower, defenderPower) {
   return defenderPower >= attackerPower * WAR.minTargetRatio;
 }
 
-/** Erfolgschance einer Operation (Zufallsfaktor gleichverteilt in WAR.roll). */
+/** Siegchance: gleich stark 50 %, steigt weich mit dem Kräfteverhältnis (WAR.winSteep). */
 export function winChance(atk, def) {
   if (def <= 0) return 1;
-  const [lo, hi] = WAR.roll;
-  const need = def / atk;
-  if (need <= lo) return 1;
-  if (need >= hi) return 0;
-  return (hi - need) / (hi - lo);
+  if (atk <= 0) return 0;
+  const r = Math.pow(atk / def, WAR.winSteep);
+  return r / (r + 1);
 }
 
 // ---------- Aktionen ----------
@@ -326,9 +395,14 @@ export function canAttack(state, pid, idx) {
   const war = getWar(state);
   if (!war.joined || war.op) return false;
   const sp = war.sector[pid];
-  if (!sp || sp.owners[idx] === PLAYER || sp.owners[idx] === undefined) return false;
+  if (!sp) return false;
+  const owner = ownerAt(sp, idx);
+  if (owner === PLAYER || owner === undefined) return false;
   if (sp.cooldown > 0) return false;
-  return reachable(state, pid);
+  if (idx === HQ && !holdsMajority(sp, PLAYER)) return false;
+  const route = routeTo(state, pid);
+  if (!route.ok) return false;
+  return !route.toll || state.credits >= tollCost(route.toll);
 }
 
 /** Startet eine Operation mit der Stärke des aktuellen Einsatzteams. */
@@ -337,9 +411,13 @@ export function startOperation(state, pid, idx) {
   const war = getWar(state);
   const total = opDuration(state, pid);
   const p = planetDef(pid);
-  const next = { ...war, op: { planet: pid, idx, left: total, total, power: teamPower(state) } };
-  addWarLog(next, `🚀 Operation gegen ${p.regions[idx]} (${p.name}) gestartet.`);
-  return { ...state, war: next };
+  const { toll } = routeTo(state, pid);
+  const fee = toll ? tollCost(toll) : 0;
+  const next = { ...war, op: { planet: pid, idx, left: total, total, power: teamPower(state), toll } };
+  const label = idx === HQ ? 'das Hauptquartier' : p.regions[idx];
+  addWarLog(next, `🚀 Operation gegen ${label} (${p.name}) gestartet.`);
+  if (toll) addWarLog(next, `💸 Maut am ${JUMPS[toll].name}: ${fee} Credits an ${FACTIONS[gateOwner(state, toll)]?.name ?? 'den Torherrn'}, längere Anreise.`);
+  return { ...state, credits: state.credits - fee, war: next };
 }
 
 export function cancelOperation(state) {
@@ -349,16 +427,17 @@ export function cancelOperation(state) {
 }
 
 function setOwner(war, pid, idx, owner) {
-  const sp = { ...war.sector[pid], owners: [...war.sector[pid].owners] };
-  sp.owners[idx] = owner;
-  const all = sp.owners.every((o) => o === PLAYER);
-  if (all && !sp.claimed) {
+  const sp = { ...war.sector[pid], owners: [...war.sector[pid].owners], hq: hqOwner(war.sector[pid]) };
+  if (idx === HQ) sp.hq = owner;
+  else sp.owners[idx] = owner;
+  // Wer das HQ hält, besitzt den Planeten
+  if (sp.hq === PLAYER && !sp.claimed) {
     war.seq = (war.seq ?? 0) + 1;
     sp.claimed = true;
     sp.claimSeq = war.seq;
     sp.held = 0;
   }
-  if (!sp.owners.includes(PLAYER)) {
+  if (sp.hq !== PLAYER && sp.claimed) {
     sp.claimed = false;
     sp.held = 0;
   }
@@ -368,7 +447,7 @@ function setOwner(war, pid, idx, owner) {
 /** Garnison setzen: Mitglieder aus dem Kader, die nicht im Einsatzteam sind. */
 export function setGarrison(state, pid, ids) {
   const war = getWar(state);
-  if (playerRegions(war, pid) === 0) return state;
+  if (!war.sector[pid] || (playerRegions(war, pid) === 0 && hqOwner(war.sector[pid]) !== PLAYER)) return state;
   const clean = ids
     .filter((id) => state.roster.some((c) => c.id === id) && !state.team.includes(id))
     .filter((id) => !Object.entries(war.garrisons).some(([p, list]) => p !== pid && list.includes(id)))
@@ -403,7 +482,7 @@ export function abandonPlanet(state, pid, rng = Math.random) {
   const taker = sp.lastAi && FACTIONS[sp.lastAi] ? sp.lastAi : factions[Math.floor(rng() * factions.length)];
   war.sector = {
     ...war.sector,
-    [pid]: { ...sp, owners: sp.owners.map(() => taker), claimed: false, held: 0, shield: 0, cooldown: WAR.retakeCooldown, fort: Math.min(WAR.fortifyMax, sp.fort + WAR.fortifyOnAbandon) },
+    [pid]: { ...sp, owners: sp.owners.map(() => taker), hq: taker, claimed: false, held: 0, shield: 0, cooldown: WAR.retakeCooldown, fort: Math.min(WAR.fortifyMax, sp.fort + WAR.fortifyOnAbandon) },
   };
   const { [pid]: _, ...garrisons } = war.garrisons;
   war.garrisons = garrisons;
@@ -466,9 +545,19 @@ function pickAiTarget(state, war, rng) {
     if (sp.shield > 0) continue;
     if (systemSealed({ ...state, war }, p.system)) continue;
     sp.owners.forEach((o, idx) => { if (o === PLAYER) targets.push({ pid: p.id, idx }); });
+    // Das HQ greift die KI erst an, wenn sie die Mehrheit der Gebiete hat (gleiche Regel wie für dich)
+    if (hqOwner(sp) === PLAYER && sp.owners.filter((o) => o !== PLAYER).length * 2 > sp.owners.length) targets.push({ pid: p.id, idx: HQ });
+  }
+  // Deine Tore: Die KI kann sie besetzen, wenn ihr ein Endplanet gehört (nie am Heimatplaneten)
+  for (const [jid, j] of Object.entries(JUMPS)) {
+    if (gateOwner({ ...state, war }, jid) !== PLAYER) continue;
+    if (j.from === HOME_PLANET || j.to === HOME_PLANET) continue;
+    const ai = [j.from, j.to].map((pid) => war.sector[pid]).find((sp) => sp && isFaction(hqOwner(sp)) && sp.shield <= 0);
+    if (ai) targets.push({ jump: jid, faction: hqOwner(ai) });
   }
   // Das letzte Gebiet bleibt dir immer (nie ganz aus dem Krieg gedrängt)
-  if (targets.length + SECTOR.planets.reduce((n, p) => n + (war.sector[p.id].shield > 0 ? playerRegions(war, p.id) : 0), 0) <= 1) return null;
+  const total = SECTOR.planets.reduce((n, p) => n + playerRegions(war, p.id) + (hqOwner(war.sector[p.id]) === PLAYER ? 1 : 0), 0);
+  if (total <= 1) return null;
   if (!targets.length) return null;
   return targets[Math.floor(rng() * targets.length) % targets.length];
 }
@@ -500,38 +589,51 @@ export function advanceWar(state, dt, rng = Math.random) {
     } else if (op.jump) {
       war.op = null;
       const j = JUMPS[op.jump];
-      const def = blockadePower(op.jump);
-      const atk = op.power * rollIn(WAR.roll, rng);
-      if (atk >= def) {
-        war.jumps = { ...(war.jumps ?? {}), [op.jump]: 'breached' };
+      const def = op.seize ? seizePower(state, op.jump) : blockadePower(op.jump);
+      const atk = op.power;
+      if (op.seize && gateOwner({ ...state, war }, op.jump) === PLAYER) {
+        // schon deins
+      } else if (op.seize && rng() < winChance(atk, def)) {
+        war.jumps = { ...(war.jumps ?? {}), [op.jump]: { kind: gateKind({ ...state, war }, op.jump) ?? 'gate', owner: PLAYER } };
+        events.seized = op.jump;
+        addWarLog(war, `⛩️ Tor am ${j.name} besetzt! Du reist wieder frei.`);
+      } else if (op.seize) {
+        events.failed = { jump: op.jump };
+        addWarLog(war, `❌ Torwache am ${j.name} hält (Siegchance war ${Math.round(winChance(atk, def) * 100)} %).`);
+      } else if (rng() < winChance(atk, def)) {
+        war.jumps = { ...(war.jumps ?? {}), [op.jump]: { kind: 'breached', owner: PLAYER } };
         events.breached = op.jump;
         addWarLog(war, `💥 Blockade am ${j.name} durchbrochen! Der Weg ist frei.`);
       } else {
         events.failed = { jump: op.jump };
-        addWarLog(war, `❌ Blockade am ${j.name} hält (${Math.round((atk / def) * 100)} % der nötigen Stärke).`);
+        addWarLog(war, `❌ Blockade am ${j.name} hält (Siegchance war ${Math.round(winChance(atk, def) * 100)} %).`);
       }
     } else {
       war.op = null;
       const p = planetDef(op.planet);
       const def = defensePower({ ...state, war }, op.planet, op.idx);
-      const atk = op.power * rollIn(WAR.roll, rng);
-      if (war.sector[op.planet].owners[op.idx] === PLAYER) {
+      const atk = op.power;
+      const label = op.idx === HQ ? `Hauptquartier` : p.regions[op.idx];
+      if (ownerAt(war.sector[op.planet], op.idx) === PLAYER) {
         // schon deins (z. B. doppelt gestartet)
-      } else if (atk >= def) {
-        const prev = war.sector[op.planet].owners[op.idx];
+      } else if (op.idx === HQ && !holdsMajority(war.sector[op.planet], PLAYER)) {
+        events.failed = { planet: op.planet, idx: op.idx };
+        addWarLog(war, `❌ Angriff auf das HQ von ${p.name} abgebrochen: Du hältst nicht mehr die Mehrheit der Gebiete.`);
+      } else if (rng() < winChance(atk, def)) {
+        const prev = ownerAt(war.sector[op.planet], op.idx);
         setOwner(war, op.planet, op.idx, PLAYER);
         war.sector[op.planet] = { ...war.sector[op.planet], shield: WAR.captureShield, lastAi: isFaction(prev) ? prev : war.sector[op.planet].lastAi };
         const loot = Math.round(captureLoot(op.planet) * lootFactor(op.power, def));
         credits += loot;
         events.captured = { planet: op.planet, idx: op.idx };
-        addWarLog(war, `✅ ${p.regions[op.idx]} (${p.name}) erobert! +${loot} Credits`);
-        if (war.sector[op.planet].claimed && war.sector[op.planet].held === 0) {
-          addWarLog(war, `👑 ${p.name} komplett erobert: ${formatBonus(p.bonus)}`);
+        addWarLog(war, `✅ ${label} (${p.name}) erobert! +${loot} Credits`);
+        if (op.idx === HQ) {
+          addWarLog(war, `👑 ${p.name} gehört dir: ${formatBonus(p.bonus)}`);
           events.claimed = op.planet;
         }
       } else {
         events.failed = { planet: op.planet, idx: op.idx };
-        addWarLog(war, `❌ Angriff auf ${p.regions[op.idx]} abgewehrt (${Math.round((atk / def) * 100)} % der nötigen Stärke).`);
+        addWarLog(war, `❌ Angriff auf ${label} (${p.name}) abgewehrt (Siegchance war ${Math.round(winChance(atk, def) * 100)} %).`);
       }
     }
   }
@@ -549,6 +651,24 @@ export function advanceWar(state, dt, rng = Math.random) {
     const t = pickAiTarget(state, war, rng);
     if (!t) continue;
     war.window = { ...war.window, count: war.window.count + 1 };
+    if (t.jump) {
+      const j = JUMPS[t.jump];
+      const s2 = { ...state, war };
+      const raw = Math.min(blockadePower(t.jump), teamPower(s2) * WAR.aiRelative);
+      const atk = raw * rollIn(WAR.aiPowerRoll, rng);
+      // Verteidigt wird das Tor von deiner stärksten Garnison an seinen Enden
+      const base = Math.max(...[j.from, j.to].filter((pid) => hasPresence(s2, pid) && pid !== HOME_PLANET).map((pid) => playerGarrisonPower(s2, pid)), 0);
+      const def = base * underdogFactor(atk, base);
+      if (rng() < winChance(atk, def)) {
+        war.jumps = { ...war.jumps, [t.jump]: { kind: gateKind(s2, t.jump), owner: t.faction } };
+        events.gateLost = t.jump;
+        addWarLog(war, `⚠️ ${FACTIONS[t.faction].name} besetzen das Tor am ${j.name}! Durchreise kostet jetzt Maut.`);
+      } else {
+        events.defended = { jump: t.jump };
+        addWarLog(war, `🛡️ Angriff von ${FACTIONS[t.faction].name} auf das Tor am ${j.name} abgewehrt.`);
+      }
+      continue;
+    }
     const p = planetDef(t.pid);
     const sp = war.sector[t.pid];
     const faction = FACTIONS[sp.lastAi] ? sp.lastAi : p.owner;
@@ -557,22 +677,23 @@ export function advanceWar(state, dt, rng = Math.random) {
     // KI richtet sich nach deiner Stärke: Wer schwächer ist, wird auch schwächer angegriffen
     const raw = Math.min(aiGarrisonPower(p.tier, faction, sp.fort), teamPower(s2) * WAR.aiRelative);
     const atk = raw * (1 + WAR.aiOverextendAggro * over) * rollIn(WAR.aiPowerRoll, rng);
-    const base = playerGarrisonPower(s2, t.pid);
+    const base = playerGarrisonPower(s2, t.pid) * (t.idx === HQ ? WAR.hqMult : 1);
     const buff = underdogFactor(atk, base);
     const def = base * buff;
+    const where = t.idx === HQ ? 'das Hauptquartier' : p.regions[t.idx];
     if (buff > 1) addWarLog(war, `🛡️ Underdog-Bonus: Garnison auf ${p.name} kämpft mit +${Math.round((buff - 1) * 100)} %.`);
-    if (atk > def) {
+    if (rng() < winChance(atk, def)) {
       setOwner(war, t.pid, t.idx, faction);
       war.sector[t.pid] = { ...war.sector[t.pid], lastAi: faction };
-      if (!war.sector[t.pid].owners.includes(PLAYER)) {
+      if (!war.sector[t.pid].owners.includes(PLAYER) && hqOwner(war.sector[t.pid]) !== PLAYER) {
         const { [t.pid]: _, ...g } = war.garrisons;
         war.garrisons = g;
       }
       events.lost = { planet: t.pid, idx: t.idx };
-      addWarLog(war, `⚠️ ${FACTIONS[faction].name} erobern ${p.regions[t.idx]} (${p.name})!`);
+      addWarLog(war, `⚠️ ${FACTIONS[faction].name} erobern ${where} (${p.name})!`);
     } else {
       events.defended = { planet: t.pid, idx: t.idx };
-      addWarLog(war, `🛡️ Angriff von ${FACTIONS[faction].name} auf ${p.regions[t.idx]} abgewehrt.`);
+      addWarLog(war, `🛡️ Angriff von ${FACTIONS[faction].name} auf ${where} (${p.name}) abgewehrt.`);
     }
   }
 
