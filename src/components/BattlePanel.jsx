@@ -1,11 +1,11 @@
 import * as G from '../game/engine.js';
-import { getZone } from '../game/data.js';
 import PixelBattle from '../pixel/PixelBattle.jsx';
 import Bar from './Bar.jsx';
 import { fmt } from './format.js';
 
 export default function BattlePanel({ game, actions }) {
-  const { planet, region, zone } = getZone(game.location.planet, game.location.region, game.location.zone);
+  const zone = G.currentZone(game);
+  const { planet, region } = zone;
   const b = game.battle;
   const ts = G.teamStats(game);
   const prog = G.zoneProgress(game);
@@ -16,11 +16,11 @@ export default function BattlePanel({ game, actions }) {
   return (
     <div className="battle card">
       <div className="breadcrumb">
-        {planet.icon} {planet.name} <span>›</span> {region.name} <span>›</span> Zone 1: {zone.name}
+        {planet.icon} {planet.name} <span>›</span> {region.name} <span>›</span> Zone {zone.index}: {zone.name}
       </div>
 
       <div className="wave-row">
-        <span>{prog.cleared ? '✅ Zone erobert' : `Welle ${wave}/${zone.waves}`}</span>
+        <span>{prog.cleared ? (zone.boss ? '✅ Gebiet erobert' : '✅ Zone erobert') : `Welle ${wave}/${zone.waves}`}</span>
         <span className="muted">Besiegt: {fmt(game.stats.kills)}</span>
       </div>
       <Bar value={wave} max={zone.waves} kind="wave" />
@@ -46,7 +46,7 @@ export default function BattlePanel({ game, actions }) {
 
       {G.canChallengeBoss(game) && (
         <button className="btn btn-boss" onClick={actions.challengeBoss}>
-          👹 {prog.cleared ? 'Boss erneut herausfordern' : `Boss herausfordern: ${zone.boss.name}`}
+          {zone.boss.icon} {prog.cleared ? 'Gebietsboss erneut herausfordern' : `Gebietsboss herausfordern: ${zone.boss.name}`}
         </button>
       )}
 

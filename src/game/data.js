@@ -124,64 +124,123 @@ export const NAMES = [
 export const TEAM_SLOTS = { ground: 4, air: 1 };
 export const MAX_TEAM_SIZE = TEAM_SLOTS.ground + TEAM_SLOTS.air;
 
-// Fahrzeuge: ein Fahrzeugplatz. Freigeschaltet nach dem ersten besiegten Boss.
+// Fahrzeuge: ein Fahrzeugplatz. Bodenfahrzeuge nach Gebiet 1 (und nötig für weitere Gebiete),
+// Luftfahrzeuge nach Gebiet 3.
 // slots: zusätzliche Einsatzplätze (fest), bonus: Prozent-Boni, die mit dem Fahrzeug-Level wachsen.
 export const VEHICLES = {
   transport: {
-    name: 'Truppentransporter', icon: '🚚', cost: 400,
+    name: 'Truppentransporter', icon: '🚚', cost: 400, kind: 'ground',
     desc: 'Gepanzerter Transporter: +1 Bodenplatz, +10 % Leben',
     slots: { ground: 1 }, bonus: { hpPct: 0.1 },
   },
   walker: {
-    name: 'Kampfläufer', icon: '🦿', cost: 700,
+    name: 'Kampfläufer', icon: '🦿', cost: 700, kind: 'ground',
     desc: 'Zweibeiniger Läufer mit Bordkanone: +20 % Schaden, −8 % erlittener Schaden',
     slots: {}, bonus: { atk: 0.2, armor: 0.08 },
   },
   medevac: {
-    name: 'Sanitätsgleiter', icon: '🚑', cost: 600,
+    name: 'Sanitätsgleiter', icon: '🚑', cost: 1500, kind: 'air',
     desc: 'Fliegendes Lazarett: +30 % Heilung, Team regeneriert 1 % HP/s',
     slots: {}, bonus: { heal: 0.3, regen: 0.01 },
   },
   gunship: {
-    name: 'Kanonenboot', icon: '🚁', cost: 1200,
+    name: 'Kanonenboot', icon: '🚁', cost: 2500, kind: 'air',
     desc: 'Schwebendes Kanonenboot: +1 Luftplatz, +10 % Schaden',
     slots: { air: 1 }, bonus: { atk: 0.1 },
   },
 };
 export const VEHICLE_MAX_LEVEL = 10;
 
-// Welt-Hierarchie: Planet > Gebiet > Zone.
+// ---------- Welt ----------
+// Planet > Gebiet > Zone 1-20. Zone 20 ist die Boss-Zone mit dem Gebietsboss.
+// Jedes Gebiet hat 4 Abschnitte (Zonen 1-5, 6-10, 11-15, 16-20) mit eigenem Gegnertyp.
+// Grafik: Hintergrund pro Gebiet (src/pixel/biomes.js, Schlüssel = Gebiets-ID), variiert je Abschnitt.
+
+export const ZONES_PER_REGION = 20;
+export const ZONES_PER_SECTION = 5;
+export const WAVES_PER_ZONE = 15;
+
+// Gegnertypen: Faktoren auf die Grundwerte der Zone. sprite = Vorschlag für die Grafik.
+export const ENEMY_TYPES = {
+  scrapbot: { name: 'Schrott-Bot', icon: '🤖', hp: 1, atk: 1 },
+  scavenger: { name: 'Plünderer-Späher', icon: '🏹', hp: 0.8, atk: 1.3 },
+  junkwalker: { name: 'Schrottläufer', icon: '🦾', hp: 1.4, atk: 0.9 },
+  raider: { name: 'Plünderer-Krieger', icon: '👹', hp: 1.2, atk: 1.2 },
+  shardling: { name: 'Splitterling', icon: '💎', hp: 0.9, atk: 1.1 },
+  prismdrone: { name: 'Prismendrohne', icon: '🔷', hp: 0.7, atk: 1.5 },
+  crystalgolem: { name: 'Kristallgolem', icon: '🗿', hp: 1.6, atk: 0.8 },
+  crystalknight: { name: 'Kristallritter', icon: '⚔️', hp: 1.3, atk: 1.2 },
+  acidslug: { name: 'Säureschnecke', icon: '🐌', hp: 1.3, atk: 0.9 },
+  swampraider: { name: 'Sumpfpirat', icon: '🏴‍☠️', hp: 1, atk: 1.2 },
+  spitter: { name: 'Giftspucker', icon: '🦎', hp: 0.8, atk: 1.4 },
+  broodguard: { name: 'Brutwächter', icon: '🪲', hp: 1.5, atk: 1 },
+  ashstalker: { name: 'Aschepirscher', icon: '🐺', hp: 0.9, atk: 1.3 },
+  emberbot: { name: 'Glutbot', icon: '🔥', hp: 1.1, atk: 1.1 },
+  lavatrooper: { name: 'Lavatruppler', icon: '🌋', hp: 1.3, atk: 1.1 },
+  ashwarden: { name: 'Aschewächter', icon: '🛡️', hp: 1.6, atk: 0.9 },
+  sentrygun: { name: 'Wachgeschütz', icon: '🔫', hp: 0.9, atk: 1.5 },
+  factorydrone: { name: 'Fabrikdrohne', icon: '🛸', hp: 0.8, atk: 1.2 },
+  assemblybot: { name: 'Montagebot', icon: '🏭', hp: 1.4, atk: 1 },
+  wartank: { name: 'Kriegspanzer', icon: '🚜', hp: 1.8, atk: 1.1 },
+};
+
+const region = (id, name, sections, boss) => ({ id, name, sections, boss });
+const sec = (name, enemy) => ({ name, enemy });
+
 export const WORLD = [
   {
     id: 'p1',
     name: 'Kepler-7',
     icon: '🪐',
     regions: [
-      {
-        id: 'r1',
-        name: 'Rostwüste',
-        zones: [
-          {
-            id: 'z1',
-            name: 'Absturzstelle',
-            waves: 15,
-            enemy: { name: 'Schrott-Bot', icon: '🤖', hp: 60, atk: 3 },
-            boss: { name: 'Kriegsherr Varok', icon: '👹', hp: 9000, atk: 40 },
-            reward: 5,
-            bossReward: 300,
-          },
-          { id: 'z2', name: 'Canyon der Echos', locked: true },
-        ],
-      },
-      { id: 'r2', name: 'Kristallebene', locked: true, zones: [] },
+      region('r1', 'Rostwüste', [
+        sec('Absturzstelle', 'scrapbot'), sec('Schrottfelder', 'scavenger'),
+        sec('Canyon der Echos', 'junkwalker'), sec('Plünderer-Lager', 'raider'),
+      ], { name: 'Kriegsherr Varok', icon: '👹', sprite: 'raider' }),
+      region('r2', 'Kristallebene', [
+        sec('Splitterfeld', 'shardling'), sec('Prismenhain', 'prismdrone'),
+        sec('Klingenschlucht', 'crystalgolem'), sec('Kristallzitadelle', 'crystalknight'),
+      ], { name: 'Kristallkoloss', icon: '🗿', sprite: 'crystalgolem' }),
+      region('r3', 'Säuresümpfe', [
+        sec('Nebelufer', 'acidslug'), sec('Piratenstege', 'swampraider'),
+        sec('Giftgruben', 'spitter'), sec('Brutnester', 'broodguard'),
+      ], { name: 'Brutmutter', icon: '🪲', sprite: 'broodguard' }),
+      region('r4', 'Ascheberge', [
+        sec('Aschehänge', 'ashstalker'), sec('Glutfelder', 'emberbot'),
+        sec('Lavaströme', 'lavatrooper'), sec('Aschebastion', 'ashwarden'),
+      ], { name: 'Glutfürst Kragh', icon: '🌋', sprite: 'lavatrooper' }),
+      region('r5', 'Fabrikruinen', [
+        sec('Verladehof', 'sentrygun'), sec('Fließbandhallen', 'factorydrone'),
+        sec('Schmelzwerk', 'assemblybot'), sec('Kommandozentrale', 'wartank'),
+      ], { name: 'Tyrann von Kepler', icon: '🤖', sprite: 'wartank' }),
     ],
   },
-  { id: 'p2', name: 'Hyperion', icon: '🌑', locked: true, regions: [] },
+  {
+    id: 'p2',
+    name: 'Hyperion',
+    icon: '🌑',
+    regions: [
+      region('r1', 'Mondkrater', [sec('Landezone', 'scrapbot'), sec('Kraterrand', 'scavenger'), sec('Tiefe Mulde', 'junkwalker'), sec('Außenposten', 'raider')], { name: 'Kraterbaron', icon: '👹', sprite: 'raider' }),
+      region('r2', 'Eisspalten', [sec('Gletscherfuß', 'shardling'), sec('Frostgrat', 'prismdrone'), sec('Eishöhlen', 'crystalgolem'), sec('Frostfestung', 'crystalknight')], { name: 'Frostkommandant', icon: '❄️', sprite: 'crystalknight' }),
+      region('r3', 'Sturmebene', [sec('Windbruch', 'ashstalker'), sec('Blitzfelder', 'emberbot'), sec('Sturmauge', 'lavatrooper'), sec('Donnerturm', 'ashwarden')], { name: 'Sturmtitan', icon: '⚡', sprite: 'ashwarden' }),
+      region('r4', 'Schwarzwerft', [sec('Docks', 'sentrygun'), sec('Trockendock', 'factorydrone'), sec('Reaktor', 'assemblybot'), sec('Werftleitung', 'wartank')], { name: 'Werftmeister', icon: '🏭', sprite: 'wartank' }),
+      region('r5', 'Hyperion-Zitadelle', [sec('Vorhof', 'raider'), sec('Wehrgänge', 'crystalknight'), sec('Thronhalle', 'ashwarden'), sec('Kommandobrücke', 'wartank')], { name: 'Hochkommandant Ixar', icon: '👑', sprite: 'raider' }),
+    ],
+  },
 ];
 
-export function getZone(planetId, regionId, zoneId) {
-  const planet = WORLD.find((p) => p.id === planetId);
-  const region = planet?.regions.find((r) => r.id === regionId);
-  const zone = region?.zones.find((z) => z.id === zoneId);
-  return { planet, region, zone };
+/** Planet- und Gebiets-Index für Lookups und Skalierung. */
+export function findRegion(planetId, regionId) {
+  const pi = WORLD.findIndex((p) => p.id === planetId);
+  const planet = WORLD[pi];
+  const ri = planet ? planet.regions.findIndex((r) => r.id === regionId) : -1;
+  return { planet, region: planet?.regions[ri], pi, ri };
+}
+
+/** Laufende Nummer eines Gebiets über alle Planeten (0 = erstes Gebiet). */
+export function regionOrdinal(planetId, regionId) {
+  const { pi, ri } = findRegion(planetId, regionId);
+  let n = 0;
+  for (let i = 0; i < pi; i++) n += WORLD[i].regions.length;
+  return n + ri;
 }

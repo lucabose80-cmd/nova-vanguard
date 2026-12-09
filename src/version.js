@@ -5,7 +5,12 @@ export const CHANGELOG = [
     version: '0.6.0',
     date: '2026-12-09',
     changes: [
-      'Hangar mit Fahrzeugen, freigeschaltet nach dem ersten Boss',
+      'Jedes Gebiet hat jetzt 20 Zonen, in Zone 20 wartet der Gebietsboss',
+      'Kepler-7 hat 5 Gebiete: Rostwüste, Kristallebene, Säuresümpfe, Ascheberge, Fabrikruinen',
+      'Gegner wechseln alle 5 Zonen und werden stärker, jedes Gebiet hat eigene Gegnertypen',
+      'Karte mit Zonen-Raster: Reise in jede eroberte Zone, automatisches Vorrücken abschaltbar',
+      'Hangar mit Bodenfahrzeugen nach Gebiet 1; ohne Bodenfahrzeug geht es nicht in weitere Gebiete',
+      'Luftfahrzeuge nach Gebiet 3, weitere Planeten erst mit Raumschiffen nach dem ganzen Planeten',
       'Truppentransporter (+1 Bodenplatz), Kampfläufer (Schaden und Panzerung), Sanitätsgleiter (Heilung), Kanonenboot (+1 Luftplatz)',
       'Fahrzeuge aufrüsten bis Level 10, ein Fahrzeug gleichzeitig im Einsatz',
     ],

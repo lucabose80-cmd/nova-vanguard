@@ -320,3 +320,12 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .vehicle-info { flex: 1; min-width: 0; }
 .vehicle-info .muted { font-size: 0.75rem; }
 .vehicle-actions { display: flex; flex-direction: column; gap: 4px; }
+.auto-toggle { display: flex; gap: 8px; align-items: center; font-size: 0.85rem; }
+.region-head { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--panel-border); background: #ffffff0a; color: var(--text); cursor: pointer; font: inherit; }
+.region-head:disabled { cursor: default; }
+.zone-grid { list-style: none; padding: 0; margin: 8px 0 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.zone-cell { width: 100%; aspect-ratio: 1.6; border-radius: 8px; border: 1px solid var(--panel-border); background: #ffffff0d; color: var(--text); font-weight: 600; cursor: pointer; font: inherit; }
+.zone-cell.cleared { background: #4ade8026; border-color: #4ade8066; }
+.zone-cell.boss { background: #ff3d6e26; border-color: #ff3d6e88; }
+.zone-cell.active { background: var(--accent); border-color: var(--accent); }
+.zone-cell:disabled:not(.active) { opacity: 0.35; cursor: default; }

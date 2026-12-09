@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as G from './engine.js';
-import { MARKET_REFRESH, MARKET_SIZE, MAX_ARMOR, TEAM_SLOTS, VEHICLES, CLASSES, SUBCLASSES, subclassesOf } from './data.js';
+import { MARKET_REFRESH, MARKET_SIZE, MAX_ARMOR, TEAM_SLOTS, VEHICLES, WORLD, ENEMY_TYPES, CLASSES, SUBCLASSES, subclassesOf } from './data.js';
 
 const run = (s, seconds, dt = 0.1) => {
   for (let t = 0; t < seconds; t += dt) s = G.tick(s, dt).state;
@@ -100,15 +100,30 @@ describe('engine', () => {
     expect(G.toggleTeam(s, s.roster[0].id)).toBe(s);
   });
 
-  it('Boss erst nach allen Wellen, Sieg erobert die Zone', () => {
+  it('Zone wird nach allen Wellen erobert, es geht automatisch weiter', () => {
+    let s = G.newGame();
+    s = { ...s, zones: { 'p1-r1-z1': { kills: 14, cleared: false } } };
+    s = { ...s, battle: { ...s.battle, enemy: { ...s.battle.enemy, hp: 0.01 } } };
+    const r = G.tick(s, 0.1);
+    expect(r.events.zoneCleared).toBe(true);
+    expect(r.state.location.zoneIndex).toBe(2);
+    expect(G.zoneProgress(r.state, 'p1-r1-z1').cleared).toBe(true);
+  });
+
+  it('Gebietsboss nur in Zone 20 nach allen Wellen', () => {
     let s = G.newGame();
     expect(G.canChallengeBoss(s)).toBe(false);
-    s = { ...s, zones: { z1: { kills: 15, cleared: false } } };
+    const zones = Object.fromEntries(Array.from({ length: 19 }, (_, i) => [G.zoneKey('p1', 'r1', i + 1), { kills: 10, cleared: true }]));
+    s = G.travel({ ...s, zones }, 'p1', 'r1', 20);
+    expect(G.currentZone(s).boss.name).toBe('Kriegsherr Varok');
+    expect(G.canChallengeBoss(s)).toBe(false);
+    s = { ...s, zones: { ...s.zones, 'p1-r1-z20': { kills: 15, cleared: false } } };
     s = G.challengeBoss(s);
     expect(s.battle.enemy.boss).toBe(true);
     s = { ...s, battle: { ...s.battle, enemy: { ...s.battle.enemy, hp: 0.01 } } };
     s = G.tick(s, 0.1).state;
-    expect(G.zoneProgress(s).cleared).toBe(true);
+    expect(G.regionCleared(s, 'p1', 'r1')).toBe(true);
+    expect(G.hangarUnlocked(s)).toBe(true);
   });
 
   it('Offline-Fortschritt ist begrenzt und bringt Credits', () => {
@@ -240,19 +255,25 @@ describe('Klassen, Unterklassen und Einsatzplätze', () => {
       team: ['x'],
     };
     const loaded = G.deserialize(JSON.stringify(old));
-    expect(loaded.version).toBe(3);
+    expect(loaded.version).toBe(G.SAVE_VERSION);
     expect(loaded.roster[0]).toMatchObject({ origin: 'pirate', subclassId: 'fieldmedic', traits: ['healDrone'] });
   });
 });
 
 describe('Fahrzeuge', () => {
-  const won = (s) => ({ ...s, credits: 1e6, stats: { ...s.stats, bossKills: 1 } });
+  const won = (s, regions = ['r1', 'r3']) => ({
+    ...s,
+    credits: 1e6,
+    zones: { ...s.zones, ...Object.fromEntries(regions.map((r) => [G.zoneKey('p1', r, 20), { kills: 10, cleared: true }])) },
+  });
 
   it('Hangar erst nach dem ersten Boss', () => {
     const s = { ...G.newGame(), credits: 1e6 };
     expect(G.hangarUnlocked(s)).toBe(false);
     expect(G.buyVehicle(s, 'transport')).toBe(s);
-    expect(G.hangarUnlocked(won(s))).toBe(true);
+    expect(G.hangarUnlocked(won(s, ['r1']))).toBe(true);
+    expect(G.vehicleUnlocked(won(s, ['r1']), 'transport')).toBe(true);
+    expect(G.vehicleUnlocked(won(s, ['r1']), 'gunship')).toBe(false); // Luft erst nach Gebiet 3
   });
 
   it('Kauf zieht Credits ab und setzt das erste Fahrzeug ein', () => {
@@ -305,32 +326,92 @@ describe('Fahrzeuge', () => {
 });
 
 // Grobe Balancing-Simulation: ein "gieriger" Spieler bis zum Zonen-Boss
+describe('Welt', () => {
+  it('jedes Gebiet hat 20 Zonen mit 4 Abschnitten und Gegnern, die stärker werden', () => {
+    for (const p of WORLD) for (const r of p.regions) {
+      expect(r.sections).toHaveLength(4);
+      for (const sec of r.sections) expect(ENEMY_TYPES[sec.enemy]).toBeDefined();
+    }
+    const z1 = G.zoneInfo('p1', 'r1', 1);
+    const z6 = G.zoneInfo('p1', 'r1', 6);
+    const z20 = G.zoneInfo('p1', 'r1', 20);
+    expect(z1.section).toBe(0);
+    expect(z6.section).toBe(1);
+    expect(z6.enemy.sprite).not.toBe(z1.enemy.sprite);
+    expect(z20.boss).not.toBeNull();
+    expect(z1.boss).toBeNull();
+    expect(G.zoneInfo('p1', 'r2', 1).enemy.hp).toBeGreaterThan(G.zoneInfo('p1', 'r1', 1).enemy.hp);
+  });
+
+  it('nächstes Gebiet braucht Gebietsboss und ein Bodenfahrzeug', () => {
+    let s = G.newGame();
+    expect(G.regionLock(s, 'p1', 'r2')).toMatch(/Gebietsboss/);
+    s = { ...s, zones: { [G.zoneKey('p1', 'r1', 20)]: { kills: 10, cleared: true } }, credits: 1e6 };
+    expect(G.regionLock(s, 'p1', 'r2')).toMatch(/Bodenfahrzeug/);
+    expect(G.travel(s, 'p1', 'r2', 1)).toBe(s);
+    s = G.buyVehicle(s, 'transport');
+    expect(G.regionLock(s, 'p1', 'r2')).toBeNull();
+    s = G.travel(s, 'p1', 'r2', 1);
+    expect(s.location).toEqual({ planet: 'p1', region: 'r2', zone: 'z1', zoneIndex: 1 });
+    expect(G.travel(s, 'p1', 'r2', 3)).toBe(s); // Zone 2 noch nicht erobert
+  });
+
+  it('weitere Planeten erst nach dem ganzen Planeten (Raumschiffe)', () => {
+    const s = G.newGame();
+    expect(G.spaceUnlocked(s)).toBe(false);
+    expect(G.regionLock(s, 'p2', 'r1')).toMatch(/Kepler-7/);
+    const all = Object.fromEntries(WORLD[0].regions.map((r) => [G.zoneKey('p1', r.id, 20), { kills: 10, cleared: true }]));
+    expect(G.spaceUnlocked({ ...s, zones: all })).toBe(true);
+  });
+
+  it('Spielstand v3 (alte Zone z1) wird übernommen', () => {
+    const s = G.newGame();
+    const old = { ...s, version: 3, location: { planet: 'p1', region: 'r1', zone: 'z1' }, zones: { z1: { kills: 15, cleared: true } } };
+    delete old.autoAdvance;
+    const loaded = G.deserialize(JSON.stringify(old));
+    expect(loaded.location.zoneIndex).toBe(1);
+    expect(loaded.zones['p1-r1-z1'].cleared).toBe(true);
+    expect(loaded.autoAdvance).toBe(true);
+  });
+});
+
+// Gieriger Spieler: kauft bis 5 Figuren, rüstet die billigste auf, fordert den Boss, wenn es reicht.
+function greedy(s) {
+  const full = TEAM_SLOTS.ground + TEAM_SLOTS.air;
+  if (s.roster.length < full) {
+    const idx = s.market.offers
+      .map((o, i) => (o ? i : -1))
+      .filter((i) => i >= 0)
+      .sort((a, b) => G.offerPrice(s, s.market.offers[a]) - G.offerPrice(s, s.market.offers[b]))[0];
+    if (idx !== undefined && G.canBuy(s, idx)) s = G.buyOffer(s, idx);
+  }
+  const cheapest = [...s.roster].sort((a, b) => G.upgradeCost(a) - G.upgradeCost(b))[0];
+  if (s.roster.length >= full && s.credits >= G.upgradeCost(cheapest)) s = G.upgrade(s, cheapest.id);
+  const boss = G.currentZone(s).boss;
+  if (boss && G.canChallengeBoss(s)) {
+    const ts = G.teamStats(s);
+    const survive = ts.hp / Math.max(0.01, boss.atk * (1 - ts.armor) - ts.heal);
+    if (s.battle.teamHp >= ts.hp * 0.9 && ts.bossAtk * survive > boss.hp * 1.1) s = G.challengeBoss(s);
+  }
+  return s;
+}
+
 describe('balancing', () => {
-  it('Zone 1 ist in vernünftiger Zeit schaffbar', () => {
+  it('Gebiet 1 (20 Zonen + Boss) ist in vernünftiger Zeit schaffbar', () => {
     let s = G.newGame();
     let t = 0;
     const dt = 0.5;
-    while (t < 3 * 3600 && !G.zoneProgress(s).cleared) {
+    const marks = {};
+    while (t < 6 * 3600 && !G.regionCleared(s, 'p1', 'r1')) {
       s = G.tick(s, dt).state;
       t += dt;
-      if (s.roster.length < (TEAM_SLOTS.ground + TEAM_SLOTS.air)) {
-        // gieriger Spieler: kauft das günstigste verfügbare Angebot
-        const idx = s.market.offers
-          .map((o, i) => (o ? i : -1))
-          .filter((i) => i >= 0)
-          .sort((a, b) => G.offerPrice(s, s.market.offers[a]) - G.offerPrice(s, s.market.offers[b]))[0];
-        if (idx !== undefined && G.canBuy(s, idx)) s = G.buyOffer(s, idx);
-      }
-      const cheapest = [...s.roster].sort((a, b) => G.upgradeCost(a) - G.upgradeCost(b))[0];
-      if (s.roster.length >= (TEAM_SLOTS.ground + TEAM_SLOTS.air) && s.credits >= G.upgradeCost(cheapest)) s = G.upgrade(s, cheapest.id);
-      const ts = G.teamStats(s);
-      const boss = G.currentZone(s).boss;
-      const survive = ts.hp / Math.max(0.01, boss.atk * (1 - ts.armor) - ts.heal);
-      if (G.canChallengeBoss(s) && s.battle.teamHp >= ts.hp * 0.9 && ts.bossAtk * survive > boss.hp * 1.1) s = G.challengeBoss(s);
+      s = greedy(s);
+      const z = s.location.zoneIndex;
+      if (!marks[z]) marks[z] = Math.round(t / 60);
     }
-    console.log(`Zone 1 erobert nach ${Math.round(t / 60)} Min., Crew ${s.roster.length}, Level ${s.roster.map((c) => c.level).join('/')}`);
-    expect(G.zoneProgress(s).cleared).toBe(true);
-    expect(t).toBeGreaterThan(5 * 60);
-    expect(t).toBeLessThan(60 * 60);
+    console.log(`Gebiet 1 erobert nach ${Math.round(t / 60)} Min., Level ${s.roster.map((c) => c.level).join('/')}; Zone erreicht (Min.): ${JSON.stringify(marks)}`);
+    expect(G.regionCleared(s, 'p1', 'r1')).toBe(true);
+    expect(t).toBeGreaterThan(8 * 60);
+    expect(t).toBeLessThan(2 * 3600);
   });
 });

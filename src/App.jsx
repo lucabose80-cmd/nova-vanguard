@@ -78,6 +78,8 @@ export default function App() {
     buyVehicle: act(G.buyVehicle),
     upgradeVehicle: act(G.upgradeVehicle),
     setVehicle: act(G.setVehicle),
+    travel: act(G.travel),
+    setAutoAdvance: act(G.setAutoAdvance),
     openMarket: () => setTab('market'),
     upgrade: act(G.upgrade),
     toggleTeam: act(G.toggleTeam),
@@ -115,7 +117,7 @@ export default function App() {
           <div className="panel-scroll">
             {tab === 'crew' && <CrewPanel game={game} actions={actions} />}
             {tab === 'market' && <MarketPanel game={game} actions={actions} />}
-            {tab === 'map' && <MapPanel game={game} />}
+            {tab === 'map' && <MapPanel game={game} actions={actions} />}
             {tab === 'settings' && <SettingsPanel game={game} actions={actions} />}
           </div>
         </section>
