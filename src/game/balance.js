@@ -219,7 +219,7 @@ function nextRegion(s) {
  * Spielt Kepler-7 durch. every: Sekunden zwischen zwei Entscheidungen (10 = aktiv, 1800 = gelegentlich).
  * Liefert Zeit bis zu jedem Gebietsboss und Kennzahlen.
  */
-export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600, seed = 7, offlineProbe = false, planet = 'p1' } = {}) {
+export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600, seed = 7, offlineProbe = false, planet = 'p1', rally = every < 600, away = every >= 600 } = {}) {
   const rng = mulberry(seed);
   const arch = archetype ? ARCHETYPES[archetype] : null;
   let s = G.newGame(0);
@@ -300,7 +300,17 @@ export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600,
         }
         if (!r.won) defeatsHere++;
       }
+      // Aktiver Spieler zündet den Sturmbefehl, sobald er bereit ist
+      if (rally) s = G.startRally(s);
       nextDecision = t + every;
+      if (away) {
+        // App zu: bis zur nächsten Entscheidung läuft der Offline-Fortschritt
+        const before = s.credits;
+        s = G.simulateOffline(s, every, rng).state;
+        earned += s.credits - before;
+        t += every;
+        continue;
+      }
     }
     const before = s.location.zoneIndex;
     const r = G.tick(s, 1, rng);

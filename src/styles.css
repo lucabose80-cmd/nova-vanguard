@@ -220,6 +220,9 @@ p { margin: 4px 0; }
 .btn.btn-main-next .btn-main-sub { color: #04121acc; }
 .btn.btn-main:disabled { background: #ffffff14; color: var(--muted); animation: none; opacity: 1; }
 .btn.btn-main:disabled .btn-main-sub { color: var(--muted); }
+.btn.btn-main-rally { background: linear-gradient(135deg, #ffd24d, #ff8a3d); color: #1a0f00; }
+.btn.btn-main-rally .btn-main-sub { color: #1a0f00cc; }
+.auto-note.rally-on { border-color: #ffd24d; color: #ffd24d; }
 .btn.btn-main-go { background: linear-gradient(135deg, var(--accent), #5a3dff); }
 @keyframes pulse-ok { 50% { box-shadow: 0 0 18px #4ade8088; } }
 .auto-note { flex: 1; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--panel-border); border-radius: 10px; font-size: 0.8rem; }
