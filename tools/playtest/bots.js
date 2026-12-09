@@ -111,6 +111,11 @@ function warStep(s, ctx, { attack = true, garrison = true, skills = true } = {})
       }
     }
   }
+  // Prestige: bei Überdehnung den schwächsten eroberten Planeten aufgeben (Skillpunkte)
+  if (W.overextension && W.overextension(s) > 0) {
+    const claimed = ctx.SECTOR.planets.filter((p) => s.war.sector[p.id]?.claimed).sort((a, b) => a.tier - b.tier);
+    if (claimed.length) s = ctx.act('abandonPlanet', W.abandonPlanet, s, claimed[0].id, ctx.rng);
+  }
   if (skills) {
     const ids = Object.keys(ctx.COMMAND_TREE);
     for (let guard = 0; guard < 20; guard++) {
@@ -156,7 +161,11 @@ export const optimizer = {
       // Kader voll: schwächsten Ersatzmann entlassen, um Platz für Besseres zu schaffen
       const bench = s.roster.filter((c) => !s.team.includes(c.id) && !isGarrisoned(s, c.id));
       const good = s.market.offers.some((o) => o && rarityRank(o.rarity) >= 2);
-      if (bench.length && good) {
+      // Prestige: Veteranen lieber in den Ruhestand (Skillpunkte + Ausbilder) als entlassen
+      const vet = ctx.W?.canRetire && bench.filter((c) => ctx.W.canRetire(s, c.id)).sort((a, b) => ctx.W.retirePoints(b) - ctx.W.retirePoints(a))[0];
+      if (vet && good) {
+        s = ctx.act('retireVeteran', ctx.W.retireVeteran, s, vet.id);
+      } else if (bench.length && good) {
         const worst = bench.reduce((a, b) => (rarityRank(a.rarity) * 100 + a.level <= rarityRank(b.rarity) * 100 + b.level ? a : b));
         s = ctx.act('dismiss', G.dismiss, s, worst.id);
         ctx.checkRecruitAfterDismiss(s);
