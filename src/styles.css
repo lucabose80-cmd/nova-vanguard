@@ -309,3 +309,5 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .sheet-stats b { font-size: 1.15rem; }
 @media (max-width: 400px) { .sheet-portrait { width: 130px; height: 118px; } }
 .sheet-extra { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.tag.fly { background: #3ee0ff22; color: var(--accent2); }
+.char-sub { font-size: 0.75rem; color: var(--accent2); }

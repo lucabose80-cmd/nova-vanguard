@@ -1,10 +1,10 @@
 // Reine Spiellogik ohne React. Alle Funktionen geben einen neuen Zustand zurück.
 import {
-  CLASSES, RARITIES, ORIGINS, TRAITS, SYNERGIES, NAMES, MAX_TEAM_SIZE, MAX_ARMOR, MAX_ROSTER,
+  CLASSES, SUBCLASSES, subclassesOf, RARITIES, ORIGINS, TRAITS, SYNERGIES, NAMES, TEAM_SLOTS, MAX_ARMOR, MAX_ROSTER,
   MARKET_SIZE, MARKET_REFRESH, getZone,
 } from './data.js';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 export const SPAWN_DELAY = 1.2; // Sekunden bis zum nächsten Gegner
 export const BREATHER_REGEN = 0.12; // Anteil der max. HP pro Sekunde zwischen Gegnern
 export const RECOVER_TIME = 5; // Sekunden Rückzug nach Niederlage
@@ -14,16 +14,25 @@ let idCounter = 0;
 const newId = () => `c${Date.now().toString(36)}${(idCounter++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 // Standard-Eigenschaft je Klasse (für alte Spielstände)
-const CLASS_DEFAULT_TRAIT = { soldier: 'overcharge', guardian: 'shield', medic: 'nanoHeal', sniper: 'bossHunter' };
+const CLASS_DEFAULT_TRAIT = { soldier: 'overcharge', guardian: 'shield', medic: 'healDrone', sniper: 'bossHunter' };
 
-export function makeCharacter(classId, rarity = 'common', name, { origin = 'terran', traits } = {}) {
+/**
+ * Erzeugt einen Charakter. Die feste Eigenschaft der Unterklasse (perk) steht vorn in traits,
+ * damit Anzeige und Grafik alles an einer Stelle finden.
+ */
+export function makeCharacter(classId, rarity = 'common', name, { origin = 'terran', traits, subclassId } = {}) {
+  const sub = subclassId ?? subclassesOf(classId)[0];
+  const perk = SUBCLASSES[sub]?.perk;
+  let list = traits ?? [CLASS_DEFAULT_TRAIT[classId] ?? 'overcharge'];
+  if (perk && !list.includes(perk)) list = [perk, ...list];
   return {
     id: newId(),
     name: name ?? NAMES[Math.floor(Math.random() * NAMES.length)],
     classId,
+    subclassId: sub,
     rarity,
     origin,
-    traits: traits ?? [CLASS_DEFAULT_TRAIT[classId]],
+    traits: list,
     level: 1,
   };
 }
@@ -32,15 +41,26 @@ const sumSelf = (c, key) => (c.traits ?? []).reduce((a, t) => a + (TRAITS[t]?.se
 const sumTeam = (members, key) =>
   members.reduce((a, c) => a + (c.traits ?? []).reduce((b, t) => b + (TRAITS[t]?.team?.[key] ?? 0), 0), 0);
 
-/** Werte eines einzelnen Charakters inkl. seiner eigenen Eigenschaften (ohne Team-Boni). */
+/** Kann der Charakter fliegen/schweben und damit den Luftplatz nutzen? */
+export function isFlying(c) {
+  return !!SUBCLASSES[c.subclassId]?.flying || (c.traits ?? []).some((t) => TRAITS[t]?.flying);
+}
+
+/** Werte eines einzelnen Charakters inkl. Unterklasse und eigener Eigenschaften (ohne Team-Boni). */
 export function charStats(c) {
   const cls = CLASSES[c.classId];
+  const mods = SUBCLASSES[c.subclassId]?.mods ?? {};
   const m = RARITIES[c.rarity].mult * (1 + 0.25 * (c.level - 1));
+  const drone = sumSelf(c, 'droneAtk') * m;
+  const droneHeal = sumSelf(c, 'healFlat') * m;
+  const own = cls.atk * m * (mods.atk ?? 1) * (1 + sumSelf(c, 'atk'));
   return {
-    atk: cls.atk * m * (1 + sumSelf(c, 'atk')),
-    hp: cls.hp * m * (1 + sumSelf(c, 'hp')),
-    heal: (cls.heal + sumSelf(c, 'healFlat')) * m,
+    atk: own + drone,
+    hp: cls.hp * m * (mods.hp ?? 1) * (1 + sumSelf(c, 'hp')),
+    heal: cls.heal * m * (mods.heal ?? 1) + droneHeal,
     boss: sumSelf(c, 'boss'),
+    drone,
+    droneHeal,
   };
 }
 
@@ -49,6 +69,7 @@ export function synergyStatus(members) {
   return SYNERGIES.map((syn) => {
     let count;
     if (syn.kind === 'distinct') count = new Set(members.map((c) => c[syn.key])).size;
+    else if (syn.kind === 'flying') count = members.filter(isFlying).length;
     else count = members.filter((c) => (syn.kind === 'origin' ? c.origin : c.classId) === syn.key).length;
     let tier = -1;
     syn.tiers.forEach((t, i) => { if (count >= t.count) tier = i; });
@@ -57,7 +78,7 @@ export function synergyStatus(members) {
 }
 
 export function synergyBonuses(members) {
-  const bonus = { atk: 0, armor: 0, regen: 0, credits: 0, heal: 0, boss: 0, hpPct: 0 };
+  const bonus = { atk: 0, armor: 0, regen: 0, credits: 0, heal: 0, boss: 0, hpPct: 0, drone: 0, bossCredits: 0 };
   for (const s of synergyStatus(members)) {
     if (!s.active) continue;
     for (const [k, v] of Object.entries(s.tiers[s.tier].bonus)) bonus[k] += v;
@@ -84,12 +105,14 @@ export function teamStats(state) {
   let atk = 0, bossAtk = 0, hp = 0, heal = 0;
   for (const c of members) {
     const s = charStats(c);
-    atk += s.atk;
-    bossAtk += s.atk * (1 + s.boss);
+    // Drohnen/Geschütze profitieren von der Techniker-Synergie
+    const a = s.atk + s.drone * syn.drone;
+    atk += a;
+    bossAtk += a * (1 + s.boss);
     hp += s.hp;
-    heal += s.heal;
+    heal += s.heal + s.droneHeal * syn.drone;
   }
-  const atkMult = 1 + sumTeam(members, 'atk') + syn.atk;
+  const atkMult = (1 + sumTeam(members, 'atk') + syn.atk) * (1 + sumTeam(members, 'weaken'));
   hp *= 1 + syn.hpPct;
   const regen = syn.regen * hp;
   return {
@@ -100,6 +123,7 @@ export function teamStats(state) {
     regen,
     armor: Math.min(MAX_ARMOR, sumTeam(members, 'armor') + syn.armor),
     creditMult: 1 + sumTeam(members, 'credits') + syn.credits,
+    bossCreditMult: 1 + sumTeam(members, 'credits') + syn.credits + sumTeam(members, 'bossCredits') + syn.bossCredits,
   };
 }
 
@@ -198,13 +222,13 @@ export function tick(state, dt, rng = Math.random) {
   if (b.enemy.hp <= 0) {
     const prog = { ...zoneProgress(s, zone.id) };
     if (b.enemy.boss) {
-      const reward = Math.round(zone.bossReward * ts.creditMult);
+      const reward = Math.round(zone.bossReward * ts.bossCreditMult);
       prog.cleared = true;
       s.credits += reward;
       events.credits += reward;
       events.bossKilled = true;
       s.stats.bossKills += 1;
-      addLog(b, `👑 ${b.enemy.name} besiegt! +${reward} Credits`);
+      addLog(b, `💀 Kopfgeld kassiert: ${b.enemy.name}! +${reward} Credits`);
     } else {
       const reward = zone.reward * ts.creditMult;
       prog.kills += 1;
@@ -274,13 +298,16 @@ export function generateCandidate(rng = Math.random, opts = {}) {
   const classId = opts.classId ?? pick(Object.keys(CLASSES), rng);
   const origin = opts.origin ?? pick(Object.keys(ORIGINS), rng);
   const rarity = opts.rarity ?? rollRarity(rng);
-  const pool = Object.keys(TRAITS);
+  const subclassId = opts.subclassId ?? pick(subclassesOf(classId), rng);
+  const sub = SUBCLASSES[subclassId];
+  // Zufällige Eigenschaften ohne Dopplung mit der Unterklasse (perk / Fliegen)
+  const pool = Object.keys(TRAITS).filter((t) => t !== sub.perk && !(sub.flying && TRAITS[t].flying));
   const traits = [];
   while (traits.length < RARITIES[rarity].traits) {
     const t = pick(pool.filter((x) => !traits.includes(x)), rng);
     traits.push(t);
   }
-  return makeCharacter(classId, rarity, pick(NAMES, rng), { origin, traits });
+  return makeCharacter(classId, rarity, pick(NAMES, rng), { origin, traits, subclassId });
 }
 
 /** Häufigste Herkunft im Team (für den "passt zum Team"-Kandidaten). */
@@ -319,7 +346,7 @@ export function buyOffer(state, index) {
   const c = state.market.offers[index];
   const cost = offerPrice(state, c);
   const offers = state.market.offers.map((o, i) => (i === index ? null : o));
-  const team = state.team.length < MAX_TEAM_SIZE ? [...state.team, c.id] : state.team;
+  const team = canJoinTeam(state, c) ? [...state.team, c.id] : state.team;
   return withTeamHpScaled(state, {
     ...state,
     credits: state.credits - cost,
@@ -352,13 +379,34 @@ export function upgrade(state, charId) {
   return withTeamHpScaled(state, { ...state, credits: state.credits - cost, roster });
 }
 
+/** Einsatzplätze; später erweitern Fahrzeuge diese Werte. */
+export function teamSlots() {
+  return { ...TEAM_SLOTS };
+}
+
+/** Belegung: Flieger füllen zuerst den Luftplatz, alle anderen brauchen Bodenplätze. */
+export function slotUsage(state, members = teamMembers(state)) {
+  const slots = teamSlots(state);
+  const flyers = members.filter(isFlying).length;
+  const air = Math.min(flyers, slots.air);
+  const ground = members.length - air;
+  return { ground, air, slots };
+}
+
+export function canJoinTeam(state, c) {
+  if (state.team.includes(c.id)) return false;
+  const u = slotUsage(state, [...teamMembers(state), c]);
+  return u.ground <= u.slots.ground && u.air <= u.slots.air;
+}
+
 export function toggleTeam(state, charId) {
   let team;
   if (state.team.includes(charId)) {
     if (state.team.length <= 1) return state; // mindestens ein Mitglied
     team = state.team.filter((id) => id !== charId);
   } else {
-    if (state.team.length >= MAX_TEAM_SIZE) return state;
+    const c = state.roster.find((x) => x.id === charId);
+    if (!c || !canJoinTeam(state, c)) return state;
     team = [...state.team, charId];
   }
   return withTeamHpScaled(state, { ...state, team });
@@ -387,6 +435,17 @@ export function migrate(s) {
       traits: c.traits ?? [CLASS_DEFAULT_TRAIT[c.classId]],
     }));
     s = { ...s, roster, version: 2 };
+  }
+  if (s.version === 2) {
+    // Fraktionen und Unterklassen
+    const roster = s.roster.map((c) => {
+      const subclassId = c.subclassId ?? subclassesOf(c.classId)[0];
+      const perk = SUBCLASSES[subclassId]?.perk;
+      let traits = (c.traits ?? []).map((t) => (t === 'nanoHeal' ? 'healDrone' : t));
+      if (perk && !traits.includes(perk)) traits = [perk, ...traits];
+      return { ...c, subclassId, traits, origin: c.origin === 'colonist' ? 'pirate' : c.origin };
+    });
+    s = { ...s, roster, version: 3 };
     s = { ...s, market: rollMarket(s) };
   }
   return s;

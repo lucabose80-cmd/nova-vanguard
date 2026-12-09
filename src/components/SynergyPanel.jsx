@@ -1,8 +1,10 @@
 import * as G from '../game/engine.js';
 import { CLASSES, ORIGINS } from '../game/data.js';
 
-const keyIcon = (s) => (s.kind === 'origin' ? ORIGINS[s.key].icon : s.kind === 'class' ? CLASSES[s.key].icon : '🔷');
-const keyName = (s) => (s.kind === 'origin' ? ORIGINS[s.key].name : s.kind === 'class' ? CLASSES[s.key].name : 'verschiedene Klassen');
+export const keyIcon = (s) =>
+  s.kind === 'origin' ? ORIGINS[s.key].icon : s.kind === 'class' ? CLASSES[s.key].icon : s.kind === 'flying' ? '✈️' : '🔷';
+export const keyName = (s) =>
+  s.kind === 'origin' ? ORIGINS[s.key].short : s.kind === 'class' ? CLASSES[s.key].name : s.kind === 'flying' ? 'Flieger' : 'verschiedene Klassen';
 
 /** Zeigt aktive Synergien und welche fast erreicht sind. */
 export default function SynergyPanel({ game, compact = false }) {

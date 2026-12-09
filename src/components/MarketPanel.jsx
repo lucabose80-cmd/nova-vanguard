@@ -1,5 +1,6 @@
 import * as G from '../game/engine.js';
-import { CLASSES, ORIGINS, RARITIES, MAX_ROSTER, SYNERGIES } from '../game/data.js';
+import { CLASSES, ORIGINS, RARITIES, MAX_ROSTER, SYNERGIES, SUBCLASSES } from '../game/data.js';
+import { keyName } from './SynergyPanel.jsx';
 import { fmt, fmtDuration } from './format.js';
 import Portrait from '../pixel/Portrait.jsx';
 import CharTags, { TraitList } from './CharTags.jsx';
@@ -12,7 +13,8 @@ function synergyHint(game, offer) {
   const gains = after.filter((s, i) => s.tier > before[i].tier).map((s) => s.name);
   if (gains.length) return { good: true, text: `Mit Team: ${gains.join(', ')}` };
   const partners = members.filter((c) => c.origin === offer.origin).length;
-  if (partners > 0) return { good: false, text: `${partners}× ${ORIGINS[offer.origin].name} im Team` };
+  if (partners > 0) return { good: false, text: `${partners}× ${ORIGINS[offer.origin].short} im Team` };
+  if (!G.canJoinTeam(game, offer) && G.isFlying(offer)) return { good: false, text: 'Luftplatz schon belegt' };
   return null;
 }
 
@@ -51,6 +53,7 @@ export default function MarketPanel({ game, actions }) {
                   <div className="char-meta">
                     <span className={`rarity-tag rarity-${o.rarity}`}>{RARITIES[o.rarity].name}</span> {CLASSES[o.classId].icon} {CLASSES[o.classId].name}
                   </div>
+                  <div className="char-sub">{SUBCLASSES[o.subclassId].name}</div>
                   <div className="char-stats">
                     ⚔️ {fmt(s.atk)} · ❤️ {fmt(s.hp)}
                     {s.heal > 0 && <> · 💉 {fmt(s.heal)}</>}
@@ -74,9 +77,7 @@ export default function MarketPanel({ game, actions }) {
           {SYNERGIES.map((syn) => (
             <li key={syn.id}>
               <b>{syn.name}</b>{' '}
-              <span className="muted">
-                ({syn.kind === 'origin' ? ORIGINS[syn.key].name : syn.kind === 'class' ? CLASSES[syn.key].name : 'Klassen'})
-              </span>
+              <span className="muted">({keyName(syn)})</span>
               : {syn.tiers.map((t) => `${t.count}: ${t.text}`).join(' · ')}
             </li>
           ))}
