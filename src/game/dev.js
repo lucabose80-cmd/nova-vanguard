@@ -1,6 +1,7 @@
 // Test- und Cheat-Funktionen. Nur über das Entwickler-Panel erreichbar (?dev=1).
 // Alle Funktionen sind rein: Sie nehmen einen Zustand und geben einen neuen zurück.
 import * as G from './engine.js';
+import * as W from './war.js';
 import { WORLD, VEHICLES, VEHICLE_MAX_LEVEL, ZONES_PER_REGION, WAVES_PER_ZONE, CLASSES, MARKET_SIZE, regionOrdinal } from './data.js';
 
 export const DEV_FLAG_KEY = 'nova-vanguard-dev';
@@ -129,4 +130,47 @@ export function exportSave(state) {
 export function importSave(text, now = Date.now()) {
   const s = G.deserialize(text);
   return s ? { ...s, lastTick: now } : null;
+}
+
+// ---------- Galaxiekrieg und Kommando ----------
+
+/** Krieg sofort freischalten und beitreten (ohne Kepler-7 zu erobern). */
+export function warUnlock(state) {
+  const war = { ...W.getWar(state), forceUnlock: true };
+  return W.joinWar({ ...state, war });
+}
+
+export function addSkillPoints(state, n) {
+  const cmd = W.getCommand(state);
+  return { ...state, command: { ...cmd, points: cmd.points + n, earned: cmd.earned + n } };
+}
+
+/** Laufende Operation sofort beenden (mit normalem Zufallswurf). */
+export function finishOperation(state) {
+  if (!state.war?.op) return state;
+  return W.advanceWar(state, state.war.op.left + 0.01).state;
+}
+
+/** Nächster KI-Angriff sofort (Schilde aus, Tageslimit zurückgesetzt). */
+export function aiAttackNow(state) {
+  if (!state.war?.joined) return state;
+  const sector = Object.fromEntries(Object.entries(state.war.sector).map(([k, v]) => [k, { ...v, shield: 0 }]));
+  const war = { ...state.war, sector, aiClock: 0, window: { ...state.war.window, count: 0 } };
+  return W.advanceWar({ ...state, war }, 0.01).state;
+}
+
+/** Einen Planeten sofort komplett erobern. */
+export function claimPlanet(state, pid) {
+  const war = { ...W.getWar(state), joined: true };
+  const sp = war.sector[pid];
+  war.seq = (war.seq ?? 0) + 1;
+  war.sector = { ...war.sector, [pid]: { ...sp, owners: sp.owners.map(() => W.PLAYER_ID), claimed: true, claimSeq: war.seq, held: 0, shield: 0, cooldown: 0 } };
+  return { ...state, war };
+}
+
+/** Haltezeit aller eroberten Planeten verlängern (für Aufgeben-Punkte). */
+export function addHoldTime(state, seconds) {
+  if (!state.war) return state;
+  const sector = Object.fromEntries(Object.entries(state.war.sector).map(([k, v]) => [k, v.claimed ? { ...v, held: v.held + seconds } : v]));
+  return { ...state, war: { ...state.war, sector } };
 }

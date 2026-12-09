@@ -1,6 +1,49 @@
-export const APP_VERSION = '0.7.6';
+export const APP_VERSION = '0.8.1';
 
 export const CHANGELOG = [
+  {
+    version: '0.8.1',
+    date: '2026-12-09',
+    changes: [
+      'Neues Balancing für Kepler-7: keine Upgrade-Wand mehr in Gebiet 3. Zielkurve aktiv: Gebiet 1 ~25 Min., 2 ~45 Min., 3 ~1,5 Std., 4 ~2,5 Std., 5 ~4,5 Std.',
+      'Gegner werden pro Zone um 15 % stärker, jedes neue Gebiet macht einen zusätzlichen Sprung',
+      'Upgrades: Grundpreis höher, dafür steigen die Kosten nur noch um 9,5 % pro Level (vorher 25 %)',
+      'Anwerbungen, Neuauswahl und Luftfahrzeuge kosten im späteren Spiel mehr, damit Credits nie wertlos werden',
+      'Bosse bleiben Taktik-Prüfungen: Mit passenden Kontern klappt es meist beim ersten Versuch, reine Feuerkraft braucht einige Level mehr',
+      'Hinweis: In alten Spielständen sind Gegner ab Gebiet 2 stärker. Falls es hakt, ein paar Zonen zurück und farmen',
+    ],
+  },
+  {
+    version: '0.8.0',
+    date: '2026-12-09',
+    changes: [
+      'Neuer Tab Krieg: Nach ganz Kepler-7 ziehst du in den Orion-Grenzsektor mit 8 Planeten, die drei KI-Fraktionen halten',
+      'Operationen: Dein Einsatzteam greift einzelne Gebiete an. Die Siegchance steht am Knopf, Beute gibt es pro erobertem Gebiet',
+      'Komplett eroberte Planeten geben Herrschaftsboni (z. B. Credits, Schaden, Marktrabatt). Jeder weitere Planet zählt etwas weniger',
+      'Fraktionen greifen deine Gebiete an (höchstens 4-mal am Tag). Garnisonen aus deinem Kader verteidigen, verlorene Gebiete schwächen den Bonus',
+      'Überdehnung: Mehr Planeten als dein Kommandolimit schwächen die Garnisonen',
+      'Prestige ohne Reset: Planet aufgeben (eine Fraktion übernimmt ihn befestigt) oder Veteran ab Level 25 in den Ruhestand schicken. Beides gibt Skillpunkte',
+      'Kommando-Baum mit 8 dauerhaften Skills. Ausbilder im Ruhestand stärken ihre Klasse',
+      'Test-Modus: Krieg freischalten, Skillpunkte, Operation sofort fertig, KI-Angriff auslösen, Planeten erobern, Haltezeit',
+    ],
+  },
+  {
+    version: '0.7.8',
+    date: '2026-12-09',
+    changes: [
+      'Fehler behoben: Nach dem Entlassen konnte man oft niemanden mehr anheuern, weil das Kontingent der Runde schon verbraucht war. Entlassen gibt jetzt eine Anwerbung zurück',
+      'Der Anheuern-Knopf sagt, was fehlt: Kader voll, Kontingent leer oder schon rekrutiert',
+    ],
+  },
+  {
+    version: '0.7.7',
+    date: '2026-12-09',
+    changes: [
+      'Boni sind im Kampf sichtbar: Schildkuppel über dem Team (Bollwerk, Schildgenerator, Schilddrohne, Stahlverbund), glühender Boden bei Schadensboni, grüne Pluszeichen bei Heilung und Regeneration, Goldfunken bei Beuteboni',
+      'Zielerfassung auf Bossen, Sabotage-Funken am Gegner, Stern über dem Anführer, Blitze bei Überladung, Panzerplatten bei Panzerhaut',
+      'Bonus-Leiste oben links in der Kampfszene: zeigt alle aktiven Eigenschaften, Synergien, Fraktions- und Fahrzeugboni; antippen erklärt den Bonus',
+    ],
+  },
   {
     version: '0.7.6',
     date: '2026-12-09',
