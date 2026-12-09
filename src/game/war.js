@@ -405,7 +405,10 @@ export function abandonPlanet(state, pid, rng = Math.random) {
   if (war.op?.planet === pid) war.op = null;
   addWarLog(war, `🏳️ ${p.name} aufgegeben: +${pts} Skillpunkte. ${FACTIONS[taker].name} übernehmen.`);
   const cmd = getCommand(state);
-  return { ...state, war, command: { ...cmd, points: cmd.points + pts, earned: cmd.earned + pts, abandoned: (cmd.abandoned ?? 0) + 1 } };
+  const next = { ...state, war, command: { ...cmd, points: cmd.points + pts, earned: cmd.earned + pts, abandoned: (cmd.abandoned ?? 0) + 1 } };
+  // Der Herrschaftsbonus fällt weg: Team-HP nicht über dem neuen Maximum lassen
+  if (next.battle) next.battle = { ...next.battle, teamHp: Math.min(next.battle.teamHp, teamStats(next).hp) };
+  return next;
 }
 
 export function retirePoints(c) {

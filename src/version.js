@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.2';
+export const APP_VERSION = '0.9.3';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.3',
+    date: '2026-12-09',
+    changes: [
+      'Planet aufgeben: Team-Leben bleibt im neuen Maximum, wenn ein Leben-Bonus wegfällt',
+      'Intern: Playtest-Bots nutzen jetzt auch Prestige (Ruhestand, Planet aufgeben) und Sprungpunkte, Fairness-Tabelle mit Underdog-Bonus und Zielsperre',
+    ],
+  },
   {
     version: '0.9.2',
     date: '2026-12-09',
