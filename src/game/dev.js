@@ -2,6 +2,7 @@
 // Alle Funktionen sind rein: Sie nehmen einen Zustand und geben einen neuen zurück.
 import * as G from './engine.js';
 import * as W from './war.js';
+import { JUMPS } from './warData.js';
 import { WORLD, VEHICLES, VEHICLE_MAX_LEVEL, ZONES_PER_REGION, WAVES_PER_ZONE, CLASSES, MARKET_SIZE, regionOrdinal } from './data.js';
 
 export const DEV_FLAG_KEY = 'nova-vanguard-dev';
@@ -173,4 +174,10 @@ export function addHoldTime(state, seconds) {
   if (!state.war) return state;
   const sector = Object.fromEntries(Object.entries(state.war.sector).map(([k, v]) => [k, v.claimed ? { ...v, held: v.held + seconds } : v]));
   return { ...state, war: { ...state.war, sector } };
+}
+
+/** Alle Sprungpunkte öffnen (als gebaute Tore). */
+export function openAllJumps(state) {
+  const war = W.getWar(state);
+  return { ...state, war: { ...war, jumps: Object.fromEntries(Object.keys(JUMPS).map((j) => [j, 'gate'])) } };
 }

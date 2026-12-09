@@ -1,6 +1,20 @@
-export const APP_VERSION = '0.8.1';
+export const APP_VERSION = '0.9.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.0',
+    date: '2026-12-09',
+    changes: [
+      'Der Galaxiekrieg ist jetzt Teil der Karte: Galaxien > Nova-Galaxie (Systeme und Sprungpunkte) > System > Planet. Der eigene Krieg-Tab entfällt',
+      'Du startest im Nova-System. Glutwelt und Eisrand sind dort umkämpft, nur Kepler-7 ist nie angreifbar',
+      'Angreifen kannst du nur Nachbarplaneten von Planeten, auf denen du schon Fuß gefasst hast',
+      'Ins nächste System kommst du über Sprungpunkte: Sprungtor bauen (Credits) oder Blockade freikämpfen. Du musst dafür nicht alle Planeten des Systems besitzen',
+      'Dein Heimatsystem ist abgegrenzt, bis du den Sprungpunkt öffnest. Danach können Feinde hinein',
+      'Schutz bei großem Kraftunterschied: Underdog-Bonus für deine Garnison (bis +100 %), weniger Beute gegen viel schwächere Ziele',
+      'Fairness: KI greift nie stärker an als deine eigene Teamstärke, und dein letztes Gebiet nimmt dir niemand',
+      'Test-Modus: Glutwelt erobern, alle Sprungpunkte öffnen',
+    ],
+  },
   {
     version: '0.8.1',
     date: '2026-12-09',

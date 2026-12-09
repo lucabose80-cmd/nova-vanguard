@@ -52,7 +52,16 @@ describe('Kartenlayout', () => {
 describe('Galaxien', () => {
   it('jeder Planet aus WORLD liegt auf einer Umlaufbahn', async () => {
     const { GALAXIES } = await import('./mapLayout.js');
-    const placed = GALAXIES.flatMap((g) => g.system?.orbits ?? []).map((o) => o.planet).filter(Boolean);
+    const placed = GALAXIES.flatMap((g) => (g.systems ?? []).flatMap((s) => s.orbits)).map((o) => o.planet).filter(Boolean);
     for (const p of WORLD) expect(placed).toContain(p.id);
+  });
+
+  it('jeder umkämpfte Planet liegt in seinem System auf einer Umlaufbahn', async () => {
+    const { SYSTEM_MAPS } = await import('./mapLayout.js');
+    const { SECTOR } = await import('../../game/warData.js');
+    for (const p of SECTOR.planets) {
+      const sys = SYSTEM_MAPS.find((s) => s.orbits.some((o) => o.war === p.id));
+      expect(sys?.id).toBe(p.system);
+    }
   });
 });

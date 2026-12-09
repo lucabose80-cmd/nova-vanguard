@@ -8,7 +8,6 @@ import MapPanel from './components/MapPanel.jsx';
 import SettingsPanel from './components/SettingsPanel.jsx';
 import OfflineModal from './components/OfflineModal.jsx';
 import DevPanel from './components/DevPanel.jsx';
-import WarPanel from './components/WarPanel.jsx';
 import * as W from './game/war.js';
 import * as D from './game/dev.js';
 import { fmt } from './components/format.js';
@@ -47,7 +46,6 @@ const TABS = [
   { id: 'crew', label: 'Crew', icon: '👥' },
   { id: 'market', label: 'Markt', icon: '🏪' },
   { id: 'map', label: 'Karte', icon: '🗺️' },
-  { id: 'war', label: 'Krieg', icon: '⚔️' },
   { id: 'settings', label: 'Optionen', icon: '⚙️' },
 ];
 
@@ -134,6 +132,8 @@ export default function App() {
     abandonPlanet: act(W.abandonPlanet),
     retireVeteran: act(W.retireVeteran),
     buySkill: act(W.buySkill),
+    buildGate: act(W.buildGate),
+    startBreach: act(W.startBreach),
     toggleDev,
     reset: () => {
       deleteSave();
@@ -169,7 +169,6 @@ export default function App() {
             {tab === 'crew' && <CrewPanel game={game} actions={actions} />}
             {tab === 'market' && <MarketPanel game={game} actions={actions} />}
             {tab === 'map' && <MapPanel game={game} actions={actions} />}
-            {tab === 'war' && <WarPanel game={game} actions={actions} />}
             {tab === 'settings' && <SettingsPanel game={game} actions={actions} />}
           </div>
         </section>

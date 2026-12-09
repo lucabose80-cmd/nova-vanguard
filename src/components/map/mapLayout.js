@@ -234,34 +234,73 @@ export const gridLabel = (col, row) => `${String.fromCharCode(65 + col)}${row + 
 // Die Spiellogik kennt bisher nur die Planeten in WORLD. Hier wird festgelegt, wie sie
 // auf der Karte erscheinen: in welchem System, auf welcher Umlaufbahn. Weitere Galaxien
 // und unerforschte Planeten sind Platzhalter für später.
-export const GALAXIES = [
+// Umlaufbahnen von innen nach außen. planet: ID aus WORLD (PvE), war: umkämpfter Planet aus warData,
+// unknown: Platzhalter, belt: Asteroidengürtel. pos: Lage des Systems auf der Galaxiekarte (0-1).
+export const SYSTEM_MAPS = [
   {
-    id: 'g1',
-    name: 'Nova-Galaxie',
-    color: '#9fb8ff',
-    core: '#ffe6b0',
-    system: {
-      id: 's1',
-      name: 'Nova-System',
-      star: { name: 'Nova Prime', colors: ['#fff6d8', '#ffcf5c', '#ff9f3d'] },
-      // Umlaufbahnen von innen nach außen. planet: ID aus WORLD, unknown: Platzhalter, belt: Asteroidengürtel
-      orbits: [
-        { planet: 'p1', angle: 2.4, size: 15 },
-        { unknown: 'Glutwelt', angle: 5.1, size: 9 },
-        { planet: 'p2', angle: 0.6, size: 13 },
-        { belt: 'Trümmergürtel' },
-        { unknown: 'Gasriese', angle: 3.6, size: 20 },
-        { unknown: 'Eisrand', angle: 1.3, size: 8 },
-      ],
-    },
+    id: 's1',
+    name: 'Nova-System',
+    pos: { x: 0.12, y: 0.7 },
+    star: { name: 'Nova Prime', colors: ['#fff6d8', '#ffcf5c', '#ff9f3d'] },
+    orbits: [
+      { planet: 'p1', angle: 2.4, size: 15 },
+      { war: 'h1', angle: 5.1, size: 10 },
+      { planet: 'p2', angle: 0.6, size: 13 },
+      { belt: 'Trümmergürtel' },
+      { war: 'h2', angle: 4.4, size: 11 },
+    ],
   },
+  {
+    id: 's2',
+    name: 'Vesta-Grenzsystem',
+    pos: { x: 0.36, y: 0.4 },
+    star: { name: 'Vesta', colors: ['#ffe9e0', '#ff8a5c', '#d0402a'] },
+    orbits: [
+      { war: 'w1', angle: 1.2, size: 13 },
+      { war: 'w2', angle: 4.0, size: 11 },
+      { belt: 'Schrottring' },
+      { war: 'w4', angle: 2.6, size: 14 },
+    ],
+  },
+  {
+    id: 's3',
+    name: 'Thal-System',
+    pos: { x: 0.74, y: 0.08 },
+    star: { name: 'Thal', colors: ['#eaffe0', '#8bc34a', '#2e6b1e'] },
+    orbits: [
+      { war: 'w3', angle: 0.4, size: 13 },
+      { war: 'w5', angle: 3.3, size: 16 },
+    ],
+  },
+  {
+    id: 's4',
+    name: 'Ferron-Kern',
+    pos: { x: 0.82, y: 0.66 },
+    star: { name: 'Ferron', colors: ['#e8f0ff', '#7f9cc4', '#2a3a5a'] },
+    orbits: [
+      { war: 'w6', angle: 2.0, size: 12 },
+      { war: 'w7', angle: 5.4, size: 13 },
+      { belt: 'Minenfeld' },
+      { war: 'w8', angle: 0.9, size: 17 },
+    ],
+  },
+];
+
+export const GALAXIES = [
+  { id: 'g1', name: 'Nova-Galaxie', color: '#9fb8ff', core: '#ffe6b0', systems: SYSTEM_MAPS, system: SYSTEM_MAPS[0] },
   { id: 'g2', name: 'Andraste-Nebel', color: '#ff9fd0', core: '#ffd6f0', locked: true },
   { id: 'g3', name: 'Kharon-Spirale', color: '#9fffd8', core: '#e6fff4', locked: true },
 ];
 
-/** Galaxie und System, zu dem ein Planet gehört (Standard: erste Galaxie). */
+/** System, in dem ein Planet (PvE oder umkämpft) liegt. */
+export function systemOfBody(id) {
+  return SYSTEM_MAPS.find((s) => s.orbits.some((o) => o.planet === id || o.war === id)) ?? SYSTEM_MAPS[0];
+}
+
+/** Galaxie, zu der ein Planet gehört (Standard: erste Galaxie). */
 export function galaxyOfPlanet(planetId) {
-  return GALAXIES.find((g) => g.system?.orbits.some((o) => o.planet === planetId)) ?? GALAXIES[0];
+  const sys = systemOfBody(planetId);
+  return GALAXIES.find((g) => g.systems?.includes(sys)) ?? GALAXIES[0];
 }
 
 /** Punkte einer Spiralgalaxie (Arme mit Streuung). */

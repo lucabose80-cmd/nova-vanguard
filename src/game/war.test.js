@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import * as G from './engine.js';
 import * as W from './war.js';
 import { WORLD } from './data.js';
-import { PLAYER, SECTOR, WAR } from './warData.js';
+import { PLAYER, SECTOR, WAR, JUMPS } from './warData.js';
 
 /** Spielstand mit ganz Kepler-7 erobert und starkem Team. */
 function veteranGame(level = 170) {
@@ -16,6 +16,12 @@ function veteranGame(level = 170) {
 
 const fixed = (v) => () => v;
 
+/** Krieg beitreten und alle Sprungpunkte öffnen (für Tests ohne Wegeregeln). */
+function joinOpen(level) {
+  const s = W.joinWar(veteranGame(level));
+  return { ...s, war: { ...s.war, jumps: Object.fromEntries(Object.keys(JUMPS).map((j) => [j, 'gate'])) } };
+}
+
 function capture(s, pid, idx, rng = fixed(0.99)) {
   s = W.startOperation(s, pid, idx);
   return W.advanceWar(s, s.war.op.total + 1, rng).state;
@@ -25,7 +31,7 @@ describe('Galaxiekrieg', () => {
   it('erst nach ganz Kepler-7 freigeschaltet', () => {
     expect(W.warUnlocked(G.newGame())).toBe(false);
     expect(W.joinWar(G.newGame()).war.joined).toBeFalsy();
-    const s = W.joinWar(veteranGame());
+    const s = joinOpen();
     expect(s.war.joined).toBe(true);
   });
 
@@ -35,7 +41,7 @@ describe('Galaxiekrieg', () => {
   });
 
   it('Operation erobert ein Gebiet, bringt Beute und Schild', () => {
-    let s = W.joinWar(veteranGame());
+    let s = joinOpen();
     const credits = s.credits;
     s = capture(s, 'w1', 0);
     expect(s.war.sector.w1.owners[0]).toBe(PLAYER);
@@ -45,13 +51,13 @@ describe('Galaxiekrieg', () => {
   });
 
   it('zu schwaches Team scheitert', () => {
-    let s = W.joinWar(veteranGame(1));
-    s = capture(s, 'w8', 0);
-    expect(s.war.sector.w8.owners[0]).toBe('iron');
+    let s = joinOpen(1);
+    s = capture(s, 'w1', 0);
+    expect(s.war.sector.w1.owners[0]).toBe('rust');
   });
 
   it('Bonus nur bei kompletter Eroberung, schwächer bei Verlust', () => {
-    let s = W.joinWar(veteranGame());
+    let s = joinOpen();
     s = capture(s, 'w1', 0);
     s = capture(s, 'w1', 1);
     expect(W.warBonus(s).credits ?? 0).toBe(0);
@@ -67,7 +73,7 @@ describe('Galaxiekrieg', () => {
   });
 
   it('weitere Planeten zählen abnehmend', () => {
-    let s = W.joinWar(veteranGame(220));
+    let s = joinOpen(220);
     for (const pid of ['w1', 'w2']) for (let i = 0; i < 3; i++) s = capture(s, pid, i);
     const list = W.warBonusList(s);
     expect(list[0].factor).toBeCloseTo(1);
@@ -75,7 +81,7 @@ describe('Galaxiekrieg', () => {
   });
 
   it('Kampfboni aus Krieg und Kommando sind gedeckelt', () => {
-    let s = W.joinWar(veteranGame());
+    let s = joinOpen();
     s = { ...s, command: { ...s.command, skills: { firepower: 10, plating: 10 } } };
     s = { ...s, war: { ...s.war, sector: { ...s.war.sector, w2: { ...s.war.sector.w2, owners: [PLAYER, PLAYER, PLAYER], claimed: true, claimSeq: 1 } } } };
     const b = W.prestigeBonus(s);
@@ -85,7 +91,7 @@ describe('Galaxiekrieg', () => {
   });
 
   it('Garnison verteidigt; Garnisonierte können nicht ins Team', () => {
-    let s = W.joinWar(veteranGame(320));
+    let s = joinOpen(320);
     for (let i = 0; i < 3; i++) s = capture(s, 'w1', i);
     const reserve = s.roster.slice(4).map((c) => c.id);
     s = W.setGarrison(s, 'w1', reserve);
@@ -98,19 +104,19 @@ describe('Galaxiekrieg', () => {
   });
 
   it('Überdehnung schwächt Garnisonen', () => {
-    let s = W.joinWar(veteranGame(320));
+    let s = joinOpen(320);
     const reserve = s.roster.slice(4).map((c) => c.id);
     s = capture(s, 'w1', 0);
     s = W.setGarrison(s, 'w1', reserve);
     const before = W.playerGarrisonPower(s, 'w1');
     s = capture(s, 'w2', 0);
-    s = capture(s, 'w3', 0);
+    s = capture(s, 'w4', 0);
     expect(W.overextension(s)).toBe(1);
     expect(W.playerGarrisonPower(s, 'w1')).toBeLessThan(before);
   });
 
   it('KI greift höchstens aiDailyCap mal pro Tag an', () => {
-    let s = W.joinWar(veteranGame());
+    let s = joinOpen();
     s = capture(s, 'w1', 0);
     s = { ...s, war: { ...s.war, sector: { ...s.war.sector, w1: { ...s.war.sector.w1, shield: 0 } } } };
     let attacks = 0;
@@ -124,9 +130,89 @@ describe('Galaxiekrieg', () => {
   });
 });
 
+describe('Wege, Sprungpunkte, Kraftunterschied', () => {
+  it('nur Nachbarplaneten sind angreifbar', () => {
+    const s = W.joinWar(veteranGame());
+    expect(W.canAttack(s, 'h1', 0)).toBe(true); // Nachbar von Kepler-7
+    expect(W.canAttack(s, 'h2', 0)).toBe(false); // erst über Glutwelt
+    expect(W.canAttack(s, 'w1', 0)).toBe(false); // anderes System: Sprungpunkt zu
+    const s2 = capture(s, 'h1', 0);
+    expect(W.canAttack(s2, 'h2', 0)).toBe(true);
+  });
+
+  it('Sprungtor kostet Credits und öffnet das Nachbarsystem', () => {
+    let s = W.joinWar(veteranGame());
+    expect(W.canBuildGate(s, 'j1')).toBe(false); // kein Geld
+    s = { ...s, credits: W.gateCost('j1') };
+    s = W.buildGate(s, 'j1');
+    expect(s.credits).toBe(0);
+    expect(W.jumpOpen(s, 'j1')).toBe(true);
+    expect(W.canAttack(s, 'w1', 0)).toBe(true);
+    expect(W.canAttack(s, 'w3', 0)).toBe(false); // nächstes System noch zu
+    expect(W.canBuildGate({ ...s, credits: 1e30 }, 'j2')).toBe(false); // kein Fuß auf Myrr
+  });
+
+  it('Blockade freikämpfen öffnet den Weg ohne alle Planeten zu besitzen', () => {
+    let s = W.joinWar(veteranGame(220));
+    s = W.startBreach(s, 'j1');
+    s = W.advanceWar(s, s.war.op.total + 1, fixed(0.99)).state;
+    expect(W.jumpOpen(s, 'j1')).toBe(true);
+    expect(W.playerRegions(s.war, 'h1')).toBe(0);
+  });
+
+  it('Heimatsystem ist abgegrenzt, bis der Sprungpunkt offen ist', () => {
+    let s = W.joinWar(veteranGame());
+    s = capture(s, 'h1', 0);
+    s = capture(s, 'h1', 1);
+    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, h1: { ...s.war.sector.h1, shield: 0 } }, aiClock: 0 } };
+    let r = W.advanceWar(s, 1, fixed(0));
+    expect(r.events.lost).toBeUndefined();
+    s = { ...s, war: { ...s.war, jumps: { j1: 'gate' } } };
+    r = W.advanceWar(s, 1, fixed(0));
+    expect(r.events.lost).toBeDefined();
+  });
+
+  it('Underdog-Bonus und weniger Beute bei großem Kraftunterschied', () => {
+    expect(W.underdogFactor(100, 60)).toBe(1);
+    expect(W.underdogFactor(1000, 100)).toBeGreaterThan(1);
+    expect(W.underdogFactor(1e9, 1)).toBe(1 + WAR.gap.maxBuff);
+    expect(W.lootFactor(100, 100)).toBe(1);
+    expect(W.lootFactor(1e9, 1)).toBe(WAR.gap.minLoot);
+  });
+});
+
+describe('Fairness', () => {
+  it('das letzte Gebiet nimmt dir die KI nicht', () => {
+    let s = W.joinWar(veteranGame());
+    s = capture(s, 'h1', 0);
+    s = { ...s, war: { ...s.war, jumps: { j1: 'gate' }, sector: { ...s.war.sector, h1: { ...s.war.sector.h1, shield: 0 } }, aiClock: 0 } };
+    const r = W.advanceWar(s, 1, fixed(0));
+    expect(r.events.lost).toBeUndefined();
+    expect(W.playerRegions(r.state.war, 'h1')).toBe(1);
+  });
+
+  it('KI greift nie stärker als deine eigene Teamstärke an', () => {
+    let s = joinOpen(320);
+    for (let i = 0; i < 3; i++) s = capture(s, 'h1', i);
+    // Garnison so stark wie das Team: hält gegen die gedeckelte KI immer
+    const reserve = s.roster.slice(4).map((c) => c.id);
+    s = { ...s, roster: s.roster.map((c) => (reserve.includes(c.id) ? { ...c, level: 330 } : c)) };
+    s = W.setGarrison(s, 'h1', reserve);
+    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, h1: { ...s.war.sector.h1, shield: 0, fort: 1 } }, aiClock: 0 } };
+    const r = W.advanceWar(s, 1, fixed(0.99));
+    expect(r.events.defended).toBeDefined();
+  });
+
+  it('PvP: nur Ziele mit mindestens 70 % der eigenen Stärke', () => {
+    expect(W.canTargetPlayer(100, 80)).toBe(true);
+    expect(W.canTargetPlayer(100, 50)).toBe(false);
+    expect(W.canTargetPlayer(50, 100)).toBe(true);
+  });
+});
+
 describe('Prestige', () => {
   it('Planet aufgeben gibt Punkte, KI übernimmt befestigt', () => {
-    let s = W.joinWar(veteranGame());
+    let s = joinOpen();
     for (let i = 0; i < 3; i++) s = capture(s, 'w1', i);
     s = W.advanceWar(s, 24 * 3600, fixed(0.99)).state; // einen Tag gehalten (Schild/Limit egal: ohne Garnison verliert man evtl.)
     s = { ...s, war: { ...s.war, sector: { ...s.war.sector, w1: { ...s.war.sector.w1, owners: [PLAYER, PLAYER, PLAYER], claimed: true } } } };

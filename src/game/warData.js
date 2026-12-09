@@ -24,21 +24,57 @@ export const PLANET_BONUS = {
   discount: { label: 'Markt', fmt: (v) => `−${Math.round(v * 100)} % Marktpreise` },
 };
 
-const wp = (id, name, icon, tier, owner, bonus, regions, pos) => ({ id, name, icon, tier, owner, bonus, regions, pos });
+const wp = (id, name, icon, tier, owner, bonus, regions, system) => ({ id, name, icon, tier, owner, bonus, regions, system });
 
-/** Der gemeinsame Frontsektor. Jeder Planet hat 3 Gebiete. pos = Lage auf der Sektorkarte (0-100). */
+/**
+ * Die Galaxie: Jeder Spieler startet in einem eigenen Heimatsystem. Es ist anfangs abgegrenzt:
+ * Feinde kommen erst hinein, wenn der Sprungpunkt offen ist (Tor gebaut oder freigekämpft).
+ * Danach ist es umkämpft wie jedes andere System. Nur der Heimatplanet (Kepler-7) ist nie angreifbar.
+ * Online liegen die Heimatsysteme aller Spieler am Rand derselben Galaxie.
+ */
+export const HOME_SYSTEM = 's1';
+export const SYSTEMS = {
+  s1: { name: 'Nova-System', home: true, desc: 'Dein Heimatsystem. Abgegrenzt, bis du den Sprungpunkt öffnest.' },
+  s2: { name: 'Vesta-Grenzsystem', desc: 'Erstes umkämpftes System hinter deinem Sprungpunkt' },
+  s3: { name: 'Thal-System', desc: 'Xeno-Brutwelten' },
+  s4: { name: 'Ferron-Kern', desc: 'Festung des Eisenkonzerns' },
+};
+
+/** Umkämpfte Planeten. Jeder hat 3 Gebiete. */
 export const SECTOR = {
-  name: 'Orion-Grenzsektor',
+  name: 'Nova-Galaxie',
   planets: [
-    wp('w1', 'Vesta Prime', '🟠', 1, 'rust', { credits: 0.15 }, ['Raffinerie', 'Schrottmond', 'Hafen'], { x: 20, y: 28 }),
-    wp('w2', 'Korr', '🔴', 1, 'rust', { atk: 0.1 }, ['Arena', 'Waffenlager', 'Zollstation'], { x: 30, y: 70 }),
-    wp('w3', 'Thal-9', '🟢', 2, 'swarm', { hpPct: 0.12 }, ['Brutfelder', 'Sporenwald', 'Kokonhöhlen'], { x: 45, y: 22 }),
-    wp('w4', 'Myrr', '🟤', 2, 'rust', { discount: 0.1 }, ['Schwarzmarkt', 'Söldnerquartier', 'Docks'], { x: 52, y: 58 }),
-    wp('w5', 'Okkara', '🟩', 3, 'swarm', { heal: 0.15 }, ['Lebenssümpfe', 'Nestturm', 'Königinnengrube'], { x: 66, y: 32 }),
-    wp('w6', 'Ferron', '⚙️', 3, 'iron', { armor: 0.05 }, ['Gießerei', 'Panzerwerk', 'Prüfstand'], { x: 72, y: 72 }),
-    wp('w7', 'Kobaltkrone', '🔷', 4, 'iron', { boss: 0.15 }, ['Kristallminen', 'Labore', 'Orbitalring'], { x: 80, y: 46 }),
-    wp('w8', 'Nexus Ultima', '👁️', 5, 'iron', { credits: 0.25 }, ['Archiv', 'Kernreaktor', 'Konzernzentrale'], { x: 84, y: 14 }),
+    wp('h1', 'Glutwelt', '🔥', 1, 'rust', { credits: 0.1 }, ['Lavafelder', 'Schmiede', 'Glutkrater'], 's1'),
+    wp('h2', 'Eisrand', '🧊', 1, 'rust', { hpPct: 0.08 }, ['Gletscher', 'Eisminen', 'Polarstation'], 's1'),
+    wp('w1', 'Vesta Prime', '🟠', 1, 'rust', { credits: 0.15 }, ['Raffinerie', 'Schrottmond', 'Hafen'], 's2'),
+    wp('w2', 'Korr', '🔴', 1, 'rust', { atk: 0.1 }, ['Arena', 'Waffenlager', 'Zollstation'], 's2'),
+    wp('w4', 'Myrr', '🟤', 2, 'rust', { discount: 0.1 }, ['Schwarzmarkt', 'Söldnerquartier', 'Docks'], 's2'),
+    wp('w3', 'Thal-9', '🟢', 2, 'swarm', { hpPct: 0.12 }, ['Brutfelder', 'Sporenwald', 'Kokonhöhlen'], 's3'),
+    wp('w5', 'Okkara', '🟩', 3, 'swarm', { heal: 0.15 }, ['Lebenssümpfe', 'Nestturm', 'Königinnengrube'], 's3'),
+    wp('w6', 'Ferron', '⚙️', 3, 'iron', { armor: 0.05 }, ['Gießerei', 'Panzerwerk', 'Prüfstand'], 's4'),
+    wp('w7', 'Kobaltkrone', '🔷', 4, 'iron', { boss: 0.15 }, ['Kristallminen', 'Labore', 'Orbitalring'], 's4'),
+    wp('w8', 'Nexus Ultima', '👁️', 5, 'iron', { credits: 0.25 }, ['Archiv', 'Kernreaktor', 'Konzernzentrale'], 's4'),
   ],
+};
+
+/** Flugrouten innerhalb eines Systems: Man kommt nur zu benachbarten Planeten. */
+export const LANES = [
+  ['p1', 'h1'], ['h1', 'h2'],
+  ['w1', 'w2'], ['w1', 'w4'], ['w2', 'w4'],
+  ['w3', 'w5'],
+  ['w6', 'w7'], ['w7', 'w8'],
+];
+
+/**
+ * Sprungpunkte zwischen Systemen. Gesperrt durch eine Blockade der Fraktion.
+ * Öffnen: Sprungtor bauen (Credits) oder Blockade freikämpfen (Operation).
+ * from: Planet (oder 'p1' = Kepler-7) auf deiner Seite, to: Eintrittsplanet im Zielsystem.
+ */
+export const JUMPS = {
+  j1: { name: 'Sprungpunkt Nova–Vesta', from: 'p1', to: 'w1', tier: 1, faction: 'rust' },
+  j2: { name: 'Sprungpunkt Vesta–Thal', from: 'w4', to: 'w3', tier: 2, faction: 'swarm' },
+  j3: { name: 'Sprungpunkt Vesta–Ferron', from: 'w2', to: 'w6', tier: 3, faction: 'iron' },
+  j4: { name: 'Sprungpunkt Thal–Ferron', from: 'w5', to: 'w7', tier: 4, faction: 'iron' },
 };
 
 export const WAR = {
@@ -78,6 +114,16 @@ export const WAR = {
   combatCap: 0.5, // Krieg + Kommando zusammen höchstens +50 % Schaden und +50 % Leben (Abstimmung Balancing)
   pvpCommandCap: 0.25, // im PvP zählen Kommando-Kampfboni höchstens +25 %
   logSize: 12,
+  // Kraftunterschied: Ist der Angreifer mehr als ratio-mal stärker, bekommt der Verteidiger (Spieler) einen
+  // Underdog-Bonus bis +maxBuff, und der Angreifer bekommt weniger Beute (bis minLoot).
+  gap: { ratio: 2, maxBuff: 1.0, minLoot: 0.25 },
+  // Fairness: KI-Angriffe höchstens so stark wie aiRelative x deine Teamstärke (schwache Spieler werden nicht überrollt);
+  // dein letztes Gebiet nimmt dir niemand; im PvP darfst du nur Ziele mit mindestens minTargetRatio deiner Stärke angreifen.
+  aiRelative: 0.8,
+  minTargetRatio: 0.7,
+  // Sprungpunkte: Blockade so stark wie ein Gebiet der Stufe x blockade; Tor kostet x Kepler-7-Endboss-Belohnung
+  blockade: 1.5,
+  gate: { base: 6, step: 3 },
 };
 
 /** Kommando-Baum: dauerhafte Skills. cost(n) = Punkte für Stufe n. */
