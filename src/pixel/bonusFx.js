@@ -5,9 +5,10 @@
 // bekommen zusätzlich einen Effekt direkt an dieser Figur.
 import { TRAITS, VEHICLES, SYNERGIES, CLASSES } from '../game/data.js';
 import { synergyStatus, vehicleBonus, activeVehicle } from '../game/engine.js';
+import { prestigeBonus } from '../game/war.js';
 
 // Weitere Quellen (z. B. Galaxiekrieg): registerBonusSource('Herrschaft', '👑', (g) => ({ atk: 0.1 }))
-const EXTRA = [];
+const EXTRA = [{ name: 'Herrschaft & Kommando', icon: '👑', fn: (g) => prestigeBonus(g) }];
 export function registerBonusSource(name, icon, fn) {
   EXTRA.push({ name, icon, fn });
 }

@@ -8,6 +8,7 @@ import MapPanel from './components/MapPanel.jsx';
 import SettingsPanel from './components/SettingsPanel.jsx';
 import OfflineModal from './components/OfflineModal.jsx';
 import DevPanel from './components/DevPanel.jsx';
+import * as W from './game/war.js';
 import * as D from './game/dev.js';
 import { fmt } from './components/format.js';
 
@@ -124,6 +125,15 @@ export default function App() {
     toggleTeam: act(G.toggleTeam),
     challengeBoss: act(G.challengeBoss),
     advanceRegion: act(G.advanceRegion),
+    joinWar: act(W.joinWar),
+    startOperation: act(W.startOperation),
+    cancelOperation: act(W.cancelOperation),
+    toggleGarrison: act(W.toggleGarrison),
+    abandonPlanet: act(W.abandonPlanet),
+    retireVeteran: act(W.retireVeteran),
+    buySkill: act(W.buySkill),
+    buildGate: act(W.buildGate),
+    startBreach: act(W.startBreach),
     toggleDev,
     reset: () => {
       deleteSave();

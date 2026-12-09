@@ -1,8 +1,11 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { findRegion } from '../game/data.js';
+import * as W from '../game/war.js';
 import GalaxyMap from './map/GalaxyMap.jsx';
+import GalaxySystemsMap from './map/GalaxySystemsMap.jsx';
 import SystemMap from './map/SystemMap.jsx';
-import { galaxyOfPlanet } from './map/mapLayout.js';
+import { galaxyOfPlanet, systemOfBody, SYSTEM_MAPS } from './map/mapLayout.js';
+import { WarBar, WarLog, CommandView, PlanetCard } from './WarPanel.jsx';
 import PlanetMap from './map/PlanetMap.jsx';
 import RegionMap from './map/RegionMap.jsx';
 import './map/map.css';
@@ -22,13 +25,15 @@ function useWidth(el) {
 }
 
 /**
- * Einsatzkarte mit vier Ebenen: Galaxien > Sonnensystem (Planeten auf Umlaufbahnen)
- * > Weltkarte (Gebiete eines Planeten) > Gebietskarte (20 Zonen). Startet in der Gebietskarte des
+ * Einsatzkarte mit fünf Ebenen: Galaxien > Galaxie (Systeme, Sprungpunkte) > Sonnensystem
+ * (Planeten auf Umlaufbahnen) > Weltkarte (Gebiete eines Planeten) > Gebietskarte (20 Zonen).
+ * Der Galaxiekrieg spielt auf derselben Karte: umkämpfte Planeten liegen in den Systemen. Startet in der Gebietskarte des
  * aktuellen Einsatzorts. Lässt sich als Vollbild öffnen.
  */
 export default function MapPanel({ game, actions }) {
   const loc = game.location;
-  const [view, setView] = useState({ level: 'region', planet: loc.planet, region: loc.region });
+  const [view, setView] = useState({ level: 'region', planet: loc.planet, region: loc.region, system: systemOfBody(loc.planet).id });
+  const [warView, setWarView] = useState('map');
   const [full, setFull] = useState(false);
   const [box, setBox] = useState(null);
   const width = useWidth(box);
@@ -41,14 +46,21 @@ export default function MapPanel({ game, actions }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [full]);
 
-  const { planet, region } = findRegion(view.planet, view.region ?? 'r1');
+  const warPlanet = W.planetDef(view.planet);
+  const { planet, region } = warPlanet ? {} : findRegion(view.planet, view.region ?? 'r1');
   const galaxy = galaxyOfPlanet(view.planet);
-  const go = (level, planetId = view.planet, regionId = view.region) => setView({ level, planet: planetId, region: regionId });
+  const system = SYSTEM_MAPS.find((x) => x.id === view.system) ?? systemOfBody(view.planet);
+  const go = (level, planetId = view.planet, regionId = view.region, systemId = view.system) => {
+    setWarView('map');
+    setView({ level, planet: planetId, region: regionId, system: systemId });
+  };
+  const shown = warPlanet ?? planet;
 
   const crumbs = [
     { level: 'universe', label: '✦ Galaxien' },
-    view.level !== 'universe' && { level: 'system', label: `☀ ${galaxy.system.name}` },
-    ['planet', 'region'].includes(view.level) && planet && { level: 'planet', label: `${planet.icon} ${planet.name}` },
+    view.level !== 'universe' && { level: 'galaxy', label: `✦ ${galaxy.name}` },
+    ['system', 'planet', 'region'].includes(view.level) && { level: 'system', label: `☀ ${system.name}` },
+    ['planet', 'region'].includes(view.level) && shown && { level: "planet", label: `${shown.icon} ${shown.name}` },
     view.level === 'region' && region && { level: 'region', label: region.name },
   ].filter(Boolean);
 
@@ -67,7 +79,7 @@ export default function MapPanel({ game, actions }) {
         </nav>
         <button
           className="warmap-icon"
-          onClick={() => setView({ level: 'region', planet: loc.planet, region: loc.region })}
+          onClick={() => go('region', loc.planet, loc.region, systemOfBody(loc.planet).id)}
           title="Zum aktuellen Einsatzort"
         >
           ⌖
@@ -77,14 +89,34 @@ export default function MapPanel({ game, actions }) {
         </button>
       </div>
 
+      <WarBar game={game} actions={actions} view={warView} onView={setWarView} />
+
       <div ref={setBox} className="warmap-body">
-        {view.level === 'universe' && <GalaxyMap game={game} wide={wide} onOpen={() => go('system')} />}
-        {view.level === 'system' && <SystemMap game={game} galaxyId={galaxy.id} wide={wide} onOpen={(pid) => go('planet', pid, null)} />}
-        {view.level === 'planet' && (
+        {warView === 'command' && <CommandView game={game} actions={actions} />}
+        {warView === 'log' && <WarLog game={game} />}
+        {warView === 'map' && (
+          <>
+        {view.level === 'universe' && <GalaxyMap game={game} wide={wide} onOpen={() => go('galaxy')} />}
+        {view.level === 'galaxy' && (
+          <GalaxySystemsMap game={game} wide={wide} actions={actions} onOpen={(sid) => go('system', view.planet, view.region, sid)} />
+        )}
+        {view.level === 'system' && (
+          <SystemMap
+            game={game}
+            systemId={system.id}
+            wide={wide}
+            onOpen={(pid) => go('planet', pid, null, system.id)}
+            onGalaxy={() => go('galaxy')}
+          />
+        )}
+        {view.level === 'planet' && warPlanet && <PlanetCard game={game} pid={warPlanet.id} actions={actions} power={W.teamPower(game)} />}
+        {view.level === 'planet' && planet && (
           <PlanetMap game={game} planetId={view.planet} wide={wide} onOpen={(rid) => go('region', view.planet, rid)} />
         )}
         {view.level === 'region' && region && (
           <RegionMap game={game} planetId={view.planet} regionId={view.region} wide={wide} onTravel={actions.travel} />
+        )}
+          </>
         )}
       </div>
 

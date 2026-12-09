@@ -1,12 +1,53 @@
-export const APP_VERSION = '0.7.9';
+export const APP_VERSION = '0.9.1';
 
 export const CHANGELOG = [
   {
-    version: '0.7.9',
+    version: '0.9.1',
     date: '2026-12-09',
     changes: [
       'Schild neu: leuchtender Viertelkreis von oben links bis vor das vorderste Teammitglied, mit Lichtreflex und Trefferwelle',
       'Schadensboni als warmes Glühen mit Funken unter den Füßen statt Streifen',
+      'Herrschafts- und Kommandoboni aus dem Galaxiekrieg erscheinen in der Bonus-Leiste und als Effekte im Kampf',
+    ],
+  },
+  {
+    version: '0.9.0',
+    date: '2026-12-09',
+    changes: [
+      'Der Galaxiekrieg ist jetzt Teil der Karte: Galaxien > Nova-Galaxie (Systeme und Sprungpunkte) > System > Planet. Der eigene Krieg-Tab entfällt',
+      'Du startest im Nova-System. Glutwelt und Eisrand sind dort umkämpft, nur Kepler-7 ist nie angreifbar',
+      'Angreifen kannst du nur Nachbarplaneten von Planeten, auf denen du schon Fuß gefasst hast',
+      'Ins nächste System kommst du über Sprungpunkte: Sprungtor bauen (Credits) oder Blockade freikämpfen. Du musst dafür nicht alle Planeten des Systems besitzen',
+      'Dein Heimatsystem ist abgegrenzt, bis du den Sprungpunkt öffnest. Danach können Feinde hinein',
+      'Schutz bei großem Kraftunterschied: Underdog-Bonus für deine Garnison (bis +100 %), weniger Beute gegen viel schwächere Ziele',
+      'Fairness: KI greift nie stärker an als deine eigene Teamstärke, und dein letztes Gebiet nimmt dir niemand',
+      'Test-Modus: Glutwelt erobern, alle Sprungpunkte öffnen',
+    ],
+  },
+  {
+    version: '0.8.1',
+    date: '2026-12-09',
+    changes: [
+      'Neues Balancing für Kepler-7: keine Upgrade-Wand mehr in Gebiet 3. Zielkurve aktiv: Gebiet 1 ~25 Min., 2 ~45 Min., 3 ~1,5 Std., 4 ~2,5 Std., 5 ~4,5 Std.',
+      'Gegner werden pro Zone um 15 % stärker, jedes neue Gebiet macht einen zusätzlichen Sprung',
+      'Upgrades: Grundpreis höher, dafür steigen die Kosten nur noch um 9,5 % pro Level (vorher 25 %)',
+      'Anwerbungen, Neuauswahl und Luftfahrzeuge kosten im späteren Spiel mehr, damit Credits nie wertlos werden',
+      'Bosse bleiben Taktik-Prüfungen: Mit passenden Kontern klappt es meist beim ersten Versuch, reine Feuerkraft braucht einige Level mehr',
+      'Hinweis: In alten Spielständen sind Gegner ab Gebiet 2 stärker. Falls es hakt, ein paar Zonen zurück und farmen',
+    ],
+  },
+  {
+    version: '0.8.0',
+    date: '2026-12-09',
+    changes: [
+      'Neuer Tab Krieg: Nach ganz Kepler-7 ziehst du in den Orion-Grenzsektor mit 8 Planeten, die drei KI-Fraktionen halten',
+      'Operationen: Dein Einsatzteam greift einzelne Gebiete an. Die Siegchance steht am Knopf, Beute gibt es pro erobertem Gebiet',
+      'Komplett eroberte Planeten geben Herrschaftsboni (z. B. Credits, Schaden, Marktrabatt). Jeder weitere Planet zählt etwas weniger',
+      'Fraktionen greifen deine Gebiete an (höchstens 4-mal am Tag). Garnisonen aus deinem Kader verteidigen, verlorene Gebiete schwächen den Bonus',
+      'Überdehnung: Mehr Planeten als dein Kommandolimit schwächen die Garnisonen',
+      'Prestige ohne Reset: Planet aufgeben (eine Fraktion übernimmt ihn befestigt) oder Veteran ab Level 25 in den Ruhestand schicken. Beides gibt Skillpunkte',
+      'Kommando-Baum mit 8 dauerhaften Skills. Ausbilder im Ruhestand stärken ihre Klasse',
+      'Test-Modus: Krieg freischalten, Skillpunkte, Operation sofort fertig, KI-Angriff auslösen, Planeten erobern, Haltezeit',
     ],
   },
   {

@@ -111,6 +111,21 @@ export default function DevPanel({ game, apply, dev, setDev, onOffline, onReset,
       </section>
 
       <section>
+        <h4>Galaxiekrieg und Prestige</h4>
+        <div className="dev-row">
+          {btn('Krieg freischalten', () => { apply(D.warUnlock); say('Krieg offen (Tab Krieg)'); })}
+          {btn('+10 ⭐', () => apply((g) => D.addSkillPoints(g, 10)))}
+          {btn('+100 ⭐', () => apply((g) => D.addSkillPoints(g, 100)))}
+          {btn('Operation fertig', () => apply(D.finishOperation))}
+          {btn('KI greift an', () => apply(D.aiAttackNow))}
+          {btn('Glutwelt erobern', () => apply((g) => D.claimPlanet(g, 'h1')))}
+          {btn('Vesta Prime erobern', () => apply((g) => D.claimPlanet(g, 'w1')))}
+          {btn('Sprungpunkte öffnen', () => apply(D.openAllJumps))}
+          {btn('Haltezeit +24 Std', () => apply((g) => D.addHoldTime(g, 24 * 3600)))}
+        </div>
+      </section>
+
+      <section>
         <h4>Offline-Zeit simulieren</h4>
         <div className="dev-row">
           {[[600, '10 Min'], [3600, '1 Std'], [4 * 3600, '4 Std'], [8 * 3600, '8 Std']].map(([s, l]) => btn(l, () => onOffline(s)))}

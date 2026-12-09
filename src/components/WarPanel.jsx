@@ -1,0 +1,250 @@
+import { useState } from 'react';
+// Bausteine des Galaxiekriegs. Sie erscheinen in der Einsatzkarte (MapPanel).
+import * as W from '../game/war.js';
+import { CLASSES, RARITIES, WORLD } from '../game/data.js';
+import { PLAYER, FACTIONS, WAR, COMMAND_TREE, JUMPS } from '../game/warData.js';
+import { fmt, fmtDuration } from './format.js';
+
+const ownerName = (o) => (o === PLAYER ? 'Du' : FACTIONS[o]?.name ?? 'Unbekannt');
+const ownerColor = (o) => (o === PLAYER ? 'var(--accent)' : FACTIONS[o]?.color ?? '#888');
+const pct = (x) => `${Math.round(x * 100)} %`;
+
+/**
+ * Kriegsleiste über der Karte: gesperrt, Beitritt oder Lage (Stärke, Planeten, Punkte, Operation).
+ * view/onView schalten zwischen Karte, Kommando und Meldungen.
+ */
+export function WarBar({ game, actions, view, onView }) {
+  const war = W.getWar(game);
+  const cmd = W.getCommand(game);
+
+  if (!W.warUnlocked(game)) {
+    const p = WORLD[0];
+    const done = p.regions.filter((r) => game.zones[`${p.id}-${r.id}-z20`]?.cleared).length;
+    return (
+      <div className="card war-bar muted">
+        ⚔️ Galaxiekrieg: Erobere ganz {p.name} ({done}/{p.regions.length} Gebiete). Danach kämpfst du um die Planeten im Nova-System und darüber hinaus.
+      </div>
+    );
+  }
+
+  if (!war.joined) {
+    return (
+      <div className="card war-bar">
+        <b>⚔️ Galaxiekrieg</b>
+        <ul className="war-howto muted">
+          <li>Von Kepler-7 aus erreichst du nur die Nachbarplaneten. Erobere Gebiete mit Operationen deines Einsatzteams.</li>
+          <li>Ins nächste System kommst du über einen Sprungpunkt: Tor bauen oder Blockade freikämpfen. Dein Heimatsystem ist bis dahin abgegrenzt.</li>
+          <li>Ganz eroberte Planeten geben Boni. Garnisonen aus deinem Kader halten sie. Nur Kepler-7 ist nie angreifbar.</li>
+          <li>Prestige: Planeten aufgeben oder Veteranen in den Ruhestand schicken bringt Skillpunkte.</li>
+        </ul>
+        <button className="btn btn-primary" onClick={actions.joinWar}>🚀 In den Krieg ziehen</button>
+      </div>
+    );
+  }
+
+  const held = W.heldPlanets(game);
+  const limit = W.commandLimit(game);
+  const over = W.overextension(game);
+  return (
+    <div className="card war-bar">
+      <div className="war-stats">
+        <span title="Kampfkraft deines Einsatzteams">💪 {fmt(W.teamPower(game))}</span>
+        <span title="Planeten mit eigenen Gebieten / Kommandolimit" className={over ? 'danger' : ''}>🪐 {held.length}/{limit}</span>
+        <span title="Skillpunkte">⭐ {cmd.points}</span>
+        <span title="Feindliche Angriffe auf dich heute">⚠️ {war.window.count}/{WAR.aiDailyCap}</span>
+      </div>
+      {over > 0 && <div className="war-warn">Überdehnt: Garnisonen −{pct(Math.min(1 - WAR.overextendFloor, WAR.overextendPenalty * over))}, Fraktionen greifen härter an. Gib einen Planeten auf oder skille Logistik.</div>}
+      {war.op && <OpStatus war={war} onCancel={actions.cancelOperation} />}
+      <div className="row war-switch">
+        <button className={`btn btn-small ${view === 'map' ? 'btn-primary' : ''}`} onClick={() => onView('map')}>🗺️ Karte</button>
+        <button className={`btn btn-small ${view === 'command' ? 'btn-primary' : ''}`} onClick={() => onView('command')}>⭐ Kommando</button>
+        <button className={`btn btn-small ${view === 'log' ? 'btn-primary' : ''}`} onClick={() => onView('log')}>📜 Meldungen</button>
+      </div>
+    </div>
+  );
+}
+
+export function WarLog({ game }) {
+  return (
+    <div className="card">
+      <h3>📜 Frontmeldungen</h3>
+      <ul className="war-log">{W.getWar(game).log.map((l, i) => <li key={i}>{l}</li>)}</ul>
+      <BonusSummary game={game} />
+    </div>
+  );
+}
+
+function OpStatus({ war, onCancel }) {
+  const p = war.op.planet && W.planetDef(war.op.planet);
+  const label = p ? `${p.regions[war.op.idx]} (${p.name})` : `Blockade ${JUMPS[war.op.jump]?.name ?? ''}`;
+  const done = 1 - war.op.left / war.op.total;
+  return (
+    <div className="war-op">
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <span>🚀 {label}</span>
+        <span className="muted">{fmtDuration(Math.max(0, war.op.left))}</span>
+      </div>
+      <div className="bar bar-wave"><div className="bar-fill" style={{ width: pct(done), background: 'var(--accent)' }} /></div>
+      <button className="btn btn-small btn-ghost" onClick={onCancel}>Abbrechen</button>
+    </div>
+  );
+}
+
+export function PlanetCard({ game, pid, actions, power }) {
+  const [confirm, setConfirm] = useState(false);
+  const war = W.getWar(game);
+  const p = W.planetDef(pid);
+  const sp = war.sector[pid];
+  const mine = W.playerRegions(war, pid);
+  const garrison = W.garrisonOf(game, pid);
+  const pts = W.abandonPoints(game, pid);
+
+  return (
+    <div className="card planet-card">
+      <h3>{p.icon} {p.name} <span className="muted">Stufe {p.tier}</span></h3>
+      <div className="muted">Bonus bei voller Eroberung: <b>{W.formatBonus(p.bonus)}</b>{sp.fort > 0 && ` · Befestigt +${pct(sp.fort)}`}</div>
+      {sp.shield > 0 && <div className="muted">🛡️ Schutz nach Eroberung noch {fmtDuration(sp.shield)}</div>}
+      {sp.cooldown > 0 && <div className="muted">⏳ Aufgegeben, angreifbar in {fmtDuration(sp.cooldown)}</div>}
+      {!war.joined && <div className="muted">🔒 Erst dem Krieg beitreten (nach ganz Kepler-7).</div>}
+      {war.joined && !W.reachable(game, pid) && <div className="muted">🔒 Außer Reichweite: Erobere erst einen Nachbarplaneten oder öffne den Sprungpunkt.</div>}
+      <ul className="war-regions">
+        {p.regions.map((name, idx) => {
+          const owner = sp.owners[idx];
+          const def = W.defensePower(game, pid, idx);
+          const chance = W.winChance(power, def);
+          return (
+            <li key={idx}>
+              <span className="wr-dot" style={{ background: ownerColor(owner) }} />
+              <div className="wr-info">
+                <b>{name}</b>
+                <div className="muted">{ownerName(owner)} · {owner === PLAYER && def <= 0 ? '⚠️ ohne Garnison' : `Abwehr ${fmt(def)}`}</div>
+              </div>
+              {owner !== PLAYER && (
+                <button className="btn btn-small btn-primary" disabled={!W.canAttack(game, pid, idx)} onClick={() => actions.startOperation(pid, idx)}>
+                  Angreifen <small>{pct(chance)}</small>
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="muted">Operation dauert {fmtDuration(W.opDuration(game, pid))} · Beute bis 💰 {fmt(W.captureLoot(pid))} pro Gebiet (weniger, wenn du viel stärker bist)</div>
+
+      {mine > 0 && (
+        <div className="garrison">
+          <h4>🏰 Garnison <span className="muted">{garrison.length}/{WAR.garrisonSize} · Stärke {fmt(W.playerGarrisonPower(game, pid))}</span></h4>
+          <p className="muted">Wer hier steht, kämpft nicht im Einsatzteam. Ohne Garnison holen sich die Fraktionen deine Gebiete zurück.</p>
+          <div className="garrison-chips">
+            {game.roster.filter((c) => !game.team.includes(c.id)).map((c) => {
+              const here = garrison.includes(c.id);
+              const elsewhere = !here && W.isGarrisoned(game, c.id);
+              return (
+                <button key={c.id} className={`chip ${here ? 'on' : ''}`} disabled={elsewhere || (!here && garrison.length >= WAR.garrisonSize)} onClick={() => actions.toggleGarrison(pid, c.id)}>
+                  {CLASSES[c.classId]?.icon} {c.name} <small>Lv. {c.level}</small>
+                </button>
+              );
+            })}
+            {game.roster.length === game.team.length && <span className="muted">Alle Kader sind im Einsatzteam. Wirb mehr an oder nimm jemanden aus dem Team.</span>}
+          </div>
+        </div>
+      )}
+
+      {sp.claimed && (
+        <div className="abandon">
+          {!confirm ? (
+            <button className="btn btn-small btn-danger" onClick={() => setConfirm(true)}>🏳️ Planet aufgeben: +{pts} ⭐</button>
+          ) : (
+            <div className="row">
+              <span className="muted">Bonus geht verloren, eine Fraktion übernimmt befestigt.</span>
+              <button className="btn btn-small btn-danger" onClick={() => { actions.abandonPlanet(pid); setConfirm(false); }}>Aufgeben</button>
+              <button className="btn btn-small btn-ghost" onClick={() => setConfirm(false)}>Nein</button>
+            </div>
+          )}
+          <div className="muted">Mehr Punkte, je länger du ihn hältst (bis +{pct(WAR.holdBonusMax)} nach {WAR.holdBonusHours * WAR.holdBonusMax} Std.). Gehalten: {fmtDuration(sp.held)}</div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function BonusSummary({ game }) {
+  const list = W.warBonusList(game);
+  if (!list.length) return null;
+  return (
+    <div className="card">
+      <h3>👑 Herrschaftsboni</h3>
+      <ul className="war-bonus">
+        {list.map((b) => (
+          <li key={b.id}>
+            {W.planetDef(b.id).name}: {W.formatBonus(b.bonus)} <span className="muted">({pct(b.factor)})</span>
+          </li>
+        ))}
+      </ul>
+      <div className="muted">Jeder weitere Planet zählt weniger ({pct(WAR.diminish)} des vorigen). Schaden und Leben aus Krieg und Kommando höchstens +{pct(WAR.combatCap)}.</div>
+    </div>
+  );
+}
+
+export function CommandView({ game, actions }) {
+  const [retiring, setRetiring] = useState(null);
+  const cmd = W.getCommand(game);
+  const vets = game.roster.filter((c) => W.retirePoints(c) > 0);
+  const mentors = Object.entries(cmd.mentors ?? {});
+
+  return (
+    <>
+      <div className="card">
+        <h3>⭐ Kommando-Baum <span className="muted">{cmd.points} Punkte · insgesamt {cmd.earned}</span></h3>
+        <ul className="skill-list">
+          {Object.entries(COMMAND_TREE).map(([id, n]) => {
+            const lvl = W.skillLevel(game, id);
+            const cost = W.skillCost(game, id);
+            return (
+              <li key={id}>
+                <span className="skill-icon">{n.icon}</span>
+                <div className="skill-info">
+                  <b>{n.name}</b> <span className="lvl">{lvl}/{n.max}</span>
+                  <div className="muted">{lvl > 0 ? n.desc(lvl * n.per) : n.desc(n.per)}{lvl > 0 && lvl < n.max && ` → ${n.desc((lvl + 1) * n.per)}`}</div>
+                </div>
+                <button className="btn btn-small" disabled={cost === Infinity || cmd.points < cost} onClick={() => actions.buySkill(id)}>
+                  {cost === Infinity ? 'Max' : `⭐ ${cost}`}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      <div className="card">
+        <h3>🎖️ Ruhestand</h3>
+        <p className="muted">Veteranen ab Level {WAR.retireMinLevel} verlassen den Kader für Skillpunkte und bilden danach ihre Klasse aus: +{pct(WAR.mentorBonus)} Schaden und Leben pro Ausbilder (höchstens {WAR.mentorMax}).</p>
+        {vets.length === 0 && <p className="muted">Noch kein Veteran mit Level {WAR.retireMinLevel}.</p>}
+        <ul className="skill-list">
+          {vets.map((c) => {
+            const ok = W.canRetire(game, c.id);
+            return (
+              <li key={c.id}>
+                <span className="skill-icon">{CLASSES[c.classId]?.icon}</span>
+                <div className="skill-info">
+                  <b>{c.name}</b> <span className="lvl">Lv. {c.level}</span>
+                  <div className="muted">{RARITIES[c.rarity]?.name} · {ok ? `+${W.retirePoints(c)} ⭐` : 'erst aus Team/Garnison nehmen'}</div>
+                </div>
+                {retiring === c.id ? (
+                  <>
+                    <button className="btn btn-small btn-danger" onClick={() => { actions.retireVeteran(c.id); setRetiring(null); }}>Sicher?</button>
+                    <button className="btn btn-small btn-ghost" onClick={() => setRetiring(null)}>✕</button>
+                  </>
+                ) : (
+                  <button className="btn btn-small" disabled={!ok} onClick={() => setRetiring(c.id)}>Ruhestand</button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {mentors.length > 0 && (
+          <div className="muted">Ausbilder: {mentors.map(([cls, n]) => `${CLASSES[cls]?.icon} ${CLASSES[cls]?.name} ×${Math.min(n, WAR.mentorMax)}`).join(', ')}</div>
+        )}
+      </div>
+    </>
+  );
+}

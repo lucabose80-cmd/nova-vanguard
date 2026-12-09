@@ -2,7 +2,11 @@ import { useMemo, useState } from 'react';
 import * as G from '../../game/engine.js';
 import { WORLD } from '../../game/data.js';
 import { regionLiberation } from './PlanetMap.jsx';
-import { GALAXIES, galaxyOfPlanet, orbitPoint, rnd, starfield } from './mapLayout.js';
+import * as War from '../../game/war.js';
+import { PLAYER, FACTIONS, LANES, JUMPS, SYSTEMS } from '../../game/warData.js';
+import { SYSTEM_MAPS, systemOfBody, orbitPoint, rnd, starfield } from './mapLayout.js';
+
+const ownerColor = (o) => (o === PLAYER ? '#3ee0ff' : FACTIONS[o]?.color ?? '#888');
 
 // Farben der Planeten (hell, mittel, Schatten). Neue Planeten bekommen sonst einen Farbton aus ihrer ID.
 const LOOK = {
@@ -16,12 +20,14 @@ function lookOf(id) {
 }
 
 /** Sonnensystem: Sonne in der Mitte, Planeten auf ihren Umlaufbahnen. */
-export default function SystemMap({ game, galaxyId, wide, onOpen }) {
+export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
   const W = wide ? 640 : 360;
   const H = wide ? 360 : 420;
   const loc = game.location;
-  const sys = (GALAXIES.find((g) => g.id === galaxyId && g.system) ?? galaxyOfPlanet(loc.planet)).system;
-  const [sel, setSel] = useState(loc.planet);
+  const sys = SYSTEM_MAPS.find((x) => x.id === systemId) ?? systemOfBody(loc.planet);
+  const [sel, setSel] = useState(sys.orbits.find((o) => o.planet === loc.planet) ? loc.planet : (sys.orbits.find((o) => o.planet || o.war) ?? {}).planet ?? sys.orbits.find((o) => o.war)?.war);
+  const war = War.getWar(game);
+  const meta = SYSTEMS[sys.id] ?? {};
 
   const cx = W / 2;
   const cy = H / 2;
@@ -55,6 +61,11 @@ export default function SystemMap({ game, galaxyId, wide, onOpen }) {
     const angle = o.angle + (t * 0.02) / Math.pow(i + 1, 1.2);
     const p = orbitPoint(cx, cy, rx, ry, angle);
     const planet = o.planet ? WORLD.find((w) => w.id === o.planet) : null;
+    if (o.war) {
+      const def = War.planetDef(o.war);
+      const sp = war.sector[o.war];
+      return { ...o, i, rx, ry, ...p, wp: def, sp, key: o.war, reach: war.joined && War.reachable(game, o.war), mine: War.playerRegions(war, o.war) };
+    }
     let status = null;
     if (planet) {
       const lock = G.regionLock(game, planet.id, planet.regions[0].id);
@@ -64,7 +75,24 @@ export default function SystemMap({ game, galaxyId, wide, onOpen }) {
     }
     return { ...o, i, rx, ry, ...p, planet, status, key: o.planet ?? `u${i}` };
   });
-  const cur = bodies.find((b) => b.key === sel) ?? bodies.find((b) => b.planet);
+  const cur = bodies.find((b) => b.key === sel) ?? bodies.find((b) => b.planet || b.wp);
+  const pos = Object.fromEntries(bodies.filter((b) => !b.belt).map((b) => [b.key, b]));
+  const lanes = LANES.filter(([a, b]) => pos[a] && pos[b]);
+  // Sprungpunkte am Rand des Systems
+  const exits = Object.entries(JUMPS)
+    .map(([jid, j]) => {
+      const here = pos[j.from] ? j.from : pos[j.to] ? j.to : null;
+      if (!here) return null;
+      const other = here === j.from ? j.to : j.from;
+      const target = systemOfBody(other);
+      const dx = target.pos.x - sys.pos.x;
+      const dy = target.pos.y - sys.pos.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const ex = cx + (dx / len) * (W / 2 - 18);
+      const ey = cy + (dy / len) * (H / 2 - 18);
+      return { jid, j, from: pos[here], x: ex, y: ey, target, open: War.jumpOpen(game, jid) };
+    })
+    .filter(Boolean);
 
   return (
     <div className={`star-map ${wide ? 'wide' : ''}`}>
@@ -72,8 +100,8 @@ export default function SystemMap({ game, galaxyId, wide, onOpen }) {
         <div>
           <div className="rm-title">☀ {sys.name}</div>
           <div className="muted">
-            Stern {sys.star.name} · {WORLD.filter((p) => G.planetCleared(game, p.id)).length}/{WORLD.length} Planeten erobert ·{' '}
-            {G.spaceUnlocked(game) ? 'Raumfahrt bereit' : 'Raumfahrt nach Eroberung von Kepler-7'}
+            {meta.home ? '🏠 Heimatsystem · ' : '⚔️ Umkämpft · '}Stern {sys.star.name}
+            {meta.home && (War.systemSealed(game, sys.id) ? ' · abgegrenzt, Sprungpunkt geschlossen' : ' · Sprungpunkt offen, Feinde können kommen')}
           </div>
         </div>
       </div>
@@ -92,8 +120,8 @@ export default function SystemMap({ game, galaxyId, wide, onOpen }) {
                 <stop offset="0" stopColor="#7c5cff" stopOpacity="0.28" />
                 <stop offset="1" stopColor="#7c5cff" stopOpacity="0" />
               </radialGradient>
-              {bodies.filter((b) => b.planet).map((b) => {
-                const [a, m, c] = lookOf(b.planet.id);
+              {bodies.filter((b) => b.planet || b.wp).map((b) => {
+                const [a, m, c] = lookOf(b.key);
                 return (
                   <radialGradient key={b.key} id={`sm-pl-${b.key}`} cx="0.35" cy="0.32" r="0.8">
                     <stop offset="0" stopColor={a} />
@@ -128,8 +156,50 @@ export default function SystemMap({ game, galaxyId, wide, onOpen }) {
             <circle cx={cx} cy={cy} r={wide ? 15 : 13} fill={sys.star.colors[0]} />
             <text x={cx} y={cy - (wide ? 24 : 21)} textAnchor="middle" className="sm-sub">{sys.star.name.toUpperCase()}</text>
 
+            {/* Flugrouten und Sprungpunkte */}
+            {lanes.map(([a, b]) => (
+              <line key={a + b} x1={pos[a].x} y1={pos[a].y} x2={pos[b].x} y2={pos[b].y} className="sm-route open" />
+            ))}
+            {exits.map((e) => (
+              <g key={e.jid} className="sm-exit" onClick={() => onGalaxy?.()}>
+                <line x1={e.from.x} y1={e.from.y} x2={e.x} y2={e.y} className={`sm-route ${e.open ? 'open' : ''}`} />
+                <circle cx={e.x} cy={e.y} r={9} className={`sm-jump ${e.open ? 'open' : ''}`} />
+                <text x={e.x} y={e.y + 4} textAnchor="middle" className="sm-q">{e.open ? '⛩' : '✕'}</text>
+                <text x={e.x + (e.x > cx ? 12 : -12)} y={e.y + (e.y > cy ? -14 : 22)} textAnchor={e.x > cx ? 'end' : 'start'} className="sm-sub">→ {e.target.name.toUpperCase()}</text>
+              </g>
+            ))}
+
             {/* Planeten */}
-            {bodies.filter((b) => !b.belt).map((b) => {
+            {bodies.filter((b) => b.wp).map((b) => {
+              const r = b.size * (wide ? 1 : 0.85);
+              const seg = (2 * Math.PI * (r + 4)) / 3;
+              return (
+                <g key={b.key} className={`sm-planet ${b.reach || b.mine ? '' : 'locked'}`} onClick={() => setSel(b.key)}>
+                  <circle cx={b.x} cy={b.y} r={r + 14} fill="transparent" />
+                  {sel === b.key && <circle cx={b.x} cy={b.y} r={r + 8} className="zn-selring" />}
+                  <circle cx={b.x} cy={b.y} r={r} fill={`url(#sm-pl-${b.key})`} className="sm-body" />
+                  {b.sp.owners.map((o, k) => (
+                    <circle
+                      key={k}
+                      cx={b.x}
+                      cy={b.y}
+                      r={r + 4}
+                      fill="none"
+                      stroke={ownerColor(o)}
+                      strokeWidth="3"
+                      strokeDasharray={`${(seg - 3).toFixed(1)} 999`}
+                      transform={`rotate(${-90 + k * 120} ${b.x} ${b.y})`}
+                    />
+                  ))}
+                  {b.sp.claimed && <text x={b.x} y={b.y + 4} textAnchor="middle" className="sm-lock">👑</text>}
+                  <text x={b.x} y={b.y + r + 14} textAnchor="middle" className="sm-name">{b.wp.name.toUpperCase()}</text>
+                  <text x={b.x} y={b.y + r + 25} textAnchor="middle" className="sm-sub">
+                    {b.mine ? `${b.mine}/3 deins` : `Stufe ${b.wp.tier} · ${FACTIONS[b.sp.owners[0]]?.name ?? ''}`}
+                  </text>
+                </g>
+              );
+            })}
+            {bodies.filter((b) => !b.belt && !b.wp).map((b) => {
               const r = b.size * (wide ? 1 : 0.85);
               const st = b.status;
               return (
@@ -169,7 +239,22 @@ export default function SystemMap({ game, galaxyId, wide, onOpen }) {
         </div>
 
         <div className="rm-info card">
-          {cur?.planet ? (
+          {cur?.wp ? (
+            <>
+              <div className="rm-info-head">
+                <span className={`rm-badge ${cur.sp.claimed ? 'cleared' : cur.mine ? 'active' : cur.reach ? 'open' : 'locked'}`}>
+                  {cur.sp.claimed ? 'Erobert' : cur.mine ? 'Umkämpft' : cur.reach ? 'In Reichweite' : 'Außer Reichweite'}
+                </span>
+                <b>{cur.wp.icon} {cur.wp.name}</b>
+              </div>
+              <p className="muted">Stufe {cur.wp.tier} · Bonus: {War.formatBonus(cur.wp.bonus)}</p>
+              {!war.joined && <p className="muted">🔒 Erst nach ganz Kepler-7 und dem Beitritt zum Krieg.</p>}
+              {war.joined && !cur.reach && !cur.mine && <p className="muted">🔒 Nur von Nachbarplaneten aus erreichbar{meta.home ? '' : ' oder über einen offenen Sprungpunkt'}.</p>}
+              <button className="btn btn-primary rm-go" onClick={() => onOpen(cur.key)}>
+                🌐 Planet öffnen
+              </button>
+            </>
+          ) : cur?.planet ? (
             <>
               <div className="rm-info-head">
                 <span className={`rm-badge ${cur.status.lock ? 'locked' : cur.status.done ? 'cleared' : 'open'}`}>
