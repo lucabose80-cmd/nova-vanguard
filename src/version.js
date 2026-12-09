@@ -1,6 +1,24 @@
-export const APP_VERSION = '0.9.5';
+export const APP_VERSION = '0.9.7';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.7',
+    date: '2026-12-09',
+    changes: [
+      'Gebietsbosse sind keine Grind-Wand mehr: Vor dem Boss musste man in späten Gebieten bis zu 1,5 Std. farmen, jetzt meist unter 15 Min.',
+      'Bosse haben weniger Leben und Angriff (10x statt 20x Leben, 2,5x statt 3,6x Angriff), spätere Gebiete etwas weniger',
+      'Konter bleiben entscheidend: Ein passendes Team schlägt den ersten Boss schon mit Level 3, reine Feuerkraft braucht Level 9',
+    ],
+  },
+  {
+    version: '0.9.6',
+    date: '2026-12-09',
+    changes: [
+      'Jeder Bonus hat einen eigenen, deutlichen Effekt in der Szene: Bollwerk-Schild, Kriegsbanner der Legion, Stahlnetz der Androiden, Xeno-Ranken, Lazarett-Kreuz mit Heilwelle, Fadenkreuz, Jagdmarken, Werkstatt-Funken, Jäger-Überflug mit Bomben, Formationsabzeichen',
+      'Eigenschaften an der Figur: Barriere-Blasen (zerspringen bei 0), Schirm der Schilddrohne, Blitze und gelbe Schüsse bei Überladung, Laservisier, Panzerplatten, Wimpel und Stern, Münzmagnet, Steckbrief über dem Boss, EMP-Blitze, Drohnenschüsse und Heilstrahlen',
+      'Ereignisse aus dem Kampf sichtbar: abgefangene Geschosse, Überladungsschuss, Reaktivpanzer, Notfall-Stim, Exekution',
+    ],
+  },
   {
     version: '0.9.5',
     date: '2026-12-09',

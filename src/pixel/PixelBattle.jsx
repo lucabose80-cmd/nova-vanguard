@@ -5,7 +5,8 @@ import './rig/enemies.js';
 import { attackInfo, LEAD } from './enemyAttacks.js';
 import { sceneFor, drawBiome, enemyRigId, spawnWeather, stepWeather } from './biomes.js';
 import { getVehicle } from './rig/vehicles.js';
-import { collectBonuses, drawShield, drawWarGround, drawReticle, drawStar, STAT_FX } from './bonusFx.js';
+import { collectBonuses } from './bonusFx.js';
+import { bonusFlags, fxBack, fxFront, fxEnemy, fxSky, stepAirBomb, decorateShot, onKill, playEvents } from './bonusScene.js';
 import { charStats, teamMembers, SPAWN_DELAY } from '../game/engine.js';
 
 // Logische Höhe der Szene in Pixelart-Pixeln. Die Breite ergibt sich aus dem Platz.
@@ -152,8 +153,8 @@ export default function PixelBattle({ game }) {
         const wasBoss = bossKills > vs.lastBossKills;
         vs.corpses.push({ rig: e.rig, x: e.x, y: e.y, scale: e.scale, t: 0 });
         burst(e.x, e.y - e.h / 2, ['#ffffff', '#ffd24d', '#ff8a3d', '#8d96b5'], wasBoss ? 40 : 12, wasBoss ? 70 : 40);
-        const loot = Math.round((vs.bonus?.totals.credits ?? 0) * 10 + (wasBoss ? (vs.bonus?.totals.bossCredits ?? 0) * 10 : 0));
-        for (let i = 0; i < (wasBoss ? 8 : 3) + Math.min(10, loot); i++) vs.particles.push({ x: e.x, y: e.y - 6, vx: (Math.random() - 0.5) * 30, vy: -50 - Math.random() * 30, life: 0.8, color: '#ffcf5c', g: 160, size: 2 });
+        if (vs.S) onKill(vs.S, e.x, e.y, wasBoss);
+        for (let i = 0; i < (wasBoss ? 8 : 3); i++) vs.particles.push({ x: e.x, y: e.y - 6, vx: (Math.random() - 0.5) * 30, vy: -50 - Math.random() * 30, life: 0.8, color: '#ffcf5c', g: 160, size: 2 });
         if (wasBoss) vs.shake = 0.5;
       }
       vs.lastKills = kills;
@@ -184,8 +185,8 @@ export default function PixelBattle({ game }) {
         if (key !== bonusKey.current) { bonusKey.current = key; setBonusList(vs.bonus.list); }
       }
       const bonus = vs.bonus;
-      const bt = bonus.totals;
-      const domeStrength = Math.min(1, (bt.armor ?? 0) / 0.4 + bonus.guardians * 0.2);
+      const flags = bonusFlags(bonus);
+      const shieldUp = flags.has('s:guardian') || flags.has('guardian-any');
 
       // Gegner-Position
       const eW = 14 * eScale;
@@ -214,7 +215,7 @@ export default function PixelBattle({ game }) {
         const hx = m.x + mz[0];
         const hy = m.y + mz[1];
         if (a.kind === 'shot') {
-          vs.projectiles.push({ x: hx, y: hy, delay: 0.1, color: a.color, speed: a.speed, dmg });
+          for (const pr of decorateShot({ flags, boss }, m, { x: hx, y: hy, delay: 0.1, color: a.color, speed: a.speed, dmg })) vs.projectiles.push(pr);
         } else if (a.kind === 'beam') {
           vs.projectiles.push({ x: hx, y: hy, delay: 0.1, color: a.color, beam: 0.18, dmg, hit: false });
         } else if (a.kind === 'melee') {
@@ -367,7 +368,7 @@ export default function PixelBattle({ game }) {
             vs.shake = Math.max(vs.shake, 0.45);
           }
           if (boss && (h.kind === 'melee' || h.kind === 'blast')) vs.shake = Math.max(vs.shake, 0.2);
-          if (domeStrength > 0 && h.kind !== 'blast') vs.domeFlash = 0.35;
+          if (shieldUp && h.kind !== 'blast') vs.domeFlash = 0.35;
           if (h.blocked > 0) {
             vs.shield = { m: front.c.id, life: 0.5 };
             if (h.blocked >= 0.3 && (boss || h.blocked >= 0.6) && vs.t - (vs.lastSay ?? -9) > 5) { vs.lastSay = vs.t; say(h.blocked >= 0.6 ? 'Geblockt!' : 'Abgeschwächt', 'good'); }
@@ -411,6 +412,7 @@ export default function PixelBattle({ game }) {
           return true;
         }
         if (p.enemyBeam !== undefined) { p.enemyBeam -= dt; return p.enemyBeam > 0; }
+        if (p.airBomb) return stepAirBomb(p, dt, groundY, vs);
         if (p.shockwave) {
           p.x += p.speed * dt;
           if (Math.random() < 0.6) vs.particles.push({ x: p.x, y: groundY - 1, vx: (Math.random() - 0.5) * 20, vy: -30 - Math.random() * 30, life: 0.35, color: Math.random() < 0.5 ? p.color : '#5a4a3a', g: 200 });
@@ -530,8 +532,10 @@ export default function PixelBattle({ game }) {
         }
       }
 
-      // Boni unter dem Team
-      if ((bt.atk ?? 0) > 0 && !recovering) drawWarGround(ctx, team, groundY, vs.t, bt.atk, STAT_FX.atk.color);
+      // Bonus-Effekte: Szene-Zustand für alle Ebenen
+      const S = { vs, t: vs.t, dt, team, front, groundY, W, H, ex: ex - (en.lunge ?? 0), ey, eW, eH, boss, fighting, recovering, flags, battle: b };
+      vs.S = S;
+      fxBack(ctx, S);
 
       // Team
       for (const m of team) {
@@ -544,53 +548,9 @@ export default function PixelBattle({ game }) {
         else f = frameAt(m.rig, 'idle', vs.t + m.x * 0.05, 4);
         shadow(ctx, m.x + 1, m.ground, m.fly ? 8 : 12);
         drawFrame(ctx, f, m.x, m.y, { white: ms.flash > 0 });
-        // Eigenschaften an der Figur
-        const own = bonus.member[m.c.id];
-        if (own && !recovering) {
-          const headY = Math.round(m.y - 34);
-          if (own.includes('leader')) drawStar(ctx, Math.round(m.x), headY - 4, vs.t);
-          if (own.includes('overcharge') && Math.random() < 0.35) {
-            const a = Math.random() * Math.PI * 2;
-            vs.particles.push({ x: m.x + Math.cos(a) * 8, y: m.y - 14 + Math.sin(a) * 12, vx: -Math.cos(a) * 15, vy: -Math.sin(a) * 15, life: 0.15, color: Math.random() < 0.5 ? '#fff36b' : '#7fe8ff', g: 0 });
-          }
-          if (own.includes('tough') && Math.sin(vs.t * 2 + m.x) > 0.92) {
-            ctx.fillStyle = '#c8ccd8';
-            ctx.globalAlpha = 0.7;
-            for (let k = 0; k < 4; k++) ctx.fillRect(Math.round(m.x - 4 + k * 3), Math.round(m.y - 22 + (k % 2) * 6), 2, 1);
-            ctx.globalAlpha = 1;
-          }
-          if (boss && (own.includes('bossHunter') || own.includes('bounty'))) {
-            ctx.fillStyle = '#ff3d3d';
-            const rx = Math.round(m.x + 6), ry = headY - 2;
-            ctx.fillRect(rx - 2, ry, 5, 1); ctx.fillRect(rx, ry - 2, 1, 5);
-          }
-        }
       }
 
-      // Team-Boni
-      if (!recovering && team.length) {
-        if (domeStrength > 0) {
-          vs.domeFlash = Math.max(0, (vs.domeFlash ?? 0) - dt);
-          drawShield(ctx, front.x + 22, groundY, vs.t, domeStrength, vs.domeFlash ?? 0, STAT_FX.armor.color, front.y - 18);
-        }
-        const regenRate = ((bt.regen ?? 0) * 60 + (bt.heal ?? 0) * 3);
-        if (regenRate > 0 && Math.random() < dt * Math.min(10, 1 + regenRate)) {
-          const m = team[Math.floor(Math.random() * team.length)];
-          vs.particles.push({ x: m.x - 4 + Math.random() * 9, y: m.y - 10 - Math.random() * 16, vx: 0, vy: -12, life: 0.8, color: STAT_FX.regen.color, g: 0, plus: true });
-        }
-        if ((bt.hpPct ?? 0) > 0 && Math.random() < dt * 0.8) {
-          const m = team[Math.floor(Math.random() * team.length)];
-          vs.particles.push({ x: m.x, y: m.y - 30, vx: 0, vy: -8, life: 0.7, color: STAT_FX.hpPct.color, g: 0, size: 2 });
-        }
-        if (((bt.credits ?? 0) > 0 || (bt.bossCredits ?? 0) > 0) && Math.random() < dt * 1.5) {
-          vs.particles.push({ x: team[0].x - 8 + Math.random() * (front.x - team[0].x + 16), y: groundY - 1, vx: 0, vy: -6, life: 0.5, color: Math.random() < 0.5 ? '#ffd24d' : '#fff1a8', g: 0 });
-        }
-        if ((bt.drone ?? 0) > 0 && Math.random() < dt * 3) {
-          const ms = team.filter((m) => m.c.classId === 'engineer' || (m.c.traits ?? []).some((t) => t.endsWith('Drone')));
-          const m = ms[Math.floor(Math.random() * ms.length)];
-          if (m) vs.particles.push({ x: m.x - 8 + Math.random() * 16, y: m.y - 30 + Math.random() * 26, vx: 0, vy: 0, life: 0.25, color: STAT_FX.drone.color, g: 0 });
-        }
-      }
+      fxFront(ctx, S);
 
       // Gegner
       if (!(traveling && enter > 0.97)) {
@@ -655,16 +615,7 @@ export default function PixelBattle({ game }) {
           drawFrame(ctx, f, lx, ey, { flip: true, scale: eScale, white: true, alpha: 0.25 + Math.sin(vs.t * 6) * 0.12 });
           if (Math.random() < 0.3) vs.particles.push({ x: lx - eW / 2 + Math.random() * eW, y: ey - Math.random() * eH, vx: 0, vy: -6, life: 0.4, color: '#e6f4ff', g: 0 });
         }
-        // Boni gegen den Gegner: Sabotage und Zielerfassung
-        if (fighting && (bt.weaken ?? 0) > 0) {
-          if (Math.random() < dt * 6) vs.particles.push({ x: lx - eW / 2 + Math.random() * eW, y: ey - Math.random() * eH, vx: 0, vy: 10, life: 0.4, color: Math.random() < 0.5 ? '#c46bff' : '#6a2a9a', g: 0 });
-          if (Math.sin(vs.t * 3) > 0) {
-            ctx.fillStyle = STAT_FX.weaken.color;
-            const ax = Math.round(lx + eW / 2 + 2), ay = Math.round(ey - eH + 2);
-            ctx.fillRect(ax, ay, 1, 3); ctx.fillRect(ax - 1, ay + 2, 3, 1); ctx.fillRect(ax, ay + 3, 1, 1);
-          }
-        }
-        if (fighting && boss && (bt.boss ?? 0) > 0) drawReticle(ctx, lx, ey - eH / 2, eW / 2 + 4, vs.t, STAT_FX.boss.color);
+        fxEnemy(ctx, S);
         if ((b.enemy.stagger ?? 0) > 0) {
           for (let i = 0; i < 3; i++) {
             const a = vs.t * 5 + (i * Math.PI * 2) / 3;
@@ -702,6 +653,13 @@ export default function PixelBattle({ game }) {
       // Projektile
       for (const p of vs.projectiles) {
         if (p.delay > 0 || p.melee) continue;
+        if (p.airBomb) {
+          ctx.fillStyle = '#2a2d36';
+          ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 3, 2);
+          ctx.fillStyle = '#ff7a2a';
+          ctx.fillRect(Math.round(p.x) - 2, Math.round(p.y) - 1, 1, 1);
+          continue;
+        }
         if (p.shockwave) {
           ctx.fillStyle = p.color;
           ctx.fillRect(Math.round(p.x) - 2, groundY - 3, 3, 3);
@@ -745,6 +703,11 @@ export default function PixelBattle({ game }) {
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(Math.round(p.x), Math.round(p.y), len, 1);
           ctx.globalAlpha = 1;
+        } else if (p.big) {
+          ctx.fillStyle = p.color;
+          ctx.fillRect(Math.round(p.x) - 5, Math.round(p.y) - 1, 6, 3);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y), 2, 1);
         } else {
           ctx.fillStyle = p.color;
           ctx.fillRect(Math.round(p.x) - 3, Math.round(p.y), 4, 1);
@@ -752,6 +715,9 @@ export default function PixelBattle({ game }) {
           ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
         }
       }
+
+      fxSky(ctx, S);
+      playEvents(S, b.fx, say);
 
       for (const p of vs.particles) {
         ctx.fillStyle = p.color;
