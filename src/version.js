@@ -11,6 +11,8 @@ export const CHANGELOG = [
       'Anwerbungen, Neuauswahl und Luftfahrzeuge kosten im späteren Spiel mehr, damit Credits nie wertlos werden',
       'Bosse bleiben Taktik-Prüfungen: Mit passenden Kontern klappt es meist beim ersten Versuch, reine Feuerkraft braucht einige Level mehr',
       'Hinweis: In alten Spielständen sind Gegner ab Gebiet 2 stärker. Falls es hakt, ein paar Zonen zurück und farmen',
+    ],
+  },
   {
     version: '0.7.8',
     date: '2026-12-09',
