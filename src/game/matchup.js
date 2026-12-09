@@ -16,13 +16,13 @@ export const ORIGIN_EDGE = 0.2; // bis ±20 % bei kompletter Fraktions-Überlege
 // Jede Klasse kontert etwas und wird von etwas gekontert, keine Monokultur ist sicher.
 export const CLASS_EDGE = {
   // Bollwerk blockt direktes Feuer von Sturmsoldaten und Kopfgeldjägern
-  guardian: { soldier: 1, hunter: 0.5, sniper: -2, engineer: -0.5 },
+  guardian: { soldier: 0.5, hunter: 0.5, sniper: -3, engineer: -1 },
   // Scharfschützen durchschlagen Bollwerke, liegen aber offen gegen Sturmtrupps und Jäger
-  sniper: { guardian: 2, medic: 0.5, soldier: -1, hunter: -1 },
+  sniper: { guardian: 3, medic: 0.5, soldier: -1, hunter: -1 },
   // Sturmsoldaten überrennen die hintere Reihe (Scharfschützen, Sanitäter), prallen am Bollwerk ab
-  soldier: { sniper: 1, medic: 1, guardian: -1, engineer: -0.5 },
+  soldier: { sniper: 1, medic: 1, guardian: -0.5, engineer: -0.5 },
   // Techniker sabotieren Schildwälle und Lazarette, sind leichte Beute für Jäger
-  engineer: { guardian: 0.5, medic: 1, soldier: 0.5, hunter: -1 },
+  engineer: { guardian: 1, medic: 1, soldier: 0.5, hunter: -1 },
   // Kopfgeldjäger jagen wertvolle Ziele (Techniker, Scharfschützen), Bollwerke halten sie auf
   hunter: { engineer: 1, sniper: 1, guardian: -0.5, medic: -0.5 },
   // Sanitäter halten Jäger-Hinterhalte aus, sind aber Ziel für Sturm und Scharfschützen
