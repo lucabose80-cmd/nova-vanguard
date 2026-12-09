@@ -11,6 +11,11 @@ export const CHANGELOG = [
     ],
   },
   {
+    version: '0.5.1',
+    date: '2026-12-09',
+    changes: ['Fahrzeuge in der Kampfszene: Truppentransporter, Kampfläufer, Sanitätsgleiter und Kanonenboot fahren, schweben und feuern mit'],
+  },
+  {
     version: '0.5.0',
     date: '2026-12-09',
     changes: [
