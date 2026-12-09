@@ -1,13 +1,24 @@
-export const APP_VERSION = '0.9.5';
+export const APP_VERSION = '0.9.6';
 
 export const CHANGELOG = [
   {
-    version: '0.9.5',
+    version: '0.9.6',
     date: '2026-12-09',
     changes: [
       'Jeder Bonus hat einen eigenen, deutlichen Effekt in der Szene: Bollwerk-Schild, Kriegsbanner der Legion, Stahlnetz der Androiden, Xeno-Ranken, Lazarett-Kreuz mit Heilwelle, Fadenkreuz, Jagdmarken, Werkstatt-Funken, Jäger-Überflug mit Bomben, Formationsabzeichen',
       'Eigenschaften an der Figur: Barriere-Blasen (zerspringen bei 0), Schirm der Schilddrohne, Blitze und gelbe Schüsse bei Überladung, Laservisier, Panzerplatten, Wimpel und Stern, Münzmagnet, Steckbrief über dem Boss, EMP-Blitze, Drohnenschüsse und Heilstrahlen',
       'Ereignisse aus dem Kampf sichtbar: abgefangene Geschosse, Überladungsschuss, Reaktivpanzer, Notfall-Stim, Exekution',
+    ],
+  },
+  {
+    version: '0.9.5',
+    date: '2026-12-09',
+    changes: [
+      'Neu: ⚡ Sturmbefehl unter der Kampfszene. 90 Sekunden lang +30 % Schaden und +50 % Credits gegen normale Gegner, danach 90 Sekunden Abklingzeit',
+      'Der Sturmbefehl wirkt nur in Kämpfen auf den Planeten, nicht bei Bossen und nicht im Galaxiekrieg',
+      'Offline gibt es jetzt 75 % der Credits. Wer aktiv spielt, kommt etwa doppelt so schnell voran',
+      'Upgrades steigen um 10 % pro Level (vorher 9,5 %), damit die Zielkurve für aktive Spieler gleich bleibt (Kepler-7 ~9 Std.)',
+      'Zermürbung: Jede verlorene Bossschlacht kostet den Gebietsboss dauerhaft 4 % Leben (bis −40 %). So bleibt niemand ewig vor einem Boss hängen',
     ],
   },
   {

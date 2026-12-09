@@ -4,7 +4,7 @@ import PixelBattle from '../pixel/PixelBattle.jsx';
 import Bar from './Bar.jsx';
 import BossIntel from './BossIntel.jsx';
 import Sheet from './Sheet.jsx';
-import { primaryAction, rematchAction } from './primaryAction.js';
+import { primaryAction, rematchAction, rallyNote } from './primaryAction.js';
 import { useWide } from './useWide.js';
 import { ATTACKS, ATTACK_KINDS } from '../game/data.js';
 import { fmt } from './format.js';
@@ -99,7 +99,7 @@ export default function BattlePanel({ game, actions }) {
             {main.sub && <small className="btn-main-sub">{main.sub}</small>}
           </button>
         ) : (
-          <div className="auto-note muted">⚙️ Kampf läuft automatisch</div>
+          <div className={`auto-note muted ${G.rallyStatus(game).phase === 'active' ? 'rally-on' : ''}`}>{rallyNote(game) ?? '⚙️ Kampf läuft automatisch'}</div>
         )}
         {rematch && (
           <button className="btn chip" onClick={rematch.onClick} aria-label={rematch.label} title={rematch.label}>
