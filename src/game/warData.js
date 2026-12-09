@@ -30,14 +30,14 @@ const wp = (id, name, icon, tier, owner, bonus, regions, pos) => ({ id, name, ic
 export const SECTOR = {
   name: 'Orion-Grenzsektor',
   planets: [
-    wp('w1', 'Vesta Prime', '🟠', 1, 'rust', { credits: 0.15 }, ['Raffinerie', 'Schrottmond', 'Hafen'], { x: 18, y: 30 }),
+    wp('w1', 'Vesta Prime', '🟠', 1, 'rust', { credits: 0.15 }, ['Raffinerie', 'Schrottmond', 'Hafen'], { x: 20, y: 28 }),
     wp('w2', 'Korr', '🔴', 1, 'rust', { atk: 0.1 }, ['Arena', 'Waffenlager', 'Zollstation'], { x: 30, y: 70 }),
     wp('w3', 'Thal-9', '🟢', 2, 'swarm', { hpPct: 0.12 }, ['Brutfelder', 'Sporenwald', 'Kokonhöhlen'], { x: 45, y: 22 }),
     wp('w4', 'Myrr', '🟤', 2, 'rust', { discount: 0.1 }, ['Schwarzmarkt', 'Söldnerquartier', 'Docks'], { x: 52, y: 58 }),
     wp('w5', 'Okkara', '🟩', 3, 'swarm', { heal: 0.15 }, ['Lebenssümpfe', 'Nestturm', 'Königinnengrube'], { x: 66, y: 32 }),
     wp('w6', 'Ferron', '⚙️', 3, 'iron', { armor: 0.05 }, ['Gießerei', 'Panzerwerk', 'Prüfstand'], { x: 72, y: 72 }),
-    wp('w7', 'Kobaltkrone', '🔷', 4, 'iron', { boss: 0.15 }, ['Kristallminen', 'Labore', 'Orbitalring'], { x: 84, y: 45 }),
-    wp('w8', 'Nexus Ultima', '👁️', 5, 'iron', { credits: 0.25 }, ['Archiv', 'Kernreaktor', 'Konzernzentrale'], { x: 92, y: 15 }),
+    wp('w7', 'Kobaltkrone', '🔷', 4, 'iron', { boss: 0.15 }, ['Kristallminen', 'Labore', 'Orbitalring'], { x: 80, y: 46 }),
+    wp('w8', 'Nexus Ultima', '👁️', 5, 'iron', { credits: 0.25 }, ['Archiv', 'Kernreaktor', 'Konzernzentrale'], { x: 84, y: 14 }),
   ],
 };
 

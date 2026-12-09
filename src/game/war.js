@@ -10,6 +10,7 @@ import { teamStats, regionCleared, zoneInfo } from './engine.js';
 import { WORLD, RARITIES } from './data.js';
 import { PLAYER, FACTIONS, SECTOR, WAR, COMMAND_TREE, PLANET_BONUS } from './warData.js';
 
+export const PLAYER_ID = PLAYER;
 const H = 3600;
 export const DAY = 24 * H;
 
