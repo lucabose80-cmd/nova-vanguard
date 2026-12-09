@@ -1,7 +1,10 @@
 // Reine Spiellogik ohne React. Alle Funktionen geben einen neuen Zustand zurück.
-import { CLASSES, RARITIES, NAMES, MAX_TEAM_SIZE, getZone } from './data.js';
+import {
+  CLASSES, RARITIES, ORIGINS, TRAITS, SYNERGIES, NAMES, MAX_TEAM_SIZE, MAX_ARMOR, MAX_ROSTER,
+  MARKET_SIZE, MARKET_REFRESH, getZone,
+} from './data.js';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 export const SPAWN_DELAY = 1.2; // Sekunden bis zum nächsten Gegner
 export const BREATHER_REGEN = 0.12; // Anteil der max. HP pro Sekunde zwischen Gegnern
 export const RECOVER_TIME = 5; // Sekunden Rückzug nach Niederlage
@@ -10,45 +13,94 @@ export const OFFLINE_CAP = 8 * 3600; // maximal 8 Stunden Offline-Fortschritt
 let idCounter = 0;
 const newId = () => `c${Date.now().toString(36)}${(idCounter++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-export function makeCharacter(classId, rarity = 'common', name) {
+// Standard-Eigenschaft je Klasse (für alte Spielstände)
+const CLASS_DEFAULT_TRAIT = { soldier: 'overcharge', guardian: 'shield', medic: 'nanoHeal', sniper: 'bossHunter' };
+
+export function makeCharacter(classId, rarity = 'common', name, { origin = 'terran', traits } = {}) {
   return {
     id: newId(),
     name: name ?? NAMES[Math.floor(Math.random() * NAMES.length)],
     classId,
     rarity,
+    origin,
+    traits: traits ?? [CLASS_DEFAULT_TRAIT[classId]],
     level: 1,
   };
 }
 
+const sumSelf = (c, key) => (c.traits ?? []).reduce((a, t) => a + (TRAITS[t]?.self?.[key] ?? 0), 0);
+const sumTeam = (members, key) =>
+  members.reduce((a, c) => a + (c.traits ?? []).reduce((b, t) => b + (TRAITS[t]?.team?.[key] ?? 0), 0), 0);
+
+/** Werte eines einzelnen Charakters inkl. seiner eigenen Eigenschaften (ohne Team-Boni). */
 export function charStats(c) {
   const cls = CLASSES[c.classId];
   const m = RARITIES[c.rarity].mult * (1 + 0.25 * (c.level - 1));
-  return { atk: cls.atk * m, hp: cls.hp * m, heal: cls.heal * m };
+  return {
+    atk: cls.atk * m * (1 + sumSelf(c, 'atk')),
+    hp: cls.hp * m * (1 + sumSelf(c, 'hp')),
+    heal: (cls.heal + sumSelf(c, 'healFlat')) * m,
+    boss: sumSelf(c, 'boss'),
+  };
+}
+
+/** Alle Synergien mit Anzahl im Team und erreichter Stufe (-1 = inaktiv). */
+export function synergyStatus(members) {
+  return SYNERGIES.map((syn) => {
+    let count;
+    if (syn.kind === 'distinct') count = new Set(members.map((c) => c[syn.key])).size;
+    else count = members.filter((c) => (syn.kind === 'origin' ? c.origin : c.classId) === syn.key).length;
+    let tier = -1;
+    syn.tiers.forEach((t, i) => { if (count >= t.count) tier = i; });
+    return { ...syn, count, tier, active: tier >= 0, next: syn.tiers[tier + 1] ?? null };
+  });
+}
+
+export function synergyBonuses(members) {
+  const bonus = { atk: 0, armor: 0, regen: 0, credits: 0, heal: 0, boss: 0, hpPct: 0 };
+  for (const s of synergyStatus(members)) {
+    if (!s.active) continue;
+    for (const [k, v] of Object.entries(s.tiers[s.tier].bonus)) bonus[k] += v;
+  }
+  return bonus;
 }
 
 export function upgradeCost(c) {
   return Math.ceil(12 * RARITIES[c.rarity].mult * Math.pow(1.25, c.level - 1));
 }
 
-export function recruitCost(state) {
-  return Math.ceil(40 * Math.pow(1.55, state.roster.length - 1));
-}
-
 export function teamMembers(state) {
   return state.team.map((id) => state.roster.find((c) => c.id === id)).filter(Boolean);
 }
 
+/**
+ * Kampfwerte des Teams inkl. Eigenschaften und Synergien.
+ * atk: Schaden/s gegen normale Gegner, bossAtk: gegen Bosse, armor: Anteil weniger Schaden,
+ * heal: Heilung/s (inkl. Regeneration), creditMult: Faktor auf Credits.
+ */
 export function teamStats(state) {
-  return teamMembers(state).reduce(
-    (acc, c) => {
-      const s = charStats(c);
-      acc.atk += s.atk;
-      acc.hp += s.hp;
-      acc.heal += s.heal;
-      return acc;
-    },
-    { atk: 0, hp: 0, heal: 0 },
-  );
+  const members = teamMembers(state);
+  const syn = synergyBonuses(members);
+  let atk = 0, bossAtk = 0, hp = 0, heal = 0;
+  for (const c of members) {
+    const s = charStats(c);
+    atk += s.atk;
+    bossAtk += s.atk * (1 + s.boss);
+    hp += s.hp;
+    heal += s.heal;
+  }
+  const atkMult = 1 + sumTeam(members, 'atk') + syn.atk;
+  hp *= 1 + syn.hpPct;
+  const regen = syn.regen * hp;
+  return {
+    atk: atk * atkMult,
+    bossAtk: bossAtk * atkMult * (1 + syn.boss),
+    hp,
+    heal: heal * (1 + syn.heal) + regen,
+    regen,
+    armor: Math.min(MAX_ARMOR, sumTeam(members, 'armor') + syn.armor),
+    creditMult: 1 + sumTeam(members, 'credits') + syn.credits,
+  };
 }
 
 export function currentZone(state) {
@@ -62,8 +114,8 @@ function spawnEnemy(zone, boss) {
 }
 
 export function newGame(now = Date.now()) {
-  const starter = makeCharacter('soldier', 'common', 'Kael');
-  const state = {
+  const starter = makeCharacter('soldier', 'common', 'Kael', { origin: 'terran', traits: ['leader'] });
+  let state = {
     version: SAVE_VERSION,
     credits: 0,
     roster: [starter],
@@ -74,6 +126,7 @@ export function newGame(now = Date.now()) {
     stats: { kills: 0, bossKills: 0 },
     lastTick: now,
   };
+  state = { ...state, market: rollMarket(state) };
   return resetBattle(state);
 }
 
@@ -101,12 +154,23 @@ function addLog(battle, text) {
 }
 
 /** Simuliert dt Sekunden Kampf. Gibt neuen Zustand und Ereignisse zurück. */
-export function tick(state, dt) {
+export function tick(state, dt, rng = Math.random) {
   const s = { ...state, battle: { ...state.battle, enemy: { ...state.battle.enemy } }, zones: { ...state.zones }, stats: { ...state.stats } };
   const b = s.battle;
   const zone = currentZone(s);
   const ts = teamStats(s);
-  const events = { kills: 0, credits: 0, bossKilled: false, defeated: false };
+  const events = { kills: 0, credits: 0, bossKilled: false, defeated: false, marketRefreshed: false };
+
+  // Rekrutierungsmarkt erneuert sich mit der Zeit (auch offline)
+  if (s.market) {
+    const refreshIn = s.market.refreshIn - dt;
+    if (refreshIn <= 0) {
+      s.market = rollMarket(s, rng);
+      events.marketRefreshed = true;
+    } else {
+      s.market = { ...s.market, refreshIn };
+    }
+  }
 
   if (ts.atk <= 0) return { state: s, events };
   b.teamHp = Math.min(b.teamHp, ts.hp);
@@ -128,22 +192,24 @@ export function tick(state, dt) {
     return { state: s, events };
   }
 
-  b.enemy.hp -= ts.atk * dt;
-  b.teamHp = Math.min(ts.hp, b.teamHp - b.enemy.atk * dt + ts.heal * dt);
+  b.enemy.hp -= (b.enemy.boss ? ts.bossAtk : ts.atk) * dt;
+  b.teamHp = Math.min(ts.hp, b.teamHp - b.enemy.atk * (1 - ts.armor) * dt + ts.heal * dt);
 
   if (b.enemy.hp <= 0) {
     const prog = { ...zoneProgress(s, zone.id) };
     if (b.enemy.boss) {
+      const reward = Math.round(zone.bossReward * ts.creditMult);
       prog.cleared = true;
-      s.credits += zone.bossReward;
-      events.credits += zone.bossReward;
+      s.credits += reward;
+      events.credits += reward;
       events.bossKilled = true;
       s.stats.bossKills += 1;
-      addLog(b, `👑 ${b.enemy.name} besiegt! +${zone.bossReward} Credits`);
+      addLog(b, `👑 ${b.enemy.name} besiegt! +${reward} Credits`);
     } else {
+      const reward = zone.reward * ts.creditMult;
       prog.kills += 1;
-      s.credits += zone.reward;
-      events.credits += zone.reward;
+      s.credits += reward;
+      events.credits += reward;
       events.kills += 1;
       s.stats.kills += 1;
     }
@@ -187,21 +253,94 @@ export function challengeBoss(state) {
   return s;
 }
 
-export function recruit(state, rng = Math.random) {
-  const cost = recruitCost(state);
-  if (state.credits < cost) return state;
-  const classIds = Object.keys(CLASSES);
-  const classId = classIds[Math.floor(rng() * classIds.length)];
-  const totalWeight = Object.values(RARITIES).reduce((a, r) => a + r.weight, 0);
-  let roll = rng() * totalWeight;
-  let rarity = 'common';
+// ---------- Rekrutierungsmarkt ----------
+// Kein Zufallskauf: Der Markt zeigt eine wechselnde Auswahl fertiger Kandidaten
+// mit sichtbarer Klasse, Herkunft, Seltenheit und Eigenschaften. Man kauft gezielt.
+
+const pick = (arr, rng) => arr[Math.floor(rng() * arr.length) % arr.length];
+
+function rollRarity(rng) {
+  const total = Object.values(RARITIES).reduce((a, r) => a + r.weight, 0);
+  let roll = rng() * total;
   for (const [key, r] of Object.entries(RARITIES)) {
-    if (roll < r.weight) { rarity = key; break; }
+    if (roll < r.weight) return key;
     roll -= r.weight;
   }
-  const c = makeCharacter(classId, rarity);
+  return 'common';
+}
+
+/** Erzeugt einen Kandidaten. opts.origin / opts.classId erzwingen eine Achse. */
+export function generateCandidate(rng = Math.random, opts = {}) {
+  const classId = opts.classId ?? pick(Object.keys(CLASSES), rng);
+  const origin = opts.origin ?? pick(Object.keys(ORIGINS), rng);
+  const rarity = opts.rarity ?? rollRarity(rng);
+  const pool = Object.keys(TRAITS);
+  const traits = [];
+  while (traits.length < RARITIES[rarity].traits) {
+    const t = pick(pool.filter((x) => !traits.includes(x)), rng);
+    traits.push(t);
+  }
+  return makeCharacter(classId, rarity, pick(NAMES, rng), { origin, traits });
+}
+
+/** Häufigste Herkunft im Team (für den "passt zum Team"-Kandidaten). */
+function teamFocusOrigin(state) {
+  const counts = {};
+  for (const c of teamMembers(state)) counts[c.origin] = (counts[c.origin] ?? 0) + 1;
+  const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+  return best?.[0];
+}
+
+export function rollMarket(state, rng = Math.random) {
+  const focus = state.roster?.length ? teamFocusOrigin(state) : undefined;
+  const offers = [];
+  for (let i = 0; i < MARKET_SIZE; i++) {
+    // Der erste Platz passt immer zur Herkunft deines Teams, damit Synergien planbar sind
+    offers.push(generateCandidate(rng, i === 0 && focus ? { origin: focus } : {}));
+  }
+  return { offers, refreshIn: MARKET_REFRESH };
+}
+
+export function offerPrice(state, offer) {
+  return Math.ceil(40 * RARITIES[offer.rarity].price * Math.pow(1.5, state.roster.length - 1));
+}
+
+export function rerollCost(state) {
+  return Math.ceil(15 * Math.pow(1.5, state.roster.length - 1));
+}
+
+export function canBuy(state, index) {
+  const offer = state.market?.offers[index];
+  return !!offer && state.roster.length < MAX_ROSTER && state.credits >= offerPrice(state, offer);
+}
+
+export function buyOffer(state, index) {
+  if (!canBuy(state, index)) return state;
+  const c = state.market.offers[index];
+  const cost = offerPrice(state, c);
+  const offers = state.market.offers.map((o, i) => (i === index ? null : o));
   const team = state.team.length < MAX_TEAM_SIZE ? [...state.team, c.id] : state.team;
-  return withTeamHpScaled(state, { ...state, credits: state.credits - cost, roster: [...state.roster, c], team, lastRecruit: c.id });
+  return withTeamHpScaled(state, {
+    ...state,
+    credits: state.credits - cost,
+    roster: [...state.roster, c],
+    team,
+    market: { ...state.market, offers },
+    lastRecruit: c.id,
+  });
+}
+
+export function rerollMarket(state, rng = Math.random) {
+  const cost = rerollCost(state);
+  if (state.credits < cost) return state;
+  return { ...state, credits: state.credits - cost, market: rollMarket(state, rng) };
+}
+
+/** Entlässt ein Crewmitglied, das nicht im Team ist (schafft Platz im Kader). */
+export function dismiss(state, charId) {
+  if (state.team.includes(charId) || state.roster.length <= 1) return state;
+  if (!state.roster.some((c) => c.id === charId)) return state;
+  return { ...state, roster: state.roster.filter((c) => c.id !== charId) };
 }
 
 export function upgrade(state, charId) {
@@ -237,10 +376,28 @@ export function serialize(state) {
   return JSON.stringify(state);
 }
 
+const ORIGIN_KEYS = Object.keys(ORIGINS);
+
+/** Hebt alte Spielstände auf die aktuelle Version. */
+export function migrate(s) {
+  if (s.version === 1) {
+    const roster = s.roster.map((c, i) => ({
+      ...c,
+      origin: c.origin ?? ORIGIN_KEYS[i % ORIGIN_KEYS.length],
+      traits: c.traits ?? [CLASS_DEFAULT_TRAIT[c.classId]],
+    }));
+    s = { ...s, roster, version: 2 };
+    s = { ...s, market: rollMarket(s) };
+  }
+  return s;
+}
+
 export function deserialize(json) {
   try {
-    const s = JSON.parse(json);
-    if (!s || s.version !== SAVE_VERSION || !Array.isArray(s.roster)) return null;
+    let s = JSON.parse(json);
+    if (!s || !Array.isArray(s.roster)) return null;
+    s = migrate(s);
+    if (s.version !== SAVE_VERSION) return null;
     return s;
   } catch {
     return null;

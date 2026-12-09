@@ -256,3 +256,34 @@ p { margin: 4px 0; }
 .offline-stats b { font-size: 1.3rem; color: var(--gold); }
 .offline-stats span { font-size: 0.8rem; color: var(--muted); }
 .modal .btn { width: 100%; }
+
+/* ---------- Eigenschaften, Synergien, Markt ---------- */
+.tags { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 2px; }
+.tag { font-size: 0.7rem; padding: 1px 6px; border-radius: 6px; background: #ffffff12; white-space: nowrap; }
+.tag.trait { background: #ffcf5c22; color: var(--gold); }
+.tag.origin-terran { background: #3ea8ff26; }
+.tag.origin-android { background: #a0b4c826; }
+.tag.origin-xeno { background: #4ade8026; }
+.tag.origin-colonist { background: #ff9f5c26; }
+.synergies { margin-bottom: 12px; }
+.synergies ul { list-style: none; padding: 0; margin: 4px 0; display: flex; flex-direction: column; gap: 6px; }
+.syn { display: flex; gap: 8px; align-items: flex-start; opacity: 0.6; font-size: 0.85rem; }
+.syn.active { opacity: 1; }
+.syn.active b { color: var(--ok); }
+.syn-icon { font-size: 1.2rem; }
+.syn small { color: var(--muted); }
+.syn-summary { font-size: 0.75rem; margin-top: 6px; }
+.market { display: flex; flex-direction: column; gap: 10px; }
+.market-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.offers { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.offer { display: flex; flex-direction: column; gap: 6px; padding: 10px; }
+.offer.rarity-rare { border-color: var(--rare); }
+.offer.rarity-epic { border-color: var(--epic); box-shadow: 0 0 12px #c46bff44; }
+.offer.sold { opacity: 0.45; justify-content: center; align-items: center; min-height: 120px; }
+.offer-top { display: flex; gap: 10px; align-items: center; }
+.offer .btn { margin-top: auto; }
+.trait-list { margin: 0; padding-left: 16px; font-size: 0.75rem; color: var(--muted); }
+.syn-hint { font-size: 0.75rem; color: var(--muted); }
+.syn-hint.good { color: var(--ok); }
+.legend summary { cursor: pointer; font-weight: 600; }
+.legend ul { font-size: 0.8rem; padding-left: 16px; margin: 6px 0 0; }

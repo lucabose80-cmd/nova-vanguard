@@ -1,6 +1,19 @@
-export const APP_VERSION = '0.2.0';
+export const APP_VERSION = '0.3.0';
 
 export const CHANGELOG = [
+  {
+    version: '0.3.0',
+    date: '2026-12-09',
+    changes: [
+      'Rekrutierungsmarkt statt Zufallsrekrutierung: 4 Kandidaten zur Auswahl, gezielt anheuern',
+      'Markt erneuert sich alle 10 Minuten, gegen Credits sofort neu auswählbar',
+      'Herkunft für jeden Charakter: Terraner, Androide, Xeno, Kolonist',
+      'Eigenschaften wie Schildgenerator, Überladung, Großwildjäger, Nano-Sanis, Panzerhaut, Anführer, Plünderer',
+      'Team-Synergien ab 2 bzw. 3 gleichen Herkünften oder Klassen, dazu Allrounder-Bonus',
+      'Crew-Mitglieder außerhalb des Teams können entlassen werden',
+      'Alte Spielstände werden übernommen',
+    ],
+  },
   {
     version: '0.2.0',
     date: '2026-12-09',
