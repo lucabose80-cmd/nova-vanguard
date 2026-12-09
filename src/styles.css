@@ -218,6 +218,11 @@ p { margin: 4px 0; }
 .btn small { font-size: 0.75rem; color: var(--gold); }
 .btn-primary { background: linear-gradient(135deg, var(--accent), #5a3dff); border-color: transparent; font-weight: 600; }
 .btn-boss { width: 100%; margin-top: 4px; background: linear-gradient(135deg, #ff3d6e, #b02a52); border: none; font-weight: 600; padding: 12px; animation: pulse 1.6s infinite; }
+.btn-boss.btn-secondary { background: transparent; border: 1px solid #ff3d6e88; color: #ff8fab; animation: none; padding: 8px; font-size: 0.85rem; }
+.btn-next { width: 100%; margin-top: 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 12px; border: none; border-radius: 12px; font-weight: 700; font-size: 1.05rem; color: #04121a; background: linear-gradient(135deg, #3ee0ff, #4ade80); animation: pulse 1.6s infinite; }
+.btn-next small { font-weight: 500; font-size: 0.75rem; color: #04121acc; }
+.btn-next:disabled small { color: var(--muted); }
+.btn-next:disabled { background: #ffffff14; color: var(--muted); animation: none; }
 .btn-up { min-width: 64px; }
 .btn-small { font-size: 0.8rem; padding: 6px 10px; }
 .btn-ghost { background: transparent; }
