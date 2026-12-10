@@ -96,6 +96,11 @@ export default function BattlePanel({ game, actions }) {
         ) : (
           <div className={`auto-note muted ${G.rallyStatus(game).phase === 'active' ? 'rally-on' : ''}`}>{rallyNote(game) ?? '⚙️ Kampf läuft automatisch'}</div>
         )}
+        {G.dropAvailable(game) && (
+          <button className="btn chip drop-chip" onClick={actions.claimDrop} aria-label="Versorgungsabwurf bergen">
+            📦 +{fmt(G.dropReward(game))} <small>{Math.ceil(game.drop.left)} s</small>
+          </button>
+        )}
         {rematch && (
           <button className="btn chip" onClick={rematch.onClick} aria-label={rematch.label} title={rematch.label}>
             {rematch.icon} ↻

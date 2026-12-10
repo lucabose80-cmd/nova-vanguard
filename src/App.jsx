@@ -146,6 +146,7 @@ export default function App() {
     toggleTeam: act(G.toggleTeam),
     challengeBoss: act(G.challengeBoss),
     startRally: act(G.startRally),
+    claimDrop: act(G.claimDrop),
     claimDaily: act(claimDaily),
     advanceRegion: act(G.advanceRegion),
     joinWar: act(W.joinWar),

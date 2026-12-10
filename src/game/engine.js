@@ -579,6 +579,7 @@ export function tick(state, dt, rng = Math.random) {
   const events = { kills: 0, credits: 0, bossKilled: false, defeated: false, marketRefreshed: false };
   const rallyOn = (s.rally?.left ?? 0) > 0 && !s.battle.enemy.boss;
   if (s.rally) s.rally = advanceRally(s.rally, dt);
+  if (!s.offline) s.drop = advanceDrop(s.drop, dt);
 
 
   // Galaxiekrieg läuft nebenher (Operationen, KI-Angriffe). Vor teamStats, damit gewonnene
@@ -862,6 +863,32 @@ export function startRally(state) {
   addLog(s.battle = { ...s.battle }, `⚡ Sturmbefehl! +${Math.round(RALLY.atk * 100)} % Schaden, +${Math.round(RALLY.credits * 100)} % Credits`);
   return s;
 }
+
+// ---------- Versorgungsabwurf (antippen, nur bei aktivem Spiel) ----------
+
+export const DROP = { every: 240, window: 25, kills: 30 };
+
+function advanceDrop(d, dt) {
+  const cur = d ?? { in: DROP.every, left: 0 };
+  if (cur.left > 0) {
+    const left = cur.left - dt;
+    return left > 0 ? { in: 0, left } : { in: DROP.every, left: 0 }; // verpasst: nächster in 4 Min.
+  }
+  const rest = cur.in - dt;
+  return rest > 0 ? { in: rest, left: 0 } : { in: 0, left: DROP.window };
+}
+
+export const dropReward = (state) => Math.ceil(DROP.kills * frontierReward(state));
+export const dropAvailable = (state) => (state.drop?.left ?? 0) > 0;
+
+export function claimDrop(state) {
+  if (!dropAvailable(state)) return state;
+  const reward = dropReward(state);
+  const s = { ...state, credits: state.credits + reward, drop: { in: DROP.every, left: 0 }, stats: { ...state.stats, drops: (state.stats?.drops ?? 0) + 1 } };
+  addLog(s.battle = { ...s.battle }, `📦 Versorgungsabwurf geborgen: +${fmtNum(reward)} Credits`);
+  return s;
+}
+const fmtNum = (n) => Math.round(n).toLocaleString('de-DE');
 
 export function canChallengeBoss(state) {
   const zone = currentZone(state);

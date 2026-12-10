@@ -753,3 +753,23 @@ describe('Level-Meilensteine', () => {
     expect(nextMilestone(100)).toBe(null);
   });
 });
+
+describe('Versorgungsabwurf', () => {
+  it('erscheint nach DROP.every Sekunden, ist abholbar und läuft ab', () => {
+    let s = G.newGame(1);
+    expect(G.dropAvailable(s)).toBe(false);
+    for (let t = 0; t < G.DROP.every + 1; t++) s = G.tick(s, 1, () => 0.5).state;
+    expect(G.dropAvailable(s)).toBe(true);
+    const c = G.claimDrop(s);
+    expect(c.credits).toBeGreaterThan(s.credits);
+    expect(G.dropAvailable(c)).toBe(false);
+    expect(G.claimDrop(c)).toBe(c);
+    let e = s;
+    for (let t = 0; t < G.DROP.window + 1; t++) e = G.tick(e, 1, () => 0.5).state;
+    expect(G.dropAvailable(e)).toBe(false);
+  });
+  it('Offline entstehen keine Abwürfe', () => {
+    const { state } = G.simulateOffline(G.newGame(1), 3600);
+    expect(G.dropAvailable(state)).toBe(false);
+  });
+});
