@@ -10,14 +10,14 @@ const easeOut = (k) => 1 - (1 - k) * (1 - k);
 
 /** Ort des Fahrzeugs: etwas hinter der Figurenreihe (höher im Bild), Flieger oben. */
 export function vehicleSpot(veh, vid, { W, groundY, t, traveling, trans }) {
-  const rest = Math.max(veh.walker ? 46 : 52, W * 0.3);
+  const rest = Math.max(veh.walker ? 46 : 52, W * 0.3) + (veh.wide ? 14 : 0);
   let x = rest;
   const arriving = trans && trans.t < TRANS.drive;
   if (arriving) x = -80 + (rest + 80) * easeOut(trans.t / TRANS.drive);
   else if (!veh.hover) x += Math.round(Math.sin(t * 0.5) * 3); // Fahrzeug patrouilliert leicht vor und zurück
   const lane = groundY - 7;
-  if (veh.hover) return { x, y: lane - (vid === 'gunship' ? 62 : 52) + Math.round(Math.sin(t * 2) * 2), groundY: lane };
-  if (veh.walker) return { x, y: lane, groundY: lane };
+  if (veh.hover) return { x, y: lane - (vid === 'gunship' ? 62 : vid === 'dropship' ? 60 : 52) + Math.round(Math.sin(t * 2) * 2), groundY: lane };
+  if (veh.walker || veh.tracked) return { x, y: lane, groundY: lane };
   // Schwebegleiter: leichtes Schaukeln, im Fahren nach vorn geneigt
   return { x, y: lane - 3 + Math.round(Math.sin(t * 2.6) * 1), groundY: lane };
 }
