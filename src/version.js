@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.44';
+export const APP_VERSION = '0.9.45';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.45',
+    date: '2026-12-10',
+    changes: [
+      'Absturzmeldungen: Abstürze und Fehler werden anonym an Sentry gemeldet (keine Spielstände, keine Konto- oder Personendaten), damit sie schneller behoben werden. Bei einem Absturz erscheint statt eines leeren Bildschirms ein Hinweis mit „Neu laden“',
+    ],
+  },
   {
     version: '0.9.44',
     date: '2026-12-10',
