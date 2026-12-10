@@ -614,3 +614,4 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .daily-row.locked { opacity: 0.6; }
 .daily h4 { margin: 8px 0 4px; font-size: 0.95rem; }
 .daily-more { font-size: 0.78rem; padding: 2px 0; }
+.offline-todo { list-style: none; margin: 10px 0; padding: 0; font-size: 0.9rem; text-align: left; }

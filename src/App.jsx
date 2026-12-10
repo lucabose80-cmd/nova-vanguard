@@ -247,7 +247,7 @@ export default function App() {
       )}
 
       {cloud.choice && <CloudChoiceModal choice={cloud.choice} onPick={cloud.resolveChoice} />}
-      {!cloud.choice && offline && <OfflineModal summary={offline} onClose={() => setOffline(null)} />}
+      {!cloud.choice && offline && <OfflineModal summary={offline} game={game} onClose={() => setOffline(null)} />}
     </div>
   );
 }
