@@ -41,6 +41,8 @@ export const ORIGINS = {
   android: { name: 'Kriegsandroiden', short: 'Androiden', icon: '🤖', desc: 'Gepanzerte Kampfmaschinen' },
   xeno: { name: 'Xeno-Söldner', short: 'Xeno', icon: '👽', desc: 'Fremdwesen, die für Credits kämpfen und sich selbst heilen' },
   pirate: { name: 'Randwelt-Piraten', short: 'Piraten', icon: '🏴‍☠️', desc: 'Plündern alles, was nicht festgeschraubt ist' },
+  order: { name: 'Aschenorden', short: 'Orden', icon: '🔥', desc: 'Kriegermönche mit Glutklingen, die Treffern ausweichen' },
+  helix: { name: 'Helix-Konzern', short: 'Helix', icon: '🧬', desc: 'Elite-Konzernsöldner mit Zielrechnern für kritische Treffer' },
 };
 
 // Eigenschaften: jeder Charakter hat 1 (Episch: 2). Werte werden in engine.js ausgewertet.
@@ -82,6 +84,16 @@ export const SYNERGIES = [
     { count: 2, bonus: { credits: 0.2 }, text: '+20 % Credits' },
     { count: 3, bonus: { credits: 0.4 }, text: '+40 % Credits' },
     { count: 4, bonus: { credits: 0.7 }, text: '+70 % Credits' },
+  ] },
+  { id: 'order', kind: 'origin', key: 'order', name: 'Klingentanz', tiers: [
+    { count: 2, bonus: { dodge: 0.1, riposte: 3 }, text: 'Weicht jedem 10. Treffer aus, Gegenschlag mit 3 s Teamschaden' },
+    { count: 3, bonus: { dodge: 0.2, riposte: 3.5 }, text: 'Weicht jedem 5. Treffer aus, Gegenschlag mit 3,5 s Teamschaden' },
+    { count: 4, bonus: { dodge: 0.3, riposte: 4 }, text: 'Weicht 3 von 10 Treffern aus, Gegenschlag mit 4 s Teamschaden' },
+  ] },
+  { id: 'helix', kind: 'origin', key: 'helix', name: 'Zielrechner', tiers: [
+    { count: 2, bonus: { crit: 0.1 }, text: '10 % kritische Treffer (×2,5), Krits durchschlagen Panzerung' },
+    { count: 3, bonus: { crit: 0.18 }, text: '18 % kritische Treffer (×2,5), Krits durchschlagen Panzerung' },
+    { count: 4, bonus: { crit: 0.28 }, text: '28 % kritische Treffer (×2,5), Krits durchschlagen Panzerung' },
   ] },
   { id: 'soldier', kind: 'class', key: 'soldier', name: 'Feuerlinie', tiers: [
     { count: 2, bonus: { trash: 0.3 }, text: 'Wellenbrecher: +30 % Schaden gegen normale Gegner (nicht Bosse)' },

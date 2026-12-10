@@ -5,6 +5,13 @@ import { CLASSES, ORIGINS, RARITIES, SYNERGIES, SUBCLASSES, MARKET_HIRES, MARKET
 import { keyName } from './SynergyPanel.jsx';
 import { fmt, fmtDuration } from './format.js';
 import Portrait from '../pixel/Portrait.jsx';
+import { characterBio, FACTION_LORE } from '../game/lore.js';
+
+function OfferBio({ c }) {
+  const bio = characterBio(c);
+  const fl = FACTION_LORE[c.origin];
+  return <div className="offer-bio">„{bio.quote}“ · {bio.rank} aus {bio.world}{fl ? ` · ${fl.plus}` : ''}</div>;
+}
 import CharTags, { TraitList } from './CharTags.jsx';
 
 /** Welche Synergie würde dieser Kandidat im aktuellen Team aktivieren oder verstärken? */
@@ -62,7 +69,7 @@ export default function MarketPanel({ game, actions }) {
           return (
             <li key={o.id} className={`tile rarity-${o.rarity} ${hint?.good ? 'syn-good' : ''}`}>
               <button className="tile-main" onClick={() => setDetail(i)} aria-label={`Details ${o.name}`}>
-                <span className="tile-portrait"><Portrait classId={o.classId} /></span>
+                <span className="tile-portrait"><Portrait c={o} /></span>
                 <span className="tile-badge">{hint?.good ? '🔗' : ''}{G.isFlying(o) ? '✈️' : ''}</span>
                 <span className="tile-name">{CLASSES[o.classId].icon} {o.name}</span>
                 <span className="tile-stat">⚔️{fmt(s.atk)} ❤️{fmt(s.hp)}</span>
@@ -77,7 +84,7 @@ export default function MarketPanel({ game, actions }) {
         <Sheet title={offer.name} onClose={() => setDetail(null)}>
           <div className="offer-detail">
             <div className="offer-top">
-              <div className="char-icon"><Portrait classId={offer.classId} /></div>
+              <div className="char-icon"><Portrait c={offer} /></div>
               <div className="char-info">
                 <div className="char-meta">
                   <span className={`rarity-tag rarity-${offer.rarity}`}>{RARITIES[offer.rarity].name}</span> {CLASSES[offer.classId].icon} {CLASSES[offer.classId].name}
@@ -86,6 +93,7 @@ export default function MarketPanel({ game, actions }) {
               </div>
             </div>
             <CharTags c={offer} />
+            <OfferBio c={offer} />
             <TraitList c={offer} />
             {synergyHint(game, offer) && <div className="syn-hint">🔗 {synergyHint(game, offer).text}</div>}
             {G.buyBlock(game, detail) && <div className="syn-hint">🚫 {G.buyBlock(game, detail)}</div>}

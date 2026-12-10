@@ -44,6 +44,9 @@ export default function CrewPanel({ game, actions }) {
           {activeSyn.length ? activeSyn.slice(0, 4).map((s) => <span key={s.id}>{keyIcon(s)}</span>) : '🔗'}
           <b>{activeSyn.length}</b>
         </button>
+        {game.roster.length > game.team.length && (
+          <button className="btn chip" onClick={actions.autoTeam} aria-label="Trupp automatisch aufstellen" title="Trupp automatisch aufstellen">✨</button>
+        )}
         <DailyChip game={game} onClick={() => setPanel('daily')} />
         <button className="btn chip" onClick={() => setPanel('hangar')} aria-label="Hangar" disabled={!hangarOpen}>
           {vehicle ? vehicle.icon : hangarOpen ? '🚚' : '🔒'}
@@ -72,7 +75,7 @@ export default function CrewPanel({ game, actions }) {
           return (
             <li key={c.id} className={`tile rarity-${c.rarity} ${inTeam ? 'in-team' : ''} ${isNew ? 'new' : ''}`}>
               <button className="tile-main" onClick={() => setSheetId(c.id)} aria-label={`Steckbrief ${c.name}`}>
-                <span className="tile-portrait"><Portrait classId={c.classId} /></span>
+                <span className="tile-portrait"><Portrait c={c} /></span>
                 <span className="tile-badge">{inTeam ? '⭐' : garrison ? '🏰' : ''}</span>
                 <span className="tile-lv">{c.level}</span>
                 <span className="tile-name">{CLASSES[c.classId].icon} {c.name}</span>

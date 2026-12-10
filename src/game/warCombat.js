@@ -11,7 +11,7 @@ import { WAR, FACTION_TACTICS, CLASS_ATTACK } from './warData.js';
 /** Typische Gefechtsdauer, über die Sturmangriff & Co. gemittelt werden. */
 const FIGHT_TIME = 60;
 // Als Funktion: engine.js und war.js importieren sich gegenseitig, teamDefense steht beim Laden noch nicht bereit
-const emptyTs = () => ({ hp: 0, armor: 0, heal: 0, barrier: 0, stim: 0, reflect: 0, slow: 0, burst: 0, rush: false, execute: false, staggerMult: 1, defense: teamDefense([]) });
+const emptyTs = () => ({ hp: 0, armor: 0, heal: 0, barrier: 0, stim: 0, reflect: 0, dodge: 0, slow: 0, burst: 0, rush: false, execute: false, staggerMult: 1, defense: teamDefense([]) });
 
 /** Seite aus Kadermitgliedern (Einsatzteam oder Garnison). */
 export function squadSide(state, ids) {
@@ -52,12 +52,14 @@ function effectiveDps(from, to) {
   // Eigene Bonus-Mechaniken des Angreifers
   if (from.ts.burst > 0) dps += (from.ts.burst / BURST.every) * (1 - (to.ts.armor ?? 0)) * vs.dmgFactor;
   if (from.ts.rush) dps *= 1 + (RUSH.mult - 1) * Math.min(1, RUSH.time / FIGHT_TIME);
+  // Gegenschlag nach Ausweichen (Aschenorden), grob ein Treffer alle 2,5 s
+  if (from.ts.dodge && from.ts.riposte) dps *= 1 + (from.ts.dodge * from.ts.riposte) / 2.5;
   return dps;
 }
 
 /** Eingehender Schaden/s auf `to` nach Heilung (mindestens 10 % bleiben). Sabotage von `to` bremst `from`. */
 function incoming(from, to) {
-  const raw = effectiveDps(from, to) * (1 - (to.ts.slow ?? 0));
+  const raw = effectiveDps(from, to) * (1 - (to.ts.slow ?? 0)) * (1 - (to.ts.dodge ?? 0));
   return Math.max(raw * 0.1, raw - (to.ts.heal ?? 0));
 }
 

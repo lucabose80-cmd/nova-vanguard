@@ -845,3 +845,13 @@ describe('Schrittweite (tickSteps)', () => {
     expect(s.rally.cooldown).toBeCloseTo(92, 5);
   });
 });
+
+describe('Offline-Limit', () => {
+  it('meldet capped, wenn länger als das Limit weg', () => {
+    const s = G.newGame(1);
+    expect(G.simulateOffline(s, 60).summary.capped).toBe(false);
+    const r = G.simulateOffline(s, G.OFFLINE_CAP + 600);
+    expect(r.summary.capped).toBe(true);
+    expect(r.summary.seconds).toBe(G.OFFLINE_CAP);
+  });
+});

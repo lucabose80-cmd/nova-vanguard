@@ -377,6 +377,9 @@ p { margin: 4px 0; }
 .tag.origin-android { background: #a0b4c826; }
 .tag.origin-xeno { background: #4ade8026; }
 .tag.origin-colonist { background: #ff9f5c26; }
+.tag.origin-pirate { background: #ff9f5c26; }
+.tag.origin-order { background: #ff7a2a26; }
+.tag.origin-helix { background: #2fd6c426; }
 .synergies { margin-bottom: 12px; }
 .synergies ul { list-style: none; padding: 0; margin: 4px 0; display: flex; flex-direction: column; gap: 6px; }
 .syn { display: flex; gap: 8px; align-items: flex-start; opacity: 0.6; font-size: 0.85rem; }
@@ -623,3 +626,26 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .btn:disabled::after, .btn-secondary::after { animation: none; opacity: 0; }
 .daily h4 { margin: 8px 0 4px; font-size: 0.95rem; }
 .daily-more { font-size: 0.78rem; padding: 2px 0; }
+.offline-todo { list-style: none; margin: 10px 0; padding: 0; font-size: 0.9rem; text-align: left; }
+.tab { position: relative; }
+.tab-badge { position: absolute; top: 4px; right: calc(50% - 22px); width: 9px; height: 9px; border-radius: 50%; background: #ffd24d; box-shadow: 0 0 6px #ffd24d; }
+/* Steckbrief: Fraktionen und Hintergrund */
+.sheet-sub { font-size: 0.8rem; color: var(--muted); margin: -4px 0 6px; }
+.sheet-head .tag.origin { margin-left: 6px; }
+.sheet-quote { font-style: italic; color: var(--muted); margin: 10px 0 8px; font-size: 0.9rem; }
+.sheet-role { margin: 10px 0 6px; }
+.sheet-more { background: #ffffff0a; border-radius: 10px; padding: 8px 10px; margin-top: 6px; }
+.sheet-more summary { cursor: pointer; font-weight: 700; font-size: 0.9rem; min-height: 28px; display: flex; align-items: center; }
+.sheet-list { margin: 6px 0 2px; padding: 0; list-style: none; font-size: 0.85rem; display: flex; flex-direction: column; gap: 4px; }
+.sheet-list li.good::before { content: '✅ '; }
+.sheet-list li.bad::before { content: '⚠️ '; }
+.sheet-bio { font-size: 0.85rem; color: var(--muted); margin: 6px 0; }
+.sheet-portrait.origin-bg-terran { background: radial-gradient(circle at 50% 35%, #4a5f8f, #151a33 72%); }
+.sheet-portrait.origin-bg-android { background: radial-gradient(circle at 50% 35%, #2f6f80, #10202a 72%); }
+.sheet-portrait.origin-bg-xeno { background: radial-gradient(circle at 50% 35%, #5a3f7a, #1a1028 72%); }
+.sheet-portrait.origin-bg-pirate { background: radial-gradient(circle at 50% 35%, #7a4a2e, #22140e 72%); }
+.sheet-portrait.origin-bg-order { background: radial-gradient(circle at 50% 35%, #6a5a4a, #1c1814 72%); }
+.sheet-portrait.origin-bg-helix { background: radial-gradient(circle at 50% 35%, #3f8f88, #0f2224 72%); }
+.offer-bio { font-size: 0.8rem; color: var(--muted); font-style: italic; margin: 4px 0; }
+.sheet { max-height: calc(100dvh - 40px); overflow-y: auto; }
+.sheet-milestone { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }

@@ -1,6 +1,60 @@
-export const APP_VERSION = '0.9.28';
+export const APP_VERSION = '0.9.35';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.35',
+    date: '2026-12-10',
+    changes: [
+      'Fehler behoben: Bei Ruckeln oder wieder aktivem Tab (lange Ticks) ging bis zu 35 % Einkommen verloren; das Spiel rechnet lange Schritte jetzt in kleinen Teilschritten',
+      'Fehler behoben: Stellte man die Geräteuhr zurück, zeigte die Expedition negativen Fortschritt',
+      'Playtest Runde 5: Proben für Zeitdehnung, Auto-Upgrade, Expeditionen, Doppel-Abholungen; neue Bots Gelegenheitsspieler mit Auto-Upgrade und Chaos im Endspiel',
+    ],
+  },
+  {
+    version: '0.9.34',
+    date: '2026-12-10',
+    changes: [
+      'Zwei neue Fraktionen: Aschenorden (Kriegermönche mit Glutklingen, Synergie Klingentanz: ausweichen und zurückschlagen) und Helix-Konzern (Elite-Konzernsöldner, Synergie Zielrechner: kritische Treffer, die Panzerung durchschlagen)',
+      'Fraktionsring mit sechs Fraktionen: Legion > Xeno > Helix > Androiden > Piraten > Orden > Legion',
+    ],
+  },
+  {
+    version: '0.9.33',
+    date: '2026-12-10',
+    changes: [
+      'Fraktionen sehen jetzt unverwechselbar aus: Legion mit Kammhelm und Messing, Androiden mit Leuchtbalken und Antenne, Xeno mit Schädelkamm und Chitin, Piraten mit Kopftuch und Atemmaske',
+      'Steckbriefe mit Rang, Spruch, Rolle, Stärken und Schwächen (inkl. Konter im Krieg) und Hintergrund zum Aufklappen',
+      'Neue Rekruten tragen Namen passend zu ihrer Fraktion',
+    ],
+  },
+  {
+    version: '0.9.32',
+    date: '2026-12-10',
+    changes: [
+      'Gelber Hinweispunkt an den Tabs: Crew (Auftrag oder Expedition abholbar) und Markt (Anwerbung möglich)',
+    ],
+  },
+  {
+    version: '0.9.31',
+    date: '2026-12-10',
+    changes: [
+      'Auto-Team: der ✨-Knopf in der Crew-Leiste stellt den Trupp mit einem Tipp neu auf (füllt freie Plätze, tauscht Bankfiguren ein, vor einem Boss zählt die Boss-Aussicht)',
+    ],
+  },
+  {
+    version: '0.9.30',
+    date: '2026-12-10',
+    changes: [
+      'Willkommen-zurück-Fenster sagt, wenn das Offline-Limit erreicht war',
+    ],
+  },
+  {
+    version: '0.9.29',
+    date: '2026-12-10',
+    changes: [
+      'Willkommen-zurück-Fenster erinnert an abholbare Tagesaufträge und zurückgekehrte Expeditionen',
+    ],
+  },
   {
     version: '0.9.28',
     date: '2026-12-10',

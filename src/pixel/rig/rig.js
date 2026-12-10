@@ -3,6 +3,7 @@
 import { Bitmap, rotateGrid, rotatePoint } from './bitmap.js';
 import { HEADS, TORSOS, PAULDRONS, WEAPONS, SHIELDS, BACKS, TAILS, COMPANIONS } from './parts.js';
 import { shadeLayer, selOutline, tint } from './shading.js';
+import { applyOriginLook } from './factionLooks.js';
 
 // Gefechtsspuren: ein paar helle Kratzer und dunkle Flecken an festen Stellen
 function wear(bm, n) {
@@ -425,6 +426,7 @@ export function rigFor(c) {
   let def = CHARACTERS[c.classId] ?? fallbackDef(c.classId);
   def = merge(def, VARIANTS[c.classId]?.[c.subclassId]);
   if (ORIGIN_SKIN[c.origin]) def = { ...def, pal: { ...def.pal, ...ORIGIN_SKIN[c.origin] } };
+  def = applyOriginLook(def, c.classId, c.origin);
   if (flying && !def.hover) def = { ...def, hover: true, back: 'jetpack', backFlap: undefined, backX: -4 };
   if (drones.length) {
     const own = [].concat(def.companion ?? []).filter((x) => x !== 'turret' || c.subclassId === 'turret' || c.classId === 'engineer');
