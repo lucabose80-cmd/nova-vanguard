@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { drawText, shortNum } from './sprites.js';
 import { getRig, rigFor, frameAt, hasCharacter, CHARACTERS } from './rig/rig.js';
 import './rig/enemies.js';
+import './rig/purge.js';
 import { attackInfo, LEAD } from './enemyAttacks.js';
 import { sceneFor, drawBiome, enemyRigId, spawnWeather, stepWeather } from './biomes.js';
 import { getVehicle } from './rig/vehicles.js';

@@ -659,6 +659,14 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .season-chip { font: inherit; font-size: 0.78rem; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--panel-border); background: #ffffff0a; color: inherit; cursor: pointer; white-space: nowrap; }
 .season-chip.warn { border-color: #b63cff; background: #b63cff22; }
 .season-chip.alarm { border-color: #ff5a5a; background: #ff5a5a22; animation: pulse 2s infinite; }
+.pixel-icon { image-rendering: pixelated; vertical-align: middle; }
+.season-chip { display: inline-flex; align-items: center; gap: 4px; }
+.season-sheet .season-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid #8a3cff66; background: linear-gradient(135deg, #2a1048, #12061f); }
+.season-sheet .season-banner.omens { border-color: #b63cff; }
+.season-sheet .season-banner.purge { border-color: #ff5a5a; background: linear-gradient(135deg, #48102a, #12061f); }
+.season-sheet .season-banner .nest { margin-left: auto; opacity: 0.9; }
+.season-sheet .memorial-head { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.sm-nest { filter: drop-shadow(0 0 3px #b63cff); }
 .season-sheet h4 { margin: 12px 0 4px; font-size: 0.9rem; }
 .season-sheet .phases { display: flex; gap: 4px; margin: 6px 0; }
 .season-sheet .phases span { flex: 1; text-align: center; font-size: 0.72rem; padding: 4px 2px; border-radius: 6px; background: #ffffff0a; color: var(--muted); }

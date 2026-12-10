@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.44';
+export const APP_VERSION = '0.9.45';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.45',
+    date: '2026-12-10',
+    changes: [
+      'Neue Grafiken fürs Saison-Event: Brut des Schwarms (5 Gegner im Figuren-Rig, Boss Nestkönig), Pixel-Symbole für Nest, Ehrenmal, Bunker und Emblem, Nest-Markierung auf der Systemkarte, Banner im Saison-Sheet',
+    ],
+  },
   {
     version: '0.9.44',
     date: '2026-12-10',

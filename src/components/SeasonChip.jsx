@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import Sheet from './Sheet.jsx';
+import PixelIcon from './PixelIcon.jsx';
 import { SEASON, phaseAt, planPurge, survivorQuota, bunkerSlots, bunkerPick, getAccount, getSeason, seasonTier } from '../game/season.js';
 import { CLASSES, RARITIES } from '../game/data.js';
 
@@ -16,7 +17,8 @@ export default function SeasonChip({ game, actions }) {
   return (
     <>
       <button className={`season-chip ${cls}`} onClick={() => setOpen(true)} title="Saison und Purge">
-        {report ? '📜 Rückblick' : `${ph.icon} ${left(ph.id === 'purge' ? ph.seasonLeft : ph.left)}`}
+        <PixelIcon name={report ? 'memorial' : 'emblem'} size={16} />
+        {' '}{report ? 'Rückblick' : left(ph.id === 'purge' ? ph.seasonLeft : ph.left)}
       </button>
       {(open || report) && createPortal(
         <SeasonSheet game={game} actions={actions} onClose={() => { setOpen(false); if (report) actions.dismissReport(); }} />,
@@ -40,9 +42,17 @@ function SeasonSheet({ game, actions, onClose }) {
   return (
     <Sheet title={`Saison ${season.id}: ${ph.label}`} onClose={onClose}>
       <div className="season-sheet">
+        <div className={`season-banner ${ph.id}`}>
+          <PixelIcon name="emblem" size={44} />
+          <div>
+            <b>{ph.icon} {ph.label}</b>
+            <div className="muted">{ph.id === 'purge' ? 'Der Schwarm greift an.' : `Phase ${ph.index + 1} von ${SEASON.phases.length}`}</div>
+          </div>
+          <PixelIcon name="nest" size={44} className="nest" />
+        </div>
         {report && (
           <div className="card">
-            <b>📜 Rückblick Saison {report.seasonId}</b>
+            <b><PixelIcon name="memorial" size={18} /> Rückblick Saison {report.seasonId}</b>
             <p>
               Der Purge hat die Galaxie überrollt. {report.fallen} von {report.crew} Figuren sind gefallen, {report.kept} haben überlebt
               {report.bunkered > 0 ? ` (${report.bunkered} im Bunker)` : ''}. Die Gefallenen stehen im Ehrenmal.
@@ -72,7 +82,7 @@ function SeasonSheet({ game, actions, onClose }) {
           Mindestens die Hälfte fällt, der Kommandant überlebt immer.
         </div>
 
-        <h4>Bunker ({picked.length}/{slots})</h4>
+        <h4><PixelIcon name="bunker" size={20} /> Bunker ({picked.length}/{slots})</h4>
         <div className="muted">Bunkerfiguren behalten bis Level {SEASON.bunkerCap}, alle anderen höchstens {SEASON.levelCap}. Plätze zählen zum Kontingent.</div>
         <div className="bunker-list">
           {game.roster.map((c) => {
@@ -101,7 +111,8 @@ function SeasonSheet({ game, actions, onClose }) {
         <details>
           <summary>Beitrag und Archiv</summary>
           <div className="muted">Beitrag {season.points} Punkte (Stufe {tier} von {SEASON.contribMax}), Galaxie-Ergebnis: {SEASON.galaxyTiers[season.galaxyTier - 1] ?? 'noch keins'}.</div>
-          <div className="muted">Veteranen-Saisons: {acc.veteran}. Gefallene im Ehrenmal: {acc.memorial.length}.</div>
+          <div className="memorial-head"><PixelIcon name="memorial" size={28} /><span className="muted">Ehrenmal: {acc.memorial.length} Gefallene</span></div>
+          <div className="muted">Veteranen-Saisons: {acc.veteran}.</div>
           {acc.memorial.slice(0, 8).map((m, i) => (
             <div key={i} className="muted">🕯 {m.name}, {CLASSES[m.classId]?.name} Lv {m.level} ({RARITIES[m.rarity]?.name}), Saison {m.season}</div>
           ))}

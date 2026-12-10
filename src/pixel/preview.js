@@ -235,3 +235,40 @@ for (const id of Object.keys(CHARACTERS)) {
   }
   out.appendChild(row);
 }
+
+// Purge-Brut und Symbole
+{
+  await import('./rig/purge.js');
+  const { PURGE_ENEMY_IDS } = await import('./rig/purge.js');
+  const { iconCanvas, ICON_IDS } = await import('./icons.js');
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.id = 'purge';
+  row.style.background = '#1c1030';
+  for (const id of PURGE_ENEMY_IDS) {
+    const a = getRig(id);
+    for (const f of [a.idle[0], a.attack[1], a.charge[1]]) {
+      const c = document.createElement('canvas');
+      c.width = f.w * 5; c.height = f.h * 5; c.title = id;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(f.img, 0, 0, c.width, c.height);
+      row.appendChild(c);
+    }
+  }
+  out.appendChild(row);
+  const ir = document.createElement('div');
+  ir.className = 'row';
+  ir.id = 'purge-icons';
+  ir.style.background = '#1c1030';
+  for (const id of ICON_IDS) {
+    const ic = iconCanvas(id);
+    const c = document.createElement('canvas');
+    c.width = ic.width * 8; c.height = ic.height * 8; c.title = id;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(ic, 0, 0, c.width, c.height);
+    ir.appendChild(c);
+  }
+  out.appendChild(ir);
+}
