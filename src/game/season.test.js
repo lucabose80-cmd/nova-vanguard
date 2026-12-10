@@ -16,14 +16,14 @@ function bigGame(n = 16, level = 80) {
 }
 
 describe('Saisonplan', () => {
-  it('Phasen folgen dem Plan: 20 + 7 + 3 Tage (ein Monat)', () => {
+  it('Phasen folgen dem Plan: 23 + 4 + 3 Tage (ein Monat)', () => {
     const g = G.newGame(NOW);
     const id = S.getSeason(g).id;
     const start = S.seasonStart(id);
     const at = (days) => S.phaseAt(g, start + days * 864e5).id;
     expect(at(1)).toBe('reconquest');
-    expect(at(19)).toBe('reconquest');
-    expect(at(21)).toBe('omens');
+    expect(at(22)).toBe('reconquest');
+    expect(at(24)).toBe('omens');
     expect(at(28)).toBe('purge');
     expect(S.seasonIdAt(S.seasonEnd(id) + 1)).toBe(id + 1);
     expect(S.seasonEnd(id) - start).toBe(30 * 864e5);
@@ -330,5 +330,20 @@ describe('Eine ganze Saison (Bot)', () => {
     const after = S.purgeTransition(heavy.g, { now: Date.now() });
     expect(after.account.seasons[0].title).toBeTruthy();
     expect(after.account.cosmetics.length).toBeGreaterThan(0);
+  });
+});
+
+describe('Finale: keine Spielerkämpfe', () => {
+  it('Gebiete anderer Spieler sind nur vor dem Finale angreifbar', async () => {
+    const W = await import('./war.js');
+    let g = G.newGame(Date.now());
+    expect(W.canTargetTerritory(g, 'w1', 0, 'u2', 100, 100)).toBe(true);
+    g = S.devNextPhase(g);
+    expect(S.phaseAt(g).id).toBe('omens');
+    expect(W.canTargetTerritory(g, 'w1', 0, 'u2', 100, 100)).toBe(true);
+    g = S.devNextPhase(g);
+    expect(S.phaseAt(g).id).toBe('purge');
+    expect(S.pvpOpen(g)).toBe(false);
+    expect(W.canTargetTerritory(g, 'w1', 0, 'u2', 100, 100)).toBe(false);
   });
 });
