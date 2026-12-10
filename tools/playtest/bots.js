@@ -6,11 +6,13 @@ import { RARITIES, VEHICLES, WORLD } from '../../src/game/data.js';
 import * as B from '../../src/game/balance.js';
 import { syncDaily, dailyList, claimDaily } from '../../src/game/daily.js';
 import { expStatus, claimExpedition, sendExpedition, canSendExpedition } from '../../src/game/expedition.js';
+import { RESEARCH, startResearch, syncResearch, dataFree, nodeInfo } from '../../src/game/meta.js';
 import { MISSIONS, sendMission, suggestCrew, missionBlock } from '../../src/game/base.js';
 
 /** Sturmbefehl (ab 0.9.5) zünden, sobald bereit. */
 function rally(s, ctx) {
   s = claimDailies(s, ctx);
+  s = research(s, ctx);
   s = runExpeditions(s, ctx);
   // Zeitdehnung (ab 0.9.22): aktive Bots schalten die höchste Stufe ein
   const W = ctx.W;
@@ -31,6 +33,14 @@ function runExpeditions(s, ctx) {
   }
   for (const c of s.roster) if (canSendExpedition(s, c.id)) s = ctx.act('sendExpedition', sendExpedition, s, c.id, 4, ctx.now());
   return s;
+}
+
+/** Forschung (ab 0.9.62): fertige Projekte abschließen, das billigste freie Projekt starten. */
+function research(s, ctx) {
+  s = syncResearch(s, ctx.now());
+  if (s.research?.active || dataFree(s) <= 0) return s;
+  const pick = RESEARCH.map((n) => nodeInfo(s, n, ctx.now())).filter((i) => i.canStart).sort((a, b) => a.cost - b.cost)[0];
+  return pick ? ctx.act('startResearch', startResearch, s, pick.id, ctx.now()) : s;
 }
 
 /** Tagesaufträge einlösen, sobald fertig (ab 0.9.19). */

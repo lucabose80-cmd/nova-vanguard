@@ -1,14 +1,23 @@
-export const APP_VERSION = '0.9.65';
+export const APP_VERSION = '0.9.66';
 
 export const CHANGELOG = [
   {
-    version: '0.9.65',
+    version: '0.9.66',
     date: '2026-12-10',
     changes: [
       'Späteinsteiger holen auf: Das Kriegsarchiv schenkt Neuen (und allen, die weniger verdient haben) einen Sockel an Kommandopunkten, der mit jeder Saison wächst; Leih-Ausbilder geben jeder Klasse einen Ausbilder-Sockel',
       'Frontzulage: Wer später einsteigt, bekommt 14 Tage lang mehr Credits (+25 % je verpasster Saison, höchstens +100 %, läuft aus)',
       'Schonfrist: Wer weniger als 10 Tage vor der Verheerung kam, bekommt das volle Überlebens-Kontingent, die Überlebenden behalten ihr Level. Wer erst während des Ereignisses einsteigt, braucht anteilig weniger Beitragspunkte',
-      'Im Kampf gegen andere Spieler zählen ewige Boni nur gedeckelt (Kommando höchstens +25 %, höchstens 3 Ausbilder je Klasse)',
+      'Im Kampf gegen andere Spieler zählen ewige Boni nur gedeckelt (Kommando, Forschung und Relikte zusammen höchstens +25 %, höchstens 3 Ausbilder je Klasse)',
+    ],
+  },
+  {
+    version: '0.9.65',
+    date: '2026-12-10',
+    changes: [
+      '🔬 Neu: Forschung. Acht dauerhafte Projekte (Schaden, Leben, Heilung, Credits, Offline u. a.), ein Projekt gleichzeitig, läuft auch offline und bleibt nach dem Purge. Daten gibt es für Erfolge, Bosse und Tagesaufträge',
+      '🏺 Neu: Relikte. Bosse lassen 16 seltene Funde fallen (Sammelbuch, Stufen durch Doppelfunde). Alles im neuen 🔬-Knopf der Crew-Leiste, dort auch die Erfolge',
+      '🏆 Mehr Erfolge (10 Zähler, bis 40 Stufen): +0,1 % Credits und +0,05 % Schaden je Erfolg, dazu 2 Forschungsdaten',
     ],
   },
   {

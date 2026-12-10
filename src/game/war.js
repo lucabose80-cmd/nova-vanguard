@@ -12,6 +12,7 @@ import { squadSide, aiSide, clash } from './warCombat.js';
 import { WORLD, RARITIES } from './data.js';
 import { pvpOpen } from './season.js';
 import { CATCHUP, mentorFloor } from './catchup.js';
+import { metaCombat } from './meta.js';
 import { PLAYER, FACTIONS, SECTOR, WAR, COMMAND_TREE, PLANET_BONUS, LANES, JUMPS, SYSTEMS, HOME_SYSTEM } from './warData.js';
 
 export const PLAYER_ID = PLAYER;
@@ -295,7 +296,16 @@ export function prestigeBonus(state, opts) {
   if (!state.war && !state.command) return {};
   const out = { ...warBonus(state) };
   delete out.discount;
-  for (const [k, v] of Object.entries(commandBonus(state, opts))) out[k] = (out[k] ?? 0) + v;
+  const cmd = commandBonus(state);
+  // Ewige Kampfboni aus Forschung, Relikten und Erfolgen (klein, siehe meta.js)
+  const meta = metaCombat(state);
+  const pvp = !!opts?.pvp;
+  for (const k of ['atk', 'hpPct']) {
+    // Im Spielerkampf zählen Kommando + Forschung/Relikte/Erfolge zusammen nur bis zum Ewigkeits-Deckel (Späteinsteiger)
+    const eternal = (cmd[k] ?? 0) + (meta[k] ?? 0);
+    out[k] = (out[k] ?? 0) + (pvp ? Math.min(eternal, WAR.pvpCommandCap, CATCHUP.pvpEternalCap) : eternal);
+  }
+  out.credits = (out.credits ?? 0) + (cmd.credits ?? 0);
   out.atk = Math.min(WAR.combatCap, out.atk ?? 0);
   out.hpPct = Math.min(WAR.combatCap, out.hpPct ?? 0);
   return out;
