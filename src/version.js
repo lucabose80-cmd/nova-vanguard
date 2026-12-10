@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.45';
+export const APP_VERSION = '0.9.46';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.46',
+    date: '2026-12-10',
+    changes: [
+      'Android-Hülle (Capacitor) mit zwei schlichten Homescreen-Widgets: Lauf (Gebiet, Zone, Kader) und Krieg (Planeten und Gebiete). Die APK entsteht per GitHub Actions, die Web-App ist unverändert',
+    ],
+  },
   {
     version: '0.9.45',
     date: '2026-12-10',
