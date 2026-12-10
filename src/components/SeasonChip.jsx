@@ -130,7 +130,7 @@ function SeasonSheet({ game, actions, onClose }) {
             <Bar value={points - (C.contribSteps[tier - 1] ?? 0)} max={(nextStep ?? points) - (C.contribSteps[tier - 1] ?? 0) || 1} label={`${points} Punkte · Stufe ${tier}/${C.contribMax}${nextStep ? ` · nächste bei ${nextStep}` : ' · Maximum'}`} />
             <button className="btn btn-primary btn-wide" disabled={!wave.ok} onClick={actions.fightWave}>
               ⚔️ Welle bekämpfen
-              <small> {wave.wait > 0 ? `(gleich bereit)` : `${wave.n}/${wave.full} voll heute · ×${wave.weight}`}</small>
+              <small> {wave.limit ? `(Tageslimit erreicht, morgen wieder)` : wave.wait > 0 ? `(gleich bereit)` : `${wave.n}/${wave.max} heute · ×${wave.weight}`}</small>
             </button>
             {last?.foes && <Foes ids={last.foes} win={last.win} />}
             {last && <div className="muted">Letzte Welle: {last.win ? '✅ gewonnen' : '❌ verloren'}, +{Math.round(last.points * 10) / 10} Punkte</div>}

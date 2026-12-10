@@ -11,6 +11,9 @@ try {
   W = await import('../../src/game/war.js');
   WD = await import('../../src/game/warData.js');
 } catch { /* ohne Krieg */ }
+// Saison/Purge (ab 0.9.44, optional)
+export let SE = null;
+try { SE = await import('../../src/game/season.js'); } catch { /* ohne Saison */ }
 
 export const REGION_LIST = WORLD.flatMap((p) => p.regions.map((r) => ({ planet: p.id, region: r.id, name: `${p.name} / ${r.name}` })));
 export const fmtH = (sec) => (sec / 3600).toFixed(sec < 36000 ? 2 : 1) + ' h';
@@ -45,6 +48,13 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
     t = bot.warmup.hours * 3600;
     install(seed * 7919 + bot.id.length * 104729);
   }
+  // Saison-Bots: die Saisonuhr startet so, dass die Spielzeit mitten in der Rückeroberung liegt (Tag 22);
+  // nach dem Purge läuft derselbe Bot in der neuen Saison weiter
+  if (bot.season && SE) {
+    const skew = SE.seasonStart(s.season?.id ?? 1) + (bot.season.startDay ?? 22) * 86400e3 - t * 1000;
+    s = { ...s, lastTick: t * 1000, season: { ...SE.getSeason(s), skew, lastSettle: t * 1000, nestDay: -1 } };
+    run.seasonLog = [];
+  }
   let lastFrontier = 0, lastProgressT = t, stallReported = -1;
   const incomeWindow = []; // [t, credits]
 
@@ -58,7 +68,7 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
   };
 
   const ctx = {
-    rng, W, SECTOR: WD?.SECTOR, JUMPS: WD?.JUMPS, WAR: WD?.WAR, COMMAND_TREE: WD?.COMMAND_TREE,
+    rng, W, SE, SECTOR: WD?.SECTOR, JUMPS: WD?.JUMPS, WAR: WD?.WAR, COMMAND_TREE: WD?.COMMAND_TREE,
     get t() { return t; },
     session: 0,
     act(name, fn, state, ...a) {
@@ -176,6 +186,23 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
       if (e.war?.captured) run.warCaptures = (run.warCaptures ?? 0) + 1;
       if (e.war) for (const k of Object.keys(e.war)) if (e.war[k]) { run.warEvents ??= {}; run.warEvents[k] = (run.warEvents[k] ?? 0) + 1; }
 
+      if (bot.season && SE && t >= nextCheck) {
+        const before = mem.phase ?? SE.phaseAt(s, t * 1000);
+        s = { ...s, lastTick: t * 1000 };
+        const c = SE.checkSeason(s, t * 1000);
+        if (c.purged) {
+          run.seasonLog.push({ t, purge: true, report: c.state.season.report, frontierBefore: frontier(s), roster: s.roster.length, credits: s.credits });
+          s = { ...c.state, lastTick: t * 1000 };
+          check(s, 'nach dem Purge');
+          for (const v of checkRoundtrip(s)) find('purge-' + v.code, 'hart', v.msg + ' (nach dem Purge)');
+          mem.afterPurge = t;
+          mem.lastTeam = -1e9;
+          lastFrontier = 0; lastProgressT = t; // neuer Anlauf: Fortschrittsmaß neu starten
+        } else s = SE.settle(c.state, t * 1000);
+        const ph = SE.phaseAt(s, t * 1000);
+        if (ph && before && ph.id !== before.id) run.seasonLog.push({ t, phase: ph.id, points: s.season?.points ?? 0, frontier: frontier(s) });
+        mem.phase = ph;
+      }
       if (t >= nextCheck) {
         check(s, 'Kampf-Tick');
         nextCheck = t + 10;
