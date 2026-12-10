@@ -119,7 +119,7 @@ export default function App() {
           return { ...state, lastTick: now };
         }
         const d = devRef.current;
-        if (!d.on) return { ...G.tick(g, dt).state, lastTick: now };
+        if (!d.on) return { ...G.tickSteps(g, dt).state, lastTick: now };
         // Test-Modus: schneller laufen (in kleinen Schritten) und Credits auffüllen
         let s = g;
         let left = dt * d.speed;

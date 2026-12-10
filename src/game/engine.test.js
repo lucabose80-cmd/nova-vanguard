@@ -801,3 +801,47 @@ describe('Auto-Upgrade (Kommando-Skill)', () => {
     expect(G.setAutoUpgrade(G.newGame(), true).autoUpgrade).toBe(true);
   });
 });
+
+describe('Schrittweite (tickSteps)', () => {
+  // Zone 15, starkes Team: pro Stunde viele Abschüsse, so fällt die Quantelung durch lange Ticks auf
+  function farmState() {
+    let s = G.newGame(0);
+    s = { ...s, roster: s.roster.map((c) => ({ ...c, level: 60 })), autoAdvance: false, location: { planet: 'p1', region: 'r1', zone: 'z3', zoneIndex: 3 } };
+    s.market = { ...s.market, refreshIn: 1e9 };
+    return G.resetBattle(s);
+  }
+  const hour = (dt, fn) => {
+    let s = farmState();
+    let kills = 0;
+    for (let t = 0; t < 1800; t += dt) {
+      const r = fn(s, dt);
+      s = r.state;
+      kills += r.events.kills;
+    }
+    return kills;
+  };
+
+  it('rohe Ticks verlieren mit langen Schritten Abschüsse (Ausgangsproblem)', () => {
+    expect(hour(2, (s, dt) => G.tick(s, dt, () => 0.5))).toBeLessThan(hour(0.15, (s, dt) => G.tick(s, dt, () => 0.5)) * 0.8);
+  });
+
+  it('tickSteps liefert bei jeder Schrittlänge fast dasselbe Einkommen', () => {
+    // Referenz = Teilschritt 0,25 s. (Unterhalb davon wirkt die Spawn-Pause noch ±10 %, das bleibt wie bisher.)
+    const ref = hour(0.25, (s, dt) => G.tickSteps(s, dt, () => 0.5));
+    for (const dt of [0.25, 0.5, 1, 2, 8]) {
+      const k = hour(dt, (s, d) => G.tickSteps(s, d, () => 0.5));
+      expect(Math.abs(k - ref) / ref, `dt ${dt}`).toBeLessThan(0.05);
+    }
+  });
+
+  it('tickSteps ändert bei kurzen Schritten nichts (≤ 0,25 s = ein Tick)', () => {
+    const s = farmState();
+    expect(G.serialize(G.tickSteps(s, 0.15, () => 0.5).state)).toBe(G.serialize(G.tick(s, 0.15, () => 0.5).state));
+  });
+
+  it('tickSteps hält Echtzeit-Uhren korrekt (Sturmbefehl-Abklingzeit)', () => {
+    let s = { ...farmState(), rally: { left: 0, cooldown: 100 } };
+    s = G.tickSteps(s, 8, () => 0.5).state;
+    expect(s.rally.cooldown).toBeCloseTo(92, 5);
+  });
+});
