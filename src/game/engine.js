@@ -1,4 +1,5 @@
 // Reine Spiellogik ohne React. Alle Funktionen geben einen neuen Zustand zurück.
+import { factionName, subRng } from './lore.js';
 import {
   CLASSES, SUBCLASSES, subclassesOf, RARITIES, ORIGINS, TRAITS, SYNERGIES, NAMES, TEAM_SLOTS, VEHICLES, VEHICLE_MAX_LEVEL, MAX_ARMOR, ROSTER, MARKET_HIRES, MARKET_REROLLS, DISMISS_REFUND,
   MARKET_SIZE, MARKET_REFRESH, WORLD, ENEMY_TYPES, ATTACKS, ZONES_PER_REGION, ZONES_PER_SECTION, WAVES_PER_ZONE,
@@ -933,7 +934,7 @@ export function generateCandidate(rng = Math.random, opts = {}) {
     const t = pick(pool.filter((x) => !traits.includes(x)), rng);
     traits.push(t);
   }
-  return makeCharacter(classId, rarity, pick(NAMES, rng), { origin, traits, subclassId });
+  return makeCharacter(classId, rarity, factionName(origin, subRng(rng())), { origin, traits, subclassId });
 }
 
 /** Häufigste Herkunft im Team (für den "passt zum Team"-Kandidaten). */

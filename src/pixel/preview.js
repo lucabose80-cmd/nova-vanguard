@@ -5,6 +5,29 @@ import { getPortrait } from './rig/portraits.js';
 const out = document.getElementById('out');
 const S = 5;
 
+// Fraktionen x Klassen/Unterklassen (Look-Vergleich)
+for (const origin of ['terran', 'android', 'xeno', 'pirate', 'order', 'helix']) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.id = 'faction-' + origin;
+  row.style.background = '#3a2420';
+  for (const [cls, subs] of Object.entries(VARIANTS)) {
+    for (const sub of Object.keys(subs)) {
+      const a = rigFor({ classId: cls, subclassId: sub, origin, traits: [] });
+      const f = a.idle[1];
+      const c = document.createElement('canvas');
+      c.width = f.w * 4;
+      c.height = f.h * 4;
+      c.title = origin + '/' + cls + '/' + sub;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(f.img, 0, 0, c.width, c.height);
+      row.appendChild(c);
+    }
+  }
+  out.appendChild(row);
+}
+
 // Alle Unterklassen (idle + Angriff)
 {
   const row = document.createElement('div');
