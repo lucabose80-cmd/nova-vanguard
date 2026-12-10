@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { APP_VERSION, CHANGELOG } from '../version.js';
 import { OTA, useOta, checkForUpdate, applyUpdate, otaSupported } from '../native/ota.js';
-import { fmt, fmtDuration } from './format.js';
+import { fmt, fmtDuration, NOTATIONS, getNotation } from './format.js';
 import CloudCard from './CloudCard.jsx';
 import Sheet from './Sheet.jsx';
 import { statsGroups } from '../game/stats.js';
@@ -143,6 +143,17 @@ export default function SettingsPanel({ game, actions, cloud, telemetry }) {
         )}
         </div>
         <SaveTransfer actions={actions} />
+      </div>
+
+      <div className="card">
+        <div className="setting-row">
+          <span>🔢 Zahlen</span>
+          <div className="seg" role="group" aria-label="Zahlen-Schreibweise">
+            {NOTATIONS.map((x) => (
+              <button key={x.id} className={getNotation() === x.id ? 'on' : ''} onClick={() => actions.setNotation(x.id)}>{x.label}</button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {telemetry?.available && <TelemetryRow telemetry={telemetry} />}
