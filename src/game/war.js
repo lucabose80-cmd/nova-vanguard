@@ -6,7 +6,7 @@
 //   Lokal simuliert advanceWar die KI. Online kommt der Sektor vom Server, und Angriffe
 //   werden dort aufgelöst (resolveAttack bleibt dieselbe Rechnung).
 // - state.command ist dauerhaft und persönlich: Skillpunkte, Kommando-Baum, Ausbilder.
-import { teamStats, regionCleared, zoneInfo, teamMembers } from './engine.js';
+import { teamStats, regionCleared, zoneInfo, teamMembers, frontierReward } from './engine.js';
 import { matchupFactor, FACTION_PROFILES } from './matchup.js';
 import { squadSide, aiSide, clash } from './warCombat.js';
 import { WORLD, RARITIES } from './data.js';
@@ -112,7 +112,7 @@ export function routeTo(state, pid) {
 }
 
 /** Maut pro Operation durch ein fremdes Tor: Anteil der Beute am Zielplaneten. */
-export const tollCost = (pid) => Math.round(captureLoot(pid) * WAR.toll.lootShare);
+export const tollCost = (pid, state) => Math.round(captureLoot(pid, state) * WAR.toll.lootShare);
 
 /** Das Heimatsystem ist abgegrenzt, bis ein Sprungpunkt dorthin offen ist. */
 export function systemSealed(state, sysId) {
@@ -416,11 +416,16 @@ export function opDuration(state, pid) {
   return routeTo(state, pid).toll ? base * WAR.toll.delay : base;
 }
 
-/** Beute bei Eroberung: etwa eine Boss-Belohnung der Garnisonszone. */
-export function captureLoot(pid) {
+/**
+ * Beute bei Eroberung: loot.kills Kills der vordersten Zone (x step je Planetenstufe), wächst also mit dem Fortschritt.
+ * Die feste Boss-Belohnung von Planet 1 passte nur für Frühspieler. Die Maut ist ein Anteil der Beute.
+ */
+export function captureLoot(pid, state) {
   const p = WORLD[0];
+  const tierMult = Math.pow(WAR.loot.step, planetDef(pid).tier - 1);
   const bossReward = zoneInfo(p.id, p.regions.at(-1).id, 20).bossReward;
-  return Math.round(bossReward * WAR.loot.base * Math.pow(WAR.loot.step, planetDef(pid).tier - 1));
+  if (!state) return Math.round(bossReward * WAR.loot.base * tierMult); // ohne Spielstand: alte feste Beute (nur Fallback)
+  return Math.round(frontierReward(state) * WAR.loot.kills * tierMult);
 }
 
 /**
@@ -510,7 +515,7 @@ export function canAttack(state, pid, idx) {
   if (idx === HQ && !holdsMajority(sp, PLAYER)) return false;
   const route = routeTo(state, pid);
   if (!route.ok) return false;
-  return !route.toll || state.credits >= tollCost(pid);
+  return !route.toll || state.credits >= tollCost(pid, state);
 }
 
 /** Startet eine Operation mit der Stärke des aktuellen Einsatzteams. */
@@ -520,7 +525,7 @@ export function startOperation(state, pid, idx) {
   const total = opDuration(state, pid);
   const p = planetDef(pid);
   const { toll } = routeTo(state, pid);
-  const fee = toll ? tollCost(pid) : 0;
+  const fee = toll ? tollCost(pid, state) : 0;
   const next = { ...war, op: { planet: pid, idx, left: total, total, power: teamPower(state), team: [...state.team], toll } };
   const label = idx === HQ ? 'das Hauptquartier' : p.regions[idx];
   addWarLog(next, `🚀 Operation gegen ${label} (${p.name}) gestartet.`);
@@ -739,7 +744,7 @@ export function advanceWar(state, dt, rng = Math.random) {
         const prev = ownerAt(war.sector[op.planet], op.idx);
         setOwner(war, op.planet, op.idx, PLAYER);
         war.sector[op.planet] = { ...war.sector[op.planet], shield: WAR.captureShield, lastAi: isFaction(prev) ? prev : war.sector[op.planet].lastAi };
-        const loot = Math.round(captureLoot(op.planet) * lootFactor(op.power, def));
+        const loot = Math.round(captureLoot(op.planet, s2) * lootFactor(op.power, def));
         credits += loot;
         events.captured = { planet: op.planet, idx: op.idx };
         addWarLog(war, `✅ ${label} (${p.name}) erobert! +${loot} Credits`);

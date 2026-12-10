@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.42';
+export const APP_VERSION = '0.9.43';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.43',
+    date: '2026-12-10',
+    changes: [
+      'Kriegsbeute und Maut wachsen mit dem Fortschritt (10 Kills der vordersten Zone, je Planetenstufe verdoppelt) statt an einer festen frühen Boss-Belohnung zu hängen: die Maut kostet jetzt grob 2 bis 7 % des Einkommens einer Operation',
+    ],
+  },
   {
     version: '0.9.42',
     date: '2026-12-10',
