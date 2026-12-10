@@ -120,7 +120,7 @@ describe('purgeTransition', () => {
   });
   it('mit Beitrag bleibt ein Fahrzeug im Hangar, Neubau nach Bauplan kostet 25 %', () => {
     let g = bigGame(16, 80);
-    g = S.devAddPoints(g, 250);
+    g = S.devAddPoints(g, 320);
     const s = run(g);
     expect(Object.keys(s.vehicles.owned).length).toBe(1);
     expect(G.vehicleCost('transport', s)).toBe(Math.ceil(400 * S.SEASON.rebuildCost));

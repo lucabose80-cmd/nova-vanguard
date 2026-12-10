@@ -33,8 +33,8 @@ export const SEASON = {
   survivorBase: 4,
   contribMax: 3, // zusätzliche Überlebende für den eigenen Beitrag
   galaxyMax: 2, // zusätzliche Überlebende für das Galaxie-Ergebnis
-  contribSteps: [120, 350, 750], // Beitragspunkte für Stufe 1, 2, 3
-  galaxySteps: [550, 1100], // lokal: eigene Punkte stehen stellvertretend für die Galaxie, online die Summe aller
+  contribSteps: [300, 600, 950], // Beitragspunkte für Stufe 1, 2, 3
+  galaxySteps: [500, 950], // lokal: eigene Punkte stehen stellvertretend für die Galaxie, online die Summe aller
   bunkerBase: 1, // Bunkerplätze für alle (Teil des Kontingents), dazu je Beitragsstufe einer
   levelCap: 40, // Überlebende fallen höchstens auf dieses Level (etwa Gebiet 2 der Zielkurve)
   bunkerCap: 100, // Bunkerfiguren behalten bis zu diesem Level (etwa Gebiet 4)
@@ -59,7 +59,7 @@ export const SEASON = {
     waveFull: 3, // so viele Kämpfe pro Tag zählen voll, die nächsten gleich viele zur Hälfte, danach ein Viertel
     waveCooldown: 15, // Sekunden zwischen zwei Wellen
     bastionSlots: 3, // Figuren in der Bastion
-    bastionRate: 1.2, // Punkte je Figur und Stunde, auch offline
+    bastionRate: 0.6, // Punkte je Figur und Stunde, auch offline
     donateRef: 200, // Bezug: Spende in Vielfachen der Belohnung der vordersten Zone
     donateK: 10, // Punkte = donateK · Wurzel(Spende / Bezug)
     donateCap: 40, // Spendenpunkte pro Tag

@@ -54,7 +54,8 @@ function claimDailies(s, ctx) {
  * Saison/Purge (ab 0.9.44): ein aktiver Spieler wehrt in Vorboten und Finale Wellen ab, funkt, spendet,
  * setzt die Bastion und bestimmt vor dem Finale den Bunker. Eigene Aktionsnamen, damit der Bericht sie zählt.
  */
-export function seasonStep(s, ctx, mem, { donate = true } = {}) {
+/** waves = höchstens so viele Wellen pro Tag. */
+export function seasonStep(s, ctx, mem, { donate = true, waves = 12 } = {}) {
   const SE = ctx.SE;
   if (!SE || !s.season) return s;
   const now = ctx.now();
@@ -68,7 +69,8 @@ export function seasonStep(s, ctx, mem, { donate = true } = {}) {
   while (SE.bastionPick(s).length < SE.SEASON.defense.bastionSlots && bench.length) s = ctx.act('toggleBastion', SE.toggleBastion, s, bench.shift().id);
   s = ctx.act('scout', SE.scout, s, now);
   if (donate && s.credits > 0) s = ctx.act('donate', SE.donate, s, Math.floor(s.credits * 0.05), now);
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 12; i++) {
+    if (i >= waves || SE.dailyOf(s, now).waves >= waves) break;
     const st = SE.waveStatus(s, now);
     if (!st.ok) break;
     s = ctx.act('fightWave', (x) => SE.fightWave(x, ctx.rng, now).state, s);
@@ -219,7 +221,7 @@ function warStep(s, ctx, { attack = true, garrison = true, skills = true } = {})
 // ---------- Strategien ----------
 
 /** Aktiv und optimiert: schaut alle 15 s rein, plant mit Probekämpfen, nutzt Synergien und Fahrzeuge. */
-function makeOptimizer({ id, label, tactics, schedule, auto, season, warmup }) {
+function makeOptimizer({ id, label, tactics, schedule, auto, season, warmup, seasonWaves }) {
   return {
   id,
   label,
@@ -234,10 +236,23 @@ function makeOptimizer({ id, label, tactics, schedule, auto, season, warmup }) {
 
     // Fahrzeuge: Bodenfahrzeug mit Bonus, später Luft; aktives Fahrzeug aufrüsten
     if (G.hangarUnlocked(s)) {
-      for (const id of ['transport', 'walker', 'medevac', 'gunship']) {
+      for (const id of ['transport', 'bunker', 'walker', 'striker', 'bike', 'miner', 'prism', 'titan', 'artillery', 'stomper', 'medevac', 'gunship', 'dropship', 'carrier']) {
         if (!G.garage(s).owned[id] && G.vehicleUnlocked(s, id) && s.credits > G.vehicleCost(id) * 2) s = ctx.act('buyVehicle', G.buyVehicle, s, id);
       }
       const av = G.activeVehicle(s);
+      // Aktives Fahrzeug: das mit der höchsten Team-Stärke (Leben × Schaden); alle 5 Min. neu bewertet
+      if (ctx.t - (mem.lastVeh ?? -1e9) > 300) {
+        mem.lastVeh = ctx.t;
+        const score = (x) => { const ts = G.teamStats(x); return ts.atk * ts.hp * (1 + (ts.pierce ?? 0) * 0.2); };
+        let best = null;
+        for (const vid of Object.keys(G.garage(s).owned)) {
+          const x = G.setVehicle(s, vid);
+          if (x === s && G.garage(s).active !== vid) continue;
+          const sc = score(x);
+          if (!best || sc > best.sc * 1.02) best = { vid, sc };
+        }
+        if (best && best.vid !== G.garage(s).active) { s = ctx.act('setVehicle', G.setVehicle, s, best.vid); mem.lastTeam = -1e9; }
+      }
       if (av && av.level < 10 && s.credits > G.vehicleUpgradeCost(av.id, av.level) * 3) s = ctx.act('upgradeVehicle', G.upgradeVehicle, s, av.id);
     }
 
@@ -310,7 +325,7 @@ function makeOptimizer({ id, label, tactics, schedule, auto, season, warmup }) {
 
     s = warStep(s, ctx);
     s = baseStep(s, ctx);
-    if (season) s = seasonStep(s, ctx, mem);
+    if (season) s = seasonStep(s, ctx, mem, { waves: seasonWaves ?? 12 });
     return s;
   },
   };
@@ -323,7 +338,7 @@ export const tactician = makeOptimizer({ id: 'tactician', label: 'Taktiker (Kont
 /** Aktiver Spieler durch Vorboten, Finale, Purge und die ersten Tage der neuen Saison (14 h Warm-up, dann Saisonuhr auf Tag 22). */
 export const seasonist = makeOptimizer({ id: 'seasonist', label: 'Saison: Abwehr und Purge (Optimierer)', season: { startDay: 22 }, warmup: { bot: 'optimizer', hours: 14 } });
 /** Gelegenheitsspieler im Purge: kurze Sitzungen, Abwehr nebenbei. */
-export const seasonCasual = makeOptimizer({ id: 'seasonCasual', label: 'Saison: Gelegenheitsspieler im Purge', season: { startDay: 22 }, warmup: { bot: 'optimizer', hours: 14 }, schedule: { online: 1800, offline: 9000 }, auto: true });
+export const seasonCasual = makeOptimizer({ id: 'seasonCasual', label: 'Saison: Gelegenheitsspieler im Purge', season: { startDay: 22 }, warmup: { bot: 'optimizer', hours: 14 }, schedule: { online: 1800, offline: 9000 }, auto: true, seasonWaves: 4 });
 
 /**
  * Gelegenheitsspieler (Mensch): spielt wie der Optimierer, aber nur 30 Minuten alle 3 Stunden
@@ -476,7 +491,17 @@ export const chaos = {
 /** Chaos im Endspiel: startet nach 14 Spielstunden Optimierer (Kepler-7 durch, Krieg, Kommando-Skills). */
 export const chaosLate = { ...chaos, id: 'chaosLate', label: 'Chaos im Endspiel (nach 14 h Optimierer)', warmup: { bot: 'optimizer', hours: 14 } };
 
+/** Idle-Spieler im Purge: kurze Sitzungen, nur Bastion besetzen und Funkdienst (keine Wellen, keine Spenden). */
+export const seasonIdler = {
+  ...idler,
+  id: 'seasonIdler',
+  label: 'Saison: Idle-Spieler (nur Bastion + Funk)',
+  season: { startDay: 22 },
+  warmup: { bot: 'optimizer', hours: 14 },
+  step(state, ctx, mem) { return seasonStep(idler.step(state, ctx, mem), ctx, mem, { donate: false, waves: 0 }); },
+};
+
 /** Chaos während Vorboten und Finale: Saison-Aktionen, Phasensprünge und Purges durcheinander. */
 export const chaosSeason = { ...chaos, id: 'chaosSeason', label: 'Chaos in der Saison (Purge-Aktionen)', warmup: { bot: 'optimizer', hours: 14 }, season: { startDay: 26 }, interval: 3 };
 
-export const BOTS = { optimizer, tactician, casual, casualAuto, idler, brute, chaos, chaosLate, seasonist, seasonCasual, chaosSeason };
+export const BOTS = { optimizer, tactician, casual, casualAuto, idler, brute, chaos, chaosLate, seasonist, seasonCasual, seasonIdler, chaosSeason };

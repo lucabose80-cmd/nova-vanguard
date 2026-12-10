@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.68';
+export const APP_VERSION = '0.9.69';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.69',
+    date: '2026-12-10',
+    changes: [
+      'Purge: Beitragsstufen bei 300/600/950 Punkten, Galaxie-Stufen bei 500/950, Bastion bringt 0,6 Punkte pro Figur und Stunde. Wer nur die Bastion besetzt, erreicht Stufe 1, Gelegenheitsspieler Stufe 2, aktive Spieler Stufe 3',
+      'Basis-Überfälle sind stärker (Festung am meisten): Bei einer Niederlage geht mehr verloren, nämlich 70 % abholbereiter Missionsbeute und 2 % der Credits',
+      'Jagdbike: jeder 5. Abschuss bringt 50 % mehr Credits (vorher doppelt). Kanonenboot: Flieger +12 % Schaden (vorher +25 %)',
+    ],
+  },
   {
     version: '0.9.68',
     date: '2026-12-10',
