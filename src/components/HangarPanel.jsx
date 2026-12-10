@@ -1,6 +1,7 @@
 import * as G from '../game/engine.js';
 import { VEHICLES, VEHICLE_MAX_LEVEL } from '../game/data.js';
 import { fmt } from './format.js';
+import { MISSIONS } from '../game/base.js';
 
 /** Hangar: Fahrzeuge kaufen, aufrüsten und einsetzen (ein Fahrzeugplatz). */
 export default function HangarPanel({ game, actions }) {
@@ -18,12 +19,14 @@ export default function HangarPanel({ game, actions }) {
             const active = g.active === id;
             const upCost = level ? G.vehicleUpgradeCost(id, level) : 0;
             const avail = G.vehicleUnlocked(game, id);
+            const onMission = (game.expeditions ?? []).some((e) => e.vehicle === id);
             return (
               <li key={id} className={`vehicle ${active ? 'active' : ''} ${level ? '' : 'not-owned'}`}>
                 <span className="vehicle-icon">{v.icon}</span>
                 <div className="vehicle-info">
                   <b>{v.name}</b> <span className="muted">{v.kind === 'ground' ? 'Boden' : 'Luft'}</span> {level && <span className="lvl">Lv. {level}</span>}
                   <div className="muted">{v.desc}{level > 1 && ` (Boni ×${(1 + 0.25 * (level - 1)).toFixed(2)})`}</div>
+                  {Object.values(MISSIONS).filter((m) => m.vehicle === id).map((m) => <div key={m.name} className="muted">Basis-Mission: {m.icon} {m.name}</div>)}
                 </div>
                 <div className="vehicle-actions">
                   {!level && !avail && <span className="muted">🔒 nach Gebiet 3</span>}
@@ -41,8 +44,8 @@ export default function HangarPanel({ game, actions }) {
                       >
                         ⬆️ <small>{level >= VEHICLE_MAX_LEVEL ? 'Max' : `💰 ${fmt(upCost)}`}</small>
                       </button>
-                      <button className={`btn btn-small ${active ? 'btn-ghost' : ''}`} onClick={() => actions.setVehicle(active ? null : id)}>
-                        {active ? 'Abziehen' : 'Einsetzen'}
+                      <button className={`btn btn-small ${active ? 'btn-ghost' : ''}`} disabled={!active && onMission} onClick={() => actions.setVehicle(active ? null : id)}>
+                        {active ? 'Abziehen' : onMission ? 'Auf Mission' : 'Einsetzen'}
                       </button>
                     </>
                   )}
