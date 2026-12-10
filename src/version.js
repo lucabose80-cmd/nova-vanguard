@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.41';
+export const APP_VERSION = '0.9.42';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.42',
+    date: '2026-12-10',
+    changes: [
+      'Expeditionen sind ein Zusatzeinkommen, kein Ersatz für den Trupp: Hochstufige Bankfiguren brachten bis zu 73 % des Trupp-Einkommens, jetzt höchstens etwa ein Drittel',
+      'Der Level-Bonus einer Expedition steigt nur bis Level 100, die Grundbelohnung ist halbiert',
+    ],
+  },
   {
     version: '0.9.41',
     date: '2026-12-10',
