@@ -10,6 +10,8 @@ import { VEH_SCALE, TRANS, vehicleSpot, memberTransition, dustPuff, snapshotCanv
 import { collectBonuses } from './bonusFx.js';
 import { glow, glowLine } from './softFx.js';
 import { bonusFlags, fxBack, fxFront, fxEnemy, fxSky, stepAirBomb, decorateShot, onKill, playEvents } from './bonusScene.js';
+import { drawBase, startRaid, drawRaid } from './baseScene.js';
+import { baseTier, defenders as baseDefenders } from '../game/base.js';
 import { charStats, teamMembers, SPAWN_DELAY } from '../game/engine.js';
 
 // Logische Höhe der Szene in Pixelart-Pixeln. Die Breite ergibt sich aus dem Platz.
@@ -110,6 +112,7 @@ export default function PixelBattle({ game }) {
       lastBossKills: null,
       lastBoss: false,
       enemyPos: { x: 0, y: 0, w: 12, h: 12, rig: null, boss: false },
+      base: { tier: 'camp', approach: 3, t: -9, raid: null, seen: undefined },
     };
 
     const addNumber = (x, y, text, color) => vs.numbers.push({ x, y, text, color, life: 0.9 });
@@ -542,6 +545,26 @@ export default function PixelBattle({ game }) {
       if (boss) {
         ctx.fillStyle = `rgba(255,40,80,${0.08 + Math.sin(vs.t * 3) * 0.04})`;
         ctx.fillRect(0, 0, W, H);
+      }
+
+      // Planetenbasis: feste Gebäude hinter dem Trupp, Überfälle laufen als Animation darüber
+      {
+        const vb = vs.base;
+        if (vs.t - vb.t > 0.5) {
+          const bt = baseTier(g);
+          vb.tier = bt.id;
+          vb.approach = bt.approach;
+          vb.t = vs.t;
+        }
+        const lr = g.base?.lastRaid ?? null;
+        const key = lr ? `${lr.won}|${lr.loot}|${lr.lost}|${lr.faction}|${lr.defenders}|${lr.chance}` : '';
+        if (vb.seen === undefined) vb.seen = key;
+        else if (key !== vb.seen) {
+          vb.seen = key;
+          if (lr && !vb.raid && !document.hidden) vb.raid = startRaid(lr, baseDefenders(g), vb.approach, Math.floor(vs.t * 10));
+        }
+        const bd = drawBase(ctx, vb.tier, groundY, { shake: vb.raid?.hit > 0.2, glowRed: vb.raid?.hit ?? 0 });
+        if (vb.raid && !drawRaid(ctx, vb.raid, dt, { W, groundY, posts: bd.posts, right: bd.right, burst, say })) vb.raid = null;
       }
 
       // Gefallene Gegner (ziehen beim Weiterlaufen mit dem Boden mit)
