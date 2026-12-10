@@ -3,6 +3,8 @@
 // Reine Daten und Logik, die Grafik steckt in pixel/cutsceneArt.js.
 import * as S from './season.js';
 import * as ST from './story.js';
+import { campStage, CAMP_STAGES } from './camp.js';
+import { getRelics, RELICS } from './meta.js';
 
 const LS_KEY = 'nova-vanguard-cutscenes';
 const listeners = new Set();
@@ -36,6 +38,20 @@ function build(id, title, text, themes, extra = {}) {
   return { id, title, frames, ...extra };
 }
 
+// Lager-Ausbau: Text und Bild je Stufe. Neue Stufen (Raumschiff, Station) nur hier eintragen; sie lösen aus,
+// sobald camp.js sie öffnet (open: true).
+const CAMP_SCENES = {
+  outpost: ['Der Außenposten steht', 'Aus Zelten werden Mauern. Wachtürme, ein Funkmast und ein Hangar für schwere Fahrzeuge: Kepler-7 hat jetzt einen Ort, den man verteidigen kann.', 'outpost'],
+  fortress: ['Die Festung steht', 'Beton, Stahl und Geschütztürme. Wer diese Mauern sieht, überlegt es sich zweimal. Deine Kompanie ist keine Bande mehr, sie ist eine Macht.', 'fortress'],
+  ship: ['Das erste Schiff', 'Die Triebwerke zünden zum ersten Mal. Kepler-7 bleibt unter euch zurück, und vor der Kompanie liegt die ganze Dunkelheit zwischen den Sternen.', 'ship'],
+  station: ['Die Station ist online', 'Über dem Sternensystem blinkt ein neues Licht. Von hier aus sieht man jede Bewegung im Orbit, und niemand kommt mehr unbemerkt in dein System.', 'station'],
+};
+const RELIC_SCENES = {
+  first: ['Der erste Fund', 'Unter dem Staub glimmt etwas. Ein Relikt aus der Zeit vor dem Zusammenbruch, und es wirkt, als hätte es auf euch gewartet.'],
+  epic: ['Ein epischer Fund', 'Das Relikt pulsiert in der Hand des Spähers. Die Alten sagen, solche Dinge suchen sich ihren Träger selbst.'],
+  legendary: ['Eine Legende', 'Dieses Stück war schon alt, als der Himmel zum ersten Mal brannte. Alle im Lager verstummen, als es auf den Tisch gelegt wird.'],
+};
+
 /** Die nächste ungesehene Sequenz oder null. Reihenfolge = Wichtigkeit. */
 export function pendingCutscene(state, now = Date.now()) {
   if (!enabled) return null;
@@ -64,6 +80,19 @@ export function pendingCutscene(state, now = Date.now()) {
     const theme = o ? ['ruins', 'dawn', 'victory'][o.outcome] : 'dawn';
     return build(`outcome-${id}`, ch.title, ch.text, [theme, 'dawn']);
   }
+  const stage = campStage(state);
+  for (let i = stage; i >= 1; i--) {
+    const st = CAMP_STAGES[i], sc = CAMP_SCENES[st.id];
+    if (sc && !hasSeen(state, `camp-${st.id}`)) return build(`camp-${st.id}`, sc[0], sc[1], [sc[2]]);
+  }
+  const owned = Object.keys(getRelics(state).owned ?? {}).map((rid) => RELICS.find((r) => r.id === rid)).filter(Boolean);
+  for (const k of ['legendary', 'epic', 'first']) {
+    const has = k === 'first' ? owned.length > 0 : owned.some((x) => x.rarity === k);
+    if (has && !hasSeen(state, `relic-${k}`)) { const sc = RELIC_SCENES[k]; return build(`relic-${k}`, sc[0], sc[1], ['relic']); }
+  }
+  if ((state.roster ?? []).some((c) => c.rarity === 'epic') && !hasSeen(state, 'rare-epic')) {
+    return build('rare-epic', 'Ein außergewöhnlicher Rekrut', 'Er trägt keine Abzeichen und braucht keine. Als er das Lager betritt, werden die Gespräche leiser. Das ist jemand, den man nicht jeden Tag findet.', ['recruit']);
+  }
   if ((state.stats?.bossKills ?? 0) >= 1 && !hasSeen(state, 'first-boss')) {
     return build('first-boss', 'Der erste Boss fällt', 'Der Boden bebt, dann herrscht Stille. Der Gebietsboss liegt am Boden, und die Söldner jubeln. Kepler-7 hat jetzt einen Namen, den man flüstert: deine Kompanie.', ['victory', 'camp']);
   }
@@ -77,8 +106,11 @@ export function pendingCutscene(state, now = Date.now()) {
 export function markCutsceneSeen(state, id) {
   const acc = S.getAccount(state);
   const seen = acc.cutsSeen ?? [];
-  if (seen.includes(id)) return state;
-  return { ...state, account: { ...acc, cutsSeen: [...seen, id].slice(-60) } };
+  // Höhere Stufe/Seltenheit schließt die niedrigeren ein, damit nicht mehrere Szenen hintereinander kommen
+  const below = { 'camp-fortress': ['camp-outpost'], 'camp-ship': ['camp-outpost', 'camp-fortress'], 'camp-station': ['camp-outpost', 'camp-fortress', 'camp-ship'], 'relic-legendary': ['relic-epic', 'relic-first'], 'relic-epic': ['relic-first'] }[id] ?? [];
+  const add = [id, ...below].filter((x) => !seen.includes(x));
+  if (!add.length) return state;
+  return { ...state, account: { ...acc, cutsSeen: [...seen, ...add].slice(-60) } };
 }
 
 /** Zum Wiederansehen: Sequenz der aktuellen Phase ohne Prüfung auf "gesehen". */
@@ -92,4 +124,4 @@ export function replayCutscene(state, now = Date.now()) {
   return build(`replay-${ch.key}`, ch.title, ch.text, themes, { danger: S.EVENT_PHASES.includes(ph.id), replay: true });
 }
 
-export const THEMES_FOR_TEST = Object.values(KIND_THEME).flatMap((k) => [k, `${k}-omen`]).concat(['intro', 'camp', 'dusk', 'dawn', 'ruins', 'victory']);
+export const THEMES_FOR_TEST = Object.values(KIND_THEME).flatMap((k) => [k, `${k}-omen`]).concat(['intro', 'camp', 'dusk', 'dawn', 'ruins', 'victory', 'outpost', 'fortress', 'ship', 'station', 'relic', 'recruit']);
