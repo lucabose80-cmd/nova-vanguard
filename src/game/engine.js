@@ -15,6 +15,7 @@ export const RECOVER_TIME = 5; // Sekunden Rückzug nach Niederlage
 // Softlock-Schutz bei Auto-Weiter: nach so vielen Niederlagen ohne Abschuss eine Zone zurück,
 // nach so vielen Abschüssen dort neuer Versuch.
 export const RETREAT = { afterDefeats: 3, retryKills: 15 };
+export const OFFLINE_STEP = 0.25; // Schrittweite der Offline-Simulation (Sekunden), wie online
 export const OFFLINE_CAP = 8 * 3600; // maximal 8 Stunden Offline-Fortschritt
 // Offline gibt es weniger Credits als bei offener App: aktives Spielen soll sich lohnen.
 export const OFFLINE_RATE = 0.75;
@@ -930,8 +931,11 @@ export function simulateOffline(state, seconds, rng = Math.random) {
   let s = { ...state, offline: true, rally: state.rally ? { left: 0, cooldown: 0 } : state.rally };
   if (s.battle.enemy.boss) s = resetBattle(s, false);
   const before = { credits: s.credits, kills: s.stats.kills };
-  for (let i = 0; i < total; i++) {
-    s = tick(s, 1, rng).state;
+  // Gleiche Schrittweite wie online (MAX_TICK_STEP): mit 1-s-Schritten ging pro Schritt höchstens ein
+  // Abschuss, das Einkommen lag bei nur ~60 % statt OFFLINE_RATE (Playtest Runde 5).
+  const steps = Math.round(total / OFFLINE_STEP);
+  for (let i = 0; i < steps; i++) {
+    s = tick(s, OFFLINE_STEP, rng).state;
     // Offline wird nie ein Boss gekämpft
   }
   delete s.offline;
