@@ -54,13 +54,30 @@ export function nextTierHint(state) {
 /** Frei in der Basis: nicht im Trupp, nicht in einer Kriegsgarnison, nicht auf Mission. */
 export const atBase = (state, charId) => !state.team.includes(charId) && !isGarrisoned(state, charId) && !isAway(state, charId);
 
-/** Verteidiger: die stärksten freien Figuren, bis die Basis voll ist (automatisch, nichts zu verwalten). */
+const power = (c) => charStats(c).atk * charStats(c).hp;
+
+/** Fest eingeteilte Wachen (nur freie Figuren zählen). */
+export const guardIds = (state) => (getBase(state).guards ?? []).filter((id) => state.roster.some((c) => c.id === id) && atBase(state, id));
+export const isGuard = (state, charId) => guardIds(state).includes(charId);
+
+/**
+ * Verteidiger: zuerst die eingeteilten Wachen, freie Plätze füllen die stärksten übrigen freien Figuren
+ * automatisch auf. Wachen schlägt der Missionsvorschlag nicht vor.
+ */
 export function defenders(state) {
   const n = baseTier(state).defenders;
-  return state.roster
-    .filter((c) => atBase(state, c.id))
-    .sort((a, b) => charStats(b).atk * charStats(b).hp - charStats(a).atk * charStats(a).hp)
-    .slice(0, n);
+  const pinned = guardIds(state).map((id) => state.roster.find((c) => c.id === id)).slice(0, n);
+  const rest = state.roster.filter((c) => atBase(state, c.id) && !pinned.includes(c)).sort((a, b) => power(b) - power(a));
+  return [...pinned, ...rest].slice(0, n);
+}
+
+/** Wache ein-/austeilen (höchstens so viele wie Verteidigerplätze). */
+export function toggleGuard(state, charId) {
+  const base = getBase(state);
+  const cur = guardIds(state);
+  if (cur.includes(charId)) return { ...state, base: { ...base, guards: cur.filter((x) => x !== charId) } };
+  if (!atBase(state, charId) || cur.length >= baseTier(state).defenders) return state;
+  return { ...state, base: { ...base, guards: [...cur, charId] } };
 }
 
 // ---------- Missionen ----------
@@ -159,7 +176,7 @@ export function missionBlock(state, type, crew) {
 /** Freie Figuren für eine Mission, beste zuerst (Vorschlag im Sheet). */
 export function suggestCrew(state, type) {
   const m = MISSIONS[type];
-  return state.roster.filter((c) => atBase(state, c.id)).sort((a, b) => b.level - a.level).slice(0, m.crew[1]).map((c) => c.id);
+  return state.roster.filter((c) => atBase(state, c.id) && !isGuard(state, c.id)).sort((a, b) => b.level - a.level).slice(0, m.crew[1]).map((c) => c.id);
 }
 
 export function sendMission(state, type, crew, hours, now = state.lastTick ?? Date.now()) {

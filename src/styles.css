@@ -694,3 +694,5 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .wave-foes { display: flex; justify-content: center; align-items: flex-end; gap: 4px; min-height: 70px; margin: 0; }
 .wave-foes img { height: 84px; width: auto; image-rendering: pixelated; transform: scaleX(-1); }
 .wave-foes.lost img { filter: none; }
+.base-guard { display: flex; flex-direction: column; gap: 4px; }
+.chip.guard-auto { border-color: var(--accent); }

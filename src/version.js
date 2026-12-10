@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.53';
+export const APP_VERSION = '0.9.54';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.54',
+    date: '2026-12-10',
+    changes: [
+      'Basis: Wachen lassen sich jetzt schon im Feldlager einteilen (📌 fest eingeteilt, 🛡️ hält automatisch Wache, 💤 Reserve). Eingeteilte Wachen verteidigen zuerst und werden nicht für Missionen vorgeschlagen',
+    ],
+  },
   {
     version: '0.9.53',
     date: '2026-12-10',
