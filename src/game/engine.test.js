@@ -729,6 +729,43 @@ describe('Jeder Bonus hat eine eigene Mechanik', () => {
     expect(slow).toBe(0);
   });
 
+  const withVeh = (s, id, level = 1) => ({ ...s, vehicles: { owned: { [id]: level }, active: id } });
+
+  it('Späh-Gleiter: der nächste Gegner erscheint früher', () => {
+    const base = G.resetBattle(withTeam([char('soldier', 'terran', [])]));
+    expect(G.teamStats(base).spawnMult).toBe(1);
+    const s = withVeh(base, 'scout');
+    expect(G.teamStats(s).spawnMult).toBeCloseTo(0.7, 5);
+    expect(G.teamStats(withVeh(base, 'scout', 10)).spawnMult).toBeCloseTo(1 - 0.7, 5); // Deckel
+  });
+
+  it('Sturmläufer: Hinterhalt gilt nur kurz nach dem Auftauchen', () => {
+    const dmgAfter = (s, secs) => {
+      let st = s;
+      const hp0 = st.battle.enemy.hp;
+      st = run(st, secs).s;
+      return hp0 - st.battle.enemy.hp;
+    };
+    const base = fight([char('soldier', 'terran', [])]);
+    const plain = dmgAfter(base, 2);
+    const amb = dmgAfter(withVeh(base, 'striker'), 2);
+    expect(amb).toBeGreaterThan(plain * 1.6);
+    // nach dem Hinterhalt kein Mehrschaden mehr
+    let st = run(withVeh(base, 'striker'), 3.5).s;
+    const hp = st.battle.enemy.hp;
+    st = run(st, 1).s;
+    const rate = hp - st.battle.enemy.hp;
+    expect(rate).toBeLessThan(plain * 0.8);
+  });
+
+  it('Belagerungsläufer: Mörserschuss in festem Takt', () => {
+    const base = fight([char('soldier', 'terran', [])]);
+    const { s, ev } = run(withVeh(base, 'titan'), 9.5);
+    expect(ev.some((e) => e.shell > 0)).toBe(true);
+    expect(G.teamStats(s).shell).toBeGreaterThan(0);
+    expect(run(base, 9.5).ev.some((e) => e.shell > 0)).toBe(false);
+  });
+
   it('keine zwei Eigenschaften oder Synergien teilen sich denselben Werteschlüssel', () => {
     const seen = {};
     const note = (key, who) => { (seen[key] ??= new Set()).add(who); };

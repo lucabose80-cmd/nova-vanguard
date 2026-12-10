@@ -9,7 +9,7 @@ export default function OfflineModal({ summary, game, onClose }) {
     const quests = dailyList(game).filter((q) => q.ready).length;
     const exps = expStatus(game).filter((e) => e.ready).length;
     if (quests) todo.push(`📅 ${quests === 1 ? '1 Tagesauftrag' : `${quests} Tagesaufträge`} abholbar`);
-    if (exps) todo.push(`🧭 ${exps} Expedition${exps > 1 ? 'en' : ''} zurück`);
+    if (exps) todo.push(`🏗️ ${exps} Mission${exps > 1 ? 'en' : ''} zurück in der Basis`);
   }
   return (
     <div className="modal-backdrop">
