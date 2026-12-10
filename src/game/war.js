@@ -439,9 +439,47 @@ export function lootFactor(atk, def) {
   return Math.max(WAR.gap.minLoot, (def * WAR.gap.ratio) / atk);
 }
 
-/** PvP-Regel (für später): Ein Spieler darf nur Ziele angreifen, die nicht viel schwächer sind. */
-export function canTargetPlayer(attackerPower, defenderPower) {
-  return defenderPower >= attackerPower * WAR.minTargetRatio;
+/**
+ * PvP-Regel (für später): Ein Spieler darf nur Ziele angreifen, die nicht viel schwächer sind.
+ * Ausnahme Vergeltungsrecht (revenge = true): Das Gebiet wurde dir von diesem Spieler abgenommen. Der
+ * Underdog-Bonus des Verteidigers (underdogFactor) gilt weiterhin.
+ */
+export function canTargetPlayer(attackerPower, defenderPower, revenge = false) {
+  return revenge || defenderPower >= attackerPower * WAR.minTargetRatio;
+}
+
+// ---------- Vergeltungsrecht ----------
+// war.revenge[`${pid}:${idx}`] = { against: Spieler-ID des Besetzers, until: Kriegszeit in s }.
+// Gilt nur für genau dieses Gebiet und diesen Besetzer, keine Ausweitung auf andere Gebiete des Angreifers.
+
+const revengeKey = (pid, idx) => `${pid}:${idx}`;
+
+/** Der bisherige Besitzer erhält 24 h Vergeltungsrecht auf das verlorene Gebiet (idx HQ = Hauptquartier). */
+export function grantRevenge(state, pid, idx, takerId) {
+  const war = getWar(state);
+  const revenge = { ...(war.revenge ?? {}), [revengeKey(pid, idx)]: { against: takerId, until: (war.time ?? 0) + WAR.revengeTime } };
+  return { ...state, war: { ...war, revenge } };
+}
+
+/** Verbleibende Sekunden Vergeltungsrecht auf dieses Gebiet gegen diesen Besetzer (0 = keins). */
+export function revengeLeft(state, pid, idx, takerId) {
+  const war = getWar(state);
+  const r = war.revenge?.[revengeKey(pid, idx)];
+  if (!r || (takerId !== undefined && r.against !== takerId)) return 0;
+  return Math.max(0, r.until - (war.time ?? 0));
+}
+
+export const hasRevenge = (state, pid, idx, takerId) => revengeLeft(state, pid, idx, takerId) > 0;
+
+/** Darf der Spieler dieses von einem Spieler gehaltene Gebiet angreifen? (Stärkeregel + Vergeltung) */
+export function canTargetTerritory(state, pid, idx, takerId, attackerPower, defenderPower) {
+  return canTargetPlayer(attackerPower, defenderPower, hasRevenge(state, pid, idx, takerId));
+}
+
+/** Kurzanzeige fürs Handy: "⚔️ 23 h" bzw. "⚔️ 45 min". */
+export function formatRevenge(sec) {
+  if (sec <= 0) return '';
+  return sec >= 3600 ? `⚔️ ${Math.ceil(sec / 3600)} h` : `⚔️ ${Math.ceil(sec / 60)} min`;
 }
 
 /** Siegchance: gleich stark 50 %, steigt weich mit dem Kräfteverhältnis (WAR.winSteep). */
@@ -638,6 +676,10 @@ export function advanceWar(state, dt, rng = Math.random) {
   if (!state.war?.joined) return { state, events: {} };
   const events = {};
   let war = { ...state.war, sector: { ...state.war.sector }, time: (state.war.time ?? 0) + dt };
+  if (war.revenge) {
+    const alive = Object.entries(war.revenge).filter(([, r]) => r.until > war.time);
+    if (alive.length !== Object.keys(war.revenge).length) war.revenge = Object.fromEntries(alive);
+  }
   let credits = state.credits;
 
   for (const p of SECTOR.planets) {

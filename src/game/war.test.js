@@ -218,6 +218,20 @@ describe('Fairness', () => {
     expect(W.canTargetPlayer(100, 50)).toBe(false);
     expect(W.canTargetPlayer(50, 100)).toBe(true);
   });
+
+  it('Vergeltungsrecht: 24 h, nur für das verlorene Gebiet und den Besetzer', () => {
+    let s = joinOpen(320);
+    s = W.grantRevenge(s, 'h1', 0, 'rival');
+    expect(W.canTargetTerritory(s, 'h1', 0, 'rival', 100, 10)).toBe(true);
+    expect(W.canTargetTerritory(s, 'h1', 1, 'rival', 100, 10)).toBe(false);
+    expect(W.canTargetTerritory(s, 'h1', 0, 'anderer', 100, 10)).toBe(false);
+    expect(W.formatRevenge(W.revengeLeft(s, 'h1', 0, 'rival'))).toBe('⚔️ 24 h');
+    // Underdog-Bonus des Verteidigers bleibt
+    expect(W.underdogFactor(100, 10)).toBeGreaterThan(1);
+    const r = W.advanceWar(s, 24 * 3600 + 1, fixed(0.99));
+    expect(W.hasRevenge(r.state, 'h1', 0, 'rival')).toBe(false);
+    expect(r.state.war.revenge).toEqual({});
+  });
 });
 
 describe('Prestige', () => {
