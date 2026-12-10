@@ -113,6 +113,7 @@ export function synergyBonuses(members) {
     atk: 0, armor: 0, regen: 0, credits: 0, heal: 0, boss: 0, hpPct: 0, drone: 0, bossCredits: 0,
     reflect: 0, trash: 0, chargeBlock: 0, stim: 0, staggerTime: 0, execute: 0, interruptMult: 0, counterMult: 0,
     pierce: 0, blastCut: 0, recover: 0, flyerAtk: 0, dodge: 0, riposte: 0, crit: 0,
+    spawnCut: 0, ambush: 0, shell: 0, // Fahrzeuge: Späh-Gleiter, Sturmläufer, Belagerungsläufer
   };
   for (const s of synergyStatus(members)) {
     if (!s.active) continue;
@@ -204,6 +205,9 @@ export function teamStats(state) {
     rush: sumTeam(members, 'rush') > 0, // Sturmangriff (Anführer)
     slow: Math.min(0.5, sumTeam(members, 'slow')), // langsameres Ausholen (Sabotage)
     recoverMult: 1 - Math.min(0.85, syn.recover), // Rückzugsdauer (Sanitätsgleiter)
+    spawnMult: 1 - Math.min(SCOUT_CAP, syn.spawnCut), // Wartezeit auf den nächsten Gegner (Späh-Gleiter)
+    ambush: syn.ambush, // Hinterhalt: Mehrschaden auf frische Gegner (Sturmläufer)
+    shell: syn.shell, // Mörserschuss in Sekunden Teamschaden (Belagerungsläufer)
     hp,
     heal: heal * (1 + syn.heal) + regen,
     regen,
@@ -226,6 +230,9 @@ export const RUSH = { time: 10, mult: 1.4 }; // Anführer: Sturmangriff
 export const BARRIER = { delay: 4, rate: 0.25 }; // Barriere lädt nach 4 s ohne Treffer mit 25 %/s
 export const EXECUTE = { trash: 0.25, boss: 0.05 }; // Jäger-Synergie
 export const CRIT = { mult: 2.5 }; // Helix: kritischer Treffer
+export const SCOUT_CAP = 0.7; // Späh-Gleiter: höchstens 70 % kürzere Wartezeit
+export const AMBUSH = { time: 3 }; // Sturmläufer: so lange gilt der Hinterhalt nach dem Auftauchen
+export const SHELL = { every: 9 }; // Belagerungsläufer: Mörserschuss alle 9 s
 const FX_TTL = 1.5; // Sekunden, die ein Effekt in battle.fx bleibt
 const INTERRUPT_BY_SUB = { marksman: 1, scout: 1, saboteur: 1.5, trapper: 1, grenadier: 0.5 };
 
@@ -761,8 +768,21 @@ function tickCore(state, dt, rdt, rng) {
   const e = b.enemy;
   const rush = b.rush > 0 ? RUSH.mult : 1;
   if (b.rush > 0) b.rush = Math.max(0, b.rush - dt);
-  const dmgF = damageFactor(e, ts) * rush;
+  e.age = (e.age ?? 0) + dt;
+  const ambush = ts.ambush > 0 && e.age < AMBUSH.time ? 1 + ts.ambush : 1;
+  const dmgF = damageFactor(e, ts) * rush * ambush;
   e.hp -= (e.boss ? ts.bossAtk : ts.atk * (rallyOn ? 1 + RALLY.atk : 1)) * dmgF * dt;
+  // Mörserschuss (Belagerungsläufer): schwerer Schlag in festem Takt
+  if (ts.shell > 0) {
+    b.shellIn = (b.shellIn ?? SHELL.every) - dt;
+    if (b.shellIn <= 0) {
+      const shot = (e.boss ? ts.bossAtk : ts.atk) * ts.shell * dmgF;
+      e.hp -= shot;
+      b.shellIn += SHELL.every;
+      pushFx(b, 'burst', shot);
+      events.shell = (events.shell ?? 0) + shot;
+    }
+  }
   // Überladung: regelmäßiger Einzelschuss
   if (ts.burst > 0) {
     b.burstIn = (b.burstIn ?? BURST.every) - dt;
@@ -885,7 +905,7 @@ function tickCore(state, dt, rdt, rng) {
     b.dot = null;
     b.stimUsed = false;
     b.enemy = spawnEnemy(zone, false);
-    b.spawnIn = SPAWN_DELAY;
+    b.spawnIn = SPAWN_DELAY * ts.spawnMult;
     // Automatisch weiter in die nächste Zone
     if (events.zoneCleared && s.autoAdvance !== false && zone.index < ZONES_PER_REGION) {
       const { planet, region } = s.location;
