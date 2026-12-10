@@ -631,6 +631,24 @@ export function tick(state, dt, rng = Math.random) {
   return r;
 }
 
+/**
+ * Wie tick, aber lange Zeitschritte (Ruckler, Tab im Hintergrund, schwacher Akku) werden in kleine
+ * Teilschritte zerlegt. Ein Tick besiegt höchstens einen Gegner und wartet beim Spawn einen ganzen Tick,
+ * deshalb schrumpfte das Einkommen mit der Schrittlänge (Playtest: 2-s-Schritte = 37 % weniger).
+ */
+export const MAX_TICK_STEP = 0.25;
+export function tickSteps(state, dt, rng = Math.random, maxStep = MAX_TICK_STEP) {
+  if (dt <= maxStep) return tick(state, dt, rng);
+  const n = Math.ceil(dt / maxStep);
+  const step = dt / n;
+  let r = tick(state, step, rng);
+  for (let i = 1; i < n; i++) {
+    const next = tick(r.state, step, rng);
+    r = { state: next.state, events: mergeEvents(r.events, next.events) };
+  }
+  return r;
+}
+
 function mergeEvents(a, b) {
   const out = { ...a };
   for (const [k, v] of Object.entries(b)) {

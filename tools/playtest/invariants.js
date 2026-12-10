@@ -63,6 +63,26 @@ export function checkState(s) {
   const g = G.garage(s);
   if (g.active && !g.owned[g.active]) bad('vehicle-ghost', `Aktives Fahrzeug ${g.active} nicht im Besitz`);
 
+  // Expeditionen (ab 0.9.22): Figur existiert, ist nicht im Team/Garnison, Plätze und Zeiten gültig
+  const exps = s.expeditions ?? [];
+  if (exps.length > 2) bad('exp-slots', `${exps.length} Expeditionen gleichzeitig (Plätze: 2)`);
+  const away = new Set();
+  for (const e of exps) {
+    if (!ids.has(e.charId)) bad('exp-ghost', `Expedition mit entlassener/unbekannter Figur ${e.charId}`);
+    if (away.has(e.charId)) bad('exp-dup', `Figur ${e.charId} auf zwei Expeditionen`);
+    away.add(e.charId);
+    if (s.team.includes(e.charId)) bad('exp-team', `Figur ${e.charId} gleichzeitig im Team und auf Expedition`);
+    if (!finite(e.reward) || e.reward < 0) bad('exp-reward', `Expeditions-Belohnung ${e.reward}`);
+    for (const list of Object.values(s.war?.garrisons ?? {})) if (list.includes(e.charId)) bad('exp-garrison', `Figur ${e.charId} gleichzeitig in Garnison und auf Expedition`);
+  }
+  if (s.warp !== undefined && (!finite(s.warp) || s.warp < 1)) bad('warp-invalid', `Zeitdehnung ${s.warp}`);
+  if (s.daily && (!finite(s.daily.done) || s.daily.done < 0)) bad('daily-done', `Tagesauftrags-Zähler ${s.daily.done}`);
+  if (s.daily?.quests?.length > 3) bad('daily-count', `${s.daily.quests.length} Tagesaufträge`);
+  if (s.drop && (!finite(s.drop.in) || !finite(s.drop.left) || s.drop.in < 0 || s.drop.left < 0)) bad('drop-timer', `Abwurf-Timer ${JSON.stringify(s.drop)}`);
+  if (s.rally && (!finite(s.rally.left) || !finite(s.rally.cooldown) || s.rally.left < 0 || s.rally.cooldown < 0)) bad('rally-timer', `Sturmbefehl-Timer ${JSON.stringify(s.rally)}`);
+  for (const [k, v] of Object.entries(s.stats ?? {})) if (typeof v === 'number' && (!finite(v) || v < 0)) bad('stat-invalid', `Zähler ${k} = ${v}`);
+  if (s.offline) bad('offline-flag', 'Zustand hat noch das offline-Flag (Simulation nicht aufgeräumt)');
+
   if (s.war) {
     const w = s.war;
     if (w.garrisons) {

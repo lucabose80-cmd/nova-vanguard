@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.38';
+export const APP_VERSION = '0.9.39';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.39',
+    date: '2026-12-10',
+    changes: [
+      'Fehler behoben: Bei Ruckeln oder wieder aktivem Tab (lange Ticks) ging bis zu 35 % Einkommen verloren; das Spiel rechnet lange Schritte jetzt in kleinen Teilschritten',
+      'Fehler behoben: Stellte man die Geräteuhr zurück, zeigte die Expedition negativen Fortschritt',
+      'Playtest Runde 5: Proben für Zeitdehnung, Auto-Upgrade, Expeditionen, Doppel-Abholungen; neue Bots Gelegenheitsspieler mit Auto-Upgrade und Chaos im Endspiel',
+    ],
+  },
   {
     version: '0.9.38',
     date: '2026-12-10',

@@ -40,3 +40,17 @@ describe('Expeditionen', () => {
     expect(expReward(s, 'bank1', 8) / 8).toBeGreaterThan(expReward(s, 'bank1', 1));
   });
 });
+
+describe('Geräteuhr', () => {
+  it('Uhr zurückgestellt: Fortschritt nie negativ, Restzeit höchstens die Dauer', () => {
+    let s = G.newGame(0);
+    const bench = G.makeCharacter('soldier', 'common', 'B');
+    s = { ...s, roster: [...s.roster, bench] };
+    const now = 1e9;
+    s = sendExpedition(s, bench.id, 1, now);
+    const e = expStatus(s, now - 5 * 3600e3)[0];
+    expect(e.progress).toBe(0);
+    expect(e.left).toBeLessThanOrEqual(3600);
+    expect(e.ready).toBe(false);
+  });
+});

@@ -41,8 +41,9 @@ export function expStatus(state, now = state.lastTick ?? Date.now()) {
   return expList(state).map((e, index) => {
     const c = state.roster.find((x) => x.id === e.charId);
     const total = e.hours * 3600e3;
-    const left = Math.max(0, e.start + total - now);
-    return { ...e, index, char: c, left: left / 1000, progress: Math.min(1, 1 - left / total), ready: left <= 0 };
+    // Geräteuhr zurückgestellt: nie länger als die Dauer, nie negativer Fortschritt
+    const left = Math.min(total, Math.max(0, e.start + total - now));
+    return { ...e, index, char: c, left: left / 1000, progress: Math.max(0, Math.min(1, 1 - left / total)), ready: left <= 0 };
   });
 }
 
