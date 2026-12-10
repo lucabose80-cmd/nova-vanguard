@@ -649,3 +649,7 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .offer-bio { font-size: 0.8rem; color: var(--muted); font-style: italic; margin: 4px 0; }
 .sheet { max-height: calc(100dvh - 40px); overflow-y: auto; }
 .sheet-milestone { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+
+.stats-open { width: 100%; }
+.stats-group { margin-bottom: 10px; }
+.stats-group h4 { margin: 4px 0 6px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }

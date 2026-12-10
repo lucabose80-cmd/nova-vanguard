@@ -648,6 +648,9 @@ function tickCore(state, dt, rdt, rng) {
   const events = { kills: 0, credits: 0, bossKilled: false, defeated: false, marketRefreshed: false };
   const rallyOn = (s.rally?.left ?? 0) > 0 && !s.battle.enemy.boss;
   if (s.rally && rdt > 0) s.rally = advanceRally(s.rally, rdt);
+  // Statistik: aktive Spielzeit (ohne Offline-Fortschritt) und Rekord-Credits
+  if (!s.offline && rdt > 0) s.stats.seconds = (s.stats.seconds ?? 0) + rdt;
+  if (s.credits > (s.stats.maxCredits ?? 0)) s.stats.maxCredits = s.credits;
   if (!s.offline && rdt > 0) s.drop = advanceDrop(s.drop, rdt);
 
 
