@@ -162,5 +162,8 @@ export const COMMAND_TREE = {
   fortify: { name: 'Befestigung', icon: '🏰', max: 10, per: 0.1, desc: (v) => `+${Math.round(v * 100)} % Garnisonsstärke`, cost: (n) => n },
   recon: { name: 'Aufklärung', icon: '🛰️', max: 5, per: 0.1, desc: (v) => `Operationen ${Math.round(v * 100)} % schneller`, cost: (n) => n + 1 },
   recruiting: { name: 'Anwerbung', icon: '🤝', max: 5, per: 0.05, desc: (v) => `−${Math.round(v * 100)} % Marktpreise`, cost: (n) => n + 1 },
+  timewarp: { name: 'Zeitdehnung', icon: '⏩', max: 2, per: 1, desc: (v) => `Kampf wahlweise bis x${2 ** v} schneller (Krieg läuft normal)`, cost: (n) => (n === 1 ? 6 : 14) },
   standby: { name: 'Bereitschaft', icon: '⏱️', max: 4, per: 1, desc: (v) => `+${v} h Offline-Zeit`, cost: (n) => 2 * n },
+  // Schaltbar im Kommando-Tab: überschüssige Credits verbessern automatisch das günstigste Teammitglied
+  autopilot: { name: 'Auto-Upgrade', icon: '🤖', max: 1, per: 1, desc: () => 'Schalter: Credits über der Rücklage gehen automatisch ins günstigste Teammitglied', cost: () => 4 },
 };

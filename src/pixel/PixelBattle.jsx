@@ -129,7 +129,13 @@ export default function PixelBattle({ game }) {
     let last = performance.now();
     let raf;
 
+    // Handy: 30 statt 60 Bilder/s (halbiert die Zeichenlast, Pixelart wirkt gleich flüssig genug)
+    const minFrameMs = window.matchMedia?.('(pointer: coarse)').matches ? 30 : 0;
     const frame = (now) => {
+      if (now - last < minFrameMs) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
       vs.t += dt;

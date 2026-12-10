@@ -5,18 +5,30 @@ import * as G from '../../src/game/engine.js';
 import { RARITIES, VEHICLES, WORLD } from '../../src/game/data.js';
 import * as B from '../../src/game/balance.js';
 import { syncDaily, dailyList, claimDaily } from '../../src/game/daily.js';
+import { expStatus, claimExpedition, sendExpedition, canSendExpedition } from '../../src/game/expedition.js';
 
 /** Sturmbefehl (ab 0.9.5) zünden, sobald bereit. */
 function rally(s, ctx) {
   s = claimDailies(s, ctx);
+  s = runExpeditions(s, ctx);
+  // Zeitdehnung (ab 0.9.22): aktive Bots schalten die höchste Stufe ein
+  const W = ctx.W;
+  if (W?.warpMax && W.warpMax(s) > 1 && W.warpFactor(s) < W.warpMax(s)) s = ctx.act('setWarp', W.setWarp, s, W.warpMax(s));
   if (G.claimDrop && G.dropAvailable(s)) s = ctx.act('claimDrop', G.claimDrop, s);
   if (G.startRally && G.rallyStatus(s).phase === 'ready') return ctx.act('startRally', G.startRally, s);
   return s;
 }
 
+/** Expeditionen (ab 0.9.22): Rückkehrer einsammeln, freie Bank-Figuren für 4 Std. losschicken. */
+function runExpeditions(s, ctx) {
+  for (let e = expStatus(s, ctx.now()).find((x) => x.ready); e; e = expStatus(s, ctx.now()).find((x) => x.ready)) s = ctx.act('claimExpedition', claimExpedition, s, e.index, ctx.now());
+  for (const c of s.roster) if (canSendExpedition(s, c.id)) s = ctx.act('sendExpedition', sendExpedition, s, c.id, 4, ctx.now());
+  return s;
+}
+
 /** Tagesaufträge einlösen, sobald fertig (ab 0.9.19). */
 function claimDailies(s, ctx) {
-  s = syncDaily(s);
+  s = syncDaily(s, ctx.now());
   for (const q of dailyList(s)) if (q.ready) s = ctx.act('claimDaily', claimDaily, s, q.index);
   return s;
 }
@@ -152,10 +164,11 @@ function warStep(s, ctx, { attack = true, garrison = true, skills = true } = {})
 // ---------- Strategien ----------
 
 /** Aktiv und optimiert: schaut alle 15 s rein, plant mit Probekämpfen, nutzt Synergien und Fahrzeuge. */
-function makeOptimizer({ id, label, tactics }) {
+function makeOptimizer({ id, label, tactics, schedule }) {
   return {
   id,
   label,
+  ...(schedule && { schedule }),
   interval: 15,
   init: () => ({ lastTeam: -1e9, bossFails: 0, lastBossTry: -1e9 }),
   step(state, ctx, mem) {
@@ -245,6 +258,12 @@ function makeOptimizer({ id, label, tactics }) {
 export const optimizer = makeOptimizer({ id: 'optimizer', label: 'Aktiv & optimiert' });
 /** Wie optimizer, wirbt aber vor dem Boss gezielt fehlende Konter an (Boss-Aufklärung). */
 export const tactician = makeOptimizer({ id: 'tactician', label: 'Taktiker (Konter vor dem Boss)', tactics: true });
+
+/**
+ * Gelegenheitsspieler (Mensch): spielt wie der Optimierer, aber nur 30 Minuten alle 3 Stunden
+ * (etwa 8 Sitzungen am Tag, dazwischen offline). Prüft die Zielkurve für echte Spieler.
+ */
+export const casual = makeOptimizer({ id: 'casual', label: 'Gelegenheitsspieler (30 Min. alle 3 h)', schedule: { online: 1800, offline: 9000 } });
 
 /** Idle-lastig: alle 2 h für 3 Minuten online, sonst Offline-Fortschritt. Kauft dann pauschal ein. */
 export const idler = {
@@ -360,4 +379,4 @@ export const chaos = {
   },
 };
 
-export const BOTS = { optimizer, tactician, idler, brute, chaos };
+export const BOTS = { optimizer, tactician, casual, idler, brute, chaos };

@@ -107,7 +107,8 @@ export function bossScore(s) {
   const ts = G.teamStats(s);
   const threat = G.threatReport(boss.attacks, boss.atk, ts);
   const survive = Math.min(600, ts.hp / Math.max(0.01, threat.dps - ts.heal));
-  return (ts.bossAtk * threat.dmgFactor * survive) / (boss.hp * (1 - G.bossWear(s)));
+  const wear = G.bossWear(s);
+  return (ts.bossAtk * threat.dmgFactor * survive) / (boss.hp * (1 - wear) * (1 - wear * G.BOSS_WEAR.atkShare));
 }
 
 /** Wie gut farmt das Team die aktuelle Zone? Kills pro Sekunde, abgewertet, wenn es umfällt. */
@@ -219,7 +220,7 @@ function nextRegion(s) {
  * Spielt Kepler-7 durch. every: Sekunden zwischen zwei Entscheidungen (10 = aktiv, 1800 = gelegentlich).
  * Liefert Zeit bis zu jedem Gebietsboss und Kennzahlen.
  */
-export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600, seed = 7, offlineProbe = false, planet = 'p1', rally = every < 600, away = every >= 600 } = {}) {
+export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600, seed = 7, offlineProbe = false, planet = 'p1', rally = every < 600, away = every >= 600, warp = 1 } = {}) {
   const rng = mulberry(seed);
   const arch = archetype ? ARCHETYPES[archetype] : null;
   let s = G.newGame(0);
@@ -230,6 +231,8 @@ export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600,
     const c = G.makeCharacter(classId, 'common', 'Kael', { origin: arch.origin ?? 'terran', traits: ['leader'], subclassId });
     s = G.resetBattle({ ...s, roster: [c], team: [c.id] });
   }
+  // Zeitdehnung testen: Stufe freigeschaltet und eingeschaltet (nur wenn aktiv gespielt wird, Rest offline x1)
+  if (warp > 1) s = { ...s, command: { ...(s.command ?? {}), skills: { ...(s.command?.skills ?? {}), timewarp: Math.round(Math.log2(warp)) } }, warp };
   const regions = [];
   const p = WORLD.find((x) => x.id === planet);
   let t = 0, nextDecision = 0, bossTries = 0, defeatsHere = 0, earned = 0, spent0 = 0;

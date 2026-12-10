@@ -257,6 +257,12 @@ export function CommandView({ game, actions }) {
             );
           })}
         </ul>
+        {W.autopilotUnlocked(game) && (
+          <label className="auto-toggle">
+            <input type="checkbox" checked={!!game.autoUpgrade} onChange={(e) => actions.setAutoUpgrade(e.target.checked)} />
+            🤖 Auto-Upgrade
+          </label>
+        )}
       </div>
 
       <div className="card">

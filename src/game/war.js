@@ -216,7 +216,17 @@ export function mentorMult(state, classId) {
 }
 
 export const commandLimit = (state) => WAR.baseCommandLimit + skillValue(state, 'logistics');
+/** Zeitdehnung: gewählter Faktor, begrenzt auf die freigeschaltete Stufe (x2 / x4). Offline immer x1. */
+export const warpMax = (state) => 2 ** skillLevel(state, 'timewarp');
+export function warpFactor(state) {
+  if (state.offline) return 1;
+  return Math.max(1, Math.min(state.warp ?? 1, warpMax(state)));
+}
+export function setWarp(state, f) {
+  return { ...state, warp: Math.max(1, Math.min(f, warpMax(state))) };
+}
 export const offlineBonusHours = (state) => skillValue(state, 'standby');
+export const autopilotUnlocked = (state) => skillLevel(state, 'autopilot') > 0;
 
 // ---------- Herrschaft ----------
 
@@ -515,6 +525,7 @@ export function setGarrison(state, pid, ids) {
 }
 
 export function toggleGarrison(state, pid, charId) {
+  if ((state.expeditions ?? []).some((e) => e.charId === charId)) return state;
   const cur = garrisonOf(state, pid);
   return setGarrison(state, pid, cur.includes(charId) ? cur.filter((x) => x !== charId) : [...cur, charId]);
 }
@@ -567,7 +578,7 @@ export function retirePoints(c) {
 
 export function canRetire(state, charId) {
   const c = state.roster.find((x) => x.id === charId);
-  return !!c && state.roster.length > 1 && !state.team.includes(charId) && !isGarrisoned(state, charId) && retirePoints(c) > 0;
+  return !!c && state.roster.length > 1 && !state.team.includes(charId) && !isGarrisoned(state, charId) && !(state.expeditions ?? []).some((e) => e.charId === charId) && retirePoints(c) > 0;
 }
 
 /** Prestige 2: Veteran in den Ruhestand. Wird Ausbilder für seine Klasse. */

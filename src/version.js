@@ -1,13 +1,55 @@
-export const APP_VERSION = '0.9.23';
+export const APP_VERSION = '0.9.29';
 
 export const CHANGELOG = [
   {
-    version: '0.9.23',
+    version: '0.9.29',
     date: '2026-12-10',
     changes: [
       'Fraktionen sehen jetzt unverwechselbar aus: Legion mit Kammhelm und Messing, Androiden mit Leuchtbalken und Antenne, Xeno mit Schädelkamm und Chitin, Piraten mit Kopftuch und Atemmaske',
       'Steckbriefe mit Rang, Spruch, Rolle, Stärken und Schwächen (inkl. Konter im Krieg) und Hintergrund zum Aufklappen',
       'Neue Rekruten tragen Namen passend zu ihrer Fraktion',
+    ],
+  },
+  {
+    version: '0.9.28',
+    date: '2026-12-10',
+    changes: [
+      'Handy-Leistung: Crew, Markt, Karte und Optionen zeichnen nur noch alle 0,5 s oder sofort nach einer Aktion neu, der Kampf läuft weiter live. Kampfszene am Handy mit 30 Bildern/s, Leuchtknöpfe ohne Neuzeichnen',
+    ],
+  },
+  {
+    version: '0.9.27',
+    date: '2026-12-10',
+    changes: [
+      'Boss-Zermürbung stärker: jede verlorene Bossschlacht kostet den Boss 6 % Leben (max. 70 %) und bis zu 42 % Angriff. Schwächere Teams kommen so sicher durch die Gebietsbosse, ohne dass starke Teams etwas merken',
+    ],
+  },
+  {
+    version: '0.9.26',
+    date: '2026-12-10',
+    changes: [
+      'Aufträge und Erfolge liegen jetzt hinter einem Knopf 📅 in der Crew-Leiste (Fenster), statt den Crew-Tab zu füllen. Erfolge zeigen nur das jeweils nächste Ziel',
+    ],
+  },
+  {
+    version: '0.9.25',
+    date: '2026-12-10',
+    changes: [
+      'Kommando-Skill Auto-Upgrade (⭐ 4 Punkte): ein kleiner Schalter im Kommando-Tab gibt Credits über einer Rücklage von 20 % automatisch ins günstigste Teammitglied',
+    ],
+  },
+  {
+    version: '0.9.24',
+    date: '2026-12-10',
+    changes: [
+      'Expeditionen: Figuren auf der Bank (nicht im Trupp) schickst du für 1, 4 oder 8 Stunden los. Zwei Plätze, läuft auch offline, Belohnung in Credits (Crew-Tab)',
+    ],
+  },
+  {
+    version: '0.9.23',
+    date: '2026-12-10',
+    changes: [
+      'Zeitdehnung: neues Kommando-Upgrade (6 / 14 Skillpunkte) schaltet Kampf-Tempo x2 und x4 frei, umschaltbar im Kampf-Tab (⏩). Galaxiekrieg, Sturmbefehl, Versorgungsabwürfe und Offline-Fortschritt laufen unverändert in echter Zeit',
     ],
   },
   {
