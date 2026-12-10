@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.51';
+export const APP_VERSION = '0.9.52';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.52',
+    date: '2026-12-10',
+    changes: [
+      'Neue Läufer: echte zweibeinige Panzer mit Gelenkbeinen und Schrittzyklus (Kampfläufer, Sturmläufer, Belagerungsläufer), eigenes Design statt hochskalierter Kämpfer',
+      'Der Truppentransporter ist jetzt ein schwebender Gleiter: neigt sich beim Fahren, Schubflamme, Repulsor-Pads, patrouilliert leicht',
+      'Vier neue Fahrzeug-Varianten mit je eigener Mechanik: Späh-Gleiter (Gegner erscheinen 30 % schneller), Bunker-Transporter (+1 Bodenplatz, Rüstung), Sturmläufer (Hinterhalt: +80 % Schaden in den ersten 3 s je Gegner), Belagerungsläufer (Mörserschuss alle 9 s)',
+    ],
+  },
   {
     version: '0.9.51',
     date: '2026-12-10',
