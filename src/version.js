@@ -1,11 +1,21 @@
-export const APP_VERSION = '0.9.54';
+export const APP_VERSION = '0.9.55';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.55',
+    date: '2026-12-10',
+    changes: [
+      'Basis: Wachen lassen sich jetzt schon im Feldlager einteilen (📌 fest eingeteilt, 🛡️ hält automatisch Wache, 💤 Reserve). Eingeteilte Wachen verteidigen zuerst und werden nicht für Missionen vorgeschlagen',
+    ],
+  },
   {
     version: '0.9.54',
     date: '2026-12-10',
     changes: [
-      'Basis: Wachen lassen sich jetzt schon im Feldlager einteilen (📌 fest eingeteilt, 🛡️ hält automatisch Wache, 💤 Reserve). Eingeteilte Wachen verteidigen zuerst und werden nicht für Missionen vorgeschlagen',
+      'Die Weltkarte ist jetzt ein runder, drehbarer Planet: mit dem Finger wischen, Gebiet antippen dreht es in die Mitte',
+      'Auf dem Globus: Gebietsgrenzen, Befreiungsstand, 🚩 gehaltene Gebiete, Gebietsbosse und deine Basis (⛺ Feldlager, 🏗️ Außenposten, 🏰 Festung)',
+      'Kriegsplaneten zeigen ebenfalls einen Globus: Besitzer jedes Gebiets, Hauptquartier und Verheerer-Nester',
+      'Basis jetzt auch auf Gebietskarte (an der Landezone) und Sonnensystem-Karte sichtbar',
     ],
   },
   {
@@ -29,6 +39,7 @@ export const CHANGELOG = [
     version: '0.9.51',
     date: '2026-12-10',
     changes: [
+      'Basis in der Kampfszene: Feldlager, Außenposten und Festung als feste Gebäude hinter dem Trupp. Überfälle laufen als Animation: Angreifer rennen auf die verschanzten Verteidiger zu, die Verteidiger schießen vom Wall, bei Niederlage glüht die Basis',
       'Planetenbasis: Auf deinem Planeten steht jetzt eine feste Basis. Feldlager zu Beginn, Außenposten nach Gebiet 1, die große Festung erst, wenn alle Gebiete des Planeten erobert sind (Chip ⛺/🏗️/🏰 in der Crew-Leiste)',
       'Missionen ersetzen die Expeditionen: Aufklärung zu Fuß, Versorgungsfahrt (Transporter, bis 3 Figuren), Vorstoß (Läufer, schwächt den nächsten Gebietsboss), Rettungseinsatz (Sanitätsgleiter, bringt eine seltene oder epische Figur) und Luftschlag (Kanonenboot, 12 Std. keine Überfälle). Fahrzeug-Level macht Missionen kürzer. Höchstens 2 Credit-Missionen gleichzeitig, die weiteren Plätze (Außenposten 3, Festung 4) sind für Sondermissionen',
       'Überfälle ab dem Außenposten: Alle 4 Std. greifen Gegner die Basis an. Wer nicht im Trupp, in einer Garnison oder auf Mission ist, verschanzt sich und verteidigt. Angreifer müssen anlaufen und stehen dabei unter Beschuss (Festung: längster Anlauf). Abgewehrt gibt Beute, verloren plündert die Hälfte der nicht abgeholten Missionsbeute',
