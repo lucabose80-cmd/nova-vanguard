@@ -17,6 +17,7 @@ import * as W from './game/war.js';
 import * as D from './game/dev.js';
 import { syncDaily, claimDaily } from './game/daily.js';
 import { sendExpedition, claimExpedition } from './game/expedition.js';
+import { sendMission } from './game/base.js';
 import { autoTeam } from './game/balance.js';
 import { tabBadges } from './game/badges.js';
 import { onboardingHint } from './game/hints.js';
@@ -198,6 +199,7 @@ export default function App() {
     claimDaily: act(claimDaily),
     sendExpedition: act(sendExpedition),
     claimExpedition: act(claimExpedition),
+    sendMission: act(sendMission),
     hintsOff: act((s) => ({ ...s, hintsOff: true })),
     advanceRegion: act(G.advanceRegion),
     toggleBunker: act(toggleBunker),

@@ -6,6 +6,7 @@ import { RARITIES, VEHICLES, WORLD } from '../../src/game/data.js';
 import * as B from '../../src/game/balance.js';
 import { syncDaily, dailyList, claimDaily } from '../../src/game/daily.js';
 import { expStatus, claimExpedition, sendExpedition, canSendExpedition } from '../../src/game/expedition.js';
+import { MISSIONS, sendMission, suggestCrew, missionBlock } from '../../src/game/base.js';
 
 /** Sturmbefehl (ab 0.9.5) zünden, sobald bereit. */
 function rally(s, ctx) {
@@ -22,6 +23,12 @@ function rally(s, ctx) {
 /** Expeditionen (ab 0.9.22): Rückkehrer einsammeln, freie Bank-Figuren für 4 Std. losschicken. */
 function runExpeditions(s, ctx) {
   for (let e = expStatus(s, ctx.now()).find((x) => x.ready); e; e = expStatus(s, ctx.now()).find((x) => x.ready)) s = ctx.act('claimExpedition', claimExpedition, s, e.index, ctx.now());
+  // Fahrzeug-Missionen (ab 0.9.46) nur mit Wagen, die nicht im Trupp fahren
+  for (const [type, m] of Object.entries(MISSIONS)) {
+    if (!m.vehicle || G.garage(s).active === m.vehicle) continue;
+    const crew = suggestCrew(s, type);
+    if (!missionBlock(s, type, crew)) s = ctx.act('sendMission', sendMission, s, type, crew, m.hours.at(-1), ctx.now());
+  }
   for (const c of s.roster) if (canSendExpedition(s, c.id)) s = ctx.act('sendExpedition', sendExpedition, s, c.id, 4, ctx.now());
   return s;
 }
@@ -369,7 +376,8 @@ export const chaos = {
       } else if (roll < 0.895) {
         const st = expStatus(s, ctx.now());
         s = ctx.act('claimExpedition', claimExpedition, s, Math.floor(r() * 3) - (st.length ? 0 : 0), ctx.now());
-      } else if (roll < 0.9) s = ctx.act('sendExpedition', sendExpedition, s, char.id, any([1, 4, 8, 3, 100]), ctx.now());
+      } else if (roll < 0.897) s = ctx.act('sendExpedition', sendExpedition, s, char.id, any([1, 4, 8, 3, 100]), ctx.now());
+      else if (roll < 0.9) s = ctx.act('sendMission', sendMission, s, any([...Object.keys(MISSIONS), 'nope']), [char.id, char.id, ...s.team].slice(0, Math.floor(r() * 4)), any([1, 3, 4, 6, 8, -1]), ctx.now());
       else if (roll < 0.91) s = ctx.reload(s);
       else if (roll < 0.92) s = ctx.offline(s, Math.floor(r() * 4 * 3600));
       else if (W) {

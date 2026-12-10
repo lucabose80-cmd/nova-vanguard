@@ -6,6 +6,7 @@ import {
   findRegion, regionOrdinal,
 } from './data.js';
 import { achievementBonus } from './achievements.js';
+import { advanceBase, breachOf } from './base.js';
 import { rebuildBonus, newSeasonState, newAccount, seasonIdAt, SEASON } from './season.js';
 import { warpFactor, prestigeBonus, mentorMult, advanceWar, marketDiscount, offlineBonusHours, isGarrisoned, newWar, newCommand, autopilotUnlocked } from './war.js';
 
@@ -598,6 +599,13 @@ export function resetBattle(state, boss = false) {
     const wear = bossWear(state, zone.key);
     enemy.hp *= 1 - wear;
     enemy.atk *= 1 - wear * BOSS_WEAR.atkShare;
+    // Bresche aus einem Vorstoß (Basis-Mission): einmalig weniger Leben, danach verbraucht
+    const breach = breachOf(state);
+    if (breach > 0) {
+      enemy.hp *= 1 - breach;
+      enemy.breach = breach;
+      state = { ...state, base: { ...state.base, breach: 0 } };
+    }
   }
   return {
     ...state,
@@ -693,6 +701,20 @@ function tickCore(state, dt, rdt, rng) {
     s.war = w.state.war;
     s.credits = w.state.credits;
     events.war = w.events;
+  }
+  // Planetenbasis: Überfälle (echte Zeit, auch offline)
+  if (rdt > 0) {
+    const r = advanceBase(s, rdt, rng);
+    if (r.state !== s) {
+      s.base = r.state.base;
+      s.credits = r.state.credits;
+      s.expeditions = r.state.expeditions;
+      s.stats = r.state.stats;
+    }
+    if (r.raid) {
+      events.raid = r.raid;
+      addLog(b, r.raid.won ? '🛡️ Überfall auf die Basis abgewehrt' : '🔥 Basis überfallen');
+    }
   }
   const ts = teamStats(s);
 
@@ -1174,7 +1196,7 @@ export function dismissRefund(c) {
 }
 
 /** Entlässt ein Crewmitglied, das nicht im Team ist (schafft Platz im Kader). */
-export const isAway = (state, charId) => (state.expeditions ?? []).some((e) => e.charId === charId);
+export const isAway = (state, charId) => (state.expeditions ?? []).some((e) => e.charId === charId || e.crew?.includes(charId));
 
 export function dismiss(state, charId) {
   if (isAway(state, charId) || state.team.includes(charId) || state.roster.length <= 1 || isGarrisoned(state, charId)) return state;
@@ -1285,6 +1307,8 @@ export function setVehicle(state, id) {
   const g = garage(state);
   if (id !== null && !g.owned[id]) return state;
   if (g.active === id) return state;
+  // Fahrzeug auf einer Basis-Mission ist nicht verfügbar
+  if (id !== null && (state.expeditions ?? []).some((e) => e.vehicle === id)) return state;
   const next = { ...state, vehicles: { ...g, active: id } };
   return withTeamHpScaled(state, { ...next, team: fitTeam(next) });
 }

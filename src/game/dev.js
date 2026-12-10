@@ -2,6 +2,7 @@
 // Alle Funktionen sind rein: Sie nehmen einen Zustand und geben einen neuen zurück.
 import * as G from './engine.js';
 import * as W from './war.js';
+import * as B from './base.js';
 import { JUMPS } from './warData.js';
 import { WORLD, VEHICLES, VEHICLE_MAX_LEVEL, ZONES_PER_REGION, WAVES_PER_ZONE, CLASSES, MARKET_SIZE, regionOrdinal } from './data.js';
 
@@ -180,4 +181,15 @@ export function addHoldTime(state, seconds) {
 export function openAllJumps(state) {
   const war = W.getWar(state);
   return { ...state, war: { ...war, jumps: Object.fromEntries(Object.keys(JUMPS).map((j) => [j, 'gate'])) } };
+}
+
+/** Basis: laufende Missionen sofort fertig (Startzeit zurückdrehen). */
+export function finishMissions(state) {
+  const now = state.lastTick ?? Date.now();
+  return { ...state, expeditions: (state.expeditions ?? []).map((e) => ({ ...e, start: now - e.hours * 3600e3 - 1000 })) };
+}
+
+/** Basis: Überfall jetzt (normal gewürfelt). */
+export function raidNow(state) {
+  return B.resolveRaid(state).state;
 }
