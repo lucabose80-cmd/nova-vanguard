@@ -28,8 +28,8 @@ export default function HangarPanel({ game, actions }) {
                 <div className="vehicle-actions">
                   {!level && !avail && <span className="muted">🔒 nach Gebiet 3</span>}
                   {!level && avail && (
-                    <button className="btn btn-small btn-primary" disabled={game.credits < v.cost} onClick={() => actions.buyVehicle(id)}>
-                      Kaufen <small>💰 {fmt(v.cost)}</small>
+                    <button className="btn btn-small btn-primary" disabled={game.credits < G.vehicleCost(id, game)} onClick={() => actions.buyVehicle(id)}>
+                      Kaufen <small>💰 {fmt(G.vehicleCost(id, game))}</small>
                     </button>
                   )}
                   {level && (

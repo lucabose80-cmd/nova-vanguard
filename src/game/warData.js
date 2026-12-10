@@ -9,6 +9,7 @@ export const FACTION_TACTICS = {
   rust: { attacks: ['chaingun', 'buttStrike', 'firebomb', 'warCharge'] },
   swarm: { attacks: ['acidSpray', 'broodSwarm', 'toxicCloud', 'broodCall'] },
   iron: { attacks: ['rocketVolley', 'forgePlate', 'quake', 'orbitalStrike'], armor: 0.1 },
+  purge: { attacks: ['broodSwarm', 'quake', 'toxicCloud', 'orbitalStrike'], armor: 0.05 },
 };
 
 // Angriffsart je Klasse, wenn Spielertrupps gegeneinander kämpfen (PvP) oder eine Garnison verteidigt
@@ -20,6 +21,7 @@ export const FACTIONS = {
   rust: { name: 'Rostklingen', icon: '🏴‍☠️', color: '#d9822b', power: 1.0, desc: 'Piratenbanden, greifen oft an' },
   swarm: { name: 'Der Schwarm', icon: '🪲', color: '#8bc34a', power: 1.1, desc: 'Xeno-Brut, zähe Garnisonen' },
   iron: { name: 'Eisenkonzern', icon: '🏭', color: '#7f9cc4', power: 1.2, desc: 'Androiden-Syndikat, stark befestigt' },
+  purge: { name: 'Der Purge', icon: '☠️', color: '#b63cff', power: 1.3, desc: 'Fremde Invasoren, nur in den Purge-Nestern der Saison' },
 };
 
 /**

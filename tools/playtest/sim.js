@@ -184,7 +184,7 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
         if (f > lastFrontier) { lastFrontier = f; lastProgressT = t; }
         incomeWindow.push([t, run.earned]);
         while (incomeWindow.length > 1 && incomeWindow[1][0] <= t - 3600) incomeWindow.shift();
-        if (!bot.noStallCheck && t - lastProgressT > STALL_H * 3600 && stallReported !== lastFrontier && lastFrontier < REGION_LIST.length * ZONES_PER_REGION) {
+        if (!bot.noStallCheck && t - lastProgressT > (STALL_H + (bot.schedule ? bot.schedule.offline / 3600 : 0)) * 3600 && stallReported !== lastFrontier && lastFrontier < REGION_LIST.length * ZONES_PER_REGION) {
           stallReported = lastFrontier;
           const inc = run.earned - incomeWindow[0][1];
           const z = G.currentZone(s);

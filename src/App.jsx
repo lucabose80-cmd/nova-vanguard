@@ -22,20 +22,29 @@ import { tabBadges } from './game/badges.js';
 import { onboardingHint } from './game/hints.js';
 import { fmt } from './components/format.js';
 import { pushWidgetSnapshot } from './native/widgets.js';
+import { checkSeason, toggleBunker, dismissReport } from './game/season.js';
+import SeasonChip from './components/SeasonChip.jsx';
 
 const PANEL_MS = 500; // Takt für Panels außerhalb des Kampfs
 const OFFLINE_THRESHOLD = 10; // Sekunden: längere Lücken zählen als Offline-Zeit
+
+/** Holt einen geladenen Spielstand auf die Gegenwart: Saisonwechsel (Purge) und Offline-Zeit. */
+function catchUp(saved, now = Date.now()) {
+  const chk = checkSeason(saved, now);
+  const base = chk.state;
+  const elapsed = (now - (saved.lastTick ?? now)) / 1000;
+  if (elapsed > OFFLINE_THRESHOLD) {
+    const { state, summary } = G.simulateOffline(base, elapsed);
+    return { game: { ...state, lastTick: now }, offline: summary };
+  }
+  return { game: { ...base, lastTick: now }, offline: null };
+}
 
 function initGame() {
   const now = Date.now();
   const saved = loadGame();
   if (!saved) return { game: { ...G.newGame(now), lastTick: now }, offline: null };
-  const elapsed = (now - (saved.lastTick ?? now)) / 1000;
-  if (elapsed > OFFLINE_THRESHOLD) {
-    const { state, summary } = G.simulateOffline(saved, elapsed);
-    return { game: { ...state, lastTick: now }, offline: summary };
-  }
-  return { game: { ...saved, lastTick: now }, offline: null };
+  return catchUp(saved, now);
 }
 
 function readStore(key) {
@@ -121,7 +130,8 @@ export default function App() {
       // Im Hintergrund nicht rendern: beim Zurückkehren holt dt die Zeit nach (Akku/Handy-Leistung)
       if (document.visibilityState === 'hidden') return;
       const now = Date.now();
-      setGame((g0) => {
+      setGame((g00) => {
+        const g0 = checkSeason(g00, now).state;
         const g = syncDaily(g0, now);
         const dt = (now - g.lastTick) / 1000;
         if (dt <= 0) return g;
@@ -190,6 +200,8 @@ export default function App() {
     claimExpedition: act(claimExpedition),
     hintsOff: act((s) => ({ ...s, hintsOff: true })),
     advanceRegion: act(G.advanceRegion),
+    toggleBunker: act(toggleBunker),
+    dismissReport: act(dismissReport),
     joinWar: act(W.joinWar),
     startOperation: act(W.startOperation),
     cancelOperation: act(W.cancelOperation),
@@ -228,8 +240,11 @@ export default function App() {
         <div className="logo">
           <span className="logo-mark">◉</span> NOVA <b>VANGUARD</b>
         </div>
-        <div className="credits" title="Credits">
-          💰 <b>{fmt(game.credits)}</b>
+        <div className="topbar-right">
+          <SeasonChip game={slowGame} actions={actions} />
+          <div className="credits" title="Credits">
+            💰 <b>{fmt(game.credits)}</b>
+          </div>
         </div>
       </header>
 
