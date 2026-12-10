@@ -241,6 +241,37 @@ export function analyze(docs, { playtest = null, churnDays = CHURN_DAYS, minPlay
   if (rare.length) findings.push({ kind: 'ungenutzt', text: `Unter 10 % Nutzung: ${rare.join(', ')} (Freischaltung noch nicht erreicht oder schwer auffindbar? Gegen Fortschritt prüfen)` });
   L.push('');
 
+  // 6b. Saison / Event (Purge): pro Saison-ID Beteiligung und Verluste, damit jede Runde für die nächste angepasst werden kann
+  const seasons = new Map();
+  for (const p of players) {
+    const e = p.last.end?.season;
+    if (!e) continue;
+    const row = seasons.get(e.id) ?? { players: 0, withPoints: 0, tiers: [0, 0, 0, 0], waves: 0, bastionH: 0, expect: [] };
+    row.players++;
+    if (e.points > 0) row.withPoints++;
+    row.tiers[Math.min(3, e.tier ?? 0)]++;
+    row.waves += p.counters.waves ?? 0;
+    row.bastionH += p.counters.bastionH ?? 0;
+    row.expect.push(e.expectLoss ?? 0);
+    seasons.set(e.id, row);
+  }
+  const ended = players.map((p) => p.last.end?.season?.last).filter(Boolean);
+  if (seasons.size || ended.length) {
+    L.push('## Saison und Event', '', '| Saison | Spieler | Mit Beitrag | Stufen 0/1/2/3 | Wellen | Bastion-Std | Median erwartete Verluste |', '|---|---|---|---|---|---|---|');
+    for (const [id, r] of [...seasons].sort((a, b) => a[0] - b[0])) {
+      L.push(`| ${id} | ${r.players} | ${share(r.withPoints, r.players)} | ${r.tiers.join('/')} | ${r.waves} | ${r.bastionH} | ${median(r.expect)} % |`);
+    }
+    if (ended.length) {
+      const byId = new Map();
+      for (const e of ended) byId.set(e.id, [...(byId.get(e.id) ?? []), e]);
+      L.push('', '| Beendete Saison | Spieler | Median Beitrag | Median Verlust | Galaxie-Stufe (Median) |', '|---|---|---|---|---|');
+      for (const [id, list] of [...byId].sort((a, b) => a[0] - b[0])) {
+        L.push(`| ${id} | ${list.length} | ${median(list.map((e) => e.points))} | ${median(list.map((e) => (e.crew ? Math.round((e.fallen / e.crew) * 100) : 0)))} % | ${median(list.map((e) => e.galaxy))} |`);
+      }
+    }
+    L.push('', 'Einstellen: `SEASON_PLAN[id]` in `src/game/season.js` überschreibt für die nächste Saison Verluste, Kontingent, Deckel, Wellen, Bastion, Spenden und Phasenlängen.', '');
+  }
+
   // 7. Teams
   const origin = {}, cls = {};
   for (const p of players) for (const sig of p.last.team ?? []) {

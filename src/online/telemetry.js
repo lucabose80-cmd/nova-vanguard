@@ -11,6 +11,7 @@
  */
 import { WORLD, ZONES_PER_REGION } from '../game/data.js';
 import { zoneKey } from '../game/engine.js';
+import { getSeason, phaseAt, seasonTier, planPurge } from '../game/season.js';
 
 export const TELEMETRY_KEY = 'nova-vanguard-telemetry-v1';
 export const FLUSH_MS = 10 * 60_000; // höchstens alle 10 Minuten senden (plus beim Verlassen)
@@ -64,7 +65,31 @@ const COUNTERS = {
   levels: (s) => s.stats?.levels ?? 0,
   expClaimed: (s) => s.stats?.expeditions ?? 0,
   daily: (s) => s.daily?.done ?? 0, // abgeholte Tagesaufträge
+  // Saison-Abwehr (Zähler setzen mit jeder Saison neu an, negative Sprünge werden ignoriert)
+  waves: (s) => s.season?.stats?.waves ?? 0,
+  waveWins: (s) => s.season?.stats?.wins ?? 0,
+  scouts: (s) => s.season?.stats?.scouts ?? 0,
+  bastionH: (s) => Math.floor(s.season?.stats?.bastionHours ?? 0),
 };
+
+/** Saison-Kennzahlen für die Auswertung: Phase, Beitrag, erwartete und letzte tatsächliche Verluste. */
+export function seasonSnapshot(state, now = Date.now()) {
+  if (!state.season) return null;
+  const s = getSeason(state);
+  const plan = planPurge(state);
+  const last = state.account?.seasons?.[0];
+  return {
+    id: s.id,
+    phase: phaseAt(state, now).index,
+    points: Math.round(s.points ?? 0),
+    tier: seasonTier(state),
+    galaxy: s.galaxyTier ?? 0,
+    expectLoss: Math.round(plan.lossShare * 100),
+    crew: plan.crew,
+    bunker: (s.bunker ?? []).length,
+    last: last ? { id: last.id, points: Math.round(last.points), tier: last.tier, galaxy: last.galaxyTier, crew: last.crew ?? 0, fallen: last.fallen ?? 0 } : null,
+  };
+}
 
 /** Kompakte Teamzusammensetzung: Fraktion:Klasse:Unterklasse je Mitglied, sortiert. */
 export function teamSignature(state) {
@@ -149,6 +174,8 @@ export function createCollector({ meta, appVersion, wide = false, now = Date.now
         maxLevel: Math.max(0, ...(state.roster ?? []).map((c) => c.level)),
         credits: Math.round(Math.log10(Math.max(1, state.credits ?? 0)) * 10) / 10, // log10, grob
         roster: state.roster?.length ?? 0,
+        // Saison/Event: nur Zahlen, ohne Namen. Auswertung pro Saison-ID (siehe SEASON_PLAN in season.js)
+        season: seasonSnapshot(state, now),
       };
       doc.sinceInstallEnd = since;
       doc.activeTotalEnd = activeTotal;
