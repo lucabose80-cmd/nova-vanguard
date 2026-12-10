@@ -75,7 +75,7 @@ export default function CrewPanel({ game, actions }) {
           return (
             <li key={c.id} className={`tile rarity-${c.rarity} ${inTeam ? 'in-team' : ''} ${isNew ? 'new' : ''}`}>
               <button className="tile-main" onClick={() => setSheetId(c.id)} aria-label={`Steckbrief ${c.name}`}>
-                <span className="tile-portrait"><Portrait classId={c.classId} /></span>
+                <span className="tile-portrait"><Portrait c={c} /></span>
                 <span className="tile-badge">{inTeam ? '⭐' : garrison ? '🏰' : ''}</span>
                 <span className="tile-lv">{c.level}</span>
                 <span className="tile-name">{CLASSES[c.classId].icon} {c.name}</span>

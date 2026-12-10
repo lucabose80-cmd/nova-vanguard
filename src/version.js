@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.32';
+export const APP_VERSION = '0.9.33';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.33',
+    date: '2026-12-10',
+    changes: [
+      'Fraktionen sehen jetzt unverwechselbar aus: Legion mit Kammhelm und Messing, Androiden mit Leuchtbalken und Antenne, Xeno mit Schädelkamm und Chitin, Piraten mit Kopftuch und Atemmaske',
+      'Steckbriefe mit Rang, Spruch, Rolle, Stärken und Schwächen (inkl. Konter im Krieg) und Hintergrund zum Aufklappen',
+      'Neue Rekruten tragen Namen passend zu ihrer Fraktion',
+    ],
+  },
   {
     version: '0.9.32',
     date: '2026-12-10',
