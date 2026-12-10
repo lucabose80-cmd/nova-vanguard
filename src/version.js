@@ -1,13 +1,34 @@
-export const APP_VERSION = '0.9.35';
+export const APP_VERSION = '0.9.38';
 
 export const CHANGELOG = [
   {
-    version: '0.9.35',
+    version: '0.9.38',
     date: '2026-12-10',
     changes: [
       'Fehler behoben: Bei Ruckeln oder wieder aktivem Tab (lange Ticks) ging bis zu 35 % Einkommen verloren; das Spiel rechnet lange Schritte jetzt in kleinen Teilschritten',
       'Fehler behoben: Stellte man die Geräteuhr zurück, zeigte die Expedition negativen Fortschritt',
       'Playtest Runde 5: Proben für Zeitdehnung, Auto-Upgrade, Expeditionen, Doppel-Abholungen; neue Bots Gelegenheitsspieler mit Auto-Upgrade und Chaos im Endspiel',
+    ],
+  },
+  {
+    version: '0.9.37',
+    date: '2026-12-10',
+    changes: [
+      'Anonyme Spieldaten (freiwillig, nur online): einmalige Nachfrage und Schalter in den Optionen, hilft Engpässe im Spiel zu finden',
+    ],
+  },
+  {
+    version: '0.9.36',
+    date: '2026-12-10',
+    changes: [
+      'Balancing: Levelkurve leicht angepasst, damit Meilensteine, Erfolge und Aufträge die Spielzeit nicht verkürzen (aktiv ca. 8-9 h bis Kepler-7)',
+    ],
+  },
+  {
+    version: '0.9.35',
+    date: '2026-12-10',
+    changes: [
+      'Statistik-Fenster in den Optionen: Spielzeit, Gegner, Bosse, Zonen, Crew, Veteranen und Rekord-Credits mit Symbolen',
     ],
   },
   {

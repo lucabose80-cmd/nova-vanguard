@@ -14,6 +14,23 @@ service cloud.firestore {
         && request.resource.data.clientUpdatedAt is int;
     }
 
+    // Anonyme Spiel-Telemetrie (nur mit Zustimmung): angemeldete Spieler dürfen Sitzungsdokumente
+    // anlegen und überschreiben, aber nie lesen. Auswertung nur über die Konsole/den Admin-Zugang.
+    match /telemetry/{sid} {
+      allow read, delete: if false;
+      allow create, update: if request.auth != null
+        && request.resource.data.sid == sid
+        && request.resource.data.schema == 1
+        && request.resource.data.cid is string
+        && request.resource.data.cid.size() < 40
+        && request.resource.data.keys().hasOnly(['schema', 'cid', 'sid', 'appVersion', 'platform', 'startedAt', 'sinceInstall',
+             'activeSec', 'activeTotal', 'counters', 'features', 'milestones', 'bossLosses', 'team', 'end', 'sinceInstallEnd',
+             'activeTotalEnd', 'updatedAt', 'serverAt'])
+        && request.resource.data.milestones.size() <= 150
+        && request.resource.data.team.size() <= 8
+        && request.resource.data.bossLosses.size() <= 100;
+    }
+
     // alles andere ist gesperrt
     match /{document=**} {
       allow read, write: if false;
