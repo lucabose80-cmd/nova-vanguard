@@ -98,6 +98,23 @@ describe('Galaxiekrieg', () => {
     expect(list[1].factor).toBeCloseTo(WAR.diminish);
   });
 
+  it('Systembonus nur bei allen Planeten des Systems, im PvP ohne Kampfboni', () => {
+    let s = joinOpen(220);
+    const own = (st, pid) => ({ ...st, war: { ...st.war, sector: { ...st.war.sector, [pid]: { ...st.war.sector[pid], owners: [PLAYER, PLAYER, PLAYER], hq: PLAYER, claimed: true, claimSeq: 1 } } } });
+    s = own(s, 'w3');
+    expect(W.systemProgress(s, 's3').active).toBe(false);
+    const before = W.warBonus(s).heal ?? 0;
+    s = own(s, 'w5');
+    expect(W.systemProgress(s, 's3').active).toBe(true);
+    expect(W.systemBonus(s).hpPct).toBeCloseTo(0.05);
+    expect(W.warBonus(s).heal).toBeGreaterThan(before);
+    expect(W.warBonus(s, { pvp: true }).hpPct ?? 0).toBeLessThan(W.warBonus(s).hpPct);
+    // Verlust eines Planeten beendet den Bonus
+    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, w5: { ...s.war.sector.w5, owners: ['swarm', 'swarm', 'swarm'], hq: 'swarm', claimed: false } } } };
+    expect(W.systemProgress(s, 's3').active).toBe(false);
+    expect(W.prestigeBonus(own(own(joinOpen(220), 'w6'), 'w7'), {}).atk).toBeLessThanOrEqual(WAR.combatCap);
+  });
+
   it('Kampfboni aus Krieg und Kommando sind gedeckelt', () => {
     let s = joinOpen();
     s = { ...s, command: { ...s.command, skills: { firepower: 10, plating: 10 } } };

@@ -48,11 +48,14 @@ const wp = (id, name, icon, tier, owner, bonus, regions, system) => ({ id, name,
  */
 export const HOME_SYSTEM = 's1';
 export const SYSTEMS = {
-  s1: { name: 'Nova-System', home: true, desc: 'Dein Heimatsystem. Abgegrenzt, bis du den Sprungpunkt öffnest.' },
-  s2: { name: 'Vesta-Grenzsystem', desc: 'Erstes umkämpftes System hinter deinem Sprungpunkt' },
-  s3: { name: 'Thal-System', desc: 'Xeno-Brutwelten' },
-  s4: { name: 'Ferron-Kern', desc: 'Festung des Eisenkonzerns' },
+  s1: { name: 'Nova-System', home: true, desc: 'Dein Heimatsystem. Abgegrenzt, bis du den Sprungpunkt öffnest.', bonus: { name: 'Heimatwerften', icon: '🏗️', credits: 0.08 } },
+  s2: { name: 'Vesta-Grenzsystem', desc: 'Erstes umkämpftes System hinter deinem Sprungpunkt', bonus: { name: 'Handelsroute', icon: '🛤️', credits: 0.12, discount: 0.05 } },
+  s3: { name: 'Thal-System', desc: 'Xeno-Brutwelten', bonus: { name: 'Lebensnetz', icon: '🧬', heal: 0.2, hpPct: 0.05 } },
+  s4: { name: 'Ferron-Kern', desc: 'Festung des Eisenkonzerns', bonus: { name: 'Rüstungsring', icon: '⚙️', atk: 0.06, armor: 0.05, boss: 0.15 } },
 };
+
+/** Systembonus: gilt, wenn du in einem System ALLE Planeten besetzt (HQ) und auf jedem die Mehrheit der Gebiete hältst. */
+export const SYSTEM_BONUS_PVP_KEYS = ['credits', 'discount', 'heal']; // im Spielerkampf zählen nur diese (kein Kampfvorteil gegen Schwächere)
 
 /** Umkämpfte Planeten. Jeder hat 3 Gebiete. */
 export const SECTOR = {

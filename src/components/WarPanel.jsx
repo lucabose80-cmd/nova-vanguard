@@ -267,6 +267,7 @@ export function PlanetCard({ game, pid, actions, power }) {
 
 export function BonusSummary({ game }) {
   const list = W.warBonusList(game);
+  const sysList = W.systemBonusList(game);
   if (!list.length) return null;
   return (
     <div className="card">
@@ -278,6 +279,14 @@ export function BonusSummary({ game }) {
           </li>
         ))}
       </ul>
+      {sysList.length > 0 && (
+        <ul className="war-bonus">
+          {sysList.map((x) => {
+            const { name, icon, ...b } = x.bonus;
+            return <li key={x.id}>{icon} Systembonus {name}: {W.formatBonus(b)}</li>;
+          })}
+        </ul>
+      )}
       <div className="muted">Jeder weitere Planet zählt weniger ({pct(WAR.diminish)} des vorigen). Schaden und Leben aus Krieg und Kommando höchstens +{pct(WAR.combatCap)}.</div>
     </div>
   );

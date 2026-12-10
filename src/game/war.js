@@ -13,7 +13,7 @@ import { WORLD, RARITIES } from './data.js';
 import { pvpOpen } from './season.js';
 import { CATCHUP, mentorFloor } from './catchup.js';
 import { metaCombat } from './meta.js';
-import { PLAYER, FACTIONS, SECTOR, WAR, COMMAND_TREE, PLANET_BONUS, LANES, JUMPS, SYSTEMS, HOME_SYSTEM } from './warData.js';
+import { PLAYER, FACTIONS, SECTOR, WAR, COMMAND_TREE, PLANET_BONUS, LANES, JUMPS, SYSTEMS, HOME_SYSTEM, SYSTEM_BONUS_PVP_KEYS } from './warData.js';
 
 export const PLAYER_ID = PLAYER;
 const H = 3600;
@@ -281,10 +281,35 @@ export function warBonusList(state) {
   });
 }
 
-export function warBonus(state) {
+/**
+ * Systembonus: Wer in einem System alle Planeten besetzt (HQ) und überall die Gebietsmehrheit hält,
+ * bekommt den Bonus des Systems (unabhängig von der Abnahme pro Planet, aber unter dem Kampf-Deckel).
+ * Liefert pro System Fortschritt und Status (auch für die Anzeige auf der Karte).
+ */
+export function systemProgress(state, sysId) {
+  const war = getWar(state);
+  const planets = SECTOR.planets.filter((p) => p.system === sysId);
+  const owned = planets.filter((p) => war.sector[p.id]?.claimed && holdsMajority(war.sector[p.id], PLAYER));
+  const meta = SYSTEMS[sysId]?.bonus;
+  return { id: sysId, total: planets.length, owned: owned.length, active: !!meta && planets.length > 0 && owned.length === planets.length, bonus: meta };
+}
+
+export function systemBonusList(state) {
+  if (!state.war) return [];
+  return Object.keys(SYSTEMS).map((id) => systemProgress(state, id)).filter((x) => x.active);
+}
+
+export function systemBonus(state) {
+  const total = {};
+  for (const { bonus } of systemBonusList(state)) for (const [k, v] of Object.entries(bonus)) if (typeof v === 'number') total[k] = (total[k] ?? 0) + v;
+  return total;
+}
+
+export function warBonus(state, { pvp = false } = {}) {
   const total = {};
   if (!state.war) return total;
   for (const { bonus } of warBonusList(state)) for (const [k, v] of Object.entries(bonus)) total[k] = (total[k] ?? 0) + v;
+  for (const [k, v] of Object.entries(systemBonus(state))) if (!pvp || SYSTEM_BONUS_PVP_KEYS.includes(k)) total[k] = (total[k] ?? 0) + v;
   return total;
 }
 
@@ -294,7 +319,7 @@ export function warBonus(state) {
  */
 export function prestigeBonus(state, opts) {
   if (!state.war && !state.command) return {};
-  const out = { ...warBonus(state) };
+  const out = { ...warBonus(state, { pvp: !!opts?.pvp }) };
   delete out.discount;
   const cmd = commandBonus(state);
   // Ewige Kampfboni aus Forschung, Relikten und Erfolgen (klein, siehe meta.js)

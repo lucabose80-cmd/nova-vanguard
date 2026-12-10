@@ -6,6 +6,7 @@ import { BASE_TIERS, baseLevel } from '../../game/base.js';
 import * as War from '../../game/war.js';
 import { iconUrl } from '../../pixel/icons.js';
 import { PLAYER, FACTIONS, LANES, JUMPS, SYSTEMS } from '../../game/warData.js';
+import { SystemBonusLine } from './GalaxySystemsMap.jsx';
 import { SYSTEM_MAPS, systemOfBody, orbitPoint, rnd, starfield } from './mapLayout.js';
 
 const ownerColor = (o) => (o === PLAYER ? '#3ee0ff' : FACTIONS[o]?.color ?? '#888');
@@ -105,6 +106,7 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
             {meta.home ? '🏠 Heimatsystem · ' : '⚔️ Umkämpft · '}Stern {sys.star.name}
             {meta.home && (War.systemSealed(game, sys.id) ? ' · abgegrenzt, Sprungpunkt geschlossen' : ' · Sprungpunkt offen, Feinde können kommen')}
           </div>
+          <SystemBonusLine game={game} sysId={sys.id} />
         </div>
       </div>
 
