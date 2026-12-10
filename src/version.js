@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.63';
+export const APP_VERSION = '0.9.64';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.64',
+    date: '2026-12-10',
+    changes: [
+      'Geführter Einstieg: Nach Kampf, Upgrade, Anwerben und Sturmbefehl weisen die Hinweise jetzt auch auf den ersten Tagesauftrag und den Hangar hin',
+    ],
+  },
   {
     version: '0.9.63',
     date: '2026-12-10',
