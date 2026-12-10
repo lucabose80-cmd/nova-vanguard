@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.31';
+export const APP_VERSION = '0.9.32';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.32',
+    date: '2026-12-10',
+    changes: [
+      'Gelber Hinweispunkt an den Tabs: Crew (Auftrag oder Expedition abholbar) und Markt (Anwerbung möglich)',
+    ],
+  },
   {
     version: '0.9.31',
     date: '2026-12-10',
