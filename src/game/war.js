@@ -587,7 +587,7 @@ export function abandonPlanet(state, pid, rng = Math.random) {
   if (!sp?.claimed) return state;
   const pts = abandonPoints(state, pid);
   const p = planetDef(pid);
-  const factions = Object.keys(FACTIONS);
+  const factions = Object.keys(FACTIONS).filter((f) => f !== 'purge');
   const taker = sp.lastAi && FACTIONS[sp.lastAi] ? sp.lastAi : factions[Math.floor(rng() * factions.length)];
   war.sector = {
     ...war.sector,

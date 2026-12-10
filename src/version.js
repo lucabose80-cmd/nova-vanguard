@@ -1,6 +1,17 @@
-export const APP_VERSION = '0.9.42';
+export const APP_VERSION = '0.9.43';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.43',
+    date: '2026-12-10',
+    changes: [
+      'Der Purge kommt: Saisons mit festem Plan (4 Wochen Rückeroberung, 2 Wochen Vorboten, 1 Woche Purge). Am Ende fällt mindestens die Hälfte der Crew, wer mehr hat verliert mehr',
+      'Überlebende: höchstens 4 plus Beitrag und Galaxie-Ergebnis (bis 9), Bunkerplätze zählen dazu, der Kommandant überlebt immer. Level-Deckel für alle gleich, Fahrzeuge zerstört (Baupläne bleiben, Neubau 25 %), Kampagne befallen außer Kepler-7 Gebiet 1',
+      'Neue Saison: Karte aus Purge-Nestern und KI, Wiederaufbau-Bonus auf Credits, Ehrenmal der Gefallenen, Ausbilder ab Level 25',
+      'Neuer Chip in der Kopfzeile mit Saisonphase, Erwarteten Verlusten und Bunkerwahl. Im Test-Modus: Phase springen, Purge jetzt auslösen, Beitrag setzen',
+      'Spielstand-Version 5: bisheriger Fortschritt bleibt, es geht nichts verloren. Behoben: Laden aus der Cloud schlug fehl (fehlende Funktion)',
+    ],
+  },
   {
     version: '0.9.42',
     date: '2026-12-10',

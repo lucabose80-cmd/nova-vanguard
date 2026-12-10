@@ -6,9 +6,10 @@ import {
   findRegion, regionOrdinal,
 } from './data.js';
 import { achievementBonus } from './achievements.js';
+import { rebuildBonus, newSeasonState, newAccount, seasonIdAt, SEASON } from './season.js';
 import { warpFactor, prestigeBonus, mentorMult, advanceWar, marketDiscount, offlineBonusHours, isGarrisoned, newWar, newCommand, autopilotUnlocked } from './war.js';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 export const SPAWN_DELAY = 1.2; // Sekunden bis zum nächsten Gegner
 export const BREATHER_REGEN = 0.12; // Anteil der max. HP pro Sekunde zwischen Gegnern
 export const RECOVER_TIME = 5; // Sekunden Rückzug nach Niederlage
@@ -206,7 +207,7 @@ export function teamStats(state) {
     heal: heal * (1 + syn.heal) + regen,
     regen,
     armor: Math.min(MAX_ARMOR, sumTeam(members, 'armor') + syn.armor),
-    creditMult: 1 + sumTeam(members, 'credits') + syn.credits + dailyBonus(state) + achievementBonus(state),
+    creditMult: 1 + sumTeam(members, 'credits') + syn.credits + dailyBonus(state) + achievementBonus(state) + rebuildBonus(state),
     bossCreditMult: 1 + sumTeam(members, 'credits') + syn.credits + sumTeam(members, 'bossCredits') + syn.bossCredits,
     defense: teamDefense(members, (atk > 0 ? pierceAtk / atk : 0) + syn.crit, syn),
   };
@@ -481,7 +482,7 @@ export function nextRegionOf(planetId, regionId) {
 export function cheapestGroundVehicle(state) {
   return Object.keys(VEHICLES)
     .filter((id) => VEHICLES[id].kind === 'ground' && vehicleUnlocked(state, id))
-    .sort((a, b) => vehicleCost(a) - vehicleCost(b))[0] ?? null;
+    .sort((a, b) => vehicleCost(a, state) - vehicleCost(b, state))[0] ?? null;
 }
 
 /**
@@ -498,7 +499,7 @@ export function nextRegionStep(state) {
   if (ownsGroundVehicle(state)) return { kind: 'travel', region: next };
   const vehicle = cheapestGroundVehicle(state);
   if (!vehicle) return null;
-  const cost = vehicleCost(vehicle);
+  const cost = vehicleCost(vehicle, state);
   return { kind: state.credits >= cost ? 'buy' : 'poor', region: next, vehicle, cost };
 }
 
@@ -550,7 +551,7 @@ export function autoUpgrade(state) {
 }
 
 export function newGame(now = Date.now()) {
-  const starter = makeCharacter('soldier', 'common', 'Kael', { origin: 'terran', traits: ['leader'] });
+  const starter = { ...makeCharacter('soldier', 'common', 'Kael', { origin: 'terran', traits: ['leader'] }), commander: true };
   let state = {
     version: SAVE_VERSION,
     credits: 0,
@@ -565,6 +566,8 @@ export function newGame(now = Date.now()) {
     vehicles: { owned: {}, active: null },
     war: newWar(),
     command: newCommand(),
+    season: newSeasonState(seasonIdAt(now)),
+    account: newAccount(),
     lastTick: now,
   };
   state = { ...state, market: rollMarket(state) };
@@ -1218,8 +1221,10 @@ export function vehicleBonus(state, v = activeVehicle(state)) {
   return Object.fromEntries(Object.entries(VEHICLES[v.id].bonus).map(([k, x]) => [k, x * scale]));
 }
 
-export function vehicleCost(id) {
-  return VEHICLES[id].cost;
+/** Preis eines Fahrzeugs. Mit Bauplan (nach einem Purge zerstört) kostet der Neubau nur einen Teil. */
+export function vehicleCost(id, state = null) {
+  const base = VEHICLES[id].cost;
+  return state?.account?.blueprints?.includes(id) ? Math.ceil(base * SEASON.rebuildCost) : base;
 }
 
 export function vehicleUpgradeCost(id, level) {
@@ -1227,7 +1232,7 @@ export function vehicleUpgradeCost(id, level) {
 }
 
 /** Kürzt das Team, falls nach einem Fahrzeugwechsel Plätze fehlen (vorne bleibt). */
-function fitTeam(state) {
+export function fitTeam(state) {
   let team = [...state.team];
   const fits = (t) => {
     const u = slotUsage({ ...state, team: t });
@@ -1240,7 +1245,7 @@ function fitTeam(state) {
 export function buyVehicle(state, id) {
   const g = garage(state);
   if (!VEHICLES[id] || g.owned[id] || !vehicleUnlocked(state, id)) return state;
-  const cost = vehicleCost(id);
+  const cost = vehicleCost(id, state);
   if (state.credits < cost) return state;
   const vehicles = { owned: { ...g.owned, [id]: 1 }, active: g.active ?? id };
   return withTeamHpScaled(state, { ...state, credits: state.credits - cost, vehicles });
@@ -1338,6 +1343,11 @@ export function migrate(s) {
     for (const [k, v] of Object.entries(s.zones ?? {})) zones[k.includes('-') ? k : zoneKey(planet, region, parseInt(k.slice(1), 10) || 1)] = v;
     s = { ...s, version: 4, zones, autoAdvance: s.autoAdvance ?? true, location: { planet, region, zone: `z${index}`, zoneIndex: index } };
     if (s.battle) s = resetBattle(s);
+  }
+  if (s.version === 4) {
+    // Saison und Konto: bisheriger Fortschritt gehört zur laufenden Saison, nichts geht verloren
+    const roster = s.roster.some((c) => c.commander) ? s.roster : s.roster.map((c, i) => (i === 0 ? { ...c, commander: true } : c));
+    s = { ...s, roster, version: 5, season: s.season ?? newSeasonState(seasonIdAt(s.lastTick ?? Date.now())), account: s.account ?? newAccount() };
   }
   return s;
 }
