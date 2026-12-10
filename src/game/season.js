@@ -54,6 +54,7 @@ export const SEASON = {
   defense: {
     waveChance: 0.7, // Siegchance jeder Welle: die Welle wird auf den eigenen Trupp zugeschnitten, jeder Kampf ist für jeden gleich viel wert
     wavePoints: 10, // Punkte für einen gewonnenen Kampf (verlorener: ein Viertel)
+    waveMax: 12, // so viele Kämpfe pro Tag zählen überhaupt (danach 0 Punkte, sonst holt Dauertippen alle Stufen in ~2 Std.)
     waveFull: 3, // so viele Kämpfe pro Tag zählen voll, die nächsten gleich viele zur Hälfte, danach ein Viertel
     waveCooldown: 15, // Sekunden zwischen zwei Wellen
     bastionSlots: 3, // Figuren in der Bastion
@@ -242,7 +243,7 @@ const addPoints = (state, n, statKey, statN = 1) => {
 /** Gewicht des n-ten Kampfes am Tag: voll, dann halb, dann ein Viertel. */
 export function waveWeight(n, C = SEASON) {
   const full = C.defense.waveFull;
-  return n < full ? 1 : n < full * 2 ? 0.5 : 0.25;
+  return n >= (C.defense.waveMax ?? Infinity) ? 0 : n < full ? 1 : n < full * 2 ? 0.5 : 0.25;
 }
 
 /** Wartezeit bis zur nächsten Welle (Sekunden) und ob eine Welle möglich ist. */
@@ -250,7 +251,8 @@ export function waveStatus(state, now = Date.now()) {
   const C = cfg(state);
   const d = dailyOf(state, now);
   const wait = Math.max(0, ((getSeason(state).lastWave ?? 0) + C.defense.waveCooldown * 1000 - now) / 1000);
-  return { n: d.waves, weight: waveWeight(d.waves, C), full: C.defense.waveFull, wait, ok: defenseOpen(state, now) && wait <= 0 && state.team.length > 0 };
+  const w = waveWeight(d.waves, C);
+  return { n: d.waves, weight: w, full: C.defense.waveFull, max: C.defense.waveMax, wait, limit: w <= 0, ok: defenseOpen(state, now) && wait <= 0 && w > 0 && state.team.length > 0 };
 }
 
 /** Gegner, dessen Stärke so gewählt ist, dass der Trupp mit der Zielchance gewinnt (Halbierung, Chance sinkt mit der Stärke). */
@@ -505,6 +507,8 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
     account,
     command,
     war: newSeasonWar(),
+    // Wachen der Basis: Gefallene austragen (sonst bleiben tote IDs im Spielstand)
+    ...(state.base ? { base: { ...state.base, guards: (state.base.guards ?? []).filter((id) => plan.survivors.includes(id)) } } : {}),
     expeditions: [],
     location: { planet: home, region: homeRegion, zone: `z${index}`, zoneIndex: index },
     season: { ...newSeasonState(newId, skew ?? old.skew ?? 0, now), rebuild, report },

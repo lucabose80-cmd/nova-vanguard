@@ -8,6 +8,7 @@ import { runOne, W, WD } from './sim.js';
 const WD_JUMPS = WD?.JUMPS;
 import { install, restore } from './rng.js';
 import { claimDaily, dailyList, syncDaily } from '../../src/game/daily.js';
+import { runProbesV6 } from './probes-v6.js';
 import { sendExpedition, canSendExpedition, claimExpedition, expStatus, expReward, EXP_OPTIONS, EXP_SLOTS } from '../../src/game/expedition.js';
 
 const fmt = (n) => {
@@ -186,5 +187,8 @@ export function runProbes() {
     }
     out.sections.push({ title: 'Doppel-Abholungen und Gerätezeit', md: lines.join('\n') });
   }
+  const v6 = runProbesV6();
+  out.sections.push(...v6.sections);
+  out.findings.push(...v6.findings);
   return out;
 }
