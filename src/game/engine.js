@@ -5,7 +5,7 @@ import {
   findRegion, regionOrdinal,
 } from './data.js';
 import { achievementBonus } from './achievements.js';
-import { warpFactor, prestigeBonus, mentorMult, advanceWar, marketDiscount, offlineBonusHours, isGarrisoned, newWar, newCommand } from './war.js';
+import { warpFactor, prestigeBonus, mentorMult, advanceWar, marketDiscount, offlineBonusHours, isGarrisoned, newWar, newCommand, autopilotUnlocked } from './war.js';
 
 export const SAVE_VERSION = 4;
 export const SPAWN_DELAY = 1.2; // Sekunden bis zum nächsten Gegner
@@ -509,6 +509,34 @@ export function setAutoAdvance(state, on) {
   return { ...state, autoAdvance: on };
 }
 
+// ---------- Auto-Upgrade (Kommando-Skill) ----------
+// Mit Schalter an und freigeschaltetem Skill gibt das Spiel Credits über der Rücklage
+// automatisch für das günstigste Teammitglied aus. Höchstens perTick Upgrades pro Tick.
+export const AUTO_UPGRADE = { reserve: 0.2, perTick: 20 };
+
+export function setAutoUpgrade(state, on) {
+  return { ...state, autoUpgrade: !!on };
+}
+
+export function autoUpgrade(state) {
+  if (!state.autoUpgrade || !autopilotUnlocked(state)) return state;
+  let s = state;
+  for (let i = 0; i < AUTO_UPGRADE.perTick; i++) {
+    let best = null;
+    let bestCost = Infinity;
+    for (const c of teamMembers(s)) {
+      const cost = upgradeCost(c, 1);
+      if (cost < bestCost) { best = c; bestCost = cost; }
+    }
+    // Nur ausgeben, wenn danach noch die Rücklage übrig bleibt
+    if (!best || bestCost > s.credits * (1 - AUTO_UPGRADE.reserve)) break;
+    const next = upgrade(s, best.id, 1);
+    if (next === s) break;
+    s = next;
+  }
+  return s;
+}
+
 export function newGame(now = Date.now()) {
   const starter = makeCharacter('soldier', 'common', 'Kael', { origin: 'terran', traits: ['leader'] });
   let state = {
@@ -519,6 +547,7 @@ export function newGame(now = Date.now()) {
     location: { planet: 'p1', region: 'r1', zone: 'z1', zoneIndex: 1 },
     zones: {}, // zoneKey -> { kills, cleared }
     autoAdvance: true,
+    autoUpgrade: false,
     battle: null,
     stats: { kills: 0, bossKills: 0 },
     vehicles: { owned: {}, active: null },
@@ -579,6 +608,7 @@ export const dailyBonus = (state) => Math.min(0.2, 0.005 * (state.daily?.done ??
  * (sonst würde die Dehnung den Krieg/PvP beschleunigen und Aktiv-Belohnungen entwerten).
  */
 export function tick(state, dt, rng = Math.random) {
+  state = autoUpgrade(state);
   const wf = warpFactor(state);
   if (wf <= 1) return tickCore(state, dt, dt, rng);
   let r = tickCore(state, dt, dt, rng);

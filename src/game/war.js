@@ -226,6 +226,7 @@ export function setWarp(state, f) {
   return { ...state, warp: Math.max(1, Math.min(f, warpMax(state))) };
 }
 export const offlineBonusHours = (state) => skillValue(state, 'standby');
+export const autopilotUnlocked = (state) => skillLevel(state, 'autopilot') > 0;
 
 // ---------- Herrschaft ----------
 
