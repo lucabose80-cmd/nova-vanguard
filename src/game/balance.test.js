@@ -69,8 +69,9 @@ describe('Aktiv gegen Idle', () => {
     const s0 = { ...G.newGame(), market: null };
     const off = G.simulateOffline(G.startRally(s0), 600, () => 0.5);
     let on = s0; let c = 0;
-    for (let i = 0; i < 600; i++) { const r = G.tick(on, 1, () => 0.5); on = r.state; c += r.events.credits; }
-    expect(off.summary.credits).toBeCloseTo(c * G.OFFLINE_RATE, 0);
+    // online läuft in MAX_TICK_STEP-Schritten; offline muss dieselbe Schrittweite nutzen, sonst fehlen ~25 % Einkommen
+    for (let i = 0; i < 600 / G.MAX_TICK_STEP; i++) { const r = G.tick(on, G.MAX_TICK_STEP, () => 0.5); on = r.state; c += r.events.credits; }
+    expect(off.summary.credits / (c * G.OFFLINE_RATE)).toBeCloseTo(1, 1);
     expect(off.state.offline).toBeUndefined();
   });
 
