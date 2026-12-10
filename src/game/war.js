@@ -10,6 +10,7 @@ import { teamStats, regionCleared, zoneInfo, teamMembers, frontierReward, isAway
 import { matchupFactor, FACTION_PROFILES } from './matchup.js';
 import { squadSide, aiSide, clash } from './warCombat.js';
 import { WORLD, RARITIES } from './data.js';
+import { pvpOpen } from './season.js';
 import { PLAYER, FACTIONS, SECTOR, WAR, COMMAND_TREE, PLANET_BONUS, LANES, JUMPS, SYSTEMS, HOME_SYSTEM } from './warData.js';
 
 export const PLAYER_ID = PLAYER;
@@ -478,7 +479,8 @@ export const hasRevenge = (state, pid, idx, takerId) => revengeLeft(state, pid, 
 
 /** Darf der Spieler dieses von einem Spieler gehaltene Gebiet angreifen? (Stärkeregel + Vergeltung) */
 export function canTargetTerritory(state, pid, idx, takerId, attackerPower, defenderPower) {
-  return canTargetPlayer(attackerPower, defenderPower, hasRevenge(state, pid, idx, takerId));
+  // Im Finale der Saison ruhen alle Spielerkämpfe (siehe season.js)
+  return pvpOpen(state) && canTargetPlayer(attackerPower, defenderPower, hasRevenge(state, pid, idx, takerId));
 }
 
 /** Kurzanzeige fürs Handy: "⚔️ 23 h" bzw. "⚔️ 45 min". */
