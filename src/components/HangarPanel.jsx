@@ -19,6 +19,7 @@ export default function HangarPanel({ game, actions }) {
             const active = g.active === id;
             const upCost = level ? G.vehicleUpgradeCost(id, level) : 0;
             const avail = G.vehicleUnlocked(game, id);
+            const onMission = (game.expeditions ?? []).some((e) => e.vehicle === id);
             return (
               <li key={id} className={`vehicle ${active ? 'active' : ''} ${level ? '' : 'not-owned'}`}>
                 <span className="vehicle-icon">{v.icon}</span>
@@ -43,8 +44,8 @@ export default function HangarPanel({ game, actions }) {
                       >
                         ⬆️ <small>{level >= VEHICLE_MAX_LEVEL ? 'Max' : `💰 ${fmt(upCost)}`}</small>
                       </button>
-                      <button className={`btn btn-small ${active ? 'btn-ghost' : ''}`} onClick={() => actions.setVehicle(active ? null : id)}>
-                        {active ? 'Abziehen' : 'Einsetzen'}
+                      <button className={`btn btn-small ${active ? 'btn-ghost' : ''}`} disabled={!active && onMission} onClick={() => actions.setVehicle(active ? null : id)}>
+                        {active ? 'Abziehen' : onMission ? 'Auf Mission' : 'Einsetzen'}
                       </button>
                     </>
                   )}

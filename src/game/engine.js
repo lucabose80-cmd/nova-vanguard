@@ -1287,6 +1287,8 @@ export function setVehicle(state, id) {
   const g = garage(state);
   if (id !== null && !g.owned[id]) return state;
   if (g.active === id) return state;
+  // Fahrzeug auf einer Basis-Mission ist nicht verfügbar
+  if (id !== null && (state.expeditions ?? []).some((e) => e.vehicle === id)) return state;
   const next = { ...state, vehicles: { ...g, active: id } };
   return withTeamHpScaled(state, { ...next, team: fitTeam(next) });
 }

@@ -133,5 +133,6 @@ describe('Planetenbasis', () => {
     expect(B.sendMission(s, 'recon', ['b0'], 1, T0)).toBe(s);
     expect(B.sendMission(s, 'supply', ['b1'], 1, T0)).toBe(s);
     expect(G.dismiss(s, 'b0')).toBe(s);
+    expect(G.setVehicle(s, 'transport')).toBe(s);
   });
 });
