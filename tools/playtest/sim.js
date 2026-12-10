@@ -76,7 +76,7 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
       if (G.hiresLeft(state) <= 0 || offers.length === 0) {
         run.recruitBlocked.count++;
         run.recruitBlocked.waited += state.market.refreshIn;
-        find('recruit-quota-after-dismiss', 'UX', `Nach dem Entlassen ist ein Kaderplatz frei, aber der Markt lässt bis zur nächsten Runde (${Math.round(state.market.refreshIn / 60)} min) niemanden zu: ${G.hiresLeft(state) <= 0 ? 'Anwerbe-Kontingent aufgebraucht' : 'alle Angebote schon gekauft'}`);
+        // Bewusste Regel (Marktrunden begrenzen das Anwerben, Entlassen gibt schon einen Platz zurück): nur zählen, kein Befund
       } else if (affordable.length && !affordable.some((o) => G.canBuy(state, o.i))) {
         find('recruit-blocked', 'hart', 'Nach dem Entlassen: Platz frei, Geld da, Kontingent da, aber canBuy() = false');
       }

@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.22';
+export const APP_VERSION = '0.9.23';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.23',
+    date: '2026-12-10',
+    changes: [
+      'Aufträge und Erfolge liegen jetzt hinter einem Knopf 📅 in der Crew-Leiste (Fenster), statt den Crew-Tab zu füllen. Erfolge zeigen nur das jeweils nächste Ziel',
+    ],
+  },
   {
     version: '0.9.22',
     date: '2026-12-10',
