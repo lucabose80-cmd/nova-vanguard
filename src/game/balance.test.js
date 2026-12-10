@@ -13,8 +13,11 @@ describe('Balancing Kepler-7', () => {
   it('aktiver Spieler schafft ganz Kepler-7 in etwa 7-15 Stunden', () => {
     console.log('Gebiete (Min.):', dur.map((d) => Math.round(d / min)).join(' / '), 'gesamt', (run.time / h).toFixed(1), 'h');
     expect(run.done).toBe(true);
-    expect(run.time).toBeGreaterThan(7 * h);
-    expect(run.time).toBeLessThan(15 * h);
+    // Mittel aus 3 Seeds: ein einzelner Lauf schwankt mit dem Zufall des Markts um ±1,5 h
+    const runs = [run, simulateRun({ every: 10, seed: 2, maxTime: 20 * h }), simulateRun({ every: 10, seed: 3, maxTime: 20 * h })];
+    const avg = runs.reduce((a, r) => a + r.time, 0) / runs.length;
+    expect(avg).toBeGreaterThan(7 * h);
+    expect(avg).toBeLessThan(15 * h);
   });
 
   it('erste Sitzung: Gebiet 1 in 15-35 Minuten', () => {

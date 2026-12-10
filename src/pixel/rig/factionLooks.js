@@ -3,7 +3,7 @@
 // erkennbar (Schild, Langgewehr, Drohne, Jetpack, Geschütz), die Fraktion an Silhouette und Farbe.
 //
 // Farbschlüssel wie in parts.js, zusätzlich: c Kamm/Tuch/Stacheln, k sehr dunkel (Fugen, Schlitze).
-import { HEADS, TORSOS, PAULDRONS, BACKS } from './parts.js';
+import { HEADS, TORSOS, PAULDRONS, BACKS, WEAPONS } from './parts.js';
 
 // ---------- Terranische Legion: Kammhelm, Messingbesatz, breite Schulterplatten ----------
 HEADS.legion = {
@@ -172,6 +172,92 @@ TORSOS.scrap = {
 };
 BACKS.scrapPack = { anchor: [3, 0], rows: ['.22..', '2112.', '21a12', '21112', '2a112', '22222', '.c.c.', '.c...'] };
 
+
+// ---------- Aschenorden: Kutte mit Kapuze, glühende Schlitzmaske, Glutklinge ----------
+HEADS.ashHood = {
+  anchor: [4, 9],
+  rows: [
+    '...1111...',
+    '..133311..',
+    '.13331111.',
+    '1333111kk.',
+    '1331kvvvv.',
+    '131kkwvvk.',
+    '1311kkkkk.',
+    '11111kkk2.',
+    '.1111122..',
+    '..122.....',
+  ],
+};
+HEADS.ashHelm = {
+  anchor: [5, 9],
+  rows: [
+    '.3........3.',
+    '.33.1111.33.',
+    '..1333311a..',
+    '.1333111111.',
+    '133111kkkkk1',
+    '1311kvvvvvk2',
+    '13111kkkkk22',
+    '111111112222',
+    '.1111222222.',
+    '..222222....',
+  ],
+};
+TORSOS.robe = {
+  anchor: [3, 8],
+  shoulder: [3, 1],
+  neck: [3, 0],
+  rows: ['.11111.', '133a111', '13a1112', '1a11112', 'a111122', '1111122', 'bbbabbb', '1ppppp2', '1ppppp2'],
+};
+PAULDRONS.ash = { anchor: [1, 1], rows: ['.33.', '3a11', '1112', '.22.'] };
+WEAPONS.emberBlade = {
+  grip: [1, 1],
+  tip: [11, 1],
+  rows: ['...........', '22awwwwwwwv', '.2.........'],
+  pal: { 2: '#3a3430', a: '#ff9e3d', w: '#ffd27a', v: '#fff1c9' },
+};
+
+// ---------- Helix-Konzern: glatte weiße Panzerung, Sensorstreifen, schlanker Tornister ----------
+HEADS.helix = {
+  anchor: [4, 9],
+  rows: [
+    '...11111..',
+    '..1333311.',
+    '.13331111.',
+    '1333111111',
+    '133111vvvv',
+    '13111vwvv2',
+    '1311111112',
+    '.1111a1122',
+    '..11122...',
+    '..2kk.....',
+  ],
+};
+HEADS.helixHeavy = {
+  anchor: [5, 9],
+  rows: [
+    '...111111...',
+    '..13333111..',
+    '.1333111111.',
+    '133311111111',
+    '1331vvvvvvv1',
+    '131vvwvvvvv2',
+    '131111111122',
+    '1111a1a11222',
+    '.1111222222.',
+    '..2kk222....',
+  ],
+};
+TORSOS.helix = {
+  anchor: [3, 8],
+  shoulder: [3, 1],
+  neck: [3, 0],
+  rows: ['.11111.', '1333112', '133a112', '13aaa12', '1311122', '.11122.', 'bbbabbb', '.ppppp.', '.ppppp.'],
+};
+PAULDRONS.helix = { anchor: [1, 1], rows: ['.333.', '33311', '1a112', '.122.'] };
+BACKS.helixPack = { anchor: [2, 0], rows: ['.22.', '2112', '21a2', '21a2', '2112', '.22.'] };
+
 // ---------- Zuordnung ----------
 // heads: Kopf je Klasse (default für alle übrigen). torso/pauldron/back ersetzen nur die
 // Standardteile der Klasse (armor, plate/spiked, pack), damit Bollwerk, Mantel, Umhang und
@@ -207,6 +293,22 @@ export const ORIGIN_LOOKS = {
     limbs: { arm: '#8a4a2e', armShade: '#5e3020', fore: '#5a4632', foreShade: '#3d2f22', hand: '#3a2a1e', handShade: '#2a1d14', leg: '#4a4236', legShade: '#352f26', boot: '#2a1f1a', bootShade: '#1d1512' },
     shieldPal: { 1: '#7a6a5a', 2: '#4f4338', 3: '#a8988a', w: '#d9cfb0', a: '#e8742a' },
   },
+  order: {
+    heads: { default: 'ashHood', guardian: 'ashHelm' },
+    torso: 'robe', pauldron: 'ash', robe: true,
+    // Nahkämpfer tragen die Glutklinge statt Gewehr
+    weapons: { soldier: 'emberBlade', guardian: 'emberBlade', hunter: 'emberBlade' },
+    pal: { 1: '#6b6560', 2: '#45403c', 3: '#9a948c', a: '#ff7a2a', v: '#ff9e3d', w: '#fff1c9', c: '#3a3430', k: '#1f1b19', s: '#d9b08a', S: '#b48a66', b: '#3a3430', p: '#45403c' },
+    limbs: { arm: '#6b6560', armShade: '#45403c', fore: '#3a3430', foreShade: '#2a2522', hand: '#2a2522', handShade: '#1f1b19', leg: '#45403c', legShade: '#332f2c', boot: '#2a2522', bootShade: '#1f1b19' },
+    shieldPal: { 1: '#5a524a', 2: '#3a3430', 3: '#8a8278', w: '#ffd27a', a: '#ff7a2a' },
+  },
+  helix: {
+    heads: { default: 'helix', guardian: 'helixHeavy' },
+    torso: 'helix', pauldron: 'helix', back: 'helixPack',
+    pal: { 1: '#d8dee6', 2: '#9aa6b4', 3: '#ffffff', a: '#2fd6c4', v: '#2fd6c4', w: '#e6fffb', k: '#2a3038', s: '#d8dee6', S: '#9aa6b4', b: '#3a4048', p: '#3a4048', e: '#2fd6c4' },
+    limbs: { arm: '#d8dee6', armShade: '#9aa6b4', fore: '#3a4048', foreShade: '#2a3038', hand: '#3a4048', handShade: '#2a3038', leg: '#3a4048', legShade: '#2a3038', boot: '#d8dee6', bootShade: '#9aa6b4' },
+    shieldPal: { 1: '#d8dee6', 2: '#9aa6b4', 3: '#ffffff', w: '#e6fffb', a: '#2fd6c4' },
+  },
 };
 
 const STD_TORSO = ['armor'];
@@ -225,6 +327,14 @@ export function applyOriginLook(def, classId, origin) {
   if (look.torso && STD_TORSO.includes(def.torso)) out.torso = look.torso;
   if (look.pauldron && STD_PAULDRON.includes(def.pauldron)) out.pauldron = look.pauldron;
   if (look.back && (STD_BACK.includes(def.back) || (look.backAll && !def.back))) out.back = look.back;
+  // Kutte: Schöße wie beim Sanitätermantel, außer bei Bollwerk und Fliegern
+  if (look.robe && !def.tail && classId !== 'guardian' && !def.hover) { out.tail = 'coat'; out.tailFlap = 'coatFlap'; }
+  const wpn = look.weapons?.[classId];
+  if (wpn && WEAPONS[wpn] && ['rifle', 'baton', 'hunterPistol', 'pistol'].includes(def.weapon)) {
+    out.weapon = wpn;
+    out.stance = 'melee';
+    out.tilt = -60;
+  }
   const pal = { ...def.pal, ...look.pal };
   if (KEEP_ACCENT[classId]) pal.a = def.pal.a;
   out.pal = pal;
