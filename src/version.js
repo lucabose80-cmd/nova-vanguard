@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.17';
+export const APP_VERSION = '0.9.18';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.18',
+    date: '2026-12-10',
+    changes: [
+      'Weniger Akkuverbrauch: im Hintergrund wird nicht mehr gerendert, Oberfläche aktualisiert sich etwas seltener',
+    ],
+  },
   {
     version: '0.9.17',
     date: '2026-12-09',
