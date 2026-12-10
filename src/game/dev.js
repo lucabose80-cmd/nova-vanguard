@@ -3,6 +3,7 @@
 import * as G from './engine.js';
 import * as W from './war.js';
 import * as B from './base.js';
+import * as M from './meta.js';
 import { JUMPS } from './warData.js';
 import { WORLD, VEHICLES, VEHICLE_MAX_LEVEL, ZONES_PER_REGION, WAVES_PER_ZONE, CLASSES, MARKET_SIZE, regionOrdinal } from './data.js';
 
@@ -192,4 +193,32 @@ export function finishMissions(state) {
 /** Basis: Überfall jetzt (normal gewürfelt). */
 export function raidNow(state) {
   return B.resolveRaid(state).state;
+}
+
+// ---------- Forschung und Relikte ----------
+
+/** Schenkt Forschungsdaten (als Doppelfund-Bonus). */
+export function addResearchData(state, n) {
+  const r = M.getResearch(state);
+  return { ...state, research: { ...r, bonus: r.bonus + n } };
+}
+
+/** Laufendes Forschungsprojekt sofort abschließen. */
+export function finishResearch(state) {
+  const a = state.research?.active;
+  return a ? M.syncResearch(state, a.end) : state;
+}
+
+/** Alle Relikte (auf Stufe n) ins Sammelbuch legen. */
+export function grantRelics(state, level = 1) {
+  const rel = M.getRelics(state);
+  const owned = { ...rel.owned };
+  for (const r of M.RELICS) owned[r.id] = Math.max(owned[r.id] ?? 0, level);
+  return { ...state, relics: { ...rel, owned } };
+}
+
+/** Würfelt sofort einen Relikt-Fund (ohne Glück-Würfel). */
+export function findRelic(state, rng = Math.random) {
+  const rel = M.getRelics(state);
+  return M.rollRelic({ ...state, relics: { ...rel, pity: 3 } }, rng).state;
 }
