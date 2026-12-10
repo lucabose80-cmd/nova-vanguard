@@ -1,11 +1,19 @@
-export const APP_VERSION = '0.9.49';
+export const APP_VERSION = '0.9.50';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.50',
+    date: '2026-12-10',
+    changes: [
+      'Android-Hülle (Capacitor) mit zwei schlichten Homescreen-Widgets: Lauf (Gebiet, Zone, Kader) und Krieg (Planeten und Gebiete). Die APK entsteht per GitHub Actions, die Web-App ist unverändert',
+    ],
+  },
   {
     version: '0.9.49',
     date: '2026-12-10',
     changes: [
-      'Android-Hülle (Capacitor) mit zwei schlichten Homescreen-Widgets: Lauf (Gebiet, Zone, Kader) und Krieg (Planeten und Gebiete). Die APK entsteht per GitHub Actions, die Web-App ist unverändert',
+      'Neue Grafiken fürs Saison-Event: Brut des Schwarms (5 Gegner im Figuren-Rig, Boss Nestkönig), Pixel-Symbole für Nest, Ehrenmal, Bunker und Emblem, Nest-Markierung auf der Systemkarte, Banner im Saison-Sheet',
+      'Absturzmeldungen: Abstürze und Fehler werden anonym an Sentry gemeldet (keine Spielstände, keine Konto- oder Personendaten), damit sie schneller behoben werden. Bei einem Absturz erscheint statt eines leeren Bildschirms ein Hinweis mit „Neu laden“',
     ],
   },
   {
