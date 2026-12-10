@@ -14,6 +14,7 @@ import { useCloudSync } from './online/useCloudSync.js';
 import DevPanel from './components/DevPanel.jsx';
 import * as W from './game/war.js';
 import * as D from './game/dev.js';
+import { syncDaily, claimDaily } from './game/daily.js';
 import { fmt } from './components/format.js';
 
 const OFFLINE_THRESHOLD = 10; // Sekunden: längere Lücken zählen als Offline-Zeit
@@ -90,7 +91,8 @@ export default function App() {
       // Im Hintergrund nicht rendern: beim Zurückkehren holt dt die Zeit nach (Akku/Handy-Leistung)
       if (document.visibilityState === 'hidden') return;
       const now = Date.now();
-      setGame((g) => {
+      setGame((g0) => {
+        const g = syncDaily(g0, now);
         const dt = (now - g.lastTick) / 1000;
         if (dt <= 0) return g;
         if (dt > OFFLINE_THRESHOLD) {
@@ -144,6 +146,7 @@ export default function App() {
     toggleTeam: act(G.toggleTeam),
     challengeBoss: act(G.challengeBoss),
     startRally: act(G.startRally),
+    claimDaily: act(claimDaily),
     advanceRegion: act(G.advanceRegion),
     joinWar: act(W.joinWar),
     startOperation: act(W.startOperation),

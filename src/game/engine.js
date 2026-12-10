@@ -199,7 +199,7 @@ export function teamStats(state) {
     heal: heal * (1 + syn.heal) + regen,
     regen,
     armor: Math.min(MAX_ARMOR, sumTeam(members, 'armor') + syn.armor),
-    creditMult: 1 + sumTeam(members, 'credits') + syn.credits,
+    creditMult: 1 + sumTeam(members, 'credits') + syn.credits + dailyBonus(state),
     bossCreditMult: 1 + sumTeam(members, 'credits') + syn.credits + sumTeam(members, 'bossCredits') + syn.bossCredits,
     defense: teamDefense(members, atk > 0 ? pierceAtk / atk : 0, syn),
   };
@@ -569,6 +569,9 @@ function addLog(battle, text) {
 }
 
 /** Simuliert dt Sekunden Kampf. Gibt neuen Zustand und Ereignisse zurück. */
+/** Dauerbonus aus abgeschlossenen Tagesaufträgen: +0,5 % Credits je Auftrag, höchstens +20 %. */
+export const dailyBonus = (state) => Math.min(0.2, 0.005 * (state.daily?.done ?? 0));
+
 export function tick(state, dt, rng = Math.random) {
   const s = { ...state, battle: { ...state.battle, enemy: { ...state.battle.enemy } }, zones: { ...state.zones }, stats: { ...state.stats } };
   const b = s.battle;
@@ -742,6 +745,7 @@ export function tick(state, dt, rng = Math.random) {
       if (!zone.boss && !prog.cleared && prog.kills >= zone.waves) {
         prog.cleared = true;
         events.zoneCleared = true;
+        s.stats.zones = (s.stats.zones ?? 0) + 1;
         addLog(b, `✅ ${zone.name} (Zone ${zone.index}) erobert!`);
       }
     }
@@ -988,6 +992,7 @@ export function buyOffer(state, index) {
     team,
     market: { ...state.market, offers, hires: (state.market.hires ?? 0) + 1 },
     lastRecruit: c.id,
+    stats: { ...state.stats, hired: (state.stats?.hired ?? 0) + 1 },
   });
 }
 
@@ -1033,7 +1038,7 @@ export function upgrade(state, charId, n = 1) {
   const cost = upgradeCost(c, count);
   if (state.credits < cost) return state;
   const roster = state.roster.map((x) => (x.id === charId ? { ...x, level: x.level + count } : x));
-  return withTeamHpScaled(state, { ...state, credits: state.credits - cost, roster });
+  return withTeamHpScaled(state, { ...state, credits: state.credits - cost, roster, stats: { ...state.stats, levels: (state.stats?.levels ?? 0) + count } });
 }
 
 /** Einsatzplätze; später erweitern Fahrzeuge diese Werte. */

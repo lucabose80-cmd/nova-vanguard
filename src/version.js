@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.18';
+export const APP_VERSION = '0.9.19';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.19',
+    date: '2026-12-10',
+    changes: [
+      'Tagesaufträge: jeden Tag drei neue Aufgaben (Gegner, Zonen, Boss, Level, Sturmbefehl, Rekruten) im Crew-Tab',
+      'Jeder erledigte Auftrag gibt Credits und einen kleinen Dauerbonus (+0,5 % Credits, höchstens +20 %)',
+    ],
+  },
   {
     version: '0.9.18',
     date: '2026-12-10',

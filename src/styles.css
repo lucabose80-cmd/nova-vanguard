@@ -596,3 +596,8 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .choice-side h4 { margin: 0 0 4px; }
 .choice-side p { margin: 0; }
 .choice-side .btn { margin-top: 8px; }
+
+.daily { border: 1px solid var(--panel-border); border-radius: 10px; padding: 6px 10px; margin-bottom: 8px; font-size: 0.85rem; }
+.daily summary { cursor: pointer; }
+.daily-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; }
+.daily-row.done { opacity: 0.5; }

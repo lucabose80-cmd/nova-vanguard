@@ -4,10 +4,19 @@
 import * as G from '../../src/game/engine.js';
 import { RARITIES, VEHICLES, WORLD } from '../../src/game/data.js';
 import * as B from '../../src/game/balance.js';
+import { syncDaily, dailyList, claimDaily } from '../../src/game/daily.js';
 
 /** Sturmbefehl (ab 0.9.5) zünden, sobald bereit. */
 function rally(s, ctx) {
+  s = claimDailies(s, ctx);
   if (G.startRally && G.rallyStatus(s).phase === 'ready') return ctx.act('startRally', G.startRally, s);
+  return s;
+}
+
+/** Tagesaufträge einlösen, sobald fertig (ab 0.9.19). */
+function claimDailies(s, ctx) {
+  s = syncDaily(s);
+  for (const q of dailyList(s)) if (q.ready) s = ctx.act('claimDaily', claimDaily, s, q.index);
   return s;
 }
 
