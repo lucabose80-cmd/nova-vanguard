@@ -15,6 +15,14 @@ function veteranGame(level = 200) {
 }
 
 const fixed = (v) => () => v;
+/** advanceWar, danach angekommene Flotten sofort austragen (Anflugzeit überspringen). */
+function advFlush(s, dt, rng) {
+  const a = W.advanceWar(s, dt, rng);
+  if (!a.state.war.incoming?.length) return a;
+  const war = { ...a.state.war, incoming: a.state.war.incoming.map((i) => ({ ...i, arrive: 0 })) };
+  const b = W.advanceWar({ ...a.state, war }, 0.01, rng);
+  return { state: b.state, events: { ...a.events, ...b.events } };
+}
 
 /** Krieg beitreten und alle Sprungpunkte öffnen (für Tests ohne Wegeregeln). */
 function joinOpen(level) {
@@ -76,7 +84,7 @@ describe('Galaxiekrieg', () => {
     expect(full).toBeCloseTo(0.15);
     // KI erobert ein Gebiet zurück (ohne Garnison, ohne Schild)
     s = { ...s, war: { ...s.war, sector: { ...s.war.sector, w1: { ...s.war.sector.w1, shield: 0 } }, aiClock: 0 } };
-    s = W.advanceWar(s, 1, fixed(0)).state;
+    s = advFlush(s, 1, fixed(0)).state;
     expect(W.playerRegions(s.war, 'w1')).toBe(2);
     expect(s.war.sector.w1.claimed).toBe(true); // HQ hält noch
     expect(W.warBonus(s).credits).toBeCloseTo(0.15 * (0.5 + 0.5 * 2 / 3));
@@ -109,7 +117,7 @@ describe('Galaxiekrieg', () => {
     expect(G.toggleTeam(s, reserve[0])).toBe(s);
     expect(G.dismiss(s, reserve[0])).toBe(s);
     s = { ...s, war: { ...s.war, sector: { ...s.war.sector, w1: { ...s.war.sector.w1, shield: 0 } }, aiClock: 0 } };
-    s = W.advanceWar(s, 1, fixed(0.5)).state;
+    s = advFlush(s, 1, fixed(0.5)).state;
     expect(W.playerRegions(s.war, 'w1')).toBe(3);
   });
 
@@ -175,10 +183,10 @@ describe('Wege, Sprungpunkte, Kraftunterschied', () => {
     s = capture(s, 'h1', 0);
     s = capture(s, 'h1', 1);
     s = { ...s, war: { ...s.war, sector: { ...s.war.sector, h1: { ...s.war.sector.h1, shield: 0 } }, aiClock: 0 } };
-    let r = W.advanceWar(s, 1, fixed(0));
+    let r = advFlush(s, 1, fixed(0));
     expect(r.events.lost).toBeUndefined();
     s = { ...s, war: { ...s.war, jumps: { j1: 'gate' } } };
-    r = W.advanceWar(s, 1, fixed(0));
+    r = advFlush(s, 1, fixed(0));
     expect(r.events.lost).toBeDefined();
   });
 
@@ -196,7 +204,7 @@ describe('Fairness', () => {
     let s = W.joinWar(veteranGame());
     s = capture(s, 'h1', 0);
     s = { ...s, war: { ...s.war, jumps: { j1: 'gate' }, sector: { ...s.war.sector, h1: { ...s.war.sector.h1, shield: 0 } }, aiClock: 0 } };
-    const r = W.advanceWar(s, 1, fixed(0));
+    const r = advFlush(s, 1, fixed(0));
     expect(r.events.lost).toBeUndefined();
     expect(W.playerRegions(r.state.war, 'h1')).toBe(1);
   });
@@ -209,7 +217,7 @@ describe('Fairness', () => {
     s = { ...s, roster: s.roster.map((c) => (reserve.includes(c.id) ? { ...c, level: 330 } : c)) };
     s = W.setGarrison(s, 'h1', reserve);
     s = { ...s, war: { ...s.war, jumps: { j1: 'breached' }, sector: { ...s.war.sector, h1: { ...s.war.sector.h1, shield: 0, fort: 1 } }, aiClock: 0 } };
-    const r = W.advanceWar(s, 1, fixed(0.99));
+    const r = advFlush(s, 1, fixed(0.99));
     expect(r.events.defended).toBeDefined();
   });
 
@@ -337,7 +345,7 @@ describe('HQ und Gebietsmehrheit', () => {
     s = { ...s, war: { ...s.war, sector: { ...s.war.sector, w1: { ...s.war.sector.w1, owners: ['rust', 'rust', PLAYER], shield: 0 }, w2: { ...s.war.sector.w2, owners: [PLAYER, 'rust', 'rust'], shield: 1e9 } }, jumps: { j1: 'breached' } } };
     for (let i = 0; i < 10 && s.war.sector.w1.claimed; i++) {
       s = { ...s, war: { ...s.war, aiClock: 0, window: { left: 1e6, count: 0 } } };
-      s = W.advanceWar(s, 1, fixed(0)).state;
+      s = advFlush(s, 1, fixed(0)).state;
     }
     expect(s.war.sector.w1.claimed).toBe(false);
   });
@@ -369,7 +377,7 @@ describe('Tor-Kontrolle', () => {
     const own = atW1(PLAYER);
     const s = atW1('rust');
     expect(W.routeTo(s, 'w1').toll).toBe('j1');
-    expect(W.opDuration(s, 'w1')).toBeCloseTo(W.opDuration(own, 'w1') * WAR.toll.delay);
+    expect(W.opDuration(s, 'w1')).toBeCloseTo((W.opDuration(own, 'w1') - W.opTravel(own, 'w1')) * WAR.toll.delay + W.opTravel(s, 'w1'));
     const after = W.startOperation(s, 'w1', 0);
     expect(after.credits).toBe(s.credits - W.tollCost('w1', s));
     expect(W.canAttack({ ...s, credits: 0 }, 'w1', 0)).toBe(false);
@@ -387,7 +395,7 @@ describe('Tor-Kontrolle', () => {
     let s = joinOpen();
     const w2 = { ...s.war.sector.w2, owners: [PLAYER, PLAYER, 'rust'], shield: 1e9 };
     s = { ...s, war: { ...s.war, sector: { ...s.war.sector, w2 }, jumps: { j2: { kind: 'gate', owner: PLAYER }, j1: { kind: 'gate', owner: PLAYER } }, aiClock: 0 } };
-    const r = W.advanceWar(s, 1, fixed(0));
+    const r = advFlush(s, 1, fixed(0));
     expect(r.events.gateLost).toBe('j2');
     expect(W.gateOwner(r.state, 'j1')).toBe(PLAYER);
   });
@@ -458,5 +466,45 @@ describe('Zeitdehnung (Kommando-Upgrade)', () => {
     const a = G.simulateOffline(withWarp(2, 4), 600, () => 0.5).summary.kills;
     const b = G.simulateOffline(withWarp(2, 1), 600, () => 0.5).summary.kills;
     expect(a).toBe(b);
+  });
+});
+
+describe('Reisezeit und Anflugwarnung', () => {
+  it('KI-Flotte kommt mit Vorwarnung, Alarm hilft, Ankunft löst den Kampf aus', () => {
+    let s = joinOpen();
+    const w1 = { ...s.war.sector.w1, owners: [PLAYER, PLAYER, 'rust'], shield: 0 };
+    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, w1 }, aiClock: 0, window: { left: 1e6, count: 0 } } };
+    const r = W.advanceWar(s, 1, fixed(0));
+    expect(r.events.incoming).toBeDefined();
+    expect(r.state.war.incoming).toHaveLength(1);
+    expect(r.events.lost).toBeUndefined();
+    const id = r.state.war.incoming[0].id;
+    const al = W.callAlarm(r.state, id);
+    expect(al.war.incoming[0].alarm).toBe(true);
+    // zweiter Alarm ändert nichts
+    expect(W.callAlarm(al, id)).toBe(al);
+    // Ankunft: Angriff wird ausgetragen, Warteschlange leer
+    const done = W.advanceWar(al, 10000, fixed(0.99));
+    expect(done.state.war.incoming ?? []).toHaveLength(0);
+  });
+
+  it('Ziel verloren während des Anflugs: Flotte dreht ab', () => {
+    let s = joinOpen();
+    const w1 = { ...s.war.sector.w1, owners: [PLAYER, PLAYER, 'rust'], shield: 0 };
+    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, w1 }, aiClock: 0, window: { left: 1e6, count: 0 } } };
+    let r = W.advanceWar(s, 1, fixed(0));
+    const inc = r.state.war.incoming[0];
+    const sp = r.state.war.sector[inc.pid];
+    const owners = sp.owners.map((o) => (o === PLAYER ? 'rust' : o));
+    r = { ...r, state: { ...r.state, war: { ...r.state.war, sector: { ...r.state.war.sector, [inc.pid]: { ...sp, owners, hq: 'rust' } } } } };
+    const done = W.advanceWar(r.state, 10000, fixed(0));
+    expect(done.state.war.incoming ?? []).toHaveLength(0);
+    expect(done.events.lost).toBeUndefined();
+  });
+
+  it('Systemsprung kostet zusätzliche Flugzeit, im eigenen System nicht', () => {
+    const s = joinOpen();
+    expect(W.opTravel(s, W.HOME_PLANET)).toBe(0);
+    expect(W.opTravel(s, 'w1')).toBe(W.systemOf('w1') === W.systemOf(W.HOME_PLANET) ? 0 : WAR.travel.systemHop);
   });
 });

@@ -244,6 +244,7 @@ export default function App() {
     startOperation: act(W.startOperation),
     cancelOperation: act(W.cancelOperation),
     toggleGarrison: act(W.toggleGarrison),
+    callAlarm: act(W.callAlarm),
     abandonPlanet: act(W.abandonPlanet),
     retireVeteran: act(W.retireVeteran),
     buySkill: act(W.buySkill),
