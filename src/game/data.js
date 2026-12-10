@@ -254,6 +254,12 @@ export const ENEMY_TYPES = {
   assaultBot: { name: 'Sturmbot', icon: '🤖', hp: 1, atk: 1.4, attacks: ['burst', 'shards'] },
   heavyMech: { name: 'Schwerer Mech', icon: '🦾', hp: 1.8, atk: 1, attacks: ['stomp', 'burst'] },
   eliteDroid: { name: 'Elitedroide', icon: '💀', hp: 1.4, atk: 1.3, attacks: ['burst', 'bash'] },
+  // Brut des Saison-Gegners (Wellen und Nester); Grafik: pixel/rig/purge.js, Schlüssel = enemy.sprite
+  purgeBrood: { name: 'Brutling', icon: '🪲', hp: 0.8, atk: 1.1, attacks: ['claw'] },
+  purgeSpitter: { name: 'Sporenwerfer', icon: '🧪', hp: 0.7, atk: 1.5, attacks: ['spit'] },
+  purgeRavager: { name: 'Wüter', icon: '👹', hp: 1.6, atk: 1.2, attacks: ['bash', 'stomp'] },
+  purgeCarapace: { name: 'Panzerträger', icon: '🛡️', hp: 1.8, atk: 0.9, attacks: ['bash', 'shards'] },
+  purgeOverlord: { name: 'Nestkönig', icon: '👑', hp: 3, atk: 1.4, attacks: ['broodSwarm', 'toxicCloud'] },
 };
 
 // Angriffsfolgen der Gebietsbosse (werden reihum gespielt)

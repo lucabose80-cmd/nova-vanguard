@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import Sheet from './Sheet.jsx';
 import PixelIcon from './PixelIcon.jsx';
+import { getRig } from '../pixel/rig/rig.js';
+import '../pixel/rig/purge.js';
 import * as S from '../game/season.js';
 import { CLASSES, RARITIES } from '../game/data.js';
 import { fmt } from './format.js';
@@ -26,6 +28,24 @@ export default function SeasonChip({ game, actions }) {
         document.body,
       )}
     </>
+  );
+}
+
+const thumbs = new Map();
+/** Standbild eines Gegners (Rig-Schlüssel wie enemy.sprite) für Listen. */
+function foeUrl(id) {
+  if (thumbs.has(id)) return thumbs.get(id);
+  let url = null;
+  try { url = getRig(id).idle[0].img.toDataURL(); } catch { /* ohne Grafik */ }
+  thumbs.set(id, url);
+  return url;
+}
+
+function Foes({ ids, win }) {
+  return (
+    <div className={`wave-foes ${win === false ? 'lost' : ''}`}>
+      {ids.map((id, i) => { const u = foeUrl(id); return u ? <img key={i} src={u} alt="" draggable="false" /> : null; })}
+    </div>
   );
 }
 
@@ -109,7 +129,9 @@ function SeasonSheet({ game, actions, onClose }) {
               ⚔️ Welle bekämpfen
               <small> {wave.wait > 0 ? `(gleich bereit)` : `${wave.n}/${wave.full} voll heute · ×${wave.weight}`}</small>
             </button>
+            {last?.foes && <Foes ids={last.foes} win={last.win} />}
             {last && <div className="muted">Letzte Welle: {last.win ? '✅ gewonnen' : '❌ verloren'}, +{Math.round(last.points * 10) / 10} Punkte</div>}
+            {!last && wave.ok && <Foes ids={S.waveLineup(wave.n)} />}
             <div className="dev-row">
               <button className="chip" disabled={daily.scouted} onClick={actions.scout}>📡 Funkdienst {daily.scouted ? '✓' : `+${C.defense.scoutPoints}`}</button>
               {donations.map((a, i) => (
