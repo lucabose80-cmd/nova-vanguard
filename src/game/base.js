@@ -265,9 +265,9 @@ export function claimExpedition(state, index, now = state.lastTick ?? Date.now()
 /**
  * interval: Sekunden zwischen Überfällen (echte Zeit, auch offline). relative: Stärke der Angreifer
  * als Anteil der voll besetzten Basis (empty: Anteil des Trupps, wenn niemand außerhalb des Trupps ist). loot: Beute bei Abwehr in Kills der vordersten Zone.
- * plunder: Anteil der Credits aus zurückgekehrten, nicht abgeholten Missionen, den Plünderer mitnehmen.
+ * plunder: Anteil der Credits aus zurückgekehrten, nicht abgeholten Missionen, den Plünderer mitnehmen. tierMult: Festung ruft stärkere Angreifer (die volle Besetzung wächst sonst davon). steal: Anteil der Credits auf der Hand, den sie bei einer Niederlage zusätzlich erbeuten.
  */
-export const RAID = { interval: 4 * H, relative: 0.75, empty: 0.15, roll: [0.85, 1.15], steep: 1.2, loot: 25, plunder: 0.5, logSize: 5 };
+export const RAID = { interval: 4 * H, relative: 1.4, empty: 0.15, roll: [0.85, 1.15], steep: 1.2, loot: 25, plunder: 0.7, steal: 0.02, tierMult: [1, 1, 2.2], logSize: 5 };
 const RAID_FACTIONS = ['rust', 'swarm', 'iron'];
 export const raidsActive = (state) => baseLevel(state) >= 1;
 
@@ -291,7 +291,7 @@ export function raidPower(state) {
     .slice(0, n)
     .map((c) => c.id);
   if (!pool.length) return sidePower(squadSide(state, state.team)) * RAID.empty;
-  return sidePower(squadSide(state, pool)) * RAID.relative;
+  return sidePower(squadSide(state, pool)) * RAID.relative * (RAID.tierMult[baseLevel(state)] ?? 1);
 }
 
 /**
@@ -360,6 +360,9 @@ export function resolveRaid(state, rng = Math.random) {
       lost += take;
       return { ...e, reward: e.reward - take };
     });
+    const stolen = Math.floor(s.credits * RAID.steal);
+    s.credits -= stolen;
+    lost += stolen;
   }
   const result = { won, loot, lost, faction, defenders: n, chance };
   const text = won

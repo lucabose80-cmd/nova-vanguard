@@ -179,8 +179,8 @@ export const VEHICLES = {
   },
   bike: {
     name: 'Jagdbike', icon: '🏍️', cost: 1200, kind: 'ground',
-    desc: 'Schneller Schwebe-Jäger: jeder 5. Abschuss bringt doppelte Credits (Fangprämie)',
-    slots: {}, bonus: { hunt: 1 },
+    desc: 'Schneller Schwebe-Jäger: jeder 5. Abschuss bringt 50 % mehr Credits (Fangprämie)',
+    slots: {}, bonus: { hunt: 0.5 },
   },
   artillery: {
     name: 'Schwebe-Artillerie', icon: '☄️', cost: 18000, kind: 'ground',
@@ -209,8 +209,8 @@ export const VEHICLES = {
   },
   gunship: {
     name: 'Kanonenboot', icon: '🚁', cost: 2000000, kind: 'air',
-    desc: 'Schwebendes Kanonenboot: +1 Luftplatz, Flieger +25 % Schaden',
-    slots: { air: 1 }, bonus: { flyerAtk: 0.25 },
+    desc: 'Schwebendes Kanonenboot: +1 Luftplatz, Flieger +12 % Schaden',
+    slots: { air: 1 }, bonus: { flyerAtk: 0.12 },
   },
   carrier: {
     name: 'Drohnenträger', icon: '🛰️', cost: 8000000, kind: 'air',
