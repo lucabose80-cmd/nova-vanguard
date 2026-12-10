@@ -8,13 +8,13 @@
 // Beim Laden/Tick prüft checkSeason(), ob die Saison gewechselt hat, und führt dann purgeTransition() aus.
 // Alle Zahlen zum Balancing stehen in SEASON.
 import * as G from './engine.js';
-import { newWar, isGarrisoned, anchorBoss } from './war.js';
+import { newWar, isGarrisoned, anchorBoss, systemBonusList } from './war.js';
 import { squadSide, aiSide, clash, sidePower } from './warCombat.js';
 import { WORLD, ZONES_PER_REGION, TEAM_SLOTS, VEHICLES } from './data.js';
 import { SECTOR } from './warData.js';
 import { inGrace, lateEventFactor, applyArchive } from './catchup.js';
 import { PURGE_KINDS, kindIdFor, FOCUS_MULT } from './purgeKinds.js';
-import { applyWorld, collapsePreview, normalizeSector } from './world.js';
+import { applyWorld, collapsePreview, normalizeSector, collapseChain } from './world.js';
 
 const DAY = 24 * 3600 * 1000;
 
@@ -66,6 +66,10 @@ export const SEASON = {
     donateCap: 40, // Spendenpunkte pro Tag
     scoutPoints: 8, // täglicher Funkdienst
   },
+  // Bollwerk: Jedes vollständig gehaltene System (Systembonus aktiv) stärkt die Abwehr gegen den Purge.
+  // Je System: Wellen-Siegchance +waveChance, Bastion +bastion; ab einem System +survivors Überlebende (bleibt unter "mindestens die Hälfte fällt").
+  // Höchstens max Systeme zählen. Ein eingebrochenes System (Sternbruch) zählt nicht.
+  systemShield: { waveChance: 0.05, bastion: 0.25, survivors: 1, max: 2 },
   titles: ['Überlebender', 'Bastionswächter', 'Sturmspitze', 'Eiserne Wacht'], // nach Beitragsstufe
   tierCommandPoints: 2, // Kommandopunkte je Beitragsstufe (gedeckelt, der Baum bleibt ewig)
 };
@@ -179,8 +183,16 @@ export function survivorQuota(state) {
   const galaxy = Math.min(C.galaxyMax, s.galaxyTier ?? 0);
   // Schonfrist (catchup.js): Wer erst kurz vor der Verheerung kam, bekommt das volle Kontingent
   const grace = !!state.account && inGrace(state);
-  const total = grace ? C.survivorBase + C.contribMax + C.galaxyMax : C.survivorBase + contrib + galaxy;
-  return { base: C.survivorBase, contrib, galaxy, grace, total };
+  const shield = systemShield(state).survivors;
+  const total = (grace ? C.survivorBase + C.contribMax + C.galaxyMax : C.survivorBase + contrib + galaxy) + shield;
+  return { base: C.survivorBase, contrib, galaxy, grace, shield, total };
+}
+
+/** Bollwerk: Vorteile gegen den Purge aus vollständig gehaltenen Systemen (siehe SEASON.systemShield). */
+export function systemShield(state) {
+  const C = cfg(state).systemShield ?? SEASON.systemShield;
+  const n = Math.min(C.max, state.war ? systemBonusList(state).length : 0);
+  return { n, waveChance: n * C.waveChance, bastion: 1 + n * C.bastion, survivors: n > 0 ? C.survivors : 0 };
 }
 
 /** Bunkerplätze (Teil des Kontingents, nicht zusätzlich). */
@@ -299,7 +311,7 @@ export function fightWave(state, rng = Math.random, now = Date.now()) {
   const C = cfg(state);
   const me = squadSide(state, state.team);
   if (me.empty) return { state, win: null, points: 0 };
-  const { foe, chance } = waveFoe(me, C.defense.waveChance);
+  const { foe, chance } = waveFoe(me, Math.min(0.95, C.defense.waveChance + systemShield(state).waveChance));
   const win = rng() < chance;
   const pts = C.defense.wavePoints * st.weight * (win ? 1 : 0.25) * focusMult(C, 'waves');
   let s = addPoints(state, pts, 'waves');
@@ -354,6 +366,7 @@ export function scout(state, now = Date.now()) {
  */
 export function settle(state, now = Date.now()) {
   state = phaseAt(state, now).index >= 1 ? seedNests(state) : state;
+  state = quakeCheck(state, now);
   const s0 = getSeason(state);
   if (s0.lastSettle == null) return { ...state, season: { ...s0, lastSettle: now } };
   if (now - s0.lastSettle < 30_000) return state;
@@ -366,7 +379,7 @@ export function settle(state, now = Date.now()) {
   const to = Math.min(t1, seasonEnd(s0.id));
   const hours = Math.min(24, Math.max(0, (to - from) / 3600e3));
   const crew = bastionPick(state).length;
-  if (hours > 0 && crew > 0) s = addPoints(s, crew * C.defense.bastionRate * hours * focusMult(C, 'bastion'), 'bastionHours', crew * hours);
+  if (hours > 0 && crew > 0) s = addPoints(s, crew * C.defense.bastionRate * hours * focusMult(C, 'bastion') * systemShield(state).bastion, 'bastionHours', crew * hours);
   // Nester: Stärke sinkt jeden Tag
   const day = Math.max(0, Math.floor((t1 - open) / DAY));
   if (day !== s0.nestDay && s.war?.sector && s.season.nestsSeeded) {
@@ -432,6 +445,23 @@ export function collapseOutlook(state, now = Date.now()) {
   if (!ph || !['omens', 'purge'].includes(ph.id)) return null;
   const id = getSeason(state).id;
   return collapsePreview(id, collapseSeasons(state, id));
+}
+
+/**
+ * Kettenreaktion: Im Finale eines Sternbruchs bricht der bedrohte Planet ein und reißt sein System mit
+ * (world.collapseChain). Einmal pro Saison; der Planet zerbricht dann beim Purge endgültig.
+ */
+export function quakeCheck(state, now = Date.now()) {
+  const s0 = getSeason(state);
+  if (s0.quakeDone || !state.war?.sector) return state;
+  const ph = phaseAt(state, now);
+  if (ph.index !== seasonConfig(s0.id).phases.length - 1) return state;
+  const doom = collapseOutlook(state, now)?.shattered;
+  if (!doom) return state;
+  const { war, lost } = collapseChain(normalizeSector(state.war), doom.id);
+  const name = SECTOR.planets.find((p) => p.id === doom.id)?.name ?? doom.name;
+  const log = [`💥 ${name} bricht ein! Kettenreaktion im System: ${lost} deiner Stellungen verloren, Garnisonen erschüttert, Systembonus weg.`, ...(war.log ?? [])].slice(0, 12);
+  return { ...state, war: { ...war, log }, season: { ...s0, quakeDone: true, quake: { pid: doom.id, sys: war.quake?.sys, lost } } };
 }
 
 /** Karte der neuen Saison: nur KI-Fraktionen, nie neutral. Der Gegner taucht erst mit den Vorboten auf (seedNests). Kepler-7 ist nicht Teil der Karte. */

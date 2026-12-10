@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.74';
+export const APP_VERSION = '0.9.75';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.75',
+    date: '2026-12-10',
+    changes: [
+      'Bollwerk: Ein ganz gehaltenes System (Systembonus aktiv) hilft jetzt auch gegen den Purge: je System +5 % Siegchance bei Wellen und +25 % Bastion-Punkte (höchstens 2 Systeme), dazu 1 Überlebender mehr (mindestens die Hälfte fällt weiterhin)',
+      'Kettenreaktion beim Sternbruch: Im Finale bricht der bedrohte Planet ein und reißt sein System mit. Der Planet fällt ganz an den Gegner, jeder andere Planet im System verliert ein Gebiet von dir (das HQ fällt ohne Mehrheit), Garnisonen dort kämpfen erschüttert (−30 %), und der Systembonus samt Bollwerk ist bis Saisonende weg. Ab den Vorboten warnt die Karte',
+    ],
+  },
   {
     version: '0.9.74',
     date: '2026-12-10',

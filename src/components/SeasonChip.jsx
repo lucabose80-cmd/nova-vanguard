@@ -189,9 +189,21 @@ function SeasonSheet({ game, actions, onClose }) {
           {' '}<span className="muted">({Math.round(plan.lossShare * 100)} %)</span>
         </div>
         <div className="muted">
-          Es überleben höchstens {q.total}: {q.base} Grundkontingent, +{q.contrib} Beitrag, +{q.galaxy} Galaxie-Ergebnis.
+          Es überleben höchstens {q.total}: {q.base} Grundkontingent, +{q.contrib} Beitrag, +{q.galaxy} Galaxie-Ergebnis{q.shield ? `, +${q.shield} Bollwerk` : ''}.
           Mindestens die Hälfte fällt, der Kommandant überlebt immer.
         </div>
+        {(() => {
+          const sh = S.systemShield(game);
+          const cs = C.systemShield ?? S.SEASON.systemShield;
+          return (
+            <div className="muted">
+              🛡️ Bollwerk: {sh.n > 0
+                ? `${sh.n} gehaltene${sh.n === 1 ? 's System' : ' Systeme'}: Wellen-Siegchance +${Math.round(sh.waveChance * 100)} %, Bastion +${Math.round((sh.bastion - 1) * 100)} %, +${sh.survivors} Überlebende.`
+                : `Halte ein ganzes System (Systembonus), dann hilft es gegen den Purge: je System Wellen +${Math.round(cs.waveChance * 100)} %, Bastion +${Math.round(cs.bastion * 100)} %, dazu +${cs.survivors} Überlebende.`}
+            </div>
+          );
+        })()}
+        {season.quake && <div className="muted">💥 Kettenreaktion: {season.quake.lost} deiner Stellungen im eingebrochenen System sind verloren, der Systembonus dort ist bis zum Saisonende weg.</div>}
 
         <h4><PixelIcon name="bunker" size={20} /> Bunker ({picked.length}/{slots})</h4>
         <div className="muted">Bunkerfiguren behalten bis Level {C.bunkerCap}, alle anderen höchstens {C.levelCap}. Plätze zählen zum Kontingent.</div>

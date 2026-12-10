@@ -80,6 +80,13 @@ export const ORBIT = {
   defend: 1.15, // eigene Garnison auf dem Mutterplaneten +15 %, solange man den Mond hält
 };
 
+/**
+ * Kettenreaktion beim Sternbruch: Bricht im Finale ein Planet ein, fällt sein System mit.
+ * Der Planet geht ganz an den Gegner, jeder andere Planet im System verliert regionsLost deiner Gebiete,
+ * Garnisonen im System kämpfen erschüttert (def), der Systembonus ist bis zum Saisonende weg.
+ */
+export const QUAKE = { def: 0.7, regionsLost: 1 };
+
 /** Typen der festen Planeten (Kepler-7 und PvE-Planeten nur für die Grafik). */
 export const BASE_TYPE = {
   p1: 'desert', p2: 'ice',
