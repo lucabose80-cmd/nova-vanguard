@@ -115,17 +115,20 @@ export function pendingCutscene(state, now = Date.now()) {
   if (!hasSeen(state, 'intro') && kills < 50) {
     return build('intro', 'Kepler-7', ST.newcomerIntro(state, now), ['intro', 'camp']);
   }
-  if (ph.index >= 2 && ph.left <= END_WINDOW_MS && !hasSeen(state, `end-${id}`)) {
+  if (ph.id === 'purge' && ph.left <= END_WINDOW_MS && !hasSeen(state, `end-${id}`)) {
     const sc = END_SCENES[kindId] ?? END_SCENES.swarm;
     return { id: `end-${id}`, title: `${ST.eventTitle(id, season.devKind)}: Das Ende`, frames: sc.map(([theme, text]) => ({ theme, text })), danger: true };
   }
-  if (ph.index >= 2 && !hasSeen(state, `purge-${id}`)) {
+  if (ph.id === 'purge' && !hasSeen(state, `purge-${id}`)) {
     return build(`purge-${id}`, ch.title, ch.text, [`${th}-omen`, th], { danger: true });
   }
-  if (ph.index === 1 && !hasSeen(state, `omens-${id}`)) {
+  if (ph.id === 'omens' && !hasSeen(state, `omens-${id}`)) {
     return build(`omens-${id}`, ch.title, ch.text, ['dusk', `${th}-omen`], { danger: true });
   }
-  if (ph.index === 0 && id > 1 && !hasSeen(state, `outcome-${id}`)) {
+  if (ph.id === 'calm' && id > 1 && !hasSeen(state, `calm-${id}`)) {
+    return build(`calm-${id}`, ch.title, ch.text, ['dusk', 'camp']);
+  }
+  if (ph.id === 'reconquest' && id > 1 && !hasSeen(state, `outcome-${id}`)) {
     const o = ST.outcomeOf(state, id - 1);
     const theme = o ? ['ruins', 'dawn', 'victory'][o.outcome] : 'dawn';
     return build(`outcome-${id}`, ch.title, ch.text, [theme, 'dawn']);
@@ -171,8 +174,8 @@ export function replayCutscene(state, now = Date.now()) {
   const kindId = ST.kindOf(season.id, season.devKind).id;
   const th = KIND_THEME[kindId] ?? 'swarm';
   const ch = ST.chapter(state, now);
-  const themes = ph.index === 0 ? ['dawn', 'camp'] : ph.index === 1 ? ['dusk', `${th}-omen`] : [`${th}-omen`, th];
-  return build(`replay-${ch.key}`, ch.title, ch.text, themes, { danger: ph.index > 0, replay: true });
+  const themes = ph.id === 'calm' ? ['dusk', 'camp'] : ph.id === 'reconquest' ? ['dawn', 'camp'] : ph.id === 'omens' ? ['dusk', `${th}-omen`] : [`${th}-omen`, th];
+  return build(`replay-${ch.key}`, ch.title, ch.text, themes, { danger: S.EVENT_PHASES.includes(ph.id), replay: true });
 }
 
 export const THEMES_FOR_TEST = Object.values(KIND_THEME).flatMap((k) => [k, `${k}-omen`]).concat(['intro', 'camp', 'dusk', 'dawn', 'ruins', 'victory', 'outpost', 'fortress', 'ship', 'station', 'relic', 'recruit', 'collapse', 'collapse-omen', 'lost', 'void']);

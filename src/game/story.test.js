@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import * as G from './engine.js';
 import * as S from './season.js';
 import * as ST from './story.js';
-import { PURGE_KINDS, KIND_ROTATION } from './purgeKinds.js';
+import { PURGE_KINDS, KIND_ROTATION, pickKind, sanitizeKind, allKinds, rotationOf } from './purgeKinds.js';
 
 const DAY = 864e5;
 const at = (id, days) => S.seasonStart(id) + days * DAY;
@@ -24,10 +24,16 @@ describe('Arten des Ereignisses', () => {
       expect(k.story.omens && k.story.finale && k.story.chronicle).toBeTruthy();
     }
   });
-  it('Rotation: keine Art zweimal hintereinander, Saison 1 ist der Schwarm', () => {
+  it('Zufällige Folge, für alle gleich: nie zweimal hintereinander, Wiederkehr nie in Saison 1, alle Arten kommen vor', () => {
     expect(S.seasonConfig(1).kind).toBe('swarm');
-    for (let i = 1; i < 12; i++) expect(S.seasonConfig(i).kind).not.toBe(S.seasonConfig(i + 1).kind);
-    expect(new Set(Array.from({ length: KIND_ROTATION.length }, (_, i) => S.seasonConfig(i + 1).kind)).size).toBe(KIND_ROTATION.length);
+    const seen = new Set();
+    for (let i = 1; i < 40; i++) {
+      expect(S.seasonConfig(i).kind).not.toBe(S.seasonConfig(i + 1).kind);
+      seen.add(S.seasonConfig(i).kind);
+    }
+    expect(seen.size).toBe(KIND_ROTATION.length);
+    expect(S.seasonConfig(7).kind).toBe(S.seasonConfig(7).kind);
+    expect(pickKind(1, null)).not.toBe('return');
   });
   it('Twist wirkt: Glutsturm macht die Bastion stärker, Große Stille den Funkdienst', () => {
     const storm = S.seasonConfig(1, 'ashstorm');
@@ -40,11 +46,33 @@ describe('Arten des Ereignisses', () => {
     const sc = S.scout(g);
     expect(sc.season.points).toBe(silence.defense.scoutPoints * 1.5);
   });
-  it('Zählung im Namen: zweites Auftreten heißt "Die Zweite …"', () => {
-    const n = KIND_ROTATION.length;
-    expect(ST.eventTitle(1)).toBe('Die Verheerung');
-    expect(ST.eventTitle(1 + n)).toBe('Die Zweite Verheerung');
-    expect(ST.eventTitle(2 + n)).toBe('Der Zweite Glutsturm');
+  it('Wiederholungen bekommen eigene Namen statt "Die Zweite …", jede Saison einen Anführer', () => {
+    const titles = new Map();
+    for (let i = 1; i < 40; i++) {
+      const C = S.seasonConfig(i);
+      expect(C.eventName).not.toMatch(/Zweite|Dritte/);
+      expect(C.leader).toBeTruthy();
+      if (C.kindCount === 1) expect(C.eventName).toBe(PURGE_KINDS[C.kind].eventName);
+      else expect(PURGE_KINDS[C.kind].names).toContain(C.eventName);
+      titles.set(C.eventName, (titles.get(C.eventName) ?? 0) + 1);
+    }
+    expect(titles.size).toBeGreaterThan(10);
+  });
+  it('Spielleiter-Arten werden gedeckelt und aus der Basis aufgefüllt', () => {
+    const k = sanitizeKind({ base: 'hunt', eventName: 'Der Riss', enemyName: 'Die Kinder des Risses', focus: 'quatsch',
+      overrides: { survivorBase: 20, defense: { waveChance: 0.1, wavePoints: 99 } }, effects: [{ type: 'planetCollapse', planet: 'w3' }] });
+    expect(k.overrides.survivorBase).toBe(6);
+    expect(k.overrides.defense.waveChance).toBe(0.5);
+    expect(k.overrides.defense.wavePoints).toBe(16);
+    expect(k.focus).toBe('waves');
+    expect(k.story.after).toHaveLength(3);
+    expect(k.lineups.length).toBeGreaterThan(0);
+    expect(k.effects[0].type).toBe('planetCollapse');
+    expect(sanitizeKind({ base: 'gibtsnicht', eventName: 'x', enemyName: 'y' })).toBeNull();
+    const all = allKinds({ rift: { base: 'hunt', eventName: 'Der Riss', enemyName: 'Kinder', rotate: true }, swarm: { base: 'hunt', eventName: 'Hack', enemyName: 'x' } });
+    expect(all.rift.custom).toBe(true);
+    expect(all.swarm.eventName).toBe('Die Verheerung');
+    expect(rotationOf(all)).toContain('rift');
   });
 });
 
@@ -56,24 +84,25 @@ describe('Story passt sich an', () => {
   it('Rückeroberung erzählt den Ausgang der letzten Saison (eigenes Archiv als Ersatz)', () => {
     const lost = withSeason(3, { seasons: [{ id: 2, galaxyTier: 0 }] });
     const won = withSeason(3, { seasons: [{ id: 2, galaxyTier: 2 }] });
-    const a = ST.chapter(lost, at(3, 2)).text;
-    const b = ST.chapter(won, at(3, 2)).text;
+    const a = ST.chapter(lost, at(3, 4)).text;
+    const b = ST.chapter(won, at(3, 4)).text;
     expect(a).toContain('überrannt');
     expect(b).toContain('zurückgeschlagen');
-    expect(a).toContain('Der Glutsturm');
+    expect(a).toContain(S.seasonConfig(2).eventName);
   });
   it('Vorboten verraten die Art und ihre Regel, die Rückeroberung nicht', () => {
     const g = withSeason(2);
-    expect(ST.chapter(g, at(2, 2)).rule).toBeUndefined();
+    expect(ST.chapter(g, at(2, 4)).rule).toBeUndefined();
     const om = ST.chapter(g, at(2, 24));
-    expect(om.title).toContain('Glutsturm');
-    expect(om.rule).toContain('Bastion');
+    expect(om.title).toContain(S.seasonConfig(2).eventName);
+    expect(om.rule).toBe(PURGE_KINDS[S.seasonConfig(2).kind].rule);
+    expect(om.text).toContain(S.seasonConfig(2).leader);
   });
   it('Neue Spieler werden eingeordnet: Jahr, letzte Verheerung, Abstand', () => {
     const g = withSeason(4, { joinedSeason: 4, seasons: [] });
     const t = ST.newcomerIntro(g, at(4, 10));
     expect(t).toContain('415 NZ');
-    expect(t).toContain('Die Große Stille');
+    expect(t).toContain(S.seasonConfig(3).eventName);
     expect(t).toMatch(/liegt 5 Monate zurück/);
     expect(t).toContain('Kriegsarchiv');
   });
@@ -84,6 +113,15 @@ describe('Story passt sich an', () => {
     expect(c[0].outcomeLabel).toBe('Gehalten');
     expect(c[1].outcomeLabel).toBe('Zurückgeschlagen');
     expect(c.at(-1).year).toBe(0);
+  });
+  it('Funkstille am Saisonstart: verrät den Ausgang noch nicht, kein PvP', () => {
+    const g = withSeason(3, { seasons: [{ id: 2, galaxyTier: 0 }] });
+    const c = ST.chapter(g, at(3, 1));
+    expect(c.calm).toBe(true);
+    expect(c.text).toContain('Niemand weiß');
+    expect(c.text).not.toContain('überrannt');
+    expect(S.pvpOpen(g, at(3, 1))).toBe(false);
+    expect(S.pvpOpen(g, at(3, 3))).toBe(true);
   });
   it('Ungelesen-Punkt verschwindet nach dem Lesen und kommt mit der nächsten Phase wieder', () => {
     let g = withSeason(1);

@@ -10,7 +10,7 @@ import { teamStats, regionCleared, zoneInfo, teamMembers, frontierReward, isAway
 import { matchupFactor, FACTION_PROFILES } from './matchup.js';
 import { squadSide, aiSide, clash } from './warCombat.js';
 import { WORLD, RARITIES } from './data.js';
-import { pvpOpen } from './season.js';
+import { pvpOpen, calmOn } from './season.js';
 import { CATCHUP, mentorFloor } from './catchup.js';
 import { metaCombat } from './meta.js';
 import { lanes, typeFx, attackDefMult, holdDefMult, normalizeSector, isMoon } from './world.js';
@@ -101,6 +101,8 @@ export const gateKind = (state, jid) => {
  */
 export function routeTo(state, pid) {
   if (!reachable(state, pid)) return { ok: false, toll: null };
+  // Funkstille am Saisonstart: Die Sprungnetze werden wiederhergestellt, niemand verlässt sein Heimatsystem
+  if (calmOn(state) && systemOf(pid) !== HOME_SYSTEM && !hasPresence(state, pid)) return { ok: false, toll: null, calm: true };
   if (hasPresence(state, pid)) return { ok: true, toll: null };
   for (const [a, b] of lanes()) {
     if ((a === pid && hasPresence(state, b)) || (b === pid && hasPresence(state, a))) return { ok: true, toll: null };
