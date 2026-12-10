@@ -7,11 +7,19 @@ import { PLAYER, FACTIONS, WAR, COMMAND_TREE, JUMPS, FACTION_TACTICS } from '../
 import { fmt, fmtDuration } from './format.js';
 import { teamMembers, autoUpgradeUnlocked } from '../game/engine.js';
 import { matchup, FACTION_PROFILES } from '../game/matchup.js';
+import { typeLine, typeInfo, moonsOf, orbitOwner } from '../game/world.js';
+import { ORBIT } from '../game/planetData.js';
 
 const ownerName = (o) => (o === PLAYER ? 'Du' : FACTIONS[o]?.name ?? 'Unbekannt');
 const ownerColor2 = (o) => (o === PLAYER ? '#3ee0ff' : FACTIONS[o]?.color ?? '#888');
 const ownerColor = (o) => (o === PLAYER ? 'var(--accent)' : FACTIONS[o]?.color ?? '#888');
 const pct = (x) => `${Math.round(x * 100)} %`;
+// Grundfarbe des Globus aus dem Planetentyp, abgedunkelt, damit Besitzerfarben lesbar bleiben
+const mixDark = (hex) => {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (v) => Math.round(v * 0.45 + 0x22 * 0.55).toString(16).padStart(2, '0');
+  return `#${f((n >> 16) & 255)}${f((n >> 8) & 255)}${f(n & 255)}`;
+};
 
 /**
  * Kriegsleiste über der Karte: gesperrt, Beitritt oder Lage (Stärke, Planeten, Punkte, Operation).
@@ -131,6 +139,15 @@ export function PlanetCard({ game, pid, actions, power }) {
     <div className="card planet-card">
       <h3>{p.icon} {p.name} <span className="muted">Stufe {p.tier}</span></h3>
       <div className="muted">Bonus mit HQ und allen Gebieten: <b>{W.formatBonus(p.bonus)}</b> (HQ {pct(WAR.hqShare)}, Rest anteilig pro Gebiet){sp.fort > 0 && ` · Befestigt +${pct(sp.fort)}`}</div>
+      <div className="muted">{typeLine(pid)}</div>
+      {p.moonOf && <div className="muted">🛰️ Mond von {W.planetDef(p.moonOf)?.name}: Wer ihn hält, greift den Planeten mit Orbitalhoheit an (Abwehr dort nur {pct(ORBIT.attack)}) und verteidigt ihn besser (+{pct(ORBIT.defend - 1)}). Zählt nicht zur Überdehnung.</div>}
+      {moonsOf(pid).length > 0 && (
+        <div className="muted">
+          🌑 Mond {moonsOf(pid).map((id) => W.planetDef(id)?.name).join(', ')}:{' '}
+          {orbitOwner(war, pid) === PLAYER ? <b>Orbitalhoheit bei dir, Abwehr hier nur {pct(ORBIT.attack)}.</b> : orbitOwner(war, pid) && orbitOwner(war, pid) !== PLAYER ? `Orbitalhoheit bei ${ownerName(orbitOwner(war, pid))}. Erst den Mond nehmen macht den Planeten leichter.` : 'Erst den Mond nehmen macht den Planeten leichter.'}
+        </div>
+      )}
+      {p.was && <div className="muted">{p.born ? `🌱 Junge Welt, entstanden aus ${p.was}.` : `💥 Einst ${p.was}, im Sternbruch zerbrochen.`}</div>}
       {sp.shield > 0 && <div className="muted">🛡️ Schutz nach Eroberung noch {fmtDuration(sp.shield)}</div>}
       {sp.cooldown > 0 && <div className="muted">⏳ Aufgegeben, angreifbar in {fmtDuration(sp.cooldown)}</div>}
       {!war.joined && <div className="muted">🔒 Erst dem Krieg beitreten (nach ganz Kepler-7).</div>}
@@ -139,6 +156,7 @@ export function PlanetCard({ game, pid, actions, power }) {
       <EdgeLine game={game} owners={[hqO, ...sp.owners]} />
       <PlanetGlobe
         seedId={`war-${pid}`}
+        look={typeInfo(pid).look}
         aria={`Globus ${p.name}`}
         selected={globeSel}
         onSelect={setGlobeSel}
@@ -146,7 +164,7 @@ export function PlanetCard({ game, pid, actions, power }) {
           id: `r${idx}`,
           name,
           short: name,
-          base: '#2a3446',
+          base: typeInfo(pid).look?.colors?.[1] ? mixDark(typeInfo(pid).look.colors[1]) : '#2a3446',
           lib: null,
           tint: ownerColor2(sp.owners[idx]),
           label: ownerName(sp.owners[idx]),

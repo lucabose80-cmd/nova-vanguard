@@ -4,6 +4,9 @@
 
 import { ZONES_PER_REGION, ZONES_PER_SECTION } from '../../game/data.js';
 import { hash } from '../../pixel/biomes.js';
+import { MOONS } from '../../game/planetData.js';
+
+const MOON_PARENT = Object.fromEntries(MOONS.map((m) => [m.id, m.moonOf]));
 
 const seedOf = (str) => {
   let h = 7;
@@ -260,6 +263,7 @@ export const SYSTEM_MAPS = [
       { war: 'w2', angle: 4.0, size: 11 },
       { belt: 'Schrottring' },
       { war: 'w4', angle: 2.6, size: 14 },
+      { war: 'n1', angle: 5.6, size: 12, dormant: true },
     ],
   },
   {
@@ -270,6 +274,7 @@ export const SYSTEM_MAPS = [
     orbits: [
       { war: 'w3', angle: 0.4, size: 13 },
       { war: 'w5', angle: 3.3, size: 16 },
+      { war: 'n2', angle: 1.9, size: 14, dormant: true },
     ],
   },
   {
@@ -282,6 +287,7 @@ export const SYSTEM_MAPS = [
       { war: 'w7', angle: 5.4, size: 13 },
       { belt: 'Minenfeld' },
       { war: 'w8', angle: 0.9, size: 17 },
+      { war: 'n3', angle: 3.8, size: 18, dormant: true },
     ],
   },
 ];
@@ -294,7 +300,8 @@ export const GALAXIES = [
 
 /** System, in dem ein Planet (PvE oder umkämpft) liegt. */
 export function systemOfBody(id) {
-  return SYSTEM_MAPS.find((s) => s.orbits.some((o) => o.planet === id || o.war === id)) ?? SYSTEM_MAPS[0];
+  const body = MOON_PARENT[id] ?? id; // Monde liegen im System ihres Mutterplaneten
+  return SYSTEM_MAPS.find((s) => s.orbits.some((o) => o.planet === body || o.war === body)) ?? SYSTEM_MAPS[0];
 }
 
 /** Galaxie, zu der ein Planet gehört (Standard: erste Galaxie). */

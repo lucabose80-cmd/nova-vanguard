@@ -19,7 +19,7 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
   const power = W.teamPower(game);
 
   const sysInfo = (sys) => {
-    const ids = sys.orbits.map((o) => o.war).filter(Boolean);
+    const ids = sys.orbits.map((o) => o.war).filter((id) => id && war.sector[id]); // Staubwolken (noch kein Planet) zählen nicht
     const mine = ids.filter((id) => W.playerRegions(war, id) > 0).length;
     return { ids, mine };
   };
@@ -66,11 +66,11 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
                   <circle cx={x} cy={y} r={18} fill={c1} opacity="0.25" />
                   <circle cx={x} cy={y} r={8} fill={c0} />
                   {sel.kind === 'system' && sel.id === sys.id && <circle cx={x} cy={y} r={22} className="zn-selring" />}
-                  {sys.orbits.filter((o) => o.war).map((o, k, arr) => {
+                  {sys.orbits.filter((o) => o.war && war.sector[o.war]).map((o, k, arr) => {
                     const a = (k / arr.length) * Math.PI * 2 - Math.PI / 2;
                     const owners = war.sector[o.war].owners;
                     const mine = owners.filter((w) => w === PLAYER).length;
-                    const col = mine >= 2 ? ownerColor(PLAYER) : ownerColor(owners.find((w) => w !== PLAYER) ?? PLAYER);
+                    const col = mine * 2 > owners.length ? ownerColor(PLAYER) : ownerColor(owners.find((w) => w !== PLAYER) ?? PLAYER);
                     return <circle key={o.war} cx={x + Math.cos(a) * 15} cy={y + Math.sin(a) * 15} r={3.2} fill={col} stroke="#000" strokeWidth="0.8" />;
                   })}
                   {sys.id === home.id && <path d={`M${x},${y - 24} l-6,-9 h12 Z`} className="zn-squad" />}
