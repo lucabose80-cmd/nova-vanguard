@@ -1,11 +1,37 @@
-export const APP_VERSION = '0.9.46';
+export const APP_VERSION = '0.9.49';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.49',
+    date: '2026-12-10',
+    changes: [
+      'Neue Grafiken fürs Saison-Event: Brut des Schwarms (5 Gegner im Figuren-Rig, Boss Nestkönig), Pixel-Symbole für Nest, Ehrenmal, Bunker und Emblem, Nest-Markierung auf der Systemkarte, Banner im Saison-Sheet',
+    ],
+  },
+  {
+    version: '0.9.48',
+    date: '2026-12-10',
+    changes: [
+      'Fahrzeuge sind jetzt große Maschinen: doppelt so groß wie die Figuren, fahren oder laufen im Hintergrund der Kampfszene, das Team steht davor',
+      'Gebietswechsel mit Fahrzeug: die alte Szene schiebt sich weg, das Fahrzeug rollt staubend in die neue Szene und das Team steigt aus',
+      'Test-Modus: Button Fahrzeug-Ankunft zeigen',
+    ],
+  },
+  {
+    version: '0.9.47',
+    date: '2026-12-10',
+    changes: [
+      'Saison-Ereignis ausgebaut: etwa ein Monat pro Saison (16 Tage Rückeroberung, 10 Tage Vorboten, 4 Tage Finale). Name von Ereignis und Gegner im Spiel sind pro Saison einstellbar (Platzhalter: „Die Verheerung“)',
+      'Abwehr in den Vorboten und im Finale: Wellen bekämpfen (auf deinen Trupp zugeschnitten, 3 volle pro Tag), Bastion besetzen (Punkte pro Stunde, auch offline), Nachschub spenden (Wurzel, Tagesdeckel), täglicher Funkdienst. Beitragsstufen senken die Verluste',
+      'Nester der Gegner werden jeden Tag schwächer. Belohnungen nach dem Finale: Titel, Banner, Trophäe, Kommandopunkte, Rückblick',
+      'Jede Saison lässt sich über SEASON_PLAN anpassen, die Telemetrie meldet Beteiligung und Verluste pro Saison (Auswertung im Analyse-Skript). Test-Modus: +1 Tag',
+    ],
+  },
   {
     version: '0.9.46',
     date: '2026-12-10',
     changes: [
-      'Neue Grafiken fürs Saison-Event: Brut des Schwarms (5 Gegner im Figuren-Rig, Boss Nestkönig), Pixel-Symbole für Nest, Ehrenmal, Bunker und Emblem, Nest-Markierung auf der Systemkarte, Banner im Saison-Sheet',
+      'Kampfszene im Hochformat nicht mehr gestaucht: Figuren haben wieder Platz wie im Querformat',
     ],
   },
   {

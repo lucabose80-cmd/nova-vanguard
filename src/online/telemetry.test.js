@@ -65,3 +65,20 @@ describe('Collector', () => {
     expect(teamSignature(G.newGame(0))).toEqual(['terran:soldier:' + G.newGame(0).roster[0].subclassId]);
   });
 });
+
+describe('Saison-Telemetrie', () => {
+  it('liefert nur Zahlen und beendete Saisons ohne Namen', async () => {
+    const { seasonSnapshot } = await import('./telemetry.js');
+    const S = await import('../game/season.js');
+    let g = G.newGame(Date.now());
+    g = S.devPurgeNow(S.devAddPoints(g, 300));
+    const snap = seasonSnapshot(g);
+    expect(snap.id).toBe(2);
+    expect(snap.last).toMatchObject({ id: 1, points: 300, tier: 1 });
+    expect(JSON.stringify(snap)).not.toMatch(/Kael/);
+    const c = mk(0);
+    c.observe(g, { now: 1000 });
+    expect(c.doc.end.season.id).toBe(2);
+    expect(S.getSeason(g).stats.waves).toBe(0);
+  });
+});
