@@ -5,18 +5,27 @@ import * as G from '../../src/game/engine.js';
 import { RARITIES, VEHICLES, WORLD } from '../../src/game/data.js';
 import * as B from '../../src/game/balance.js';
 import { syncDaily, dailyList, claimDaily } from '../../src/game/daily.js';
+import { expStatus, claimExpedition, sendExpedition, canSendExpedition } from '../../src/game/expedition.js';
 
 /** Sturmbefehl (ab 0.9.5) zünden, sobald bereit. */
 function rally(s, ctx) {
   s = claimDailies(s, ctx);
+  s = runExpeditions(s, ctx);
   if (G.claimDrop && G.dropAvailable(s)) s = ctx.act('claimDrop', G.claimDrop, s);
   if (G.startRally && G.rallyStatus(s).phase === 'ready') return ctx.act('startRally', G.startRally, s);
   return s;
 }
 
+/** Expeditionen (ab 0.9.22): Rückkehrer einsammeln, freie Bank-Figuren für 4 Std. losschicken. */
+function runExpeditions(s, ctx) {
+  for (let e = expStatus(s, ctx.now()).find((x) => x.ready); e; e = expStatus(s, ctx.now()).find((x) => x.ready)) s = ctx.act('claimExpedition', claimExpedition, s, e.index, ctx.now());
+  for (const c of s.roster) if (canSendExpedition(s, c.id)) s = ctx.act('sendExpedition', sendExpedition, s, c.id, 4, ctx.now());
+  return s;
+}
+
 /** Tagesaufträge einlösen, sobald fertig (ab 0.9.19). */
 function claimDailies(s, ctx) {
-  s = syncDaily(s);
+  s = syncDaily(s, ctx.now());
   for (const q of dailyList(s)) if (q.ready) s = ctx.act('claimDaily', claimDaily, s, q.index);
   return s;
 }
