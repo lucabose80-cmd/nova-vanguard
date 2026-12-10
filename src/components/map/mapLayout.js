@@ -324,3 +324,85 @@ export function spiralPoints(key, count = 260, arms = 2) {
 export function orbitPoint(cx, cy, rx, ry, angle) {
   return { x: cx + Math.cos(angle) * rx, y: cy + Math.sin(angle) * ry };
 }
+
+// ---------- Globus ----------
+const D2R = Math.PI / 180;
+const unit = (lat, lon) => [Math.cos(lat * D2R) * Math.sin(lon * D2R), Math.sin(lat * D2R), Math.cos(lat * D2R) * Math.cos(lon * D2R)];
+
+/** Gebietskerne auf der Kugel (Breite/Länge in Grad): abwechselnd nördlich/südlich, gleichmäßig um die Achse verteilt. */
+export function globeSeeds(planetId, n) {
+  return Array.from({ length: n }, (_, i) => ({
+    lat: (i % 2 ? 1 : -1) * (14 + rnd(planetId, i + 5) * 22),
+    lon: ((i / n) * 360 + (rnd(planetId, i) - 0.5) * 24 + 360) % 360 - 180 + 20,
+  }));
+}
+
+/**
+ * Felder auf der Kugel: Breitenbänder, je Band so viele Felder wie der Umfang hergibt.
+ * Jedes Feld gehört zum nächsten Gebietskern (mit Rauschen); `order` sortiert pro Gebiet von der Einmarschseite
+ * aus, damit die Befreiung als Front wandert. `edge[k]` markiert Kanten zu fremden Gebieten (oben, unten, links, rechts).
+ */
+export function globeCells(planetId, regionIds, step = 12) {
+  const n = regionIds.length;
+  const seeds = globeSeeds(planetId, n);
+  const sv = seeds.map((s) => unit(s.lat, s.lon));
+  const bands = Math.round(180 / step);
+  const cells = [];
+  const grid = [];
+  for (let b = 0; b < bands; b++) {
+    const lat0 = -90 + b * step;
+    const latc = lat0 + step / 2;
+    const count = Math.max(3, Math.round((360 / step) * Math.cos(latc * D2R)));
+    grid.push([]);
+    for (let i = 0; i < count; i++) {
+      const lon0 = -180 + (i * 360) / count;
+      const lonc = lon0 + 180 / count;
+      const v = unit(latc, lonc);
+      let best = 0;
+      let bestD = Infinity;
+      sv.forEach((s, k) => {
+        const d = Math.acos(Math.max(-1, Math.min(1, v[0] * s[0] + v[1] * s[1] + v[2] * s[2]))) + (hash(b * 12.9 + i * 78.2 + k * 3.1 + seedOf(planetId)) - 0.5) * 0.35;
+        if (d < bestD) {
+          bestD = d;
+          best = k;
+        }
+      });
+      const c = { b, i, count, lat0, lat1: lat0 + step, lon0, lon1: lon0 + 360 / count, latc, lonc, region: regionIds[best], ri: best, order: 0, edge: [false, false, false, false] };
+      cells.push(c);
+      grid[b].push(c);
+    }
+  }
+  const at = (b, lonc) => {
+    if (b < 0 || b >= bands) return null;
+    const row = grid[b];
+    return row[Math.min(row.length - 1, Math.floor(((((lonc + 180) % 360) + 360) % 360 / 360) * row.length))];
+  };
+  for (const c of cells) {
+    const w = 360 / c.count;
+    const nb = [at(c.b + 1, c.lonc), at(c.b - 1, c.lonc), at(c.b, c.lonc - w), at(c.b, c.lonc + w)];
+    c.edge = nb.map((o) => !o || o.region !== c.region);
+  }
+  const regions = seeds.map((s, k) => {
+    const own = cells.filter((c) => c.ri === k);
+    const from = unit(...(k === 0 ? [s.lat - 25, s.lon - 40] : [seeds[k - 1].lat, seeds[k - 1].lon]));
+    const dist = (c) => { const v = unit(c.latc, c.lonc); return v[0] * from[0] + v[1] * from[1] + v[2] * from[2]; };
+    own.sort((a, b) => dist(b) - dist(a)); // nah an der Einmarschseite zuerst
+    own.forEach((c, j) => (c.order = j / Math.max(1, own.length - 1)));
+    // Schwerpunkt als Vektor, zurück in Breite/Länge
+    const sum = own.reduce((t, c) => { const v = unit(c.latc, c.lonc); return [t[0] + v[0], t[1] + v[1], t[2] + v[2]]; }, [0, 0, 0]);
+    const len = Math.hypot(...sum) || 1;
+    const lat = Math.asin(sum[1] / len) / D2R;
+    const lon = Math.atan2(sum[0], sum[2]) / D2R;
+    return { id: regionIds[k], index: k, lat, lon, cells: own.length };
+  });
+  return { cells, regions, step };
+}
+
+/** Orthografische Projektion: Drehung um die Achse (yaw, Grad) und Neigung (tilt, Grad). z > 0 = Vorderseite. */
+export function globeProject(lat, lon, yaw, tilt, R, cx, cy) {
+  const v = unit(lat, lon + yaw);
+  const t = tilt * D2R;
+  const y = v[1] * Math.cos(t) - v[2] * Math.sin(t);
+  const z = v[1] * Math.sin(t) + v[2] * Math.cos(t);
+  return { x: cx + v[0] * R, y: cy - y * R, z };
+}

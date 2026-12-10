@@ -41,6 +41,8 @@ export const ORIGINS = {
   android: { name: 'Kriegsandroiden', short: 'Androiden', icon: '🤖', desc: 'Gepanzerte Kampfmaschinen' },
   xeno: { name: 'Xeno-Söldner', short: 'Xeno', icon: '👽', desc: 'Fremdwesen, die für Credits kämpfen und sich selbst heilen' },
   pirate: { name: 'Randwelt-Piraten', short: 'Piraten', icon: '🏴‍☠️', desc: 'Plündern alles, was nicht festgeschraubt ist' },
+  order: { name: 'Aschenorden', short: 'Orden', icon: '🔥', desc: 'Kriegermönche mit Glutklingen, die Treffern ausweichen' },
+  helix: { name: 'Helix-Konzern', short: 'Helix', icon: '🧬', desc: 'Elite-Konzernsöldner mit Zielrechnern für kritische Treffer' },
 };
 
 // Eigenschaften: jeder Charakter hat 1 (Episch: 2). Werte werden in engine.js ausgewertet.
@@ -82,6 +84,16 @@ export const SYNERGIES = [
     { count: 2, bonus: { credits: 0.2 }, text: '+20 % Credits' },
     { count: 3, bonus: { credits: 0.4 }, text: '+40 % Credits' },
     { count: 4, bonus: { credits: 0.7 }, text: '+70 % Credits' },
+  ] },
+  { id: 'order', kind: 'origin', key: 'order', name: 'Klingentanz', tiers: [
+    { count: 2, bonus: { dodge: 0.1, riposte: 3 }, text: 'Weicht jedem 10. Treffer aus, Gegenschlag mit 3 s Teamschaden' },
+    { count: 3, bonus: { dodge: 0.2, riposte: 3.5 }, text: 'Weicht jedem 5. Treffer aus, Gegenschlag mit 3,5 s Teamschaden' },
+    { count: 4, bonus: { dodge: 0.3, riposte: 4 }, text: 'Weicht 3 von 10 Treffern aus, Gegenschlag mit 4 s Teamschaden' },
+  ] },
+  { id: 'helix', kind: 'origin', key: 'helix', name: 'Zielrechner', tiers: [
+    { count: 2, bonus: { crit: 0.1 }, text: '10 % kritische Treffer (×2,5), Krits durchschlagen Panzerung' },
+    { count: 3, bonus: { crit: 0.18 }, text: '18 % kritische Treffer (×2,5), Krits durchschlagen Panzerung' },
+    { count: 4, bonus: { crit: 0.28 }, text: '28 % kritische Treffer (×2,5), Krits durchschlagen Panzerung' },
   ] },
   { id: 'soldier', kind: 'class', key: 'soldier', name: 'Feuerlinie', tiers: [
     { count: 2, bonus: { trash: 0.3 }, text: 'Wellenbrecher: +30 % Schaden gegen normale Gegner (nicht Bosse)' },
@@ -136,14 +148,34 @@ export const MAX_TEAM_SIZE = TEAM_SLOTS.ground + TEAM_SLOTS.air;
 // slots: zusätzliche Einsatzplätze (fest), bonus: Prozent-Boni, die mit dem Fahrzeug-Level wachsen.
 export const VEHICLES = {
   transport: {
-    name: 'Truppentransporter', icon: '🚚', cost: 400, kind: 'ground',
-    desc: 'Gepanzerter Transporter: +1 Bodenplatz, +10 % Leben',
+    name: 'Truppengleiter', icon: '🚚', cost: 400, kind: 'ground',
+    desc: 'Schwebender Truppentransporter: +1 Bodenplatz, +10 % Leben',
     slots: { ground: 1 }, bonus: { hpPct: 0.1 },
   },
   walker: {
     name: 'Kampfläufer', icon: '🦿', cost: 3000, kind: 'ground',
-    desc: 'Zweibeiniger Läufer: Bordkanone durchschlägt Panzerung (+40 %), Flächenschläge −20 %',
+    desc: 'Zweibeiniger Panzer-Läufer: Bordkanone durchschlägt Panzerung (+40 %), Flächenschläge −20 %',
     slots: {}, bonus: { pierce: 0.4, blastCut: 0.2 },
+  },
+  scout: {
+    name: 'Späh-Gleiter', icon: '🛸', cost: 700, kind: 'ground',
+    desc: 'Schneller Aufklärer: Gegner erscheinen 30 % schneller, mehr Abschüsse pro Minute',
+    slots: {}, bonus: { spawnCut: 0.3 },
+  },
+  bunker: {
+    name: 'Bunker-Transporter', icon: '🛡️', cost: 1600, kind: 'ground',
+    desc: 'Schwer gepanzerter Gleiter: +1 Bodenplatz, +8 % Rüstung',
+    slots: { ground: 1 }, bonus: { armor: 0.08 },
+  },
+  striker: {
+    name: 'Sturmläufer', icon: '🤖', cost: 2200, kind: 'ground',
+    desc: 'Leichter Läufer: Hinterhalt, +80 % Schaden in den ersten 3 s gegen jeden neuen Gegner',
+    slots: {}, bonus: { ambush: 0.8 },
+  },
+  titan: {
+    name: 'Belagerungsläufer', icon: '🦾', cost: 12000, kind: 'ground',
+    desc: 'Schwerer Läufer: Mörserschuss alle 9 s (3 Sekunden Teamschaden, bei Bossen mit Boss-Schaden)',
+    slots: {}, bonus: { shell: 3 },
   },
   medevac: {
     name: 'Sanitätsgleiter', icon: '🚑', cost: 1000000, kind: 'air',
@@ -242,6 +274,12 @@ export const ENEMY_TYPES = {
   assaultBot: { name: 'Sturmbot', icon: '🤖', hp: 1, atk: 1.4, attacks: ['burst', 'shards'] },
   heavyMech: { name: 'Schwerer Mech', icon: '🦾', hp: 1.8, atk: 1, attacks: ['stomp', 'burst'] },
   eliteDroid: { name: 'Elitedroide', icon: '💀', hp: 1.4, atk: 1.3, attacks: ['burst', 'bash'] },
+  // Brut des Saison-Gegners (Wellen und Nester); Grafik: pixel/rig/purge.js, Schlüssel = enemy.sprite
+  purgeBrood: { name: 'Brutling', icon: '🪲', hp: 0.8, atk: 1.1, attacks: ['claw'] },
+  purgeSpitter: { name: 'Sporenwerfer', icon: '🧪', hp: 0.7, atk: 1.5, attacks: ['spit'] },
+  purgeRavager: { name: 'Wüter', icon: '👹', hp: 1.6, atk: 1.2, attacks: ['bash', 'stomp'] },
+  purgeCarapace: { name: 'Panzerträger', icon: '🛡️', hp: 1.8, atk: 0.9, attacks: ['bash', 'shards'] },
+  purgeOverlord: { name: 'Nestkönig', icon: '👑', hp: 3, atk: 1.4, attacks: ['broodSwarm', 'toxicCloud'] },
 };
 
 // Angriffsfolgen der Gebietsbosse (werden reihum gespielt)

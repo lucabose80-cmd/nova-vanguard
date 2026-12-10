@@ -1,7 +1,32 @@
 import { useState } from 'react';
 import { APP_VERSION, CHANGELOG } from '../version.js';
-import { fmt } from './format.js';
+import { OTA } from '../native/ota.js';
+import { fmt, fmtDuration } from './format.js';
 import CloudCard from './CloudCard.jsx';
+import Sheet from './Sheet.jsx';
+import { statsGroups } from '../game/stats.js';
+
+/** Statistik-Fenster: Gruppen mit Symbolen und Zahlen, Details gibt es nicht. */
+function StatsSheet({ game }) {
+  const fmtValue = (i) => {
+    if (i.kind === 'duration') return fmtDuration(i.value);
+    if (i.kind === 'credits') return fmt(i.value);
+    return typeof i.value === 'number' ? fmt(i.value) : i.value;
+  };
+  return statsGroups(game).map((g) => (
+    <div key={g.title} className="stats-group">
+      <h4 className="muted">{g.title}</h4>
+      <div className="sheet-stats">
+        {g.items.map((i) => (
+          <div key={i.label} title={i.label}>
+            <b>{i.icon} {fmtValue(i)}</b>
+            <span>{i.label}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  ));
+}
 
 function SaveTransfer({ actions }) {
   const [mode, setMode] = useState(null); // 'export' | 'import'
@@ -53,10 +78,32 @@ function SaveTransfer({ actions }) {
   );
 }
 
-export default function SettingsPanel({ game, actions, cloud }) {
+function TelemetryRow({ telemetry }) {
+  const [info, setInfo] = useState(false);
+  const on = telemetry.consent === 'yes';
+  return (
+    <div className="card">
+      <div className="setting-row">
+        <span>📊 Anonyme Spieldaten <small className="muted">{on ? 'an' : 'aus'}</small></span>
+        <button className="btn btn-small btn-ghost" onClick={() => telemetry.choose(on ? 'no' : 'yes')}>{on ? 'Ausschalten' : 'Einschalten'}</button>
+      </div>
+      <button className="btn btn-small btn-ghost" onClick={() => setInfo(!info)}>{info ? 'Weniger' : 'Was wird gesendet?'}</button>
+      {info && (
+        <p className="muted">
+          Nur Zähler (Gegner, Bosse, Sturmbefehle …), Zeitpunkte erreichter Zonen, verlorene Bosskämpfe, genutzte Funktionen,
+          Teamzusammensetzung (Fraktion/Klasse) und die Spielversion. Keine Namen, keine E-Mail, keine Konto-ID. Eine zufällige
+          Geräte-Kennung ordnet Sitzungen zu; beim Ausschalten wird sie gelöscht. Hilft, Engpässe im Spiel zu finden.
+        </p>
+      )}
+    </div>
+  );
+}
+
+export default function SettingsPanel({ game, actions, cloud, telemetry }) {
   const [confirm, setConfirm] = useState(false);
   const [taps, setTaps] = useState(0);
   const [showAll, setShowAll] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
   // Versteckt: 7x auf die Versionsnummer tippen schaltet den Test-Modus um
   const tapVersion = () => {
     const n = taps + 1;
@@ -69,6 +116,16 @@ export default function SettingsPanel({ game, actions, cloud }) {
         <div className="card stat"><b>{fmt(game.stats.bossKills)}</b><span>👹 Bosse</span></div>
         <div className="card stat"><b>{game.roster.length}</b><span>👥 Crew</span></div>
       </div>
+
+      <div className="card">
+        <button className="btn btn-ghost stats-open" onClick={() => setStatsOpen(true)}>📊 Statistik</button>
+      </div>
+
+      {statsOpen && (
+        <Sheet title="📊 Statistik" onClose={() => setStatsOpen(false)}>
+          <StatsSheet game={game} />
+        </Sheet>
+      )}
 
       <div className="card">
         <div className="setting-row">
@@ -87,8 +144,13 @@ export default function SettingsPanel({ game, actions, cloud }) {
         <SaveTransfer actions={actions} />
       </div>
 
+      {telemetry?.available && <TelemetryRow telemetry={telemetry} />}
+
       <div className="card">
         <h3 onClick={tapVersion} style={{ userSelect: 'none' }}>Version {APP_VERSION}</h3>
+        <div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>
+          OTA {OTA.id}{OTA.time ? ` · ${new Date(OTA.time).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}` : ''}
+        </div>
         {CHANGELOG.slice(0, showAll ? CHANGELOG.length : 1).map((e) => (
           <div key={e.version} className="changelog">
             <b>{e.version}</b> <span className="muted">{e.date}</span>

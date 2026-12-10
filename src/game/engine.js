@@ -1,18 +1,23 @@
 // Reine Spiellogik ohne React. Alle Funktionen geben einen neuen Zustand zurück.
+import { factionName, subRng } from './lore.js';
 import {
   CLASSES, SUBCLASSES, subclassesOf, RARITIES, ORIGINS, TRAITS, SYNERGIES, NAMES, TEAM_SLOTS, VEHICLES, VEHICLE_MAX_LEVEL, MAX_ARMOR, ROSTER, MARKET_HIRES, MARKET_REROLLS, DISMISS_REFUND,
   MARKET_SIZE, MARKET_REFRESH, WORLD, ENEMY_TYPES, ATTACKS, ZONES_PER_REGION, ZONES_PER_SECTION, WAVES_PER_ZONE,
   findRegion, regionOrdinal,
 } from './data.js';
-import { prestigeBonus, mentorMult, advanceWar, marketDiscount, offlineBonusHours, isGarrisoned, newWar, newCommand } from './war.js';
+import { achievementBonus } from './achievements.js';
+import { advanceBase, breachOf } from './base.js';
+import { rebuildBonus, newSeasonState, newAccount, seasonIdAt, SEASON } from './season.js';
+import { warpFactor, prestigeBonus, mentorMult, advanceWar, marketDiscount, offlineBonusHours, isGarrisoned, newWar, newCommand, autopilotUnlocked } from './war.js';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 export const SPAWN_DELAY = 1.2; // Sekunden bis zum nächsten Gegner
 export const BREATHER_REGEN = 0.12; // Anteil der max. HP pro Sekunde zwischen Gegnern
 export const RECOVER_TIME = 5; // Sekunden Rückzug nach Niederlage
 // Softlock-Schutz bei Auto-Weiter: nach so vielen Niederlagen ohne Abschuss eine Zone zurück,
 // nach so vielen Abschüssen dort neuer Versuch.
 export const RETREAT = { afterDefeats: 3, retryKills: 15 };
+export const OFFLINE_STEP = 0.25; // Schrittweite der Offline-Simulation (Sekunden), wie online
 export const OFFLINE_CAP = 8 * 3600; // maximal 8 Stunden Offline-Fortschritt
 // Offline gibt es weniger Credits als bei offener App: aktives Spielen soll sich lohnen.
 export const OFFLINE_RATE = 0.75;
@@ -21,7 +26,7 @@ export const OFFLINE_RATE = 0.75;
 // teamStats, damit Galaxiekrieg/PvP (rechnen mit teamStats) davon unberührt bleiben.
 // Zermürbung: Jede verlorene Bossschlacht kostet den Gebietsboss dauerhaft etwas Leben (bis max).
 // Schutz für schwächere oder weniger taktische Spieler: Niemand bleibt ewig vor einem Boss hängen.
-export const BOSS_WEAR = { step: 0.04, max: 0.4 };
+export const BOSS_WEAR = { step: 0.06, max: 0.7, atkShare: 0.6 };
 export const RALLY = { duration: 90, cooldown: 90, atk: 0.3, credits: 0.5 };
 
 let idCounter = 0;
@@ -61,11 +66,15 @@ export function isFlying(c) {
 }
 
 // Stärke pro Level: linear + leicht exponentiell, damit späte Gebiete erreichbar bleiben
-export const LEVEL = { lin: 0.1, exp: 1.07 };
+export const LEVEL = { lin: 0.1, exp: 1.053 };
 // Upgrade-Kosten: base × Seltenheit × growth^(Level−1). growth muss zu LEVEL.exp und SCALE passen,
 // sonst entsteht eine Upgrade-Wand (siehe scripts/balance-sim.mjs).
 export const COST = { base: 60, growth: 1.1 };
-export const levelMult = (level) => (1 + LEVEL.lin * (level - 1)) * Math.pow(LEVEL.exp, level - 1);
+// Level-Meilensteine: bei diesen Stufen verdoppelt sich der Schaden der Figur (Belohnung fürs Hochleveln)
+export const MILESTONES = [25, 50, 100];
+export const milestoneMult = (level) => Math.pow(2, MILESTONES.filter((m) => level >= m).length);
+export const nextMilestone = (level) => MILESTONES.find((m) => level < m) ?? null;
+export const levelMult = (level) => (1 + LEVEL.lin * (level - 1)) * Math.pow(LEVEL.exp, level - 1) * milestoneMult(level);
 
 /** Werte eines einzelnen Charakters inkl. Unterklasse und eigener Eigenschaften (ohne Team-Boni). */
 export function charStats(c) {
@@ -103,7 +112,8 @@ export function synergyBonuses(members) {
   const bonus = {
     atk: 0, armor: 0, regen: 0, credits: 0, heal: 0, boss: 0, hpPct: 0, drone: 0, bossCredits: 0,
     reflect: 0, trash: 0, chargeBlock: 0, stim: 0, staggerTime: 0, execute: 0, interruptMult: 0, counterMult: 0,
-    pierce: 0, blastCut: 0, recover: 0, flyerAtk: 0,
+    pierce: 0, blastCut: 0, recover: 0, flyerAtk: 0, dodge: 0, riposte: 0, crit: 0,
+    spawnCut: 0, ambush: 0, shell: 0, // Fahrzeuge: Späh-Gleiter, Sturmläufer, Belagerungsläufer
   };
   for (const s of synergyStatus(members)) {
     if (!s.active) continue;
@@ -174,7 +184,8 @@ export function teamStats(state) {
     hp += s.hp;
     heal += s.heal + s.droneHeal * syn.drone;
   }
-  const atkMult = 1 + sumTeam(members, 'atk') + syn.atk;
+  // Zielrechner (Helix): kritische Treffer als fester Durchschnitt
+  const atkMult = (1 + sumTeam(members, 'atk') + syn.atk) * (1 + syn.crit * (CRIT.mult - 1));
   hp *= 1 + syn.hpPct;
   const regen = syn.regen * hp;
   return {
@@ -185,19 +196,25 @@ export function teamStats(state) {
     barrier: sumTeam(members, 'barrier') * hp, // Barriere-Pool (Schildgenerator)
     intercept: sumTeam(members, 'intercept'), // abgefangene Geschosse pro Salve
     reflect: syn.reflect, // Anteil zurückgeworfener Treffer (Androiden)
+    dodge: Math.min(0.5, syn.dodge), // Anteil ausgewichener Treffer (Aschenorden)
+    riposte: syn.riposte, // Gegenschlag nach Ausweichen in Sekunden Teamschaden (Aschenorden)
+    crit: syn.crit, // Anteil kritischer Treffer (Helix)
     stim: syn.stim, // Notfall-Stim (Sanitäter-Synergie)
     staggerMult: 1 + syn.staggerTime, // Taumeldauer (Scharfschützen)
     execute: syn.execute > 0, // Exekution (Jäger)
     rush: sumTeam(members, 'rush') > 0, // Sturmangriff (Anführer)
     slow: Math.min(0.5, sumTeam(members, 'slow')), // langsameres Ausholen (Sabotage)
     recoverMult: 1 - Math.min(0.85, syn.recover), // Rückzugsdauer (Sanitätsgleiter)
+    spawnMult: 1 - Math.min(SCOUT_CAP, syn.spawnCut), // Wartezeit auf den nächsten Gegner (Späh-Gleiter)
+    ambush: syn.ambush, // Hinterhalt: Mehrschaden auf frische Gegner (Sturmläufer)
+    shell: syn.shell, // Mörserschuss in Sekunden Teamschaden (Belagerungsläufer)
     hp,
     heal: heal * (1 + syn.heal) + regen,
     regen,
     armor: Math.min(MAX_ARMOR, sumTeam(members, 'armor') + syn.armor),
-    creditMult: 1 + sumTeam(members, 'credits') + syn.credits,
+    creditMult: 1 + sumTeam(members, 'credits') + syn.credits + dailyBonus(state) + achievementBonus(state) + rebuildBonus(state),
     bossCreditMult: 1 + sumTeam(members, 'credits') + syn.credits + sumTeam(members, 'bossCredits') + syn.bossCredits,
-    defense: teamDefense(members, atk > 0 ? pierceAtk / atk : 0, syn),
+    defense: teamDefense(members, (atk > 0 ? pierceAtk / atk : 0) + syn.crit, syn),
   };
 }
 
@@ -212,6 +229,10 @@ export const BURST = { every: 6 }; // Überladung: Schuss alle 6 s
 export const RUSH = { time: 10, mult: 1.4 }; // Anführer: Sturmangriff
 export const BARRIER = { delay: 4, rate: 0.25 }; // Barriere lädt nach 4 s ohne Treffer mit 25 %/s
 export const EXECUTE = { trash: 0.25, boss: 0.05 }; // Jäger-Synergie
+export const CRIT = { mult: 2.5 }; // Helix: kritischer Treffer
+export const SCOUT_CAP = 0.7; // Späh-Gleiter: höchstens 70 % kürzere Wartezeit
+export const AMBUSH = { time: 3 }; // Sturmläufer: so lange gilt der Hinterhalt nach dem Auftauchen
+export const SHELL = { every: 9 }; // Belagerungsläufer: Mörserschuss alle 9 s
 const FX_TTL = 1.5; // Sekunden, die ein Effekt in battle.fx bleibt
 const INTERRUPT_BY_SUB = { marksman: 1, scout: 1, saboteur: 1.5, trapper: 1, grenadier: 0.5 };
 
@@ -327,14 +348,16 @@ export function threatReport(attacks, enemyAtk, ts) {
   const platedShare = Math.min(1, platingTime / wind);
   const staggerShare = Math.min(1, staggerTime / wind);
   const dmgFactor = (1 - platedShare * PLATING_REDUCTION * (1 - ts.defense.pierce)) * (1 + staggerShare * (STAGGER.mult - 1));
-  return { rows, dps: dmg / wind, rawDps: raw / wind, dmgFactor };
+  // Klingentanz: ausgewichene Treffer
+  const dodge = 1 - (ts.dodge ?? 0);
+  return { rows, dps: (dmg / wind) * dodge, rawDps: raw / wind, dmgFactor };
 }
 
 // ---------- Welt und Fortschritt ----------
 
 // Balancing (Zielkurve, gemessen mit scripts/balance-sim.mjs): Gebiet 1 ~25 Min., 2 ~40 Min.,
 // 3 ~1,5 Std., 4 ~2,5–3 Std., 5 ~4,5 Std. aktiv (Kepler-7 ~10 Std.). Faustregel: Gegner +15 %/Zone verlangen ~2 Level
-// pro Zone (LEVEL.exp 1,07); deren Kosten (COST.growth^2) wachsen etwas schneller als die Belohnung
+// pro Zone (LEVEL.exp 1,053); deren Kosten (COST.growth^2) wachsen etwas schneller als die Belohnung
 // (+16 %/Zone), deshalb werden Zonen sanft länger statt an einer Wand zu enden.
 // Skalierung pro Zone (über alle Gebiete fortlaufend)
 export const SCALE = { waves: WAVES_PER_ZONE, hp: 1.15, atk: 1.15, reward: 1.16, regionSteps: [4, 2, 1.15], bossHp: 10, bossAtk: 2.5, bossRelief: { hp: 0.8, atk: 0.8 }, bossReward: 60 };
@@ -467,7 +490,7 @@ export function nextRegionOf(planetId, regionId) {
 export function cheapestGroundVehicle(state) {
   return Object.keys(VEHICLES)
     .filter((id) => VEHICLES[id].kind === 'ground' && vehicleUnlocked(state, id))
-    .sort((a, b) => vehicleCost(a) - vehicleCost(b))[0] ?? null;
+    .sort((a, b) => vehicleCost(a, state) - vehicleCost(b, state))[0] ?? null;
 }
 
 /**
@@ -484,7 +507,7 @@ export function nextRegionStep(state) {
   if (ownsGroundVehicle(state)) return { kind: 'travel', region: next };
   const vehicle = cheapestGroundVehicle(state);
   if (!vehicle) return null;
-  const cost = vehicleCost(vehicle);
+  const cost = vehicleCost(vehicle, state);
   return { kind: state.credits >= cost ? 'buy' : 'poor', region: next, vehicle, cost };
 }
 
@@ -504,8 +527,39 @@ export function setAutoAdvance(state, on) {
   return { ...state, autoAdvance: on };
 }
 
+// ---------- Auto-Upgrade (Kommando-Skill) ----------
+// Mit Schalter an und freigeschaltetem Skill gibt das Spiel Credits über der Rücklage
+// automatisch für das günstigste Teammitglied aus. Höchstens perTick Upgrades pro Tick.
+export const AUTO_UPGRADE = { reserve: 0.2, perTick: 20 };
+
+export function setAutoUpgrade(state, on) {
+  return { ...state, autoUpgrade: !!on };
+}
+
+/** Auto-Upgrade ist per Kommando-Skill frei oder schon nach den ersten zwei Gebietsbossen (Handy: weniger Antippen). */
+export const autoUpgradeUnlocked = (state) => autopilotUnlocked(state) || (state.stats?.bossKills ?? 0) >= 2;
+
+export function autoUpgrade(state) {
+  if (!state.autoUpgrade || !autoUpgradeUnlocked(state)) return state;
+  let s = state;
+  for (let i = 0; i < AUTO_UPGRADE.perTick; i++) {
+    let best = null;
+    let bestCost = Infinity;
+    for (const c of teamMembers(s)) {
+      const cost = upgradeCost(c, 1);
+      if (cost < bestCost) { best = c; bestCost = cost; }
+    }
+    // Nur ausgeben, wenn danach noch die Rücklage übrig bleibt
+    if (!best || bestCost > s.credits * (1 - AUTO_UPGRADE.reserve)) break;
+    const next = upgrade(s, best.id, 1);
+    if (next === s) break;
+    s = next;
+  }
+  return s;
+}
+
 export function newGame(now = Date.now()) {
-  const starter = makeCharacter('soldier', 'common', 'Kael', { origin: 'terran', traits: ['leader'] });
+  const starter = { ...makeCharacter('soldier', 'common', 'Kael', { origin: 'terran', traits: ['leader'] }), commander: true };
   let state = {
     version: SAVE_VERSION,
     credits: 0,
@@ -514,11 +568,14 @@ export function newGame(now = Date.now()) {
     location: { planet: 'p1', region: 'r1', zone: 'z1', zoneIndex: 1 },
     zones: {}, // zoneKey -> { kills, cleared }
     autoAdvance: true,
+    autoUpgrade: false,
     battle: null,
     stats: { kills: 0, bossKills: 0 },
     vehicles: { owned: {}, active: null },
     war: newWar(),
     command: newCommand(),
+    season: newSeasonState(seasonIdAt(now)),
+    account: newAccount(),
     lastTick: now,
   };
   state = { ...state, market: rollMarket(state) };
@@ -538,7 +595,18 @@ export function resetBattle(state, boss = false) {
   const zone = currentZone(state);
   const ts = teamStats(state);
   const enemy = spawnEnemy(zone, boss);
-  if (boss) enemy.hp *= 1 - bossWear(state, zone.key);
+  if (boss) {
+    const wear = bossWear(state, zone.key);
+    enemy.hp *= 1 - wear;
+    enemy.atk *= 1 - wear * BOSS_WEAR.atkShare;
+    // Bresche aus einem Vorstoß (Basis-Mission): einmalig weniger Leben, danach verbraucht
+    const breach = breachOf(state);
+    if (breach > 0) {
+      enemy.hp *= 1 - breach;
+      enemy.breach = breach;
+      state = { ...state, base: { ...state.base, breach: 0 } };
+    }
+  }
   return {
     ...state,
     battle: {
@@ -565,28 +633,94 @@ function addLog(battle, text) {
 }
 
 /** Simuliert dt Sekunden Kampf. Gibt neuen Zustand und Ereignisse zurück. */
+/** Dauerbonus aus abgeschlossenen Tagesaufträgen: +0,5 % Credits je Auftrag, höchstens +20 %. */
+export const dailyBonus = (state) => Math.min(0.2, 0.005 * (state.daily?.done ?? 0));
+
+/**
+ * Zeitdehnung (Kommando-Upgrade): der Kampf läuft x2/x4 schneller, in Teilschritten der Länge dt.
+ * Galaxiekrieg, Markt, Sturmbefehl und Versorgungsabwürfe laufen weiter in echter Zeit
+ * (sonst würde die Dehnung den Krieg/PvP beschleunigen und Aktiv-Belohnungen entwerten).
+ */
 export function tick(state, dt, rng = Math.random) {
+  state = autoUpgrade(state);
+  const wf = warpFactor(state);
+  if (wf <= 1) return tickCore(state, dt, dt, rng);
+  let r = tickCore(state, dt, dt, rng);
+  for (let i = 1; i < wf; i++) {
+    const n = tickCore(r.state, dt, 0, rng);
+    r = { state: n.state, events: mergeEvents(r.events, n.events) };
+  }
+  return r;
+}
+
+/**
+ * Wie tick, aber lange Zeitschritte (Ruckler, Tab im Hintergrund, schwacher Akku) werden in kleine
+ * Teilschritte zerlegt. Ein Tick besiegt höchstens einen Gegner und wartet beim Spawn einen ganzen Tick,
+ * deshalb schrumpfte das Einkommen mit der Schrittlänge (Playtest: 2-s-Schritte = 37 % weniger).
+ */
+export const MAX_TICK_STEP = 0.25;
+export function tickSteps(state, dt, rng = Math.random, maxStep = MAX_TICK_STEP) {
+  if (dt <= maxStep) return tick(state, dt, rng);
+  const n = Math.ceil(dt / maxStep);
+  const step = dt / n;
+  let r = tick(state, step, rng);
+  for (let i = 1; i < n; i++) {
+    const next = tick(r.state, step, rng);
+    r = { state: next.state, events: mergeEvents(r.events, next.events) };
+  }
+  return r;
+}
+
+function mergeEvents(a, b) {
+  const out = { ...a };
+  for (const [k, v] of Object.entries(b)) {
+    if (typeof v === 'number') out[k] = (out[k] ?? 0) + v;
+    else if (v === true) out[k] = true;
+    else if (out[k] === undefined) out[k] = v;
+  }
+  return out;
+}
+
+function tickCore(state, dt, rdt, rng) {
   const s = { ...state, battle: { ...state.battle, enemy: { ...state.battle.enemy } }, zones: { ...state.zones }, stats: { ...state.stats } };
   const b = s.battle;
   const zone = currentZone(s);
   const events = { kills: 0, credits: 0, bossKilled: false, defeated: false, marketRefreshed: false };
   const rallyOn = (s.rally?.left ?? 0) > 0 && !s.battle.enemy.boss;
-  if (s.rally) s.rally = advanceRally(s.rally, dt);
+  if (s.rally && rdt > 0) s.rally = advanceRally(s.rally, rdt);
+  // Statistik: aktive Spielzeit (ohne Offline-Fortschritt) und Rekord-Credits
+  if (!s.offline && rdt > 0) s.stats.seconds = (s.stats.seconds ?? 0) + rdt;
+  if (s.credits > (s.stats.maxCredits ?? 0)) s.stats.maxCredits = s.credits;
+  if (!s.offline && rdt > 0) s.drop = advanceDrop(s.drop, rdt);
 
 
   // Galaxiekrieg läuft nebenher (Operationen, KI-Angriffe). Vor teamStats, damit gewonnene
   // oder verlorene Herrschaftsboni sofort in Leben/Schaden zählen (sonst kurz HP über Maximum).
-  if (s.war?.joined) {
-    const w = advanceWar(s, dt, rng);
+  if (s.war?.joined && rdt > 0) {
+    const w = advanceWar(s, rdt, rng);
     s.war = w.state.war;
     s.credits = w.state.credits;
     events.war = w.events;
+  }
+  // Planetenbasis: Überfälle (echte Zeit, auch offline)
+  if (rdt > 0) {
+    const r = advanceBase(s, rdt, rng);
+    if (r.state !== s) {
+      s.base = r.state.base;
+      s.credits = r.state.credits;
+      s.expeditions = r.state.expeditions;
+      s.stats = r.state.stats;
+    }
+    if (r.raid) {
+      events.raid = r.raid;
+      addLog(b, r.raid.won ? '🛡️ Überfall auf die Basis abgewehrt' : '🔥 Basis überfallen');
+    }
   }
   const ts = teamStats(s);
 
   // Rekrutierungsmarkt erneuert sich mit der Zeit (auch offline)
   if (s.market) {
-    const refreshIn = s.market.refreshIn - dt;
+    const refreshIn = s.market.refreshIn - rdt;
     if (refreshIn <= 0) {
       s.market = rollMarket(s, rng);
       events.marketRefreshed = true;
@@ -634,8 +768,21 @@ export function tick(state, dt, rng = Math.random) {
   const e = b.enemy;
   const rush = b.rush > 0 ? RUSH.mult : 1;
   if (b.rush > 0) b.rush = Math.max(0, b.rush - dt);
-  const dmgF = damageFactor(e, ts) * rush;
+  e.age = (e.age ?? 0) + dt;
+  const ambush = ts.ambush > 0 && e.age < AMBUSH.time ? 1 + ts.ambush : 1;
+  const dmgF = damageFactor(e, ts) * rush * ambush;
   e.hp -= (e.boss ? ts.bossAtk : ts.atk * (rallyOn ? 1 + RALLY.atk : 1)) * dmgF * dt;
+  // Mörserschuss (Belagerungsläufer): schwerer Schlag in festem Takt
+  if (ts.shell > 0) {
+    b.shellIn = (b.shellIn ?? SHELL.every) - dt;
+    if (b.shellIn <= 0) {
+      const shot = (e.boss ? ts.bossAtk : ts.atk) * ts.shell * dmgF;
+      e.hp -= shot;
+      b.shellIn += SHELL.every;
+      pushFx(b, 'burst', shot);
+      events.shell = (events.shell ?? 0) + shot;
+    }
+  }
   // Überladung: regelmäßiger Einzelschuss
   if (ts.burst > 0) {
     b.burstIn = (b.burstIn ?? BURST.every) - dt;
@@ -666,6 +813,18 @@ export function tick(state, dt, rng = Math.random) {
       const over = cast.t - cast.wind;
       const hit = resolveAttack(cast.id, e.atk, ts);
       let dmg = hit.dmg;
+      // Klingentanz (Aschenorden): fester Takt, jeder n-te Treffer geht ins Leere
+      if (ts.dodge > 0 && dmg > 0) {
+        b.dodgeAcc = (b.dodgeAcc ?? 0) + ts.dodge;
+        if (b.dodgeAcc >= 1) {
+          b.dodgeAcc -= 1;
+          pushFx(b, 'dodge', dmg);
+          events.dodged = (events.dodged ?? 0) + 1;
+          // Gegenschlag mit der Glutklinge
+          if (ts.riposte > 0) e.hp -= (e.boss ? ts.bossAtk : ts.atk) * ts.riposte * dmgF;
+          dmg = 0;
+        }
+      }
       if (hit.intercepted) pushFx(b, 'intercept', hit.intercepted);
       // Reaktivpanzer (Androiden): Teil des Treffers geht an den Gegner zurück
       if (ts.reflect > 0 && dmg > 0) {
@@ -738,6 +897,7 @@ export function tick(state, dt, rng = Math.random) {
       if (!zone.boss && !prog.cleared && prog.kills >= zone.waves) {
         prog.cleared = true;
         events.zoneCleared = true;
+        s.stats.zones = (s.stats.zones ?? 0) + 1;
         addLog(b, `✅ ${zone.name} (Zone ${zone.index}) erobert!`);
       }
     }
@@ -745,7 +905,7 @@ export function tick(state, dt, rng = Math.random) {
     b.dot = null;
     b.stimUsed = false;
     b.enemy = spawnEnemy(zone, false);
-    b.spawnIn = SPAWN_DELAY;
+    b.spawnIn = SPAWN_DELAY * ts.spawnMult;
     // Automatisch weiter in die nächste Zone
     if (events.zoneCleared && s.autoAdvance !== false && zone.index < ZONES_PER_REGION) {
       const { planet, region } = s.location;
@@ -819,14 +979,17 @@ export function simulateOffline(state, seconds, rng = Math.random) {
   let s = { ...state, offline: true, rally: state.rally ? { left: 0, cooldown: 0 } : state.rally };
   if (s.battle.enemy.boss) s = resetBattle(s, false);
   const before = { credits: s.credits, kills: s.stats.kills };
-  for (let i = 0; i < total; i++) {
-    s = tick(s, 1, rng).state;
+  // Gleiche Schrittweite wie online (MAX_TICK_STEP): mit 1-s-Schritten ging pro Schritt höchstens ein
+  // Abschuss, das Einkommen lag bei nur ~60 % statt OFFLINE_RATE (Playtest Runde 5).
+  const steps = Math.round(total / OFFLINE_STEP);
+  for (let i = 0; i < steps; i++) {
+    s = tick(s, OFFLINE_STEP, rng).state;
     // Offline wird nie ein Boss gekämpft
   }
   delete s.offline;
   return {
     state: s,
-    summary: { seconds: total, credits: s.credits - before.credits, kills: s.stats.kills - before.kills },
+    summary: { seconds: total, capped: seconds > cap, credits: s.credits - before.credits, kills: s.stats.kills - before.kills },
   };
 }
 
@@ -854,6 +1017,32 @@ export function startRally(state) {
   addLog(s.battle = { ...s.battle }, `⚡ Sturmbefehl! +${Math.round(RALLY.atk * 100)} % Schaden, +${Math.round(RALLY.credits * 100)} % Credits`);
   return s;
 }
+
+// ---------- Versorgungsabwurf (antippen, nur bei aktivem Spiel) ----------
+
+export const DROP = { every: 240, window: 25, kills: 30 };
+
+function advanceDrop(d, dt) {
+  const cur = d ?? { in: DROP.every, left: 0 };
+  if (cur.left > 0) {
+    const left = cur.left - dt;
+    return left > 0 ? { in: 0, left } : { in: DROP.every, left: 0 }; // verpasst: nächster in 4 Min.
+  }
+  const rest = cur.in - dt;
+  return rest > 0 ? { in: rest, left: 0 } : { in: 0, left: DROP.window };
+}
+
+export const dropReward = (state) => Math.ceil(DROP.kills * frontierReward(state));
+export const dropAvailable = (state) => (state.drop?.left ?? 0) > 0;
+
+export function claimDrop(state) {
+  if (!dropAvailable(state)) return state;
+  const reward = dropReward(state);
+  const s = { ...state, credits: state.credits + reward, drop: { in: DROP.every, left: 0 }, stats: { ...state.stats, drops: (state.stats?.drops ?? 0) + 1 } };
+  addLog(s.battle = { ...s.battle }, `📦 Versorgungsabwurf geborgen: +${fmtNum(reward)} Credits`);
+  return s;
+}
+const fmtNum = (n) => Math.round(n).toLocaleString('de-DE');
 
 export function canChallengeBoss(state) {
   const zone = currentZone(state);
@@ -897,7 +1086,7 @@ export function generateCandidate(rng = Math.random, opts = {}) {
     const t = pick(pool.filter((x) => !traits.includes(x)), rng);
     traits.push(t);
   }
-  return makeCharacter(classId, rarity, pick(NAMES, rng), { origin, traits, subclassId });
+  return makeCharacter(classId, rarity, factionName(origin, subRng(rng())), { origin, traits, subclassId });
 }
 
 /** Häufigste Herkunft im Team (für den "passt zum Team"-Kandidaten). */
@@ -984,6 +1173,7 @@ export function buyOffer(state, index) {
     team,
     market: { ...state.market, offers, hires: (state.market.hires ?? 0) + 1 },
     lastRecruit: c.id,
+    stats: { ...state.stats, hired: (state.stats?.hired ?? 0) + 1 },
   });
 }
 
@@ -1006,8 +1196,10 @@ export function dismissRefund(c) {
 }
 
 /** Entlässt ein Crewmitglied, das nicht im Team ist (schafft Platz im Kader). */
+export const isAway = (state, charId) => (state.expeditions ?? []).some((e) => e.charId === charId || e.crew?.includes(charId));
+
 export function dismiss(state, charId) {
-  if (state.team.includes(charId) || state.roster.length <= 1 || isGarrisoned(state, charId)) return state;
+  if (isAway(state, charId) || state.team.includes(charId) || state.roster.length <= 1 || isGarrisoned(state, charId)) return state;
   const c = state.roster.find((x) => x.id === charId);
   if (!c) return state;
   const stats = { ...state.stats, dismissed: (state.stats?.dismissed ?? 0) + 1 };
@@ -1029,7 +1221,7 @@ export function upgrade(state, charId, n = 1) {
   const cost = upgradeCost(c, count);
   if (state.credits < cost) return state;
   const roster = state.roster.map((x) => (x.id === charId ? { ...x, level: x.level + count } : x));
-  return withTeamHpScaled(state, { ...state, credits: state.credits - cost, roster });
+  return withTeamHpScaled(state, { ...state, credits: state.credits - cost, roster, stats: { ...state.stats, levels: (state.stats?.levels ?? 0) + count } });
 }
 
 /** Einsatzplätze; später erweitern Fahrzeuge diese Werte. */
@@ -1071,8 +1263,10 @@ export function vehicleBonus(state, v = activeVehicle(state)) {
   return Object.fromEntries(Object.entries(VEHICLES[v.id].bonus).map(([k, x]) => [k, x * scale]));
 }
 
-export function vehicleCost(id) {
-  return VEHICLES[id].cost;
+/** Preis eines Fahrzeugs. Mit Bauplan (nach einem Purge zerstört) kostet der Neubau nur einen Teil. */
+export function vehicleCost(id, state = null) {
+  const base = VEHICLES[id].cost;
+  return state?.account?.blueprints?.includes(id) ? Math.ceil(base * SEASON.rebuildCost) : base;
 }
 
 export function vehicleUpgradeCost(id, level) {
@@ -1080,7 +1274,7 @@ export function vehicleUpgradeCost(id, level) {
 }
 
 /** Kürzt das Team, falls nach einem Fahrzeugwechsel Plätze fehlen (vorne bleibt). */
-function fitTeam(state) {
+export function fitTeam(state) {
   let team = [...state.team];
   const fits = (t) => {
     const u = slotUsage({ ...state, team: t });
@@ -1093,7 +1287,7 @@ function fitTeam(state) {
 export function buyVehicle(state, id) {
   const g = garage(state);
   if (!VEHICLES[id] || g.owned[id] || !vehicleUnlocked(state, id)) return state;
-  const cost = vehicleCost(id);
+  const cost = vehicleCost(id, state);
   if (state.credits < cost) return state;
   const vehicles = { owned: { ...g.owned, [id]: 1 }, active: g.active ?? id };
   return withTeamHpScaled(state, { ...state, credits: state.credits - cost, vehicles });
@@ -1113,6 +1307,8 @@ export function setVehicle(state, id) {
   const g = garage(state);
   if (id !== null && !g.owned[id]) return state;
   if (g.active === id) return state;
+  // Fahrzeug auf einer Basis-Mission ist nicht verfügbar
+  if (id !== null && (state.expeditions ?? []).some((e) => e.vehicle === id)) return state;
   const next = { ...state, vehicles: { ...g, active: id } };
   return withTeamHpScaled(state, { ...next, team: fitTeam(next) });
 }
@@ -1139,7 +1335,7 @@ export function toggleTeam(state, charId) {
     team = state.team.filter((id) => id !== charId);
   } else {
     const c = state.roster.find((x) => x.id === charId);
-    if (!c || !canJoinTeam(state, c) || isGarrisoned(state, charId)) return state;
+    if (!c || !canJoinTeam(state, c) || isGarrisoned(state, charId) || isAway(state, charId)) return state;
     team = [...state.team, charId];
   }
   return withTeamHpScaled(state, { ...state, team });
@@ -1191,6 +1387,11 @@ export function migrate(s) {
     for (const [k, v] of Object.entries(s.zones ?? {})) zones[k.includes('-') ? k : zoneKey(planet, region, parseInt(k.slice(1), 10) || 1)] = v;
     s = { ...s, version: 4, zones, autoAdvance: s.autoAdvance ?? true, location: { planet, region, zone: `z${index}`, zoneIndex: index } };
     if (s.battle) s = resetBattle(s);
+  }
+  if (s.version === 4) {
+    // Saison und Konto: bisheriger Fortschritt gehört zur laufenden Saison, nichts geht verloren
+    const roster = s.roster.some((c) => c.commander) ? s.roster : s.roster.map((c, i) => (i === 0 ? { ...c, commander: true } : c));
+    s = { ...s, roster, version: 5, season: s.season ?? newSeasonState(seasonIdAt(s.lastTick ?? Date.now())), account: s.account ?? newAccount() };
   }
   return s;
 }

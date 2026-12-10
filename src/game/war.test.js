@@ -218,6 +218,20 @@ describe('Fairness', () => {
     expect(W.canTargetPlayer(100, 50)).toBe(false);
     expect(W.canTargetPlayer(50, 100)).toBe(true);
   });
+
+  it('Vergeltungsrecht: 24 h, nur für das verlorene Gebiet und den Besetzer', () => {
+    let s = joinOpen(320);
+    s = W.grantRevenge(s, 'h1', 0, 'rival');
+    expect(W.canTargetTerritory(s, 'h1', 0, 'rival', 100, 10)).toBe(true);
+    expect(W.canTargetTerritory(s, 'h1', 1, 'rival', 100, 10)).toBe(false);
+    expect(W.canTargetTerritory(s, 'h1', 0, 'anderer', 100, 10)).toBe(false);
+    expect(W.formatRevenge(W.revengeLeft(s, 'h1', 0, 'rival'))).toBe('⚔️ 24 h');
+    // Underdog-Bonus des Verteidigers bleibt
+    expect(W.underdogFactor(100, 10)).toBeGreaterThan(1);
+    const r = W.advanceWar(s, 24 * 3600 + 1, fixed(0.99));
+    expect(W.hasRevenge(r.state, 'h1', 0, 'rival')).toBe(false);
+    expect(r.state.war.revenge).toEqual({});
+  });
 });
 
 describe('Prestige', () => {
@@ -357,7 +371,7 @@ describe('Tor-Kontrolle', () => {
     expect(W.routeTo(s, 'w1').toll).toBe('j1');
     expect(W.opDuration(s, 'w1')).toBeCloseTo(W.opDuration(own, 'w1') * WAR.toll.delay);
     const after = W.startOperation(s, 'w1', 0);
-    expect(after.credits).toBe(s.credits - W.tollCost('w1'));
+    expect(after.credits).toBe(s.credits - W.tollCost('w1', s));
     expect(W.canAttack({ ...s, credits: 0 }, 'w1', 0)).toBe(false);
   });
 
@@ -414,5 +428,35 @@ describe('Kriegskampf (Kurzsimulation)', () => {
     const s = squad(['soldier', 'guardian', 'medic', 'sniper']);
     const a = squadSide(s, s.team);
     expect(clash(a, a).chance).toBeCloseTo(0.5);
+  });
+});
+
+describe('Zeitdehnung (Kommando-Upgrade)', () => {
+  const withWarp = (lvl, f) => ({ ...G.newGame(), command: { ...W.newCommand(), skills: { timewarp: lvl } }, warp: f });
+
+  it('ohne Upgrade bleibt x1, Stufen begrenzen den Faktor', () => {
+    expect(W.warpFactor({ ...G.newGame(), warp: 4 })).toBe(1);
+    expect(W.warpFactor(withWarp(1, 4))).toBe(2);
+    expect(W.warpFactor(withWarp(2, 4))).toBe(4);
+    expect(W.warpFactor({ ...withWarp(2, 4), offline: true })).toBe(1);
+    expect(W.setWarp(withWarp(2, 1), 8).warp).toBe(4);
+  });
+
+  it('Kampf läuft x4 schneller, Sturmbefehl, Abwürfe und Krieg in echter Zeit', () => {
+    const run = (s, sec) => { for (let i = 0; i < sec; i++) s = G.tick(s, 1, () => 0.5).state; return s; };
+    const base = run({ ...G.newGame(), command: undefined }, 60);
+    const fast = run(withWarp(2, 4), 60);
+    expect(fast.stats.kills).toBeGreaterThan(base.stats.kills * 3);
+    let r = G.startRally(withWarp(2, 4));
+    r = G.tick(r, 10, () => 0.5).state;
+    expect(r.rally.left).toBeCloseTo(G.RALLY.duration - 10, 5);
+    const w = { ...withWarp(2, 4), war: { ...W.newWar(), joined: true } };
+    expect(G.tick(w, 10, () => 0.5).state.war.time).toBeCloseTo(10, 5);
+  });
+
+  it('Offline-Fortschritt ignoriert die Dehnung', () => {
+    const a = G.simulateOffline(withWarp(2, 4), 600, () => 0.5).summary.kills;
+    const b = G.simulateOffline(withWarp(2, 1), 600, () => 0.5).summary.kills;
+    expect(a).toBe(b);
   });
 });

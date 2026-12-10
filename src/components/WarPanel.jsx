@@ -1,13 +1,15 @@
+import PlanetGlobe from './map/PlanetGlobe.jsx';
 import { useState } from 'react';
 // Bausteine des Galaxiekriegs. Sie erscheinen in der Einsatzkarte (MapPanel).
 import * as W from '../game/war.js';
 import { CLASSES, RARITIES, WORLD, ATTACKS } from '../game/data.js';
 import { PLAYER, FACTIONS, WAR, COMMAND_TREE, JUMPS, FACTION_TACTICS } from '../game/warData.js';
 import { fmt, fmtDuration } from './format.js';
-import { teamMembers } from '../game/engine.js';
+import { teamMembers, autoUpgradeUnlocked } from '../game/engine.js';
 import { matchup, FACTION_PROFILES } from '../game/matchup.js';
 
 const ownerName = (o) => (o === PLAYER ? 'Du' : FACTIONS[o]?.name ?? 'Unbekannt');
+const ownerColor2 = (o) => (o === PLAYER ? '#3ee0ff' : FACTIONS[o]?.color ?? '#888');
 const ownerColor = (o) => (o === PLAYER ? 'var(--accent)' : FACTIONS[o]?.color ?? '#888');
 const pct = (x) => `${Math.round(x * 100)} %`;
 
@@ -112,6 +114,7 @@ function EdgeLine({ game, owners }) {
 
 export function PlanetCard({ game, pid, actions, power }) {
   const [confirm, setConfirm] = useState(false);
+  const [globeSel, setGlobeSel] = useState('r0');
   const war = W.getWar(game);
   const p = W.planetDef(pid);
   const sp = war.sector[pid];
@@ -132,8 +135,34 @@ export function PlanetCard({ game, pid, actions, power }) {
       {sp.cooldown > 0 && <div className="muted">⏳ Aufgegeben, angreifbar in {fmtDuration(sp.cooldown)}</div>}
       {!war.joined && <div className="muted">🔒 Erst dem Krieg beitreten (nach ganz Kepler-7).</div>}
       {war.joined && !W.reachable(game, pid) && <div className="muted">🔒 Außer Reichweite: Erobere erst einen Nachbarplaneten oder öffne den Sprungpunkt.</div>}
-      {route.toll && <div className="muted">💸 Anreise nur durch fremdes Tor ({FACTIONS[W.gateOwner(game, route.toll)]?.name ?? 'Torherr'}): Maut 💰 {fmt(W.tollCost(pid))} pro Operation ({pct(WAR.toll.lootShare)} der Beute), {pct(WAR.toll.delay - 1)} länger. Besetze das Tor, um frei zu reisen.</div>}
+      {route.toll && <div className="muted">💸 Anreise nur durch fremdes Tor ({FACTIONS[W.gateOwner(game, route.toll)]?.name ?? 'Torherr'}): Maut 💰 {fmt(W.tollCost(pid, game))} pro Operation ({pct(WAR.toll.lootShare)} der Beute), {pct(WAR.toll.delay - 1)} länger. Besetze das Tor, um frei zu reisen.</div>}
       <EdgeLine game={game} owners={[hqO, ...sp.owners]} />
+      <PlanetGlobe
+        seedId={`war-${pid}`}
+        aria={`Globus ${p.name}`}
+        selected={globeSel}
+        onSelect={setGlobeSel}
+        regions={p.regions.map((name, idx) => ({
+          id: `r${idx}`,
+          name,
+          short: name,
+          base: '#2a3446',
+          lib: null,
+          tint: ownerColor2(sp.owners[idx]),
+          label: ownerName(sp.owners[idx]),
+        }))}
+        markers={[
+          { key: 'hq', lat: 62, lon: 0, icon: '🏛️', big: true, title: `Hauptquartier: ${ownerName(hqO)}`, color: ownerColor2(hqO) },
+          ...p.regions.flatMap((name, idx) =>
+            sp.owners[idx] === 'purge'
+              ? [{ key: `nest${idx}`, region: `r${idx}`, dlat: 6, dlon: 6, nest: true, title: `Nest der Verheerer in ${name}`, color: ownerColor2('purge') }]
+              : sp.owners[idx] === PLAYER
+                ? [{ key: `own${idx}`, region: `r${idx}`, dlat: 6, dlon: 6, icon: '🚩', title: `${name} gehört dir` }]
+                : [],
+          ),
+        ]}
+      />
+      <div className="muted pg-hint">↔ Wischen dreht den Planeten</div>
       {W.isFaction(hqO) && FACTION_TACTICS[hqO] && (
         <div className="muted">⚔️ Kampfstil {FACTIONS[hqO].name}: {FACTION_TACTICS[hqO].attacks.map((a) => ATTACKS[a]?.name).join(', ')}. Passende Konter im Team erhöhen die Siegchance.</div>
       )}
@@ -172,7 +201,7 @@ export function PlanetCard({ game, pid, actions, power }) {
           );
         })}
       </ul>
-      <div className="muted">Operation dauert {fmtDuration(W.opDuration(game, pid))} · Beute bis 💰 {fmt(W.captureLoot(pid))} pro Gebiet (weniger, wenn du viel stärker bist)</div>
+      <div className="muted">Operation dauert {fmtDuration(W.opDuration(game, pid))} · Beute bis 💰 {fmt(W.captureLoot(pid, game))} pro Gebiet (weniger, wenn du viel stärker bist)</div>
 
       {holdsAny && (
         <div className="garrison">
@@ -257,6 +286,12 @@ export function CommandView({ game, actions }) {
             );
           })}
         </ul>
+        {autoUpgradeUnlocked(game) && (
+          <label className="auto-toggle">
+            <input type="checkbox" checked={!!game.autoUpgrade} onChange={(e) => actions.setAutoUpgrade(e.target.checked)} />
+            🤖 Auto-Upgrade
+          </label>
+        )}
       </div>
 
       <div className="card">

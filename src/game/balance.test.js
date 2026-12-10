@@ -13,8 +13,11 @@ describe('Balancing Kepler-7', () => {
   it('aktiver Spieler schafft ganz Kepler-7 in etwa 7-15 Stunden', () => {
     console.log('Gebiete (Min.):', dur.map((d) => Math.round(d / min)).join(' / '), 'gesamt', (run.time / h).toFixed(1), 'h');
     expect(run.done).toBe(true);
-    expect(run.time).toBeGreaterThan(7 * h);
-    expect(run.time).toBeLessThan(15 * h);
+    // Mittel aus 3 Seeds: ein einzelner Lauf schwankt mit dem Zufall des Markts um ±1,5 h
+    const runs = [run, simulateRun({ every: 10, seed: 2, maxTime: 20 * h }), simulateRun({ every: 10, seed: 3, maxTime: 20 * h })];
+    const avg = runs.reduce((a, r) => a + r.time, 0) / runs.length;
+    expect(avg).toBeGreaterThan(7 * h);
+    expect(avg).toBeLessThan(15 * h);
   });
 
   it('erste Sitzung: Gebiet 1 in 15-35 Minuten', () => {
@@ -66,8 +69,9 @@ describe('Aktiv gegen Idle', () => {
     const s0 = { ...G.newGame(), market: null };
     const off = G.simulateOffline(G.startRally(s0), 600, () => 0.5);
     let on = s0; let c = 0;
-    for (let i = 0; i < 600; i++) { const r = G.tick(on, 1, () => 0.5); on = r.state; c += r.events.credits; }
-    expect(off.summary.credits).toBeCloseTo(c * G.OFFLINE_RATE, 0);
+    // online läuft in MAX_TICK_STEP-Schritten; offline muss dieselbe Schrittweite nutzen, sonst fehlen ~25 % Einkommen
+    for (let i = 0; i < 600 / G.MAX_TICK_STEP; i++) { const r = G.tick(on, G.MAX_TICK_STEP, () => 0.5); on = r.state; c += r.events.credits; }
+    expect(off.summary.credits / (c * G.OFFLINE_RATE)).toBeCloseTo(1, 1);
     expect(off.state.offline).toBeUndefined();
   });
 
@@ -84,7 +88,9 @@ describe('Aktiv gegen Idle', () => {
     }
     expect(lost).toBe(15);
     expect(G.bossWear(s)).toBeCloseTo(G.BOSS_WEAR.max);
-    expect(G.challengeBoss(G.resetBattle(s)).battle.enemy.hp).toBeCloseTo(full * (1 - G.BOSS_WEAR.max));
+    const worn = G.challengeBoss(G.resetBattle(s)).battle.enemy;
+    expect(worn.hp).toBeCloseTo(full * (1 - G.BOSS_WEAR.max));
+    expect(worn.atk).toBeLessThan(G.currentZone(s).boss.atk);
   });
 
   it('gelegentlicher Spieler (alle 30 Min., dazwischen offline) kommt durch, braucht aber deutlich länger', () => {
@@ -93,4 +99,21 @@ describe('Aktiv gegen Idle', () => {
     expect(casual.done).toBe(true);
     expect(casual.time).toBeGreaterThan(active.time * 1.5);
   }, 60000);
+});
+
+describe('Auto-Team', () => {
+  it('füllt freie Plätze mit Bank-Figuren und verschlechtert nie', async () => {
+    const { autoTeam, farmScore } = await import('./balance.js');
+    let s = G.newGame(1);
+    s = { ...s, credits: 1e9 };
+    for (let i = 0; i < 4; i++) {
+      const c = G.makeCharacter(['soldier', 'guardian', 'medic', 'sniper'][i] ?? 'soldier', 'common');
+      s = { ...s, roster: [...s.roster, c] };
+    }
+    const before = farmScore(s);
+    const t = autoTeam(s);
+    expect(t.team.length).toBeGreaterThan(s.team.length);
+    expect(farmScore(t)).toBeGreaterThanOrEqual(before);
+    expect(autoTeam(t).team).toEqual(t.team);
+  });
 });

@@ -9,6 +9,7 @@ export const FACTION_TACTICS = {
   rust: { attacks: ['chaingun', 'buttStrike', 'firebomb', 'warCharge'] },
   swarm: { attacks: ['acidSpray', 'broodSwarm', 'toxicCloud', 'broodCall'] },
   iron: { attacks: ['rocketVolley', 'forgePlate', 'quake', 'orbitalStrike'], armor: 0.1 },
+  purge: { attacks: ['broodSwarm', 'quake', 'toxicCloud', 'orbitalStrike'], armor: 0.05 },
 };
 
 // Angriffsart je Klasse, wenn Spielertrupps gegeneinander kämpfen (PvP) oder eine Garnison verteidigt
@@ -20,6 +21,7 @@ export const FACTIONS = {
   rust: { name: 'Rostklingen', icon: '🏴‍☠️', color: '#d9822b', power: 1.0, desc: 'Piratenbanden, greifen oft an' },
   swarm: { name: 'Der Schwarm', icon: '🪲', color: '#8bc34a', power: 1.1, desc: 'Xeno-Brut, zähe Garnisonen' },
   iron: { name: 'Eisenkonzern', icon: '🏭', color: '#7f9cc4', power: 1.2, desc: 'Androiden-Syndikat, stark befestigt' },
+  purge: { name: 'Die Verheerer', icon: '☠️', color: '#b63cff', power: 1.3, desc: 'Fremde Invasoren, nur in den Nestern der Saison' },
 };
 
 /**
@@ -95,7 +97,7 @@ export const WAR = {
   // Stufe 1 = 0,5x dieses Bosses, jede Stufe x4 (Bot-Playtest: x2,5 war zu flach)
   garrison: { base: 0.6, step: 5 },
   // Beute pro erobertem Gebiet: Anteil der Kepler-7-Endboss-Belohnung, wächst je Stufe
-  loot: { base: 0.5, step: 2 },
+  loot: { base: 0.5, step: 2, kills: 10 }, // kills: Beute = so viele Kills der vordersten Zone (skaliert mit dem Fortschritt)
   fortifyOnAbandon: 0.2, // aufgegebener Planet: KI-Garnison +20 %
   fortifyMax: 1.0,
   // Operation (Angriff auf ein Gebiet)
@@ -143,6 +145,8 @@ export const WAR = {
   // dein letztes Gebiet nimmt dir niemand; im PvP darfst du nur Ziele mit mindestens minTargetRatio deiner Stärke angreifen.
   aiRelative: 0.8,
   minTargetRatio: 0.7,
+  // Vergeltungsrecht: Wer ein Gebiet an einen Spieler verliert, darf genau dieses Gebiet so lange ohne 70-%-Regel zurückfordern.
+  revengeTime: 24 * 3600,
   // Sprungpunkte: Blockade so stark wie ein Gebiet der Stufe x blockade; Tor kostet x Kepler-7-Endboss-Belohnung
   blockade: 2.5,
   gate: { base: 3, step: 3 },
@@ -162,5 +166,8 @@ export const COMMAND_TREE = {
   fortify: { name: 'Befestigung', icon: '🏰', max: 10, per: 0.1, desc: (v) => `+${Math.round(v * 100)} % Garnisonsstärke`, cost: (n) => n },
   recon: { name: 'Aufklärung', icon: '🛰️', max: 5, per: 0.1, desc: (v) => `Operationen ${Math.round(v * 100)} % schneller`, cost: (n) => n + 1 },
   recruiting: { name: 'Anwerbung', icon: '🤝', max: 5, per: 0.05, desc: (v) => `−${Math.round(v * 100)} % Marktpreise`, cost: (n) => n + 1 },
+  timewarp: { name: 'Zeitdehnung', icon: '⏩', max: 2, per: 1, desc: (v) => `Kampf wahlweise bis x${2 ** v} schneller (Krieg läuft normal)`, cost: (n) => (n === 1 ? 6 : 14) },
   standby: { name: 'Bereitschaft', icon: '⏱️', max: 4, per: 1, desc: (v) => `+${v} h Offline-Zeit`, cost: (n) => 2 * n },
+  // Schaltbar im Kommando-Tab: überschüssige Credits verbessern automatisch das günstigste Teammitglied
+  autopilot: { name: 'Auto-Upgrade', icon: '🤖', max: 1, per: 1, desc: () => 'Schalter: Credits über der Rücklage gehen automatisch ins günstigste Teammitglied', cost: () => 4 },
 };

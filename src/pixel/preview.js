@@ -5,6 +5,29 @@ import { getPortrait } from './rig/portraits.js';
 const out = document.getElementById('out');
 const S = 5;
 
+// Fraktionen x Klassen/Unterklassen (Look-Vergleich)
+for (const origin of ['terran', 'android', 'xeno', 'pirate', 'order', 'helix']) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.id = 'faction-' + origin;
+  row.style.background = '#3a2420';
+  for (const [cls, subs] of Object.entries(VARIANTS)) {
+    for (const sub of Object.keys(subs)) {
+      const a = rigFor({ classId: cls, subclassId: sub, origin, traits: [] });
+      const f = a.idle[1];
+      const c = document.createElement('canvas');
+      c.width = f.w * 4;
+      c.height = f.h * 4;
+      c.title = origin + '/' + cls + '/' + sub;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(f.img, 0, 0, c.width, c.height);
+      row.appendChild(c);
+    }
+  }
+  out.appendChild(row);
+}
+
 // Alle Unterklassen (idle + Angriff)
 {
   const row = document.createElement('div');
@@ -211,4 +234,85 @@ for (const id of Object.keys(CHARACTERS)) {
     }
   }
   out.appendChild(row);
+}
+
+// Purge-Brut und Symbole
+{
+  await import('./rig/purge.js');
+  const { PURGE_ENEMY_IDS } = await import('./rig/purge.js');
+  const { iconCanvas, ICON_IDS } = await import('./icons.js');
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.id = 'purge';
+  row.style.background = '#1c1030';
+  for (const id of PURGE_ENEMY_IDS) {
+    const a = getRig(id);
+    for (const f of [a.idle[0], a.attack[1], a.charge[1]]) {
+      const c = document.createElement('canvas');
+      c.width = f.w * 5; c.height = f.h * 5; c.title = id;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(f.img, 0, 0, c.width, c.height);
+      row.appendChild(c);
+    }
+  }
+  out.appendChild(row);
+  const ir = document.createElement('div');
+  ir.className = 'row';
+  ir.id = 'purge-icons';
+  ir.style.background = '#1c1030';
+  for (const id of ICON_IDS) {
+    const ic = iconCanvas(id);
+    const c = document.createElement('canvas');
+    c.width = ic.width * 8; c.height = ic.height * 8; c.title = id;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(ic, 0, 0, c.width, c.height);
+    ir.appendChild(c);
+  }
+  out.appendChild(ir);
+}
+
+// Basis-Stufen und Überfall (Gewonnen/Verloren)
+{
+  const { BIOMES, sceneFor, drawBiome } = await import('./biomes.js');
+  const { drawBase, startRaid, drawRaid } = await import('./baseScene.js');
+  const wrap = document.createElement('div');
+  wrap.id = 'base';
+  const mk = (tier, raidOpts, tAt, label) => {
+    const W = 200, H = 112, groundY = H - 16;
+    const c = document.createElement('canvas');
+    c.width = W * 4; c.height = H * 4; c.title = label;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.setTransform(4, 0, 0, 4, 0, 0);
+    const sc = sceneFor({ planet: 'p1', region: 'r1', zone: 'z3', zoneIndex: 3 });
+    drawBiome(ctx, W + 2, H + 2, groundY, 40, 1, sc);
+    const chars = ['soldier', 'guardian', 'sniper', 'medic', 'hunter', 'engineer'].map((classId, i) => ({ id: 'c' + i, classId, origin: ['terran', 'android', 'xeno', 'pirate', 'order', 'helix'][i], traits: [] }));
+    let bd = drawBase(ctx, tier, groundY);
+    if (raidOpts) {
+      const raid = startRaid(raidOpts, chars, tier === 'fortress' ? 12 : 6, 5);
+      const burst = () => {};
+      for (let t = 0; t < tAt; t += 0.05) {
+        ctx.setTransform(4, 0, 0, 4, 0, 0);
+        if (t + 0.05 >= tAt) { drawBiome(ctx, W + 2, H + 2, groundY, 40, 1, sc); bd = drawBase(ctx, tier, groundY, { glowRed: raid.hit ?? 0 }); }
+        drawRaid(ctx, raid, 0.05, { W, groundY, posts: bd.posts, right: bd.right, burst });
+      }
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#fff'; ctx.font = '14px monospace'; ctx.fillText(label, 8, 18);
+    return c;
+  };
+  for (const tier of ['camp', 'outpost', 'fortress']) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.dataset.tier = tier;
+    row.appendChild(mk(tier, null, 0, tier));
+    if (tier !== 'camp') {
+      row.appendChild(mk(tier, { won: true, faction: 'rust', defenders: 6 }, 4.2, tier + ' abgewehrt'));
+      row.appendChild(mk(tier, { won: false, faction: 'iron', defenders: 3 }, 6.5, tier + ' überrannt'));
+    }
+    wrap.appendChild(row);
+  }
+  out.appendChild(wrap);
 }

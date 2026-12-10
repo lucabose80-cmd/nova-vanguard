@@ -12,6 +12,7 @@ import path from 'node:path';
 import { BOTS } from './bots.js';
 import { runOne, W, REGION_LIST, fmtH } from './sim.js';
 import { scanMatchups } from './matchup-scan.js';
+import { runProbes } from './probes.js';
 
 // ---------- Argumente ----------
 const args = process.argv.slice(2);
@@ -61,6 +62,10 @@ function report(runs) {
     if (prev) prev.count++;
     else all.set(f.code, { ...f, count: 1, runs: new Set(['matchup']), first: { bot: 'matchup', seed: 1, t: 0, location: null } });
   }
+  const probes = process.env.NO_PROBES ? null : runProbes();
+  if (probes) for (const f of probes.findings) {
+    if (!all.has(f.code)) all.set(f.code, { ...f, count: 1, runs: new Set(['probe']), first: { bot: 'probe', seed: 1, t: 0, location: null } });
+  }
   for (const r of runs) for (const f of r.findings) {
     const k = f.code;
     const prev = all.get(k);
@@ -74,11 +79,12 @@ function report(runs) {
   for (const f of list) {
     L.push(`### [${f.severity}] ${f.msg}`);
     L.push(`- Code \`${f.code}\`, ${f.count}× in ${[...f.runs].join(', ')}`);
-    if (f.first.bot !== 'matchup') L.push(`- Erstes Auftreten: ${f.first.bot} Seed ${f.first.seed} bei ${fmtH(f.first.t)}, Ort ${JSON.stringify(f.first.location)}`);
+    if (!['matchup', 'probe'].includes(f.first.bot)) L.push(`- Erstes Auftreten: ${f.first.bot} Seed ${f.first.seed} bei ${fmtH(f.first.t)}, Ort ${JSON.stringify(f.first.location)}`);
     if (f.first.stall) L.push(`- Lage: \`${JSON.stringify(f.first.stall)}\``);
     if (f.first.stack) L.push('```', f.first.stack, '```');
     if (f.first.lastActions?.length) L.push(`- Letzte Aktionen: ${f.first.lastActions.map((a) => `\`${a}\``).join(' · ')}`);
     if (f.first.bot === 'matchup') { L.push('- Repro: Abschnitt „Krieg/PvP-Aufstellungen“ unten, `tools/playtest/matchup-scan.js`', ''); continue; }
+    if (f.first.bot === 'probe') { L.push('- Repro: Abschnitt „Proben“ unten, `tools/playtest/probes.js`', ''); continue; }
     L.push(`- Repro: \`npm run playtest -- --bots ${f.first.bot} --seeds ${f.first.seed} --hours ${Math.ceil(f.first.t / 3600)}\``, '');
   }
 
@@ -88,6 +94,16 @@ function report(runs) {
   for (const r of runs) {
     const f = r.final;
     L.push(`| ${BOTS[r.bot].label} | ${r.seed} | ${f.frontierLabel} | ${Object.keys(r.regionClears).length} | ${f.maxLevel} | ${f.roster} | ${f.vehicles.join(', ') || '–'} | ${r.defeats} (${r.bossFails}) | ${fmtN(r.earned)} (${fmtN(r.offlineEarned)}) | ${r.contentEnd ? fmtH(r.contentEnd) : '–'} | ${f.war ? `${f.war.regions} Geb., ${f.war.planets} Pl., ${f.war.points} P.` : '–'} |`);
+  }
+  L.push('');
+  L.push('## Einkommensquellen (Anteil der gebuchten Credits, ohne Kriegsbeute)', '');
+  const sources = ['Kampf', 'Abwürfe', 'Tagesaufträge', 'Expeditionen', 'Entlassen (Abfindung)'];
+  L.push(`| Lauf | ${sources.join(' | ')} |`);
+  L.push(`|---|${sources.map(() => '---').join('|')}|`);
+  for (const r of runs) {
+    const inc = r.income ?? {};
+    const total = sources.reduce((a, k) => a + (inc[k] ?? 0), 0) || 1;
+    L.push(`| ${r.bot}#${r.seed} | ${sources.map((k) => `${((100 * (inc[k] ?? 0)) / total).toFixed(1)} %`).join(' | ')} |`);
   }
   L.push('');
   L.push('## Zeit bis Gebietsboss besiegt', '');
@@ -130,6 +146,10 @@ function report(runs) {
     L.push('| … | | | | |');
     for (const r of scan.rows.slice(-5)) L.push(`| ${r.name} | ${Math.round(r.winRate * 100)} % | ${r.worst.r.toFixed(2)} | ${r.worst.by} | ${fmtN(r.raw)} |`);
     L.push('');
+  }
+  if (probes) {
+    L.push('## Proben (gezielte Wechselwirkungs-Tests)', '');
+    for (const sec of probes.sections) L.push(`### ${sec.title}`, '', sec.md, '');
   }
   L.push('## Aktionen (ausgeführt / davon ohne Wirkung)', '');
   for (const r of runs) {

@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react';
 import * as G from '../../game/engine.js';
 import { WORLD } from '../../game/data.js';
 import { regionLiberation } from './PlanetMap.jsx';
+import { BASE_TIERS, baseLevel } from '../../game/base.js';
 import * as War from '../../game/war.js';
+import { iconUrl } from '../../pixel/icons.js';
 import { PLAYER, FACTIONS, LANES, JUMPS, SYSTEMS } from '../../game/warData.js';
 import { SYSTEM_MAPS, systemOfBody, orbitPoint, rnd, starfield } from './mapLayout.js';
 
@@ -191,6 +193,9 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                       transform={`rotate(${-90 + k * 120} ${b.x} ${b.y})`}
                     />
                   ))}
+                  {b.sp.owners.every((o) => o === 'purge') && iconUrl('nest') && (
+                    <image href={iconUrl('nest')} x={b.x + r * 0.45} y={b.y - r - 12} width="18" height="18" className="sm-nest" style={{ imageRendering: 'pixelated' }} />
+                  )}
                   {b.sp.claimed && <text x={b.x} y={b.y + 4} textAnchor="middle" className="sm-lock">👑</text>}
                   <text x={b.x} y={b.y + r + 14} textAnchor="middle" className="sm-name">{b.wp.name.toUpperCase()}</text>
                   <text x={b.x} y={b.y + r + 25} textAnchor="middle" className="sm-sub">
@@ -224,6 +229,12 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                   {!b.planet && <text x={b.x} y={b.y + 4} textAnchor="middle" className="sm-q">?</text>}
                   {st?.lock && <text x={b.x} y={b.y + 4} textAnchor="middle" className="sm-lock">🔒</text>}
                   {st?.here && <path d={`M${b.x},${b.y - r - 7} l-6,-9 h12 Z`} className="zn-squad" />}
+                  {st?.here && (
+                    <g pointerEvents="none">
+                      <circle cx={b.x + r * 0.8} cy={b.y - r * 0.8} r="8" fill="#05070fdd" stroke="#3ee0ff" strokeWidth="1.2" />
+                      <text x={b.x + r * 0.8} y={b.y - r * 0.8 + 4} textAnchor="middle" fontSize="10">{BASE_TIERS[baseLevel(game, b.planet)].icon}</text>
+                    </g>
+                  )}
                   <text x={b.x} y={b.y + r + 14} textAnchor="middle" className={b.planet ? 'sm-name' : 'sm-sub'}>
                     {b.planet ? b.planet.name.toUpperCase() : `${b.unknown.toUpperCase()}?`}
                   </text>

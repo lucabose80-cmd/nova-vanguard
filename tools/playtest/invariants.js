@@ -2,6 +2,7 @@
 // Bot, Seed, Spielzeit und letzter Aktion gemeldet (siehe run.js).
 import * as G from '../../src/game/engine.js';
 import { MARKET_HIRES, MARKET_SIZE, WORLD } from '../../src/game/data.js';
+import { missionSlots } from '../../src/game/base.js';
 
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);
 
@@ -62,6 +63,42 @@ export function checkState(s) {
 
   const g = G.garage(s);
   if (g.active && !g.owned[g.active]) bad('vehicle-ghost', `Aktives Fahrzeug ${g.active} nicht im Besitz`);
+
+  // Missionen der Basis (ab 0.9.46, vorher Expeditionen): Crew existiert, ist nicht im Team/Garnison,
+  // Plätze, Fahrzeuge und Zeiten gültig
+  const exps = s.expeditions ?? [];
+  const slots = missionSlots(s);
+  if (exps.length > slots) bad('exp-slots', `${exps.length} Missionen gleichzeitig (Plätze: ${slots})`);
+  const away = new Set();
+  const cars = new Set();
+  for (const e of exps) {
+    for (const id of e.crew ?? [e.charId]) {
+      if (!ids.has(id)) bad('exp-ghost', `Mission mit entlassener/unbekannter Figur ${id}`);
+      if (away.has(id)) bad('exp-dup', `Figur ${id} auf zwei Missionen`);
+      away.add(id);
+      if (s.team.includes(id)) bad('exp-team', `Figur ${id} gleichzeitig im Team und auf Mission`);
+      for (const list of Object.values(s.war?.garrisons ?? {})) if (list.includes(id)) bad('exp-garrison', `Figur ${id} gleichzeitig in Garnison und auf Mission`);
+    }
+    if (e.vehicle) {
+      if (cars.has(e.vehicle)) bad('mission-vehicle-dup', `Fahrzeug ${e.vehicle} auf zwei Missionen`);
+      cars.add(e.vehicle);
+      if (g.active === e.vehicle) bad('mission-vehicle-active', `Fahrzeug ${e.vehicle} gleichzeitig im Trupp und auf Mission`);
+      if (!g.owned[e.vehicle]) bad('mission-vehicle-ghost', `Mission mit Fahrzeug ${e.vehicle}, das nicht im Besitz ist`);
+    }
+    if (!finite(e.reward) || e.reward < 0) bad('exp-reward', `Missions-Belohnung ${e.reward}`);
+  }
+  const base = s.base;
+  if (base) {
+    if (!finite(base.raidClock ?? 0) || (base.raidClock ?? 0) > 5 * 3600) bad('raid-clock', `Überfall-Uhr ${base.raidClock}`);
+    if (!(base.breach >= 0 && base.breach <= 0.3)) bad('breach', `Bresche ${base.breach}`);
+  }
+  if (s.warp !== undefined && (!finite(s.warp) || s.warp < 1)) bad('warp-invalid', `Zeitdehnung ${s.warp}`);
+  if (s.daily && (!finite(s.daily.done) || s.daily.done < 0)) bad('daily-done', `Tagesauftrags-Zähler ${s.daily.done}`);
+  if (s.daily?.quests?.length > 3) bad('daily-count', `${s.daily.quests.length} Tagesaufträge`);
+  if (s.drop && (!finite(s.drop.in) || !finite(s.drop.left) || s.drop.in < 0 || s.drop.left < 0)) bad('drop-timer', `Abwurf-Timer ${JSON.stringify(s.drop)}`);
+  if (s.rally && (!finite(s.rally.left) || !finite(s.rally.cooldown) || s.rally.left < 0 || s.rally.cooldown < 0)) bad('rally-timer', `Sturmbefehl-Timer ${JSON.stringify(s.rally)}`);
+  for (const [k, v] of Object.entries(s.stats ?? {})) if (typeof v === 'number' && (!finite(v) || v < 0)) bad('stat-invalid', `Zähler ${k} = ${v}`);
+  if (s.offline) bad('offline-flag', 'Zustand hat noch das offline-Flag (Simulation nicht aufgeräumt)');
 
   if (s.war) {
     const w = s.war;

@@ -6,7 +6,7 @@
 //   Lokal simuliert advanceWar die KI. Online kommt der Sektor vom Server, und Angriffe
 //   werden dort aufgelöst (resolveAttack bleibt dieselbe Rechnung).
 // - state.command ist dauerhaft und persönlich: Skillpunkte, Kommando-Baum, Ausbilder.
-import { teamStats, regionCleared, zoneInfo, teamMembers } from './engine.js';
+import { teamStats, regionCleared, zoneInfo, teamMembers, frontierReward, isAway } from './engine.js';
 import { matchupFactor, FACTION_PROFILES } from './matchup.js';
 import { squadSide, aiSide, clash } from './warCombat.js';
 import { WORLD, RARITIES } from './data.js';
@@ -112,7 +112,7 @@ export function routeTo(state, pid) {
 }
 
 /** Maut pro Operation durch ein fremdes Tor: Anteil der Beute am Zielplaneten. */
-export const tollCost = (pid) => Math.round(captureLoot(pid) * WAR.toll.lootShare);
+export const tollCost = (pid, state) => Math.round(captureLoot(pid, state) * WAR.toll.lootShare);
 
 /** Das Heimatsystem ist abgegrenzt, bis ein Sprungpunkt dorthin offen ist. */
 export function systemSealed(state, sysId) {
@@ -216,7 +216,17 @@ export function mentorMult(state, classId) {
 }
 
 export const commandLimit = (state) => WAR.baseCommandLimit + skillValue(state, 'logistics');
+/** Zeitdehnung: gewählter Faktor, begrenzt auf die freigeschaltete Stufe (x2 / x4). Offline immer x1. */
+export const warpMax = (state) => 2 ** skillLevel(state, 'timewarp');
+export function warpFactor(state) {
+  if (state.offline) return 1;
+  return Math.max(1, Math.min(state.warp ?? 1, warpMax(state)));
+}
+export function setWarp(state, f) {
+  return { ...state, warp: Math.max(1, Math.min(f, warpMax(state))) };
+}
 export const offlineBonusHours = (state) => skillValue(state, 'standby');
+export const autopilotUnlocked = (state) => skillLevel(state, 'autopilot') > 0;
 
 // ---------- Herrschaft ----------
 
@@ -298,8 +308,9 @@ export function formatBonus(bonus) {
 export function powerOfStats(ts) {
   // Eigene Bonus-Mechaniken zählen mit: Barriere als Zusatzleben, Reaktivpanzer/Stim als Faktor,
   // Überladung als Zusatzschaden.
-  const ehp = ((ts.hp + (ts.barrier ?? 0) * 2) / (1 - (ts.armor ?? 0)) + (ts.heal ?? 0) * 10) * (1 + (ts.stim ?? 0));
-  const atk = ((ts.atk ?? 0) + (ts.burst ?? 0) / 6) * (1 + (ts.reflect ?? 0) * 0.5);
+  const ehp = (((ts.hp + (ts.barrier ?? 0) * 2) / (1 - (ts.armor ?? 0)) + (ts.heal ?? 0) * 10) * (1 + (ts.stim ?? 0))) / (1 - (ts.dodge ?? 0));
+  // Gegenschlag (Aschenorden): grob ein gegnerischer Treffer alle 2,5 s
+  const atk = ((ts.atk ?? 0) + (ts.burst ?? 0) / 6) * (1 + (ts.reflect ?? 0) * 0.5) * (1 + ((ts.dodge ?? 0) * (ts.riposte ?? 0)) / 2.5);
   return Math.sqrt(Math.max(0, atk) * Math.max(0, ehp));
 }
 
@@ -405,11 +416,16 @@ export function opDuration(state, pid) {
   return routeTo(state, pid).toll ? base * WAR.toll.delay : base;
 }
 
-/** Beute bei Eroberung: etwa eine Boss-Belohnung der Garnisonszone. */
-export function captureLoot(pid) {
+/**
+ * Beute bei Eroberung: loot.kills Kills der vordersten Zone (x step je Planetenstufe), wächst also mit dem Fortschritt.
+ * Die feste Boss-Belohnung von Planet 1 passte nur für Frühspieler. Die Maut ist ein Anteil der Beute.
+ */
+export function captureLoot(pid, state) {
   const p = WORLD[0];
+  const tierMult = Math.pow(WAR.loot.step, planetDef(pid).tier - 1);
   const bossReward = zoneInfo(p.id, p.regions.at(-1).id, 20).bossReward;
-  return Math.round(bossReward * WAR.loot.base * Math.pow(WAR.loot.step, planetDef(pid).tier - 1));
+  if (!state) return Math.round(bossReward * WAR.loot.base * tierMult); // ohne Spielstand: alte feste Beute (nur Fallback)
+  return Math.round(frontierReward(state) * WAR.loot.kills * tierMult);
 }
 
 /**
@@ -428,9 +444,47 @@ export function lootFactor(atk, def) {
   return Math.max(WAR.gap.minLoot, (def * WAR.gap.ratio) / atk);
 }
 
-/** PvP-Regel (für später): Ein Spieler darf nur Ziele angreifen, die nicht viel schwächer sind. */
-export function canTargetPlayer(attackerPower, defenderPower) {
-  return defenderPower >= attackerPower * WAR.minTargetRatio;
+/**
+ * PvP-Regel (für später): Ein Spieler darf nur Ziele angreifen, die nicht viel schwächer sind.
+ * Ausnahme Vergeltungsrecht (revenge = true): Das Gebiet wurde dir von diesem Spieler abgenommen. Der
+ * Underdog-Bonus des Verteidigers (underdogFactor) gilt weiterhin.
+ */
+export function canTargetPlayer(attackerPower, defenderPower, revenge = false) {
+  return revenge || defenderPower >= attackerPower * WAR.minTargetRatio;
+}
+
+// ---------- Vergeltungsrecht ----------
+// war.revenge[`${pid}:${idx}`] = { against: Spieler-ID des Besetzers, until: Kriegszeit in s }.
+// Gilt nur für genau dieses Gebiet und diesen Besetzer, keine Ausweitung auf andere Gebiete des Angreifers.
+
+const revengeKey = (pid, idx) => `${pid}:${idx}`;
+
+/** Der bisherige Besitzer erhält 24 h Vergeltungsrecht auf das verlorene Gebiet (idx HQ = Hauptquartier). */
+export function grantRevenge(state, pid, idx, takerId) {
+  const war = getWar(state);
+  const revenge = { ...(war.revenge ?? {}), [revengeKey(pid, idx)]: { against: takerId, until: (war.time ?? 0) + WAR.revengeTime } };
+  return { ...state, war: { ...war, revenge } };
+}
+
+/** Verbleibende Sekunden Vergeltungsrecht auf dieses Gebiet gegen diesen Besetzer (0 = keins). */
+export function revengeLeft(state, pid, idx, takerId) {
+  const war = getWar(state);
+  const r = war.revenge?.[revengeKey(pid, idx)];
+  if (!r || (takerId !== undefined && r.against !== takerId)) return 0;
+  return Math.max(0, r.until - (war.time ?? 0));
+}
+
+export const hasRevenge = (state, pid, idx, takerId) => revengeLeft(state, pid, idx, takerId) > 0;
+
+/** Darf der Spieler dieses von einem Spieler gehaltene Gebiet angreifen? (Stärkeregel + Vergeltung) */
+export function canTargetTerritory(state, pid, idx, takerId, attackerPower, defenderPower) {
+  return canTargetPlayer(attackerPower, defenderPower, hasRevenge(state, pid, idx, takerId));
+}
+
+/** Kurzanzeige fürs Handy: "⚔️ 23 h" bzw. "⚔️ 45 min". */
+export function formatRevenge(sec) {
+  if (sec <= 0) return '';
+  return sec >= 3600 ? `⚔️ ${Math.ceil(sec / 3600)} h` : `⚔️ ${Math.ceil(sec / 60)} min`;
 }
 
 /** Siegchance: gleich stark 50 %, steigt weich mit dem Kräfteverhältnis (WAR.winSteep). */
@@ -461,7 +515,7 @@ export function canAttack(state, pid, idx) {
   if (idx === HQ && !holdsMajority(sp, PLAYER)) return false;
   const route = routeTo(state, pid);
   if (!route.ok) return false;
-  return !route.toll || state.credits >= tollCost(pid);
+  return !route.toll || state.credits >= tollCost(pid, state);
 }
 
 /** Startet eine Operation mit der Stärke des aktuellen Einsatzteams. */
@@ -471,7 +525,7 @@ export function startOperation(state, pid, idx) {
   const total = opDuration(state, pid);
   const p = planetDef(pid);
   const { toll } = routeTo(state, pid);
-  const fee = toll ? tollCost(pid) : 0;
+  const fee = toll ? tollCost(pid, state) : 0;
   const next = { ...war, op: { planet: pid, idx, left: total, total, power: teamPower(state), team: [...state.team], toll } };
   const label = idx === HQ ? 'das Hauptquartier' : p.regions[idx];
   addWarLog(next, `🚀 Operation gegen ${label} (${p.name}) gestartet.`);
@@ -515,6 +569,7 @@ export function setGarrison(state, pid, ids) {
 }
 
 export function toggleGarrison(state, pid, charId) {
+  if (isAway(state, charId)) return state;
   const cur = garrisonOf(state, pid);
   return setGarrison(state, pid, cur.includes(charId) ? cur.filter((x) => x !== charId) : [...cur, charId]);
 }
@@ -537,7 +592,7 @@ export function abandonPlanet(state, pid, rng = Math.random) {
   if (!sp?.claimed) return state;
   const pts = abandonPoints(state, pid);
   const p = planetDef(pid);
-  const factions = Object.keys(FACTIONS);
+  const factions = Object.keys(FACTIONS).filter((f) => f !== 'purge');
   const taker = sp.lastAi && FACTIONS[sp.lastAi] ? sp.lastAi : factions[Math.floor(rng() * factions.length)];
   war.sector = {
     ...war.sector,
@@ -567,7 +622,7 @@ export function retirePoints(c) {
 
 export function canRetire(state, charId) {
   const c = state.roster.find((x) => x.id === charId);
-  return !!c && state.roster.length > 1 && !state.team.includes(charId) && !isGarrisoned(state, charId) && retirePoints(c) > 0;
+  return !!c && state.roster.length > 1 && !state.team.includes(charId) && !isGarrisoned(state, charId) && !isAway(state, charId) && retirePoints(c) > 0;
 }
 
 /** Prestige 2: Veteran in den Ruhestand. Wird Ausbilder für seine Klasse. */
@@ -626,6 +681,10 @@ export function advanceWar(state, dt, rng = Math.random) {
   if (!state.war?.joined) return { state, events: {} };
   const events = {};
   let war = { ...state.war, sector: { ...state.war.sector }, time: (state.war.time ?? 0) + dt };
+  if (war.revenge) {
+    const alive = Object.entries(war.revenge).filter(([, r]) => r.until > war.time);
+    if (alive.length !== Object.keys(war.revenge).length) war.revenge = Object.fromEntries(alive);
+  }
   let credits = state.credits;
 
   for (const p of SECTOR.planets) {
@@ -685,7 +744,7 @@ export function advanceWar(state, dt, rng = Math.random) {
         const prev = ownerAt(war.sector[op.planet], op.idx);
         setOwner(war, op.planet, op.idx, PLAYER);
         war.sector[op.planet] = { ...war.sector[op.planet], shield: WAR.captureShield, lastAi: isFaction(prev) ? prev : war.sector[op.planet].lastAi };
-        const loot = Math.round(captureLoot(op.planet) * lootFactor(op.power, def));
+        const loot = Math.round(captureLoot(op.planet, s2) * lootFactor(op.power, def));
         credits += loot;
         events.captured = { planet: op.planet, idx: op.idx };
         addWarLog(war, `✅ ${label} (${p.name}) erobert! +${loot} Credits`);

@@ -7,6 +7,7 @@ import Sheet from './Sheet.jsx';
 import { primaryAction, rematchAction, rallyNote } from './primaryAction.js';
 import { useWide } from './useWide.js';
 import { ATTACKS, ATTACK_KINDS } from '../game/data.js';
+import { warpMax, warpFactor } from '../game/war.js';
 import { fmt } from './format.js';
 
 function BattleLog({ log }) {
@@ -95,6 +96,21 @@ export default function BattlePanel({ game, actions }) {
           </button>
         ) : (
           <div className={`auto-note muted ${G.rallyStatus(game).phase === 'active' ? 'rally-on' : ''}`}>{rallyNote(game) ?? '⚙️ Kampf läuft automatisch'}</div>
+        )}
+        {G.dropAvailable(game) && (
+          <button className="btn chip drop-chip" onClick={actions.claimDrop} aria-label="Versorgungsabwurf bergen">
+            📦 +{fmt(G.dropReward(game))} <small>{Math.ceil(game.drop.left)} s</small>
+          </button>
+        )}
+        {warpMax(game) > 1 && (
+          <button
+            className={`btn chip ${warpFactor(game) > 1 ? 'btn-primary' : ''}`}
+            onClick={() => actions.setWarp(warpFactor(game) >= warpMax(game) ? 1 : warpFactor(game) * 2)}
+            aria-label="Zeitdehnung umschalten"
+            title="Zeitdehnung (Kampf schneller, Krieg läuft normal)"
+          >
+            ⏩ x{warpFactor(game)}
+          </button>
         )}
         {rematch && (
           <button className="btn chip" onClick={rematch.onClick} aria-label={rematch.label} title={rematch.label}>

@@ -12,6 +12,8 @@ export const ARCHETYPES = {
   android: { name: 'Stahlverbund (Androiden)', origin: 'android', picks: [['guardian', 'colossus'], ['medic', 'fieldmedic'], ['sniper', 'marksman'], ['engineer', 'saboteur'], ['hunter', 'jetpack'], ['soldier', 'vanguard']] },
   xeno: { name: 'Schwarm (Xeno)', origin: 'xeno', picks: [['guardian', 'colossus'], ['medic', 'fieldmedic'], ['sniper', 'marksman'], ['engineer', 'saboteur'], ['hunter', 'jetpack'], ['soldier', 'vanguard']] },
   pirate: { name: 'Beuterecht (Piraten)', origin: 'pirate', picks: [['guardian', 'colossus'], ['medic', 'fieldmedic'], ['sniper', 'marksman'], ['engineer', 'saboteur'], ['hunter', 'trapper'], ['soldier', 'vanguard']] },
+  order: { name: 'Klingentanz (Aschenorden)', origin: 'order', picks: [['guardian', 'colossus'], ['medic', 'fieldmedic'], ['sniper', 'marksman'], ['engineer', 'saboteur'], ['hunter', 'jetpack'], ['soldier', 'vanguard']] },
+  helix: { name: 'Zielrechner (Helix)', origin: 'helix', picks: [['guardian', 'colossus'], ['medic', 'fieldmedic'], ['sniper', 'marksman'], ['engineer', 'saboteur'], ['hunter', 'jetpack'], ['soldier', 'vanguard']] },
   turtle: { name: 'Igel (2 Bollwerke, 2 Sanis)', origin: null, picks: [['guardian', 'colossus'], ['guardian', 'shieldbearer'], ['medic', 'fieldmedic'], ['medic', 'dronedoc'], ['sniper', 'scout'], ['sniper', 'marksman']] },
   snipers: { name: 'Kreuzfeuer (Scharfschützen)', origin: null, picks: [['sniper', 'marksman'], ['sniper', 'marksman'], ['sniper', 'scout'], ['hunter', 'trapper'], ['hunter', 'trapper'], ['engineer', 'saboteur']] },
 };
@@ -107,7 +109,8 @@ export function bossScore(s) {
   const ts = G.teamStats(s);
   const threat = G.threatReport(boss.attacks, boss.atk, ts);
   const survive = Math.min(600, ts.hp / Math.max(0.01, threat.dps - ts.heal));
-  return (ts.bossAtk * threat.dmgFactor * survive) / (boss.hp * (1 - G.bossWear(s)));
+  const wear = G.bossWear(s);
+  return (ts.bossAtk * threat.dmgFactor * survive) / (boss.hp * (1 - wear) * (1 - wear * G.BOSS_WEAR.atkShare));
 }
 
 /** Wie gut farmt das Team die aktuelle Zone? Kills pro Sekunde, abgewertet, wenn es umfällt. */
@@ -132,7 +135,7 @@ function canHandle(s) {
 }
 
 /** Tauscht Bank-Figuren ins Team, solange das die Wertung verbessert (wie ein Spieler, der umstellt). */
-function optimizeTeam(s, score = farmScore) {
+export function optimizeTeam(s, score = farmScore) {
   for (let round = 0; round < 4; round++) {
     const base = score(s);
     let best = null;
@@ -219,17 +222,19 @@ function nextRegion(s) {
  * Spielt Kepler-7 durch. every: Sekunden zwischen zwei Entscheidungen (10 = aktiv, 1800 = gelegentlich).
  * Liefert Zeit bis zu jedem Gebietsboss und Kennzahlen.
  */
-export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600, seed = 7, offlineProbe = false, planet = 'p1', rally = every < 600, away = every >= 600 } = {}) {
+export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600, seed = 7, offlineProbe = false, planet = 'p1', rally = every < 600, away = every >= 600, warp = 1, start = null, clockMs = null } = {}) {
   const rng = mulberry(seed);
   const arch = archetype ? ARCHETYPES[archetype] : null;
-  let s = G.newGame(0);
-  s = { ...s, market: G.rollMarket(s, rng) };
-  if (arch) {
+  let s = start ?? G.newGame(0);
+  if (!start) s = { ...s, market: G.rollMarket(s, rng) };
+  if (arch && !start) {
     // Startfigur passend zur Teamidee
     const [classId, subclassId] = arch.picks[0];
     const c = G.makeCharacter(classId, 'common', 'Kael', { origin: arch.origin ?? 'terran', traits: ['leader'], subclassId });
     s = G.resetBattle({ ...s, roster: [c], team: [c.id] });
   }
+  // Zeitdehnung testen: Stufe freigeschaltet und eingeschaltet (nur wenn aktiv gespielt wird, Rest offline x1)
+  if (warp > 1) s = { ...s, command: { ...(s.command ?? {}), skills: { ...(s.command?.skills ?? {}), timewarp: Math.round(Math.log2(warp)) } }, warp };
   const regions = [];
   const p = WORLD.find((x) => x.id === planet);
   let t = 0, nextDecision = 0, bossTries = 0, defeatsHere = 0, earned = 0, spent0 = 0;
@@ -239,6 +244,8 @@ export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600,
   const zoneTimes = {};
   let zoneStart = 0;
   while (t < maxTime) {
+    // Saison-Uhr für Wiederaufbau-Bonus (nur wenn clockMs gesetzt ist)
+    if (clockMs != null && t % 10 === 0) s = { ...s, lastTick: clockMs + t * 1000 };
     if (t >= nextDecision) {
       s = recruit(s, rng, arch);
       s = vehicles(s);
@@ -338,3 +345,26 @@ export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600,
 }
 
 void ZONES_PER_REGION; void VEHICLES;
+
+/**
+ * Ein-Tipp-Aufstellung für Spieler: füllt freie Plätze und tauscht Bank-Figuren ein, solange die
+ * Wertung steigt. Vor einem Gebietsboss zählt die Boss-Aussicht, sonst die Farm-Leistung.
+ */
+export function autoTeam(state) {
+  const score = G.canChallengeBoss(state) && !G.zoneProgress(state).cleared ? bossScore : farmScore;
+  let s = state;
+  for (let i = 0; i < 8; i++) {
+    const base = score(s);
+    let best = null;
+    for (const c of s.roster) {
+      if (s.team.includes(c.id)) continue;
+      const t = G.toggleTeam(s, c.id);
+      if (t === s) continue;
+      const sc = score(t);
+      if (sc >= base && (!best || sc > best.sc)) best = { sc, t };
+    }
+    if (!best) break;
+    s = best.t;
+  }
+  return optimizeTeam(s, score);
+}

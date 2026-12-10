@@ -9,6 +9,8 @@ import SynergyPanel, { keyIcon } from './SynergyPanel.jsx';
 import HangarPanel from './HangarPanel.jsx';
 import CharacterSheet from './CharacterSheet.jsx';
 import Sheet from './Sheet.jsx';
+import DailyCard, { DailyChip } from './DailyCard.jsx';
+import BaseSheet, { BaseChip } from './BasePanel.jsx';
 
 const AMOUNTS = [1, 10, 100, 'max'];
 
@@ -19,7 +21,7 @@ const AMOUNTS = [1, 10, 100, 'max'];
  */
 export default function CrewPanel({ game, actions }) {
   const [sheetId, setSheetId] = useState(null);
-  const [panel, setPanel] = useState(null); // 'syn' | 'hangar' | null
+  const [panel, setPanel] = useState(null); // 'base' | 'syn' | 'hangar' | 'daily' | null
   const [amount, setAmount] = useState(1);
   const [confirmId, setConfirmId] = useState(null);
   const cap = G.rosterCapacity(game);
@@ -37,10 +39,20 @@ export default function CrewPanel({ game, actions }) {
   return (
     <div className="crew">
       <div className="crew-bar">
+        <BaseChip game={game} onClick={() => setPanel('base')} />
         <button className="btn chip" onClick={() => setPanel('syn')} aria-label="Synergien">
           {activeSyn.length ? activeSyn.slice(0, 4).map((s) => <span key={s.id}>{keyIcon(s)}</span>) : '🔗'}
           <b>{activeSyn.length}</b>
         </button>
+        {game.roster.length > game.team.length && (
+          <button className="btn chip" onClick={actions.autoTeam} aria-label="Trupp automatisch aufstellen" title="Trupp automatisch aufstellen">✨</button>
+        )}
+        {G.autoUpgradeUnlocked(game) && (
+          <button className={`btn chip ${game.autoUpgrade ? 'on' : ''}`} onClick={() => actions.setAutoUpgrade(!game.autoUpgrade)} aria-pressed={!!game.autoUpgrade} aria-label="Auto-Upgrade" title="Auto-Upgrade: Credits über einer Rücklage von 20 % gehen automatisch ins günstigste Teammitglied">
+            🤖 <b>{game.autoUpgrade ? 'an' : 'aus'}</b>
+          </button>
+        )}
+        <DailyChip game={game} onClick={() => setPanel('daily')} />
         <button className="btn chip" onClick={() => setPanel('hangar')} aria-label="Hangar" disabled={!hangarOpen}>
           {vehicle ? vehicle.icon : hangarOpen ? '🚚' : '🔒'}
           {hangarOpen && !vehicle && <b className="dot-alert">!</b>}
@@ -68,7 +80,7 @@ export default function CrewPanel({ game, actions }) {
           return (
             <li key={c.id} className={`tile rarity-${c.rarity} ${inTeam ? 'in-team' : ''} ${isNew ? 'new' : ''}`}>
               <button className="tile-main" onClick={() => setSheetId(c.id)} aria-label={`Steckbrief ${c.name}`}>
-                <span className="tile-portrait"><Portrait classId={c.classId} /></span>
+                <span className="tile-portrait"><Portrait c={c} /></span>
                 <span className="tile-badge">{inTeam ? '⭐' : garrison ? '🏰' : ''}</span>
                 <span className="tile-lv">{c.level}</span>
                 <span className="tile-name">{CLASSES[c.classId].icon} {c.name}</span>
@@ -82,9 +94,15 @@ export default function CrewPanel({ game, actions }) {
         })}
       </ul>
 
+      {panel === 'base' && <BaseSheet game={game} actions={actions} onClose={() => setPanel(null)} />}
       {panel === 'syn' && (
         <Sheet title="Synergien" onClose={() => setPanel(null)}>
           <SynergyPanel game={game} />
+        </Sheet>
+      )}
+      {panel === 'daily' && (
+        <Sheet title="Aufträge & Erfolge" onClose={() => setPanel(null)}>
+          <DailyCard game={game} actions={actions} />
         </Sheet>
       )}
       {panel === 'hangar' && (

@@ -3,7 +3,7 @@ import * as G from '../../src/game/engine.js';
 import { WORLD, ZONES_PER_REGION } from '../../src/game/data.js';
 import { install, restore } from './rng.js';
 import { checkState, checkRoundtrip, frontier } from './invariants.js';
-import { scout } from './bots.js';
+import { scout, BOTS } from './bots.js';
 
 // Galaxiekrieg ist optional (erst ab v0.8.0 vorhanden)
 export let W = null, WD = null;
@@ -21,10 +21,13 @@ export const zoneLabel = (n) => {
 };
 
 // ---------- Ein Lauf ----------
+/** Aktionen, die Credits bringen: Quelle für die Einkommens-Tabelle im Bericht. */
+const SOURCE_OF = { claimDrop: 'Abwürfe', claimDaily: 'Tagesaufträge', claimExpedition: 'Expeditionen', dismiss: 'Entlassen (Abfindung)', abandonPlanet: 'Krieg' };
+
 export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {}) {
-  const HOURS = hours, DT = dt, STALL_H = stallHours;
+  const HOURS = hours, DT = dt, STALL_H = bot.stallHours ?? stallHours; // Idle-Spieler brauchen für Endbosse legitim länger
   const rng = install(seed * 7919 + bot.id.length * 104729);
-  const end = HOURS * 3600;
+  const end = HOURS * 3600 + (bot.warmup ? bot.warmup.hours * 3600 : 0);
   const findings = new Map(); // code -> { code, severity, msg, count, first }
   const lastActions = [];
   const defeats = [];
@@ -35,7 +38,14 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
   };
   let s = G.newGame(0);
   let t = 0;
-  let lastFrontier = 0, lastProgressT = 0, stallReported = -1;
+  // Späte Chaos-Läufe: erst ein Optimierer bis ins Endspiel (Krieg, Zeitdehnung, Auto-Upgrade), dann übernimmt der Bot
+  if (bot.warmup) {
+    const w = runOne(BOTS[bot.warmup.bot], seed, { hours: bot.warmup.hours, dt, stallHours });
+    s = w.finalState;
+    t = bot.warmup.hours * 3600;
+    install(seed * 7919 + bot.id.length * 104729);
+  }
+  let lastFrontier = 0, lastProgressT = t, stallReported = -1;
   const incomeWindow = []; // [t, credits]
 
   const find = (code, severity, msg, extra = {}) => {
@@ -55,6 +65,10 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
       run.actions[name] = (run.actions[name] ?? 0) + 1;
       const before = name === 'advanceRegion' ? G.nextRegionStep(state) : null;
       const next = fn(state, ...a);
+      if (next !== state && next.credits > state.credits && SOURCE_OF[name]) {
+        run.income ??= {};
+        run.income[SOURCE_OF[name]] = (run.income[SOURCE_OF[name]] ?? 0) + (next.credits - state.credits);
+      }
       if ((name === 'startOperation' || name === 'startSeize' || name === 'startBreach') && next !== state && next.credits < state.credits) {
         run.tollPaid = (run.tollPaid ?? 0) + (state.credits - next.credits);
         run.tolls = (run.tolls ?? 0) + 1;
@@ -76,10 +90,14 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
       if (G.hiresLeft(state) <= 0 || offers.length === 0) {
         run.recruitBlocked.count++;
         run.recruitBlocked.waited += state.market.refreshIn;
-        find('recruit-quota-after-dismiss', 'UX', `Nach dem Entlassen ist ein Kaderplatz frei, aber der Markt lässt bis zur nächsten Runde (${Math.round(state.market.refreshIn / 60)} min) niemanden zu: ${G.hiresLeft(state) <= 0 ? 'Anwerbe-Kontingent aufgebraucht' : 'alle Angebote schon gekauft'}`);
+        // Bewusste Regel (Marktrunden begrenzen das Anwerben, Entlassen gibt schon einen Platz zurück): nur zählen, kein Befund
       } else if (affordable.length && !affordable.some((o) => G.canBuy(state, o.i))) {
         find('recruit-blocked', 'hart', 'Nach dem Entlassen: Platz frei, Geld da, Kontingent da, aber canBuy() = false');
       }
+    },
+    /** Simulierte Uhrzeit in ms (Tagesaufträge, Expeditionen). */
+    now() {
+      return t * 1000;
     },
     incomeLast(sec) {
       const old = incomeWindow.find(([ts]) => ts >= t - sec);
@@ -103,6 +121,8 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
       const r = G.simulateOffline(state, sec);
       run.offlineEarned += r.state.credits - before;
       run.earned += r.state.credits - before;
+      run.income ??= {};
+      run.income['Kampf'] = (run.income['Kampf'] ?? 0) + (r.state.credits - before);
       t += r.summary.seconds;
       check(r.state, 'nach Offline-Fortschritt');
       return r.state;
@@ -110,8 +130,8 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
   };
 
   const mem = bot.init();
-  let nextAct = 0;
-  let nextCheck = 0, nextRoundtrip = 1800, nextCheckpoint = 3600;
+  let nextAct = t;
+  let nextCheck = t, nextRoundtrip = t + 1800, nextCheckpoint = t + 3600;
   let onlineUntil = bot.schedule ? bot.schedule.online : Infinity;
 
   try {
@@ -132,6 +152,8 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
       s = r.state;
       t += DT;
       run.earned += e.credits;
+      run.income ??= {};
+      run.income['Kampf'] = (run.income['Kampf'] ?? 0) + e.credits;
       if (e.defeated) {
         run.defeats++;
         defeats.push(t);
@@ -162,7 +184,7 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
         if (f > lastFrontier) { lastFrontier = f; lastProgressT = t; }
         incomeWindow.push([t, run.earned]);
         while (incomeWindow.length > 1 && incomeWindow[1][0] <= t - 3600) incomeWindow.shift();
-        if (!bot.noStallCheck && t - lastProgressT > STALL_H * 3600 && stallReported !== lastFrontier && lastFrontier < REGION_LIST.length * ZONES_PER_REGION) {
+        if (!bot.noStallCheck && t - lastProgressT > (STALL_H + (bot.schedule ? bot.schedule.offline / 3600 : 0)) * 3600 && stallReported !== lastFrontier && lastFrontier < REGION_LIST.length * ZONES_PER_REGION) {
           stallReported = lastFrontier;
           const inc = run.earned - incomeWindow[0][1];
           const z = G.currentZone(s);

@@ -132,3 +132,9 @@ export async function deleteCloud(uid) {
   const { db, F } = await load();
   await F.deleteDoc(F.doc(db, COLLECTION, uid));
 }
+
+/** Anonyme Spiel-Telemetrie: ein Dokument pro Sitzung, wird überschrieben (siehe telemetry.js). */
+export async function sendTelemetry(doc) {
+  const { db, F } = await load();
+  await F.setDoc(F.doc(db, 'telemetry', doc.sid), { ...doc, serverAt: F.serverTimestamp() });
+}

@@ -240,7 +240,8 @@ p { margin: 4px 0; }
 .btn.btn-main-rally .btn-main-sub { color: #1a0f00cc; }
 .auto-note.rally-on { border-color: #ffd24d; color: #ffd24d; }
 .btn.btn-main-go { background: linear-gradient(135deg, var(--accent), #5a3dff); }
-@keyframes pulse-ok { 50% { box-shadow: 0 0 18px #4ade8088; } }
+@keyframes pulse-ok { 50% { opacity: 1; } }
+
 .auto-note { flex: 1; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--panel-border); border-radius: 10px; font-size: 0.8rem; }
 .btn.chip { flex: none; flex-direction: row; justify-content: center; align-items: center; gap: 4px; min-width: 48px; padding: 6px 10px; font-size: 1rem; }
 .chip b { font-size: 0.8rem; }
@@ -376,6 +377,9 @@ p { margin: 4px 0; }
 .tag.origin-android { background: #a0b4c826; }
 .tag.origin-xeno { background: #4ade8026; }
 .tag.origin-colonist { background: #ff9f5c26; }
+.tag.origin-pirate { background: #ff9f5c26; }
+.tag.origin-order { background: #ff7a2a26; }
+.tag.origin-helix { background: #2fd6c426; }
 .synergies { margin-bottom: 12px; }
 .synergies ul { list-style: none; padding: 0; margin: 4px 0; display: flex; flex-direction: column; gap: 6px; }
 .syn { display: flex; gap: 8px; align-items: flex-start; opacity: 0.6; font-size: 0.85rem; }
@@ -596,3 +600,97 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .choice-side h4 { margin: 0 0 4px; }
 .choice-side p { margin: 0; }
 .choice-side .btn { margin-top: 8px; }
+
+.daily { border: 1px solid var(--panel-border); border-radius: 10px; padding: 6px 10px; margin-bottom: 8px; font-size: 0.85rem; }
+.daily summary { cursor: pointer; }
+.daily-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; }
+.daily-row.done { opacity: 0.5; }
+.exp-card { border: 1px solid var(--panel-border); border-radius: 10px; padding: 6px 10px; margin-bottom: 8px; font-size: 0.85rem; }
+.exp-card summary { cursor: pointer; }
+.exp-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; flex-wrap: wrap; }
+.exp-row select { background: transparent; color: inherit; border: 1px solid var(--panel-border); border-radius: 6px; padding: 2px 4px; }
+.drop-chip { animation: dropPulse 1s infinite alternate; border-color: #5dd6ff; color: #5dd6ff; }
+@keyframes dropPulse { from { box-shadow: 0 0 0 rgba(93,214,255,0); } to { box-shadow: 0 0 10px rgba(93,214,255,0.8); } }
+
+.hint-bar { display: flex; align-items: center; gap: 6px; margin: 4px 8px 0; padding: 6px 10px; border: 1px solid #ffd24d; border-radius: 10px; background: rgba(255, 210, 77, 0.08); font-size: 0.82rem; }
+.hint-text { flex: 1; text-align: left; background: none; border: 0; color: #ffd24d; padding: 0; font: inherit; cursor: pointer; }
+.hint-x { background: none; border: 0; color: var(--muted, #9aa); cursor: pointer; padding: 2px 6px; }
+.daily-row.locked { opacity: 0.6; }
+
+/* Leuchten per Opacity auf einem Pseudo-Element: läuft auf dem Compositor statt Box-Shadow pro Frame neu zu malen */
+.btn.btn-main-boss, .btn.btn-main-next, .btn-boss, .btn-next, .drop-chip { position: relative; animation: none; }
+.btn.btn-main-boss::after, .btn.btn-main-next::after, .btn-boss::after, .btn-next::after, .drop-chip::after { content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: 0; pointer-events: none; animation: pulse-ok 1.6s infinite; }
+.btn.btn-main-boss::after, .btn-boss::after { box-shadow: 0 0 18px #ff3d6e88; }
+.btn.btn-main-next::after, .btn-next::after { box-shadow: 0 0 18px #4ade8088; }
+.drop-chip::after { box-shadow: 0 0 10px rgba(93,214,255,0.8); animation-duration: 1s; animation-direction: alternate; }
+.btn:disabled::after, .btn-secondary::after { animation: none; opacity: 0; }
+.daily h4 { margin: 8px 0 4px; font-size: 0.95rem; }
+.daily-more { font-size: 0.78rem; padding: 2px 0; }
+.offline-todo { list-style: none; margin: 10px 0; padding: 0; font-size: 0.9rem; text-align: left; }
+.tab { position: relative; }
+.tab-badge { position: absolute; top: 4px; right: calc(50% - 22px); width: 9px; height: 9px; border-radius: 50%; background: #ffd24d; box-shadow: 0 0 6px #ffd24d; }
+/* Steckbrief: Fraktionen und Hintergrund */
+.sheet-sub { font-size: 0.8rem; color: var(--muted); margin: -4px 0 6px; }
+.sheet-head .tag.origin { margin-left: 6px; }
+.sheet-quote { font-style: italic; color: var(--muted); margin: 10px 0 8px; font-size: 0.9rem; }
+.sheet-role { margin: 10px 0 6px; }
+.sheet-more { background: #ffffff0a; border-radius: 10px; padding: 8px 10px; margin-top: 6px; }
+.sheet-more summary { cursor: pointer; font-weight: 700; font-size: 0.9rem; min-height: 28px; display: flex; align-items: center; }
+.sheet-list { margin: 6px 0 2px; padding: 0; list-style: none; font-size: 0.85rem; display: flex; flex-direction: column; gap: 4px; }
+.sheet-list li.good::before { content: '✅ '; }
+.sheet-list li.bad::before { content: '⚠️ '; }
+.sheet-bio { font-size: 0.85rem; color: var(--muted); margin: 6px 0; }
+.sheet-portrait.origin-bg-terran { background: radial-gradient(circle at 50% 35%, #4a5f8f, #151a33 72%); }
+.sheet-portrait.origin-bg-android { background: radial-gradient(circle at 50% 35%, #2f6f80, #10202a 72%); }
+.sheet-portrait.origin-bg-xeno { background: radial-gradient(circle at 50% 35%, #5a3f7a, #1a1028 72%); }
+.sheet-portrait.origin-bg-pirate { background: radial-gradient(circle at 50% 35%, #7a4a2e, #22140e 72%); }
+.sheet-portrait.origin-bg-order { background: radial-gradient(circle at 50% 35%, #6a5a4a, #1c1814 72%); }
+.sheet-portrait.origin-bg-helix { background: radial-gradient(circle at 50% 35%, #3f8f88, #0f2224 72%); }
+.offer-bio { font-size: 0.8rem; color: var(--muted); font-style: italic; margin: 4px 0; }
+.sheet { max-height: calc(100dvh - 40px); overflow-y: auto; }
+.sheet-milestone { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+
+.stats-open { width: 100%; }
+.stats-group { margin-bottom: 10px; }
+.stats-group h4 { margin: 4px 0 6px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }
+
+/* ---------- Saison / Purge ---------- */
+.topbar-right { display: flex; align-items: center; gap: 10px; }
+.season-chip { font: inherit; font-size: 0.78rem; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--panel-border); background: #ffffff0a; color: inherit; cursor: pointer; white-space: nowrap; }
+.season-chip.warn { border-color: #b63cff; background: #b63cff22; }
+.season-chip.alarm { border-color: #ff5a5a; background: #ff5a5a22; animation: pulse 2s infinite; }
+.pixel-icon { image-rendering: pixelated; vertical-align: middle; }
+.season-chip { display: inline-flex; align-items: center; gap: 4px; }
+.season-sheet .season-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid #8a3cff66; background: linear-gradient(135deg, #2a1048, #12061f); }
+.season-sheet .season-banner.omens { border-color: #b63cff; }
+.season-sheet .season-banner.purge { border-color: #ff5a5a; background: linear-gradient(135deg, #48102a, #12061f); }
+.season-sheet .season-banner .nest { margin-left: auto; opacity: 0.9; }
+.season-sheet .memorial-head { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.sm-nest { filter: drop-shadow(0 0 3px #b63cff); }
+.season-sheet h4 { margin: 12px 0 4px; font-size: 0.9rem; }
+.season-sheet .phases { display: flex; gap: 4px; margin: 6px 0; }
+.season-sheet .phases span { flex: 1; text-align: center; font-size: 0.72rem; padding: 4px 2px; border-radius: 6px; background: #ffffff0a; color: var(--muted); }
+.season-sheet .phases span.now { background: var(--accent); color: #001018; font-weight: 700; }
+.season-sheet .loss { font-size: 1.05rem; }
+.season-sheet .bunker-list { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.season-sheet details { margin-top: 8px; }
+.season-sheet summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
+
+/* Planetenbasis (Sheet) */
+.base-sheet { display: flex; flex-direction: column; gap: 10px; font-size: 0.85rem; }
+.base-desc { margin: 0; }
+.base-def { display: flex; flex-wrap: wrap; gap: 6px; }
+.base-def span { padding: 4px 8px; border-radius: 8px; background: #ffffff0d; white-space: nowrap; }
+.base-list { border: 1px solid var(--panel-border); border-radius: 10px; padding: 2px 10px; }
+.base-new { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--panel-border); border-radius: 10px; padding: 8px 10px; }
+.base-types button { font-size: 1rem; padding: 4px 6px; }
+.base-crew { display: flex; flex-wrap: wrap; gap: 4px; }
+.base-crew .chip small { opacity: 0.7; }
+.base-log { margin: 0; padding-left: 16px; font-size: 0.78rem; }
+.season-bar { position: relative; height: 20px; border-radius: 6px; background: #ffffff10; overflow: hidden; margin: 6px 0; }
+.season-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #b63cff88, #ff5a5a88); }
+.season-bar span { position: relative; display: block; text-align: center; font-size: 0.74rem; line-height: 20px; }
+.season-sheet .btn-wide { width: 100%; margin: 6px 0; }
+.wave-foes { display: flex; justify-content: center; align-items: flex-end; gap: 4px; min-height: 70px; margin: 0; }
+.wave-foes img { height: 84px; width: auto; image-rendering: pixelated; transform: scaleX(-1); }
+.wave-foes.lost img { filter: none; }

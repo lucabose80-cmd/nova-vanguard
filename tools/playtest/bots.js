@@ -4,10 +4,39 @@
 import * as G from '../../src/game/engine.js';
 import { RARITIES, VEHICLES, WORLD } from '../../src/game/data.js';
 import * as B from '../../src/game/balance.js';
+import { syncDaily, dailyList, claimDaily } from '../../src/game/daily.js';
+import { expStatus, claimExpedition, sendExpedition, canSendExpedition } from '../../src/game/expedition.js';
+import { MISSIONS, sendMission, suggestCrew, missionBlock } from '../../src/game/base.js';
 
 /** Sturmbefehl (ab 0.9.5) zünden, sobald bereit. */
 function rally(s, ctx) {
+  s = claimDailies(s, ctx);
+  s = runExpeditions(s, ctx);
+  // Zeitdehnung (ab 0.9.22): aktive Bots schalten die höchste Stufe ein
+  const W = ctx.W;
+  if (W?.warpMax && W.warpMax(s) > 1 && W.warpFactor(s) < W.warpMax(s)) s = ctx.act('setWarp', W.setWarp, s, W.warpMax(s));
+  if (G.claimDrop && G.dropAvailable(s)) s = ctx.act('claimDrop', G.claimDrop, s);
   if (G.startRally && G.rallyStatus(s).phase === 'ready') return ctx.act('startRally', G.startRally, s);
+  return s;
+}
+
+/** Expeditionen (ab 0.9.22): Rückkehrer einsammeln, freie Bank-Figuren für 4 Std. losschicken. */
+function runExpeditions(s, ctx) {
+  for (let e = expStatus(s, ctx.now()).find((x) => x.ready); e; e = expStatus(s, ctx.now()).find((x) => x.ready)) s = ctx.act('claimExpedition', claimExpedition, s, e.index, ctx.now());
+  // Fahrzeug-Missionen (ab 0.9.46) nur mit Wagen, die nicht im Trupp fahren
+  for (const [type, m] of Object.entries(MISSIONS)) {
+    if (!m.vehicle || G.garage(s).active === m.vehicle) continue;
+    const crew = suggestCrew(s, type);
+    if (!missionBlock(s, type, crew)) s = ctx.act('sendMission', sendMission, s, type, crew, m.hours.at(-1), ctx.now());
+  }
+  for (const c of s.roster) if (canSendExpedition(s, c.id)) s = ctx.act('sendExpedition', sendExpedition, s, c.id, 4, ctx.now());
+  return s;
+}
+
+/** Tagesaufträge einlösen, sobald fertig (ab 0.9.19). */
+function claimDailies(s, ctx) {
+  s = syncDaily(s, ctx.now());
+  for (const q of dailyList(s)) if (q.ready) s = ctx.act('claimDaily', claimDaily, s, q.index);
   return s;
 }
 
@@ -115,7 +144,7 @@ function warStep(s, ctx, { attack = true, garrison = true, skills = true } = {})
     }
   }
   if (garrison) {
-    const bench = s.roster.filter((c) => !s.team.includes(c.id) && !isGarrisoned(s, c.id)).sort((a, b) => b.level - a.level);
+    const bench = s.roster.filter((c) => !s.team.includes(c.id) && !isGarrisoned(s, c.id) && !G.isAway(s, c.id)).sort((a, b) => b.level - a.level);
     for (const pid of W.heldPlanets(s)) {
       while (W.garrisonOf(s, pid).length < ctx.WAR.garrisonSize && bench.length) {
         s = ctx.act('toggleGarrison', W.toggleGarrison, s, pid, bench.shift().id);
@@ -142,10 +171,11 @@ function warStep(s, ctx, { attack = true, garrison = true, skills = true } = {})
 // ---------- Strategien ----------
 
 /** Aktiv und optimiert: schaut alle 15 s rein, plant mit Probekämpfen, nutzt Synergien und Fahrzeuge. */
-function makeOptimizer({ id, label, tactics }) {
+function makeOptimizer({ id, label, tactics, schedule, auto }) {
   return {
   id,
   label,
+  ...(schedule && { schedule }),
   interval: 15,
   init: () => ({ lastTeam: -1e9, bossFails: 0, lastBossTry: -1e9 }),
   step(state, ctx, mem) {
@@ -172,7 +202,7 @@ function makeOptimizer({ id, label, tactics }) {
       else if (G.rerollsLeft(s) > 0 && G.rerollCost(s) < s.credits * 0.05) s = ctx.act('rerollMarket', G.rerollMarket, s, ctx.rng);
     } else if (s.roster.length >= G.rosterCapacity(s)) {
       // Kader voll: schwächsten Ersatzmann entlassen, um Platz für Besseres zu schaffen
-      const bench = s.roster.filter((c) => !s.team.includes(c.id) && !isGarrisoned(s, c.id));
+      const bench = s.roster.filter((c) => !s.team.includes(c.id) && !isGarrisoned(s, c.id) && !G.isAway(s, c.id));
       const good = s.market.offers.some((o) => o && rarityRank(o.rarity) >= 2);
       // Prestige: Veteranen lieber in den Ruhestand (Skillpunkte + Ausbilder) als entlassen
       const vet = ctx.W?.canRetire && bench.filter((c) => ctx.W.canRetire(s, c.id)).sort((a, b) => ctx.W.retirePoints(b) - ctx.W.retirePoints(a))[0];
@@ -192,7 +222,9 @@ function makeOptimizer({ id, label, tactics }) {
     }
 
     // Upgrades: 80 % des Guthabens ins Team
-    s = spendOnUpgrades(s, ctx, s.credits * 0.8);
+    // Auto-Upgrade (Kommando-Skill, ab 0.9.25): wer es hat, schaltet es ein und kauft nicht mehr von Hand
+    if (auto && G.autoUpgradeUnlocked?.(s) && !s.autoUpgrade) s = ctx.act('setAutoUpgrade', G.setAutoUpgrade, s, true);
+    if (!(auto && s.autoUpgrade)) s = spendOnUpgrades(s, ctx, s.credits * 0.8);
 
     s = rally(s, ctx);
 
@@ -236,9 +268,17 @@ export const optimizer = makeOptimizer({ id: 'optimizer', label: 'Aktiv & optimi
 /** Wie optimizer, wirbt aber vor dem Boss gezielt fehlende Konter an (Boss-Aufklärung). */
 export const tactician = makeOptimizer({ id: 'tactician', label: 'Taktiker (Konter vor dem Boss)', tactics: true });
 
+/**
+ * Gelegenheitsspieler (Mensch): spielt wie der Optimierer, aber nur 30 Minuten alle 3 Stunden
+ * (etwa 8 Sitzungen am Tag, dazwischen offline). Prüft die Zielkurve für echte Spieler.
+ */
+export const casualAuto = makeOptimizer({ id: 'casualAuto', label: 'Gelegenheitsspieler mit Auto-Upgrade', auto: true, schedule: { online: 1800, offline: 9000 } });
+export const casual = makeOptimizer({ id: 'casual', label: 'Gelegenheitsspieler (30 Min. alle 3 h)', schedule: { online: 1800, offline: 9000 } });
+
 /** Idle-lastig: alle 2 h für 3 Minuten online, sonst Offline-Fortschritt. Kauft dann pauschal ein. */
 export const idler = {
   id: 'idler',
+  stallHours: 8,
   label: 'Idle (alle 2 h kurz rein)',
   interval: 30,
   schedule: { online: 180, offline: 2 * 3600 },
@@ -260,7 +300,8 @@ export const idler = {
       const cheap = s.market.offers.map((o, idx) => o && { idx, p: G.offerPrice(s, o) }).filter(Boolean).sort((a, b) => a.p - b.p)[0];
       if (cheap && G.canBuy(s, cheap.idx)) s = ctx.act('buyOffer', G.buyOffer, s, cheap.idx);
     }
-    s = spendOnUpgrades(s, ctx, s.credits);
+    if (G.autoUpgradeUnlocked?.(s) && !s.autoUpgrade) s = ctx.act('setAutoUpgrade', G.setAutoUpgrade, s, true);
+    if (!s.autoUpgrade) s = spendOnUpgrades(s, ctx, s.credits);
     if (G.canChallengeBoss(s) && !G.zoneProgress(s).cleared) s = ctx.act('challengeBoss', G.challengeBoss, s);
     s = warStep(s, ctx, { garrison: true, skills: true });
     return s;
@@ -325,7 +366,19 @@ export const chaos = {
       else if (roll < 0.83) s = ctx.act('challengeBoss', G.challengeBoss, s);
       else if (roll < 0.86) s = ctx.act('advanceRegion', G.advanceRegion, s);
       else if (roll < 0.87 && G.startRally) s = ctx.act('startRally', G.startRally, s);
-      else if (roll < 0.9) s = ctx.reload(s);
+      else if (roll < 0.875) s = ctx.act('claimDrop', G.claimDrop, s);
+      else if (roll < 0.88) s = ctx.act('setAutoUpgrade', G.setAutoUpgrade, s, r() < 0.5);
+      else if (roll < 0.885 && W?.setWarp) s = ctx.act('setWarp', W.setWarp, s, any([1, 2, 4, 8, 0, -3]));
+      else if (roll < 0.89) {
+        s = syncDaily(s, ctx.now());
+        const q = any([0, 1, 2, 5]);
+        s = ctx.act('claimDaily', claimDaily, s, q);
+      } else if (roll < 0.895) {
+        const st = expStatus(s, ctx.now());
+        s = ctx.act('claimExpedition', claimExpedition, s, Math.floor(r() * 3) - (st.length ? 0 : 0), ctx.now());
+      } else if (roll < 0.897) s = ctx.act('sendExpedition', sendExpedition, s, char.id, any([1, 4, 8, 3, 100]), ctx.now());
+      else if (roll < 0.9) s = ctx.act('sendMission', sendMission, s, any([...Object.keys(MISSIONS), 'nope']), [char.id, char.id, ...s.team].slice(0, Math.floor(r() * 4)), any([1, 3, 4, 6, 8, -1]), ctx.now());
+      else if (roll < 0.91) s = ctx.reload(s);
       else if (roll < 0.92) s = ctx.offline(s, Math.floor(r() * 4 * 3600));
       else if (W) {
         const wr = r();
@@ -350,4 +403,7 @@ export const chaos = {
   },
 };
 
-export const BOTS = { optimizer, tactician, idler, brute, chaos };
+/** Chaos im Endspiel: startet nach 14 Spielstunden Optimierer (Kepler-7 durch, Krieg, Kommando-Skills). */
+export const chaosLate = { ...chaos, id: 'chaosLate', label: 'Chaos im Endspiel (nach 14 h Optimierer)', warmup: { bot: 'optimizer', hours: 14 } };
+
+export const BOTS = { optimizer, tactician, casual, casualAuto, idler, brute, chaos, chaosLate };

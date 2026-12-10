@@ -729,6 +729,43 @@ describe('Jeder Bonus hat eine eigene Mechanik', () => {
     expect(slow).toBe(0);
   });
 
+  const withVeh = (s, id, level = 1) => ({ ...s, vehicles: { owned: { [id]: level }, active: id } });
+
+  it('Späh-Gleiter: der nächste Gegner erscheint früher', () => {
+    const base = G.resetBattle(withTeam([char('soldier', 'terran', [])]));
+    expect(G.teamStats(base).spawnMult).toBe(1);
+    const s = withVeh(base, 'scout');
+    expect(G.teamStats(s).spawnMult).toBeCloseTo(0.7, 5);
+    expect(G.teamStats(withVeh(base, 'scout', 10)).spawnMult).toBeCloseTo(1 - 0.7, 5); // Deckel
+  });
+
+  it('Sturmläufer: Hinterhalt gilt nur kurz nach dem Auftauchen', () => {
+    const dmgAfter = (s, secs) => {
+      let st = s;
+      const hp0 = st.battle.enemy.hp;
+      st = run(st, secs).s;
+      return hp0 - st.battle.enemy.hp;
+    };
+    const base = fight([char('soldier', 'terran', [])]);
+    const plain = dmgAfter(base, 2);
+    const amb = dmgAfter(withVeh(base, 'striker'), 2);
+    expect(amb).toBeGreaterThan(plain * 1.6);
+    // nach dem Hinterhalt kein Mehrschaden mehr
+    let st = run(withVeh(base, 'striker'), 3.5).s;
+    const hp = st.battle.enemy.hp;
+    st = run(st, 1).s;
+    const rate = hp - st.battle.enemy.hp;
+    expect(rate).toBeLessThan(plain * 0.8);
+  });
+
+  it('Belagerungsläufer: Mörserschuss in festem Takt', () => {
+    const base = fight([char('soldier', 'terran', [])]);
+    const { s, ev } = run(withVeh(base, 'titan'), 9.5);
+    expect(ev.some((e) => e.shell > 0)).toBe(true);
+    expect(G.teamStats(s).shell).toBeGreaterThan(0);
+    expect(run(base, 9.5).ev.some((e) => e.shell > 0)).toBe(false);
+  });
+
   it('keine zwei Eigenschaften oder Synergien teilen sich denselben Werteschlüssel', () => {
     const seen = {};
     const note = (key, who) => { (seen[key] ??= new Set()).add(who); };
@@ -738,5 +775,128 @@ describe('Jeder Bonus hat eine eigene Mechanik', () => {
     for (const [id, v] of Object.entries(VEHICLES_ALL)) for (const k of Object.keys(v.bonus)) note(k, `veh:${id}`);
     const dupes = Object.entries(seen).filter(([, who]) => who.size > 1).map(([k, who]) => `${k}: ${[...who].join(', ')}`);
     expect(dupes).toEqual([]);
+  });
+});
+
+import { milestoneMult, nextMilestone, levelMult } from './engine.js';
+describe('Level-Meilensteine', () => {
+  it('verdoppelt den Schaden bei 25/50/100', () => {
+    expect(milestoneMult(24)).toBe(1);
+    expect(milestoneMult(25)).toBe(2);
+    expect(milestoneMult(50)).toBe(4);
+    expect(milestoneMult(100)).toBe(8);
+    expect(levelMult(25) / levelMult(24)).toBeGreaterThan(2);
+    expect(nextMilestone(30)).toBe(50);
+    expect(nextMilestone(100)).toBe(null);
+  });
+});
+
+describe('Versorgungsabwurf', () => {
+  it('erscheint nach DROP.every Sekunden, ist abholbar und läuft ab', () => {
+    let s = G.newGame(1);
+    expect(G.dropAvailable(s)).toBe(false);
+    for (let t = 0; t < G.DROP.every + 1; t++) s = G.tick(s, 1, () => 0.5).state;
+    expect(G.dropAvailable(s)).toBe(true);
+    const c = G.claimDrop(s);
+    expect(c.credits).toBeGreaterThan(s.credits);
+    expect(G.dropAvailable(c)).toBe(false);
+    expect(G.claimDrop(c)).toBe(c);
+    let e = s;
+    for (let t = 0; t < G.DROP.window + 1; t++) e = G.tick(e, 1, () => 0.5).state;
+    expect(G.dropAvailable(e)).toBe(false);
+  });
+  it('Offline entstehen keine Abwürfe', () => {
+    const { state } = G.simulateOffline(G.newGame(1), 3600);
+    expect(G.dropAvailable(state)).toBe(false);
+  });
+});
+
+describe('Auto-Upgrade (Kommando-Skill)', () => {
+  const withSkill = (s, on = true) => ({ ...s, command: { ...s.command, points: 10, skills: { autopilot: 1 } }, autoUpgrade: on, credits: 100000 });
+
+  it('ist ohne Skill und ohne Schalter aus', () => {
+    const s = { ...G.newGame(), credits: 100000 };
+    expect(G.autoUpgrade({ ...s, autoUpgrade: true }).roster[0].level).toBe(1);
+    expect(G.autoUpgrade(withSkill(s, false)).roster[0].level).toBe(1);
+  });
+
+  it('gibt Credits ins Teammitglied aus und lässt die Rücklage stehen', () => {
+    const s = withSkill(G.newGame());
+    const next = G.autoUpgrade(s);
+    expect(next.roster[0].level).toBeGreaterThan(1);
+    expect(next.credits).toBeGreaterThanOrEqual(s.credits * G.AUTO_UPGRADE.reserve);
+  });
+
+  it('läuft über tick mit und lässt Credits unter der Rücklage', () => {
+    const s = withSkill(G.newGame());
+    const after = G.tick(s, 0.1).state;
+    expect(after.roster[0].level).toBeGreaterThan(1);
+    expect(after.credits).toBeGreaterThanOrEqual(s.credits * G.AUTO_UPGRADE.reserve - 1);
+  });
+
+  it('setAutoUpgrade schaltet um', () => {
+    expect(G.setAutoUpgrade(G.newGame(), true).autoUpgrade).toBe(true);
+  });
+});
+
+describe('Schrittweite (tickSteps)', () => {
+  // Zone 15, starkes Team: pro Stunde viele Abschüsse, so fällt die Quantelung durch lange Ticks auf
+  function farmState() {
+    let s = G.newGame(0);
+    s = { ...s, roster: s.roster.map((c) => ({ ...c, level: 60 })), autoAdvance: false, location: { planet: 'p1', region: 'r1', zone: 'z3', zoneIndex: 3 } };
+    s.market = { ...s.market, refreshIn: 1e9 };
+    return G.resetBattle(s);
+  }
+  const hour = (dt, fn) => {
+    let s = farmState();
+    let kills = 0;
+    for (let t = 0; t < 1800; t += dt) {
+      const r = fn(s, dt);
+      s = r.state;
+      kills += r.events.kills;
+    }
+    return kills;
+  };
+
+  it('rohe Ticks verlieren mit langen Schritten Abschüsse (Ausgangsproblem)', () => {
+    expect(hour(2, (s, dt) => G.tick(s, dt, () => 0.5))).toBeLessThan(hour(0.15, (s, dt) => G.tick(s, dt, () => 0.5)) * 0.8);
+  });
+
+  it('tickSteps liefert bei jeder Schrittlänge fast dasselbe Einkommen', () => {
+    // Referenz = Teilschritt 0,25 s. (Unterhalb davon wirkt die Spawn-Pause noch ±10 %, das bleibt wie bisher.)
+    const ref = hour(0.25, (s, dt) => G.tickSteps(s, dt, () => 0.5));
+    for (const dt of [0.25, 0.5, 1, 2, 8]) {
+      const k = hour(dt, (s, d) => G.tickSteps(s, d, () => 0.5));
+      expect(Math.abs(k - ref) / ref, `dt ${dt}`).toBeLessThan(0.05);
+    }
+  });
+
+  it('tickSteps ändert bei kurzen Schritten nichts (≤ 0,25 s = ein Tick)', () => {
+    const s = farmState();
+    expect(G.serialize(G.tickSteps(s, 0.15, () => 0.5).state)).toBe(G.serialize(G.tick(s, 0.15, () => 0.5).state));
+  });
+
+  it('tickSteps hält Echtzeit-Uhren korrekt (Sturmbefehl-Abklingzeit)', () => {
+    let s = { ...farmState(), rally: { left: 0, cooldown: 100 } };
+    s = G.tickSteps(s, 8, () => 0.5).state;
+    expect(s.rally.cooldown).toBeCloseTo(92, 5);
+  });
+});
+
+describe('Offline-Limit', () => {
+  it('meldet capped, wenn länger als das Limit weg', () => {
+    const s = G.newGame(1);
+    expect(G.simulateOffline(s, 60).summary.capped).toBe(false);
+    const r = G.simulateOffline(s, G.OFFLINE_CAP + 600);
+    expect(r.summary.capped).toBe(true);
+    expect(r.summary.seconds).toBe(G.OFFLINE_CAP);
+  });
+});
+
+describe('Auto-Upgrade früher frei', () => {
+  it('nach zwei Gebietsbossen ohne Kommando-Skill', () => {
+    const s = G.newGame(1);
+    expect(G.autoUpgradeUnlocked(s)).toBe(false);
+    expect(G.autoUpgradeUnlocked({ ...s, stats: { ...s.stats, bossKills: 2 } })).toBe(true);
   });
 });

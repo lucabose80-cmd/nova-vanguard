@@ -562,6 +562,10 @@ export function playEvents(S, list, say) {
       // Reaktivpanzer: Stahlsplitter fliegen zum Gegner zurück
       for (let i = 0; i < 5; i++) vs.projectiles.push({ x: front.x + 6, y: front.y - 10 - i * 4, delay: i * 0.03, color: '#b0bcd4', speed: 320, dmg: null });
       if (e.amount) vs.numbers.push({ x: ex, y: ey - eH - 8, text: String(Math.round(e.amount)), color: '#b0bcd4', life: 0.9 });
+    } else if (e.type === 'dodge') {
+      // Klingentanz: Glutspur beim Ausweichen und Gegenschlag zum Gegner
+      vs.numbers.push({ x: front.x, y: front.y - 34, text: 'Ausgewichen', color: '#ffb35c', life: 0.8 });
+      for (let i = 0; i < 8; i++) vs.particles.push({ x: front.x - 4 + i * 3, y: front.y - 14 - (i % 3) * 5, vx: 60 + i * 12, vy: (Math.random() - 0.5) * 20, life: 0.3, color: i % 2 ? '#ff7a2a' : '#ffd27a', g: 0, soft: true });
     } else if (e.type === 'stim') {
       say?.('Notfall-Stim!', 'good');
       for (const m of team) for (let i = 0; i < 6; i++) vs.particles.push({ x: m.x, y: m.y - 20, vx: (Math.random() - 0.5) * 40, vy: -30 - Math.random() * 30, life: 0.9, color: '#5dff8f', g: 40, plus: true, soft: true });

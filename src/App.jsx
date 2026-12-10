@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import * as G from './game/engine.js';
 import { loadGame, saveGame, deleteSave, exportCode, importCode } from './game/save.js';
 import BattlePanel from './components/BattlePanel.jsx';
@@ -11,23 +11,41 @@ import SettingsPanel from './components/SettingsPanel.jsx';
 import OfflineModal from './components/OfflineModal.jsx';
 import CloudChoiceModal from './components/CloudChoiceModal.jsx';
 import { useCloudSync } from './online/useCloudSync.js';
+import { useTelemetry } from './online/useTelemetry.js';
 import DevPanel from './components/DevPanel.jsx';
 import * as W from './game/war.js';
 import * as D from './game/dev.js';
+import { syncDaily, claimDaily } from './game/daily.js';
+import { sendExpedition, claimExpedition } from './game/expedition.js';
+import { sendMission } from './game/base.js';
+import { autoTeam } from './game/balance.js';
+import { tabBadges } from './game/badges.js';
+import { onboardingHint } from './game/hints.js';
 import { fmt } from './components/format.js';
+import { pushWidgetSnapshot } from './native/widgets.js';
+import { checkSeason, toggleBunker, dismissReport, settle, toggleBastion, donate, scout, fightWave } from './game/season.js';
+import SeasonChip from './components/SeasonChip.jsx';
 
+const PANEL_MS = 500; // Takt für Panels außerhalb des Kampfs
 const OFFLINE_THRESHOLD = 10; // Sekunden: längere Lücken zählen als Offline-Zeit
+
+/** Holt einen geladenen Spielstand auf die Gegenwart: Saisonwechsel (Purge) und Offline-Zeit. */
+function catchUp(saved, now = Date.now()) {
+  const chk = checkSeason(saved, now);
+  const base = chk.state;
+  const elapsed = (now - (saved.lastTick ?? now)) / 1000;
+  if (elapsed > OFFLINE_THRESHOLD) {
+    const { state, summary } = G.simulateOffline(base, elapsed);
+    return { game: settle({ ...state, lastTick: now }, now), offline: summary };
+  }
+  return { game: { ...settle(base, now), lastTick: now }, offline: null };
+}
 
 function initGame() {
   const now = Date.now();
   const saved = loadGame();
   if (!saved) return { game: { ...G.newGame(now), lastTick: now }, offline: null };
-  const elapsed = (now - (saved.lastTick ?? now)) / 1000;
-  if (elapsed > OFFLINE_THRESHOLD) {
-    const { state, summary } = G.simulateOffline(saved, elapsed);
-    return { game: { ...state, lastTick: now }, offline: summary };
-  }
-  return { game: { ...saved, lastTick: now }, offline: null };
+  return catchUp(saved, now);
 }
 
 function readStore(key) {
@@ -45,6 +63,10 @@ function initDev() {
   try { settings = { ...settings, ...JSON.parse(readStore(D.DEV_SETTINGS_KEY) ?? '{}') }; } catch { /* ignore */ }
   return { on, ...settings };
 }
+
+const MCrew = memo(CrewPanel);
+const MMarket = memo(MarketPanel);
+const MMap = memo(MapPanel);
 
 const TABS = [
   { id: 'battle', label: 'Kampf', icon: '⚔️', phoneOnly: true },
@@ -69,6 +91,17 @@ export default function App() {
   const devRef = useRef(dev);
   devRef.current = dev;
 
+  // Panels (Crew/Markt/Karte/Optionen) zeichnen nur alle PANEL_MS neu oder sofort nach einer Aktion.
+  // Der Kampf (BattlePanel/BattleStrip) liest weiter den Live-Stand.
+  const slowRef = useRef({ game: init.game, at: Date.now() });
+  const forceRef = useRef(false);
+  const nowMs = Date.now();
+  if (forceRef.current || nowMs - slowRef.current.at >= PANEL_MS) {
+    slowRef.current = { game, at: nowMs };
+    forceRef.current = false;
+  }
+  const slowGame = slowRef.current.game;
+
   const setDev = (next) => {
     setDevState(next);
     writeStore(D.DEV_FLAG_KEY, next.on ? '1' : null);
@@ -82,13 +115,25 @@ export default function App() {
     if (next.offline && next.offline.kills > 0) setOffline(next.offline);
   });
 
+  const telemetry = useTelemetry(gameRef, cloud.user, wide);
+
   const toggleDev = () => setDev(dev.on ? { on: false, speed: 1, infinite: false } : { ...dev, on: true });
+
+  // Homescreen-Widgets (nur in der APK): gedrosselt aktuellen Stand übergeben
+  useEffect(() => {
+    const id = setInterval(() => pushWidgetSnapshot(gameRef.current), 5000);
+    return () => clearInterval(id);
+  }, []);
 
   // Spielschleife
   useEffect(() => {
     const id = setInterval(() => {
+      // Im Hintergrund nicht rendern: beim Zurückkehren holt dt die Zeit nach (Akku/Handy-Leistung)
+      if (document.visibilityState === 'hidden') return;
       const now = Date.now();
-      setGame((g) => {
+      setGame((g00) => {
+        const g0 = settle(checkSeason(g00, now).state, now);
+        const g = syncDaily(g0, now);
         const dt = (now - g.lastTick) / 1000;
         if (dt <= 0) return g;
         if (dt > OFFLINE_THRESHOLD) {
@@ -97,7 +142,7 @@ export default function App() {
           return { ...state, lastTick: now };
         }
         const d = devRef.current;
-        if (!d.on) return { ...G.tick(g, dt).state, lastTick: now };
+        if (!d.on) return { ...G.tickSteps(g, dt).state, lastTick: now };
         // Test-Modus: schneller laufen (in kleinen Schritten) und Credits auffüllen
         let s = g;
         let left = dt * d.speed;
@@ -109,7 +154,7 @@ export default function App() {
         if (d.infinite) s = D.topUpCredits(s);
         return { ...s, lastTick: now };
       });
-    }, 100);
+    }, 150);
     return () => clearInterval(id);
   }, []);
 
@@ -127,8 +172,14 @@ export default function App() {
     };
   }, []);
 
-  const act = (fn) => (...args) => setGame((g) => fn(g, ...args));
-  const actions = {
+  const act = (fn) => (...args) => {
+    forceRef.current = true;
+    setGame((g) => fn(g, ...args));
+  };
+  const toggleDevRef = useRef(null);
+  toggleDevRef.current = toggleDev;
+  // Stabil über alle Renders, damit memoisierte Panels nicht nur wegen neuer Funktionen neu zeichnen
+  const actions = useMemo(() => ({
     buyOffer: act(G.buyOffer),
     rerollMarket: act(G.rerollMarket),
     dismiss: act(G.dismiss),
@@ -137,12 +188,26 @@ export default function App() {
     setVehicle: act(G.setVehicle),
     travel: act(G.travel),
     setAutoAdvance: act(G.setAutoAdvance),
+    setAutoUpgrade: act(G.setAutoUpgrade),
     openMarket: () => setTab('market'),
     upgrade: act(G.upgrade),
     toggleTeam: act(G.toggleTeam),
     challengeBoss: act(G.challengeBoss),
     startRally: act(G.startRally),
+    claimDrop: act(G.claimDrop),
+    autoTeam: act(autoTeam),
+    claimDaily: act(claimDaily),
+    sendExpedition: act(sendExpedition),
+    claimExpedition: act(claimExpedition),
+    sendMission: act(sendMission),
+    hintsOff: act((s) => ({ ...s, hintsOff: true })),
     advanceRegion: act(G.advanceRegion),
+    toggleBunker: act(toggleBunker),
+    dismissReport: act(dismissReport),
+    toggleBastion: act(toggleBastion),
+    donate: act(donate),
+    scout: act(scout),
+    fightWave: act((g) => fightWave(g).state),
     joinWar: act(W.joinWar),
     startOperation: act(W.startOperation),
     cancelOperation: act(W.cancelOperation),
@@ -150,10 +215,11 @@ export default function App() {
     abandonPlanet: act(W.abandonPlanet),
     retireVeteran: act(W.retireVeteran),
     buySkill: act(W.buySkill),
+    setWarp: act(W.setWarp),
     buildGate: act(W.buildGate),
     startBreach: act(W.startBreach),
     startSeize: act(W.startSeize),
-    toggleDev,
+    toggleDev: () => toggleDevRef.current(),
     exportSave: () => exportCode(gameRef.current),
     // Gibt true zurück, wenn der Code gültig war; der Stand läuft ab jetzt weiter (keine doppelte Offline-Zeit)
     importSave: (text) => {
@@ -161,25 +227,46 @@ export default function App() {
       if (!s) return false;
       const next = { ...s, lastTick: Date.now() };
       saveGame(next);
+      forceRef.current = true;
       setGame(next);
       return true;
     },
     reset: () => {
       deleteSave();
+      forceRef.current = true;
       setGame(G.newGame());
     },
-  };
+  }), []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const hint = onboardingHint(game);
+  const badges = tabBadges(game);
   return (
     <div className="app">
       <header className="topbar">
         <div className="logo">
           <span className="logo-mark">◉</span> NOVA <b>VANGUARD</b>
         </div>
-        <div className="credits" title="Credits">
-          💰 <b>{fmt(game.credits)}</b>
+        <div className="topbar-right">
+          <SeasonChip game={slowGame} actions={actions} />
+          <div className="credits" title="Credits">
+            💰 <b>{fmt(game.credits)}</b>
+          </div>
         </div>
       </header>
+
+      {telemetry.available && telemetry.consent == null && game.stats.kills >= 30 && (
+        <div className="hint-bar">
+          <span className="hint-text">📊 Anonyme Spieldaten senden, um das Spiel zu verbessern? Jederzeit in den Optionen änderbar.</span>
+          <button className="btn btn-small" onClick={() => telemetry.choose('yes')}>Ja</button>
+          <button className="btn btn-small btn-ghost" onClick={() => telemetry.choose('no')}>Nein</button>
+        </div>
+      )}
+      {hint && (
+        <div className="hint-bar">
+          <button className="hint-text" onClick={() => hint.tab && setTab(hint.tab)}>{hint.icon} {hint.text}</button>
+          <button className="hint-x" aria-label="Hinweise ausblenden" title="Hinweise ausblenden" onClick={actions.hintsOff}>✕</button>
+        </div>
+      )}
 
       <main className={`layout ${battleMode ? 'mode-battle' : 'mode-panel'}`}>
         <section className="battle-col">
@@ -195,15 +282,16 @@ export default function App() {
               <button key={t.id} className={tab === t.id ? 'tab active' : 'tab'} onClick={() => setTab(t.id)}>
                 <span className="tab-icon">{t.icon}</span>
                 <span>{t.label}</span>
+                {badges[t.id] && tab !== t.id && <i className="tab-badge" aria-label="Neu" />}
               </button>
             ))}
           </nav>
           {!battleMode && (
             <div className="panel-scroll">
-              {tab === 'crew' && <CrewPanel game={game} actions={actions} />}
-              {tab === 'market' && <MarketPanel game={game} actions={actions} />}
-              {tab === 'map' && <MapPanel game={game} actions={actions} />}
-              {tab === 'settings' && <SettingsPanel game={game} actions={actions} cloud={cloud} />}
+              {tab === 'crew' && <MCrew game={slowGame} actions={actions} />}
+              {tab === 'market' && <MMarket game={slowGame} actions={actions} />}
+              {tab === 'map' && <MMap game={slowGame} actions={actions} />}
+              {tab === 'settings' && <SettingsPanel game={slowGame} actions={actions} cloud={cloud} telemetry={telemetry} />}
             </div>
           )}
         </section>
@@ -226,7 +314,7 @@ export default function App() {
       )}
 
       {cloud.choice && <CloudChoiceModal choice={cloud.choice} onPick={cloud.resolveChoice} />}
-      {!cloud.choice && offline && <OfflineModal summary={offline} onClose={() => setOffline(null)} />}
+      {!cloud.choice && offline && <OfflineModal summary={offline} game={game} onClose={() => setOffline(null)} />}
     </div>
   );
 }

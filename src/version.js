@@ -1,6 +1,298 @@
-export const APP_VERSION = '0.9.16';
+export const APP_VERSION = '0.9.54';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.54',
+    date: '2026-12-10',
+    changes: [
+      'Die Weltkarte ist jetzt ein runder, drehbarer Planet: mit dem Finger wischen, Gebiet antippen dreht es in die Mitte',
+      'Auf dem Globus: Gebietsgrenzen, Befreiungsstand, 🚩 gehaltene Gebiete, Gebietsbosse und deine Basis (⛺ Feldlager, 🏗️ Außenposten, 🏰 Festung)',
+      'Kriegsplaneten zeigen ebenfalls einen Globus: Besitzer jedes Gebiets, Hauptquartier und Verheerer-Nester',
+      'Basis jetzt auch auf Gebietskarte (an der Landezone) und Sonnensystem-Karte sichtbar',
+    ],
+  },
+  {
+    version: '0.9.53',
+    date: '2026-12-10',
+    changes: [
+      'Das Saison-Ereignis ist nicht mehr von Anfang an da: 20 Tage normaler Krieg, dann 7 Tage Vorboten (Gegner taucht auf, Abwehr beginnt) und 3 Tage Finale',
+      'Vor den Vorboten zeigt das Saison-Sheet nur die Saison, danach Ereignis, Erwartete Verluste und Bunker',
+    ],
+  },
+  {
+    version: '0.9.52',
+    date: '2026-12-10',
+    changes: [
+      'Neue Läufer: echte zweibeinige Panzer mit Gelenkbeinen und Schrittzyklus (Kampfläufer, Sturmläufer, Belagerungsläufer), eigenes Design statt hochskalierter Kämpfer',
+      'Der Truppentransporter ist jetzt ein schwebender Gleiter: neigt sich beim Fahren, Schubflamme, Repulsor-Pads, patrouilliert leicht',
+      'Vier neue Fahrzeug-Varianten mit je eigener Mechanik: Späh-Gleiter (Gegner erscheinen 30 % schneller), Bunker-Transporter (+1 Bodenplatz, Rüstung), Sturmläufer (Hinterhalt: +80 % Schaden in den ersten 3 s je Gegner), Belagerungsläufer (Mörserschuss alle 9 s)',
+    ],
+  },
+  {
+    version: '0.9.51',
+    date: '2026-12-10',
+    changes: [
+      'Basis in der Kampfszene: Feldlager, Außenposten und Festung als feste Gebäude hinter dem Trupp. Überfälle laufen als Animation: Angreifer rennen auf die verschanzten Verteidiger zu, die Verteidiger schießen vom Wall, bei Niederlage glüht die Basis',
+      'Planetenbasis: Auf deinem Planeten steht jetzt eine feste Basis. Feldlager zu Beginn, Außenposten nach Gebiet 1, die große Festung erst, wenn alle Gebiete des Planeten erobert sind (Chip ⛺/🏗️/🏰 in der Crew-Leiste)',
+      'Missionen ersetzen die Expeditionen: Aufklärung zu Fuß, Versorgungsfahrt (Transporter, bis 3 Figuren), Vorstoß (Läufer, schwächt den nächsten Gebietsboss), Rettungseinsatz (Sanitätsgleiter, bringt eine seltene oder epische Figur) und Luftschlag (Kanonenboot, 12 Std. keine Überfälle). Fahrzeug-Level macht Missionen kürzer. Höchstens 2 Credit-Missionen gleichzeitig, die weiteren Plätze (Außenposten 3, Festung 4) sind für Sondermissionen',
+      'Überfälle ab dem Außenposten: Alle 4 Std. greifen Gegner die Basis an. Wer nicht im Trupp, in einer Garnison oder auf Mission ist, verschanzt sich und verteidigt. Angreifer müssen anlaufen und stehen dabei unter Beschuss (Festung: längster Anlauf). Abgewehrt gibt Beute, verloren plündert die Hälfte der nicht abgeholten Missionsbeute',
+      'Das Sheet zeigt, wie stark die Basis verteidigt bleibt, wenn eine Crew losfährt. Fährt der eingesetzte Wagen los, fehlt er dem Trupp bis zur Rückkehr',
+    ],
+  },
+  {
+    version: '0.9.50',
+    date: '2026-12-10',
+    changes: [
+      'Die Brut-Gegner erscheinen in den Abwehr-Wellen: Das Saison-Sheet zeigt vor und nach jeder Welle die Aufstellung (Brutlinge, Sporenwerfer, Wüter, Panzerträger, alle sechs Wellen der Nestkönig)',
+      'Android-Hülle (Capacitor) mit zwei schlichten Homescreen-Widgets: Lauf (Gebiet, Zone, Kader) und Krieg (Planeten und Gebiete). Die APK entsteht per GitHub Actions, die Web-App ist unverändert',
+    ],
+  },
+  {
+    version: '0.9.49',
+    date: '2026-12-10',
+    changes: [
+      'Neue Grafiken fürs Saison-Event: Brut des Schwarms (5 Gegner im Figuren-Rig, Boss Nestkönig), Pixel-Symbole für Nest, Ehrenmal, Bunker und Emblem, Nest-Markierung auf der Systemkarte, Banner im Saison-Sheet',
+      'Absturzmeldungen: Abstürze und Fehler werden anonym an Sentry gemeldet (keine Spielstände, keine Konto- oder Personendaten), damit sie schneller behoben werden. Bei einem Absturz erscheint statt eines leeren Bildschirms ein Hinweis mit „Neu laden“',
+    ],
+  },
+  {
+    version: '0.9.48',
+    date: '2026-12-10',
+    changes: [
+      'Fahrzeuge sind jetzt große Maschinen: doppelt so groß wie die Figuren, fahren oder laufen im Hintergrund der Kampfszene, das Team steht davor',
+      'Gebietswechsel mit Fahrzeug: die alte Szene schiebt sich weg, das Fahrzeug rollt staubend in die neue Szene und das Team steigt aus',
+      'Test-Modus: Button Fahrzeug-Ankunft zeigen',
+    ],
+  },
+  {
+    version: '0.9.47',
+    date: '2026-12-10',
+    changes: [
+      'Saison-Ereignis ausgebaut: etwa ein Monat pro Saison (16 Tage Rückeroberung, 10 Tage Vorboten, 4 Tage Finale). Name von Ereignis und Gegner im Spiel sind pro Saison einstellbar (Platzhalter: „Die Verheerung“)',
+      'Abwehr in den Vorboten und im Finale: Wellen bekämpfen (auf deinen Trupp zugeschnitten, 3 volle pro Tag), Bastion besetzen (Punkte pro Stunde, auch offline), Nachschub spenden (Wurzel, Tagesdeckel), täglicher Funkdienst. Beitragsstufen senken die Verluste',
+      'Nester der Gegner werden jeden Tag schwächer. Belohnungen nach dem Finale: Titel, Banner, Trophäe, Kommandopunkte, Rückblick',
+      'Jede Saison lässt sich über SEASON_PLAN anpassen, die Telemetrie meldet Beteiligung und Verluste pro Saison (Auswertung im Analyse-Skript). Test-Modus: +1 Tag',
+    ],
+  },
+  {
+    version: '0.9.46',
+    date: '2026-12-10',
+    changes: [
+      'Kampfszene im Hochformat nicht mehr gestaucht: Figuren haben wieder Platz wie im Querformat',
+    ],
+  },
+  {
+    version: '0.9.45',
+    date: '2026-12-10',
+    changes: [
+      'In den Optionen steht jetzt die OTA-Nummer (Version + Build-Kennung + Zeit) des geladenen Web-Stands',
+      'Grundstein für Homescreen-Widgets (Lauf-Fortschritt, Stand des Galaxiekriegs): Datenschnittstelle fertig, die Android-Widgets selbst folgen mit der APK',
+    ],
+  },
+  {
+    version: '0.9.44',
+    date: '2026-12-10',
+    changes: [
+      'Der Purge kommt: Saisons mit festem Plan (4 Wochen Rückeroberung, 2 Wochen Vorboten, 1 Woche Purge). Am Ende fällt mindestens die Hälfte der Crew, wer mehr hat verliert mehr',
+      'Überlebende: höchstens 4 plus Beitrag und Galaxie-Ergebnis (bis 9), Bunkerplätze zählen dazu, der Kommandant überlebt immer. Level-Deckel für alle gleich, Fahrzeuge zerstört (Baupläne bleiben, Neubau 25 %), Kampagne befallen außer Kepler-7 Gebiet 1',
+      'Neue Saison: Karte aus Purge-Nestern und KI, Wiederaufbau-Bonus auf Credits, Ehrenmal der Gefallenen, Ausbilder ab Level 25',
+      'Neuer Chip in der Kopfzeile mit Saisonphase, Erwarteten Verlusten und Bunkerwahl. Im Test-Modus: Phase springen, Purge jetzt auslösen, Beitrag setzen',
+      'Spielstand-Version 5: bisheriger Fortschritt bleibt, es geht nichts verloren. Behoben: Laden aus der Cloud schlug fehl (fehlende Funktion)',
+      'Kriegsbeute und Maut wachsen mit dem Fortschritt (10 Kills der vordersten Zone, je Planetenstufe verdoppelt) statt an einer festen frühen Boss-Belohnung zu hängen: die Maut kostet jetzt grob 2 bis 7 % des Einkommens einer Operation',
+    ],
+  },
+  {
+    version: '0.9.42',
+    date: '2026-12-10',
+    changes: [
+      'Expeditionen sind ein Zusatzeinkommen, kein Ersatz für den Trupp: Hochstufige Bankfiguren brachten bis zu 73 % des Trupp-Einkommens, jetzt höchstens etwa ein Drittel',
+      'Der Level-Bonus einer Expedition steigt nur bis Level 100, die Grundbelohnung ist halbiert',
+    ],
+  },
+  {
+    version: '0.9.41',
+    date: '2026-12-10',
+    changes: [
+      'Auto-Upgrade ist jetzt schon nach den ersten zwei Gebietsbossen frei (statt erst über das Kommando) und hat einen Schalter 🤖 in der Crew-Leiste',
+    ],
+  },
+  {
+    version: '0.9.40',
+    date: '2026-12-10',
+    changes: [
+      'Offline-Einkommen stimmt jetzt: Wer die App schließt, verdient 75 % des Online-Einkommens (vorher nur ca. 60 %, weil die Offline-Simulation zu grob rechnete)',
+      'Das hilft vor allem Gelegenheits- und Idle-Spielern, ca. 25 % mehr Credits für die Zeit, in der du nicht spielst',
+    ],
+  },
+  {
+    version: '0.9.39',
+    date: '2026-12-10',
+    changes: [
+      'Fehler behoben: Bei Ruckeln oder wieder aktivem Tab (lange Ticks) ging bis zu 35 % Einkommen verloren; das Spiel rechnet lange Schritte jetzt in kleinen Teilschritten',
+      'Fehler behoben: Stellte man die Geräteuhr zurück, zeigte die Expedition negativen Fortschritt',
+      'Playtest Runde 5: Proben für Zeitdehnung, Auto-Upgrade, Expeditionen, Doppel-Abholungen; neue Bots Gelegenheitsspieler mit Auto-Upgrade und Chaos im Endspiel',
+    ],
+  },
+  {
+    version: '0.9.38',
+    date: '2026-12-10',
+    changes: [
+      'Galaxiekrieg: 24-h-Vergeltungsrecht. Wer ein Gebiet an einen Spieler verliert, darf genau dieses Gebiet 24 Stunden lang auch dann zurückfordern, wenn der Gegner schwächer ist (Underdog-Bonus des Verteidigers bleibt)',
+    ],
+  },
+  {
+    version: '0.9.37',
+    date: '2026-12-10',
+    changes: [
+      'Anonyme Spieldaten (freiwillig, nur online): einmalige Nachfrage und Schalter in den Optionen, hilft Engpässe im Spiel zu finden',
+    ],
+  },
+  {
+    version: '0.9.36',
+    date: '2026-12-10',
+    changes: [
+      'Balancing: Levelkurve leicht angepasst, damit Meilensteine, Erfolge und Aufträge die Spielzeit nicht verkürzen (aktiv ca. 8-9 h bis Kepler-7)',
+    ],
+  },
+  {
+    version: '0.9.35',
+    date: '2026-12-10',
+    changes: [
+      'Statistik-Fenster in den Optionen: Spielzeit, Gegner, Bosse, Zonen, Crew, Veteranen und Rekord-Credits mit Symbolen',
+    ],
+  },
+  {
+    version: '0.9.34',
+    date: '2026-12-10',
+    changes: [
+      'Zwei neue Fraktionen: Aschenorden (Kriegermönche mit Glutklingen, Synergie Klingentanz: ausweichen und zurückschlagen) und Helix-Konzern (Elite-Konzernsöldner, Synergie Zielrechner: kritische Treffer, die Panzerung durchschlagen)',
+      'Fraktionsring mit sechs Fraktionen: Legion > Xeno > Helix > Androiden > Piraten > Orden > Legion',
+    ],
+  },
+  {
+    version: '0.9.33',
+    date: '2026-12-10',
+    changes: [
+      'Fraktionen sehen jetzt unverwechselbar aus: Legion mit Kammhelm und Messing, Androiden mit Leuchtbalken und Antenne, Xeno mit Schädelkamm und Chitin, Piraten mit Kopftuch und Atemmaske',
+      'Steckbriefe mit Rang, Spruch, Rolle, Stärken und Schwächen (inkl. Konter im Krieg) und Hintergrund zum Aufklappen',
+      'Neue Rekruten tragen Namen passend zu ihrer Fraktion',
+    ],
+  },
+  {
+    version: '0.9.32',
+    date: '2026-12-10',
+    changes: [
+      'Gelber Hinweispunkt an den Tabs: Crew (Auftrag oder Expedition abholbar) und Markt (Anwerbung möglich)',
+    ],
+  },
+  {
+    version: '0.9.31',
+    date: '2026-12-10',
+    changes: [
+      'Auto-Team: der ✨-Knopf in der Crew-Leiste stellt den Trupp mit einem Tipp neu auf (füllt freie Plätze, tauscht Bankfiguren ein, vor einem Boss zählt die Boss-Aussicht)',
+    ],
+  },
+  {
+    version: '0.9.30',
+    date: '2026-12-10',
+    changes: [
+      'Willkommen-zurück-Fenster sagt, wenn das Offline-Limit erreicht war',
+    ],
+  },
+  {
+    version: '0.9.29',
+    date: '2026-12-10',
+    changes: [
+      'Willkommen-zurück-Fenster erinnert an abholbare Tagesaufträge und zurückgekehrte Expeditionen',
+    ],
+  },
+  {
+    version: '0.9.28',
+    date: '2026-12-10',
+    changes: [
+      'Handy-Leistung: Crew, Markt, Karte und Optionen zeichnen nur noch alle 0,5 s oder sofort nach einer Aktion neu, der Kampf läuft weiter live. Kampfszene am Handy mit 30 Bildern/s, Leuchtknöpfe ohne Neuzeichnen',
+    ],
+  },
+  {
+    version: '0.9.27',
+    date: '2026-12-10',
+    changes: [
+      'Boss-Zermürbung stärker: jede verlorene Bossschlacht kostet den Boss 6 % Leben (max. 70 %) und bis zu 42 % Angriff. Schwächere Teams kommen so sicher durch die Gebietsbosse, ohne dass starke Teams etwas merken',
+    ],
+  },
+  {
+    version: '0.9.26',
+    date: '2026-12-10',
+    changes: [
+      'Aufträge und Erfolge liegen jetzt hinter einem Knopf 📅 in der Crew-Leiste (Fenster), statt den Crew-Tab zu füllen. Erfolge zeigen nur das jeweils nächste Ziel',
+    ],
+  },
+  {
+    version: '0.9.25',
+    date: '2026-12-10',
+    changes: [
+      'Kommando-Skill Auto-Upgrade (⭐ 4 Punkte): ein kleiner Schalter im Kommando-Tab gibt Credits über einer Rücklage von 20 % automatisch ins günstigste Teammitglied',
+    ],
+  },
+  {
+    version: '0.9.24',
+    date: '2026-12-10',
+    changes: [
+      'Expeditionen: Figuren auf der Bank (nicht im Trupp) schickst du für 1, 4 oder 8 Stunden los. Zwei Plätze, läuft auch offline, Belohnung in Credits (Crew-Tab)',
+    ],
+  },
+  {
+    version: '0.9.23',
+    date: '2026-12-10',
+    changes: [
+      'Zeitdehnung: neues Kommando-Upgrade (6 / 14 Skillpunkte) schaltet Kampf-Tempo x2 und x4 frei, umschaltbar im Kampf-Tab (⏩). Galaxiekrieg, Sturmbefehl, Versorgungsabwürfe und Offline-Fortschritt laufen unverändert in echter Zeit',
+    ],
+  },
+  {
+    version: '0.9.22',
+    date: '2026-12-10',
+    changes: [
+      'Erfolge (Crew-Tab): 25 Ziele für Abschüsse, Bosse, Zonen, Level, Sturmbefehle, Abwürfe, Rekruten und Tagesaufträge',
+      'Jeder Erfolg gibt +0,1 % Credits dauerhaft (höchstens +4 %)',
+    ],
+  },
+  {
+    version: '0.9.21',
+    date: '2026-12-10',
+    changes: [
+      'Einstiegshilfe: in den ersten Minuten zeigt ein Hinweis den nächsten sinnvollen Schritt (Upgrade, Anwerben, Sturmbefehl). Mit ✕ dauerhaft ausblendbar',
+    ],
+  },
+  {
+    version: '0.9.20',
+    date: '2026-12-10',
+    changes: [
+      'Versorgungsabwürfe: alle paar Minuten landet eine Kiste, antippen (25 s Zeit) gibt Credits. Nur bei aktivem Spiel, offline entstehen keine',
+    ],
+  },
+  {
+    version: '0.9.19',
+    date: '2026-12-10',
+    changes: [
+      'Tagesaufträge: jeden Tag drei neue Aufgaben (Gegner, Zonen, Boss, Level, Sturmbefehl, Rekruten) im Crew-Tab',
+      'Jeder erledigte Auftrag gibt Credits und einen kleinen Dauerbonus (+0,5 % Credits, höchstens +20 %)',
+    ],
+  },
+  {
+    version: '0.9.18',
+    date: '2026-12-10',
+    changes: [
+      'Weniger Akkuverbrauch: im Hintergrund wird nicht mehr gerendert, Oberfläche aktualisiert sich etwas seltener',
+    ],
+  },
+  {
+    version: '0.9.17',
+    date: '2026-12-09',
+    changes: [
+      'Level-Meilensteine: bei Level 25, 50 und 100 verdoppelt sich der Schaden einer Figur',
+      'Steckbrief zeigt den nächsten Meilenstein; Levelkurve angepasst, damit die Spielzeit gleich bleibt',
+    ],
+  },
   {
     version: '0.9.16',
     date: '2026-12-09',
