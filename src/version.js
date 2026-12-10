@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.20';
+export const APP_VERSION = '0.9.21';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.21',
+    date: '2026-12-10',
+    changes: [
+      'Einstiegshilfe: in den ersten Minuten zeigt ein Hinweis den nächsten sinnvollen Schritt (Upgrade, Anwerben, Sturmbefehl). Mit ✕ dauerhaft ausblendbar',
+    ],
+  },
   {
     version: '0.9.20',
     date: '2026-12-10',
