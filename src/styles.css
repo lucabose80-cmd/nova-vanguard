@@ -701,3 +701,15 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 /* OTA-Update-Hinweis (nur in der APK) */
 .ota-toast { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 60; display: flex; align-items: center; gap: 8px; justify-content: space-between; padding: 10px 12px; background: #0e1630; border: 1px solid #3a6df0; border-radius: 12px; box-shadow: 0 4px 16px #000a; }
 .ota-toast > div { flex: 1; min-width: 0; }
+
+/* Story / Chronik */
+.season-chip.unread { position: relative; }
+.season-chip.unread::after { content: ''; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: 50%; background: #ffcf4a; box-shadow: 0 0 6px #ffcf4a; }
+.story-card p { margin: 4px 0 6px; line-height: 1.4; }
+.story-date { font-size: 0.75rem; letter-spacing: 0.03em; }
+.story-rule { font-size: 0.82rem; padding: 4px 8px; margin-bottom: 4px; border-left: 3px solid #b63cff; background: #b63cff14; }
+.chronicle-entry { padding: 6px 0; border-top: 1px solid #ffffff12; }
+.chronicle-entry .outcome { font-size: 0.75rem; margin-left: 6px; }
+.chronicle-entry .outcome.o0 { color: #ff6a6a; }
+.chronicle-entry .outcome.o1 { color: #ffcf4a; }
+.chronicle-entry .outcome.o2 { color: #6aff9a; }

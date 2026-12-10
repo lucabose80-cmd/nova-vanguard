@@ -1,0 +1,190 @@
+// Die laufende Geschichte der Galaxie: Zeitrechnung, Chronik, Kapitel je Saisonphase, Lagebericht und
+// Einordnung neuer Spieler. Reine Anzeige (keine Kampfwerte). Texte kurz fürs Handy.
+//
+// Zeitrechnung: NZ = "nach dem Zusammenbruch" der alten Republik. Eine Saison ist ein Jahr, Saison 1 = Jahr 412 NZ.
+// Ein Jahr hat 12 Monate, ein Monat sind also 2,5 echte Tage (bei 30-Tage-Saison).
+//
+// Weltgeschichte: WORLD_CHRONICLE (chronicleData.js) hält das gemeinsame Ergebnis jeder Saison für alle Spieler.
+// Die Einträge schreibt der Spielleiter (geplante Aufgabe, liest die Online-Daten). Fehlt ein Eintrag, zählt
+// das eigene Ergebnis aus dem Saison-Archiv; sonst bleibt die Geschichte offen formuliert.
+import * as S from './season.js';
+import { PURGE_KINDS } from './purgeKinds.js';
+import { WORLD_CHRONICLE, PREHISTORY, STORY_EXTRA } from './chronicleData.js';
+import { SECTOR } from './warData.js';
+import { PLAYER_ID, hqOwner } from './war.js';
+
+export const YEAR_ZERO = 411; // Jahr vor Saison 1
+export const MONTHS = ['Frostmond', 'Saatmond', 'Sturmmond', 'Blütmond', 'Glutmond', 'Erntemond', 'Rostmond', 'Nebelmond', 'Aschmond', 'Schattmond', 'Eismond', 'Wendmond'];
+export const OUTCOMES = ['Überrannt', 'Gehalten', 'Zurückgeschlagen'];
+
+export const yearOf = (seasonId) => YEAR_ZERO + seasonId;
+
+/** Weltdatum zu einem Zeitpunkt (Saisonuhr): { year, month (0-11), monthName, label }. */
+export function worldDate(ms) {
+  const id = S.seasonIdAt(ms);
+  const start = S.seasonStart(id);
+  const frac = Math.max(0, Math.min(0.9999, (ms - start) / S.seasonLength(id)));
+  const month = Math.floor(frac * 12);
+  const year = yearOf(id);
+  return { seasonId: id, year, month, monthName: MONTHS[month], label: `${MONTHS[month]} ${year} NZ` };
+}
+
+/** Monate zwischen zwei Weltdaten (für "liegt 7 Monate zurück"). */
+const monthsBetween = (a, b) => (b.year - a.year) * 12 + (b.month - a.month);
+
+const fill = (t, v) => String(t ?? '').replace(/\{(\w+)\}/g, (_, k) => (v[k] ?? ''));
+
+/** Art des Ereignisses der Saison id, mit Zähler ("zweite Treibjagd"). */
+export function kindOf(id, devKind) {
+  const C = S.seasonConfig(id, devKind);
+  const k = PURGE_KINDS[C.kind] ?? PURGE_KINDS.swarm;
+  let n = 0;
+  for (let i = 1; i <= id; i++) if (S.seasonConfig(i).kind === C.kind) n++;
+  return { id: C.kind, ...k, eventName: C.eventName, enemyName: C.enemyName, count: n };
+}
+
+const ORDINAL = ['', '', 'Zweite', 'Dritte', 'Vierte', 'Fünfte', 'Sechste', 'Siebte', 'Achte'];
+/** Name mit Zählung: "Die Verheerung", später "Die Zweite Verheerung". */
+export function eventTitle(id, devKind) {
+  const k = kindOf(id, devKind);
+  if (k.count < 2) return k.eventName;
+  const ord = ORDINAL[k.count] ?? `${k.count}.`;
+  return k.eventName.replace(/^(Die|Der|Das) /, (m) => `${m}${ord} `);
+}
+
+/** Ergebnis einer vergangenen Saison: gemeinsames Ergebnis der Welt, sonst das eigene, sonst null. */
+export function outcomeOf(state, id) {
+  const w = WORLD_CHRONICLE[id];
+  if (w && Number.isInteger(w.outcome)) return { outcome: w.outcome, source: 'world', note: w.note ?? null };
+  const own = (S.getAccount(state).seasons ?? []).find((x) => x.id === id);
+  if (own) return { outcome: Math.max(0, Math.min(2, own.galaxyTier ?? 0)), source: 'own', note: null };
+  return null;
+}
+
+/** Chronik: Vorgeschichte und alle vergangenen Saisons, neueste zuerst. */
+export function chronicle(state, now = Date.now()) {
+  const cur = S.getSeason(state).id;
+  const joined = S.getAccount(state).joinedSeason ?? 1;
+  const out = [];
+  for (let id = cur - 1; id >= 1; id--) {
+    const k = kindOf(id);
+    const o = outcomeOf(state, id);
+    const w = WORLD_CHRONICLE[id] ?? {};
+    out.push({
+      year: yearOf(id),
+      seasonId: id,
+      title: eventTitle(id),
+      kind: k.id,
+      outcome: o?.outcome ?? null,
+      outcomeLabel: o ? OUTCOMES[o.outcome] : 'Ungewiss',
+      text: [k.story.chronicle, o ? fill(k.story.after[o.outcome], { enemy: k.enemyName }) : null, w.note].filter(Boolean).join(' '),
+      witnessed: id >= joined,
+    });
+  }
+  return [...out, ...PREHISTORY.map((p) => ({ ...p, prehistory: true }))];
+}
+
+/** Zahlen zum Stand der Welt (Galaxiekrieg): gehaltene Planeten, Nester, KI. */
+export function worldState(state) {
+  const sector = state.war?.sector ?? {};
+  let held = 0, nests = 0, ai = 0;
+  for (const p of SECTOR.planets) {
+    const sp = sector[p.id];
+    if (!sp) continue;
+    const owner = hqOwner(sp);
+    if (owner === PLAYER_ID || sp.owners.includes(PLAYER_ID)) held++;
+    else if (owner === 'purge') nests++;
+    else ai++;
+  }
+  return { held, nests, ai, planets: SECTOR.planets.length };
+}
+
+/** Lagebericht in einem Satz (Weltzustand jetzt). */
+export function sitrep(state, now = Date.now()) {
+  const ph = S.phaseAt(state, now);
+  const w = worldState(state);
+  const k = kindOf(S.getSeason(state).id, S.getSeason(state).devKind);
+  const yours = w.held === 0 ? 'Deine Kompanie hält noch keinen Planeten.' : `Deine Kompanie hält ${w.held} von ${w.planets} Planeten.`;
+  if (ph.index === 0) return `${yours} ${w.ai} Welten sind in der Hand anderer Fraktionen. Noch ist der Himmel ruhig.`;
+  if (w.nests === 0) return `${yours} Alle Nester von ${k.enemyName} sind gesäubert. Die Front hält.`;
+  return `${yours} ${k.enemyName} halten ${w.nests} ${w.nests === 1 ? 'Nest' : 'Nester'}. Die Front rückt vor.`;
+}
+
+/**
+ * Kapitel der laufenden Saison und Phase. Die Rückeroberung erzählt, wie die letzte Saison ausging
+ * (und passt sich so dem Ergebnis der Spieler an). Vorboten und Finale erzählen die Art des Ereignisses.
+ * Gibt { key, title, date, text, rule } zurück. key dient dem "ungelesen"-Punkt.
+ */
+export function chapter(state, now = Date.now()) {
+  const id = S.getSeason(state).id;
+  const ph = S.phaseAt(state, now);
+  const dk = S.getSeason(state).devKind;
+  const k = kindOf(id, dk);
+  const date = worldDate(S.seasonNow(state, now));
+  const w = worldState(state);
+  const v = { year: date.year, enemy: k.enemyName, event: eventTitle(id, dk), nests: Math.max(w.nests, S.cfg(state).nests.length), held: w.held };
+  const extra = STORY_EXTRA[id]?.[ph.id];
+  if (ph.index === 0) {
+    const prev = id > 1 ? outcomeOf(state, id - 1) : null;
+    const pk = id > 1 ? kindOf(id - 1) : null;
+    let text;
+    if (id === 1) text = RECONQUEST_FIRST;
+    else if (!prev) text = fill(RECONQUEST_UNKNOWN, { ...v, prev: eventTitle(id - 1) });
+    else text = fill(RECONQUEST[prev.outcome], { ...v, prev: eventTitle(id - 1), prevEnemy: pk.enemyName });
+    return { key: `${id}-0`, title: `Jahr ${date.year} NZ: Rückeroberung`, date: date.label, text: [text, extra].filter(Boolean).join(' ') };
+  }
+  const base = ph.id === 'purge' ? k.story.finale : k.story.omens;
+  return {
+    key: `${id}-${ph.index}`,
+    title: `${eventTitle(id, dk)}: ${ph.label}`,
+    date: date.label,
+    text: [fill(base, v), extra].filter(Boolean).join(' '),
+    rule: k.rule,
+  };
+}
+
+// Rückeroberung: hängt vom Ausgang der letzten Saison ab ({prev} = Name, {prevEnemy} = Gegner)
+const RECONQUEST_FIRST = 'Kepler-7, Jahr 412 NZ. Seit dem Zusammenbruch der Republik gehört die Galaxie dem, der sie halten kann. Legion, Konzerne, Piraten und Schlimmeres teilen die Welten unter sich auf. Deine Kompanie ist klein, aber sie hat einen Kommandanten. Sammle Söldner, erobere Planeten. Und hör auf die Alten, wenn sie vom Himmel sprechen.';
+const RECONQUEST_UNKNOWN = 'Jahr {year} NZ. Von {prev} erzählt man sich Verschiedenes, aber alle sind sich einig: Es war nicht das letzte Mal. Die Fraktionen sammeln sich, die Karte ist offen.';
+const RECONQUEST = [
+  // 0 Überrannt
+  'Jahr {year} NZ. {prev} hat die Galaxie überrannt. {prevEnemy} hausen noch in den Ruinen, die Fraktionen sind zersplittert, und auf Kepler-7 steht nur noch ein Gebiet. Wer jetzt Planeten zurückholt, holt sie aus Asche. Aber jede Welt, die wieder eine Fahne trägt, zählt doppelt in den Liedern.',
+  // 1 Gehalten
+  'Jahr {year} NZ. Die Linien gegen {prev} haben gehalten, aber der Preis war hoch. Die Kompanien sind dünn, die Ehrenmale voll. Die Fraktionen nutzen die Ruhe und greifen nach freien Welten. Wer schnell ist, steckt sich die besten Planeten ab.',
+  // 2 Zurückgeschlagen
+  'Jahr {year} NZ. Die Galaxie hat {prev} zurückgeschlagen, und die Söldner feiern noch. Doch auf Kepler-7 warnen die Alten: Ein Gegner, der verliert, kommt anders wieder. Die Fraktionen rüsten auf, die Karte gehört den Mutigen.',
+];
+
+/**
+ * Einordnung für neue Spieler (und für alle als Kopfzeile der Chronik):
+ * "Wir schreiben den Saatmond 418 NZ. Die letzte Verheerung, Der Glutsturm, liegt 4 Monate zurück ..."
+ */
+export function newcomerIntro(state, now = Date.now()) {
+  const id = S.getSeason(state).id;
+  const date = worldDate(S.seasonNow(state, now));
+  const parts = [`Wir schreiben den ${date.label}.`];
+  if (id <= 1) {
+    parts.push('Seit über hundert Jahren hat niemand eine Verheerung erlebt. Nur Legenden erzählen vom Himmel, der Feuer regnete.');
+  } else {
+    const prevEnd = worldDate(S.seasonEnd(id - 1) - 1);
+    const ago = Math.max(1, monthsBetween(prevEnd, date));
+    const o = outcomeOf(state, id - 1);
+    parts.push(`Die letzte Verheerung, ${eventTitle(id - 1)}, liegt ${ago === 1 ? 'einen Monat' : `${ago} Monate`} zurück${o ? ` (${OUTCOMES[o.outcome]})` : ''}.`);
+    const n = id - 1;
+    parts.push(n === 1 ? 'Es war die erste seit Menschengedenken.' : `Die Galaxie hat seit 412 NZ schon ${n} Verheerungen überstanden.`);
+  }
+  const acc = S.getAccount(state);
+  const joined = acc.joinedSeason ?? 1;
+  if (joined === id && id > 1) parts.push('Du kommst spät, aber nicht zu spät: Das Kriegsarchiv der Gefallenen steht dir offen, die Frontzulage hilft beim Aufbau, und die Verheerer haben dich noch auf keiner Liste.');
+  else if (joined < id) parts.push(`Deine Kompanie kämpft seit ${yearOf(joined)} NZ.`);
+  return parts.join(' ');
+}
+
+/** Ist das aktuelle Kapitel noch ungelesen? */
+export const storyUnread = (state, now = Date.now()) => S.getAccount(state).storyRead !== chapter(state, now).key;
+
+export function markStoryRead(state, now = Date.now()) {
+  const key = chapter(state, now).key;
+  const acc = S.getAccount(state);
+  return acc.storyRead === key ? state : { ...state, account: { ...acc, storyRead: key } };
+}

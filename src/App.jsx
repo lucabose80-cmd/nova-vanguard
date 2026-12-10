@@ -27,6 +27,7 @@ import { fmt } from './components/format.js';
 import { pushWidgetSnapshot } from './native/widgets.js';
 import { checkSeason, toggleBunker, dismissReport, settle, toggleBastion, donate, scout, fightWave } from './game/season.js';
 import SeasonChip from './components/SeasonChip.jsx';
+import { markStoryRead } from './game/story.js';
 
 const PANEL_MS = 500; // Takt für Panels außerhalb des Kampfs
 const OFFLINE_THRESHOLD = 10; // Sekunden: längere Lücken zählen als Offline-Zeit
@@ -210,6 +211,7 @@ export default function App() {
     advanceRegion: act(G.advanceRegion),
     toggleBunker: act(toggleBunker),
     dismissReport: act(dismissReport),
+    markStoryRead: act((g) => markStoryRead(g)),
     toggleBastion: act(toggleBastion),
     donate: act(donate),
     scout: act(scout),

@@ -11,7 +11,7 @@
  */
 import { WORLD, ZONES_PER_REGION } from '../game/data.js';
 import { zoneKey } from '../game/engine.js';
-import { getSeason, phaseAt, seasonTier, planPurge } from '../game/season.js';
+import { getSeason, phaseAt, seasonTier, planPurge, seasonConfig } from '../game/season.js';
 
 export const TELEMETRY_KEY = 'nova-vanguard-telemetry-v1';
 export const FLUSH_MS = 10 * 60_000; // höchstens alle 10 Minuten senden (plus beim Verlassen)
@@ -84,6 +84,8 @@ export function seasonSnapshot(state, now = Date.now()) {
     points: Math.round(s.points ?? 0),
     tier: seasonTier(state),
     galaxy: s.galaxyTier ?? 0,
+    kind: seasonConfig(s.id).kind,
+    joined: state.account?.joinedSeason ?? null,
     expectLoss: Math.round(plan.lossShare * 100),
     crew: plan.crew,
     bunker: (s.bunker ?? []).length,

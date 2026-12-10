@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.60';
+export const APP_VERSION = '0.9.61';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.61',
+    date: '2026-12-10',
+    changes: [
+      'Story und Chronik: Die Galaxie hat eine Zeitrechnung (Saison 1 = Jahr 412 NZ, „nach dem Zusammenbruch“). Jede Saisonphase erzählt ein Kapitel, die Rückeroberung erzählt, wie die letzte Saison ausging (überrannt, gehalten, zurückgeschlagen)',
+      'Fünf Arten des Saison-Ereignisses mit eigenem Gegner und eigener Regel: Verheerung, Glutsturm (Bastion zählt mehr), Große Stille (Funkdienst zählt dreifach), Wiederkehr (Gefallene kehren zurück, Spenden zählen mehr) und Treibjagd (härtere Wellen, mehr Punkte). Bei Wiederholung heißt es „Die Zweite …“',
+      'Chronik der Galaxie im Saison-Fenster mit Lagebericht; neue Spieler erfahren, welches Jahr ist und wie lange die letzte Verheerung her ist. Gelber Punkt am Saison-Chip bei neuem Kapitel',
+    ],
+  },
   {
     version: '0.9.60',
     date: '2026-12-10',
