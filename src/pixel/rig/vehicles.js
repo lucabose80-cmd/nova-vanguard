@@ -94,10 +94,10 @@ function build(rows, pal) {
 }
 
 /** Bilder eines Fahrzeugs: { idle[], move[], attack[], hover, float, scale, muzzle, walker }. */
-export function getVehicle(id) {
+export function getVehicle(id, skin = '') {
+  const drawn = drawnVehicle(id, skin);
+  if (drawn) return drawn;
   if (cache[id]) return cache[id];
-  const drawn = drawnVehicle(id);
-  if (drawn) return (cache[id] = drawn);
   const def = SPRITES[id];
   if (!def) return null;
   const pal = { ...STEEL, ...def.pal };

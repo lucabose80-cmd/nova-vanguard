@@ -591,6 +591,18 @@ export function playEvents(S, list, say) {
       vs.flashes.push({ x: ex, y: ey - eH / 2, life: 0.5, r: 14 });
       vs.shake = Math.max(vs.shake, 0.3);
       if (e.amount) vs.numbers.push({ x: ex, y: ey - eH - 8, text: `🛩️ ${Math.round(e.amount)}`, color: '#ff9a3d', life: 1 });
+    } else if (e.type === 'decoy') {
+      // Drohnenträger: Köderdrohne fängt den Treffer und verglüht
+      for (let i = 0; i < 8; i++) vs.particles.push({ x: front.x + 10, y: front.y - 36 + Math.random() * 10, vx: (Math.random() - 0.3) * 60, vy: (Math.random() - 0.5) * 40, life: 0.45, color: i % 2 ? '#3dd6e8' : '#ffffff', g: 0, size: 2, soft: true });
+      vs.numbers.push({ x: front.x, y: front.y - 40, text: 'Köder', color: '#3dd6e8', life: 0.8 });
+    } else if (e.type === 'cover') {
+      // Artillerie: Deckungsfeuer schlägt vor dem Team ein
+      for (let k = 0; k < 3; k++) { vs.flashes.push({ x: front.x + 20 + k * 10, y: groundY - 4, life: 0.4, r: 6 }); }
+      vs.numbers.push({ x: front.x, y: front.y - 40, text: 'Deckung', color: '#ffcf3d', life: 0.8 });
+    } else if (e.type === 'hunt') {
+      // Jagdbike: Fangprämie
+      say?.('Fangprämie!', 'good');
+      for (let i = 0; i < 8; i++) vs.particles.push({ x: ex, y: ey - eH / 2, vx: (Math.random() - 0.5) * 50, vy: -30 - Math.random() * 30, life: 0.8, color: '#ffd24d', g: 50, size: 2, soft: true });
     } else if (e.type === 'execute') {
       say?.('Exekution!', 'danger');
       // Großes rotes X über dem Gegner

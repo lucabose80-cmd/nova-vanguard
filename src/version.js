@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.58';
+export const APP_VERSION = '0.9.59';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.59',
+    date: '2026-12-10',
+    changes: [
+      'Drei weitere Fahrzeuge mit eigener Mechanik: 🏍️ Jagdbike (jeder 5. Abschuss bringt doppelte Credits), ☄️ Schwebe-Artillerie (unter halbem Teamleben Deckungsfeuer, −30 % Schaden), 🛰️ Drohnenträger (Köderdrohne fängt alle 6 s einen Treffer ab)',
+      'Neue Basis-Missionen: Kopfgeldjagd (2 zusätzliche Anwerbungen), Feuerleitung (nächste Niederlage ohne Rückzugszeit), Logistikflug (andere Missionen 2 Std. schneller)',
+      'Fraktions-Lackierung: Alle Läufer, Gleiter und Panzer tragen die Farben der häufigsten Fraktion im Trupp (Legion, Androiden, Xeno, Piraten, Orden, Helix)',
+    ],
+  },
   {
     version: '0.9.58',
     date: '2026-12-10',

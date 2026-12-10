@@ -177,6 +177,16 @@ export const VEHICLES = {
     desc: 'Schwerer Läufer: Mörserschuss alle 9 s (3 Sekunden Teamschaden, bei Bossen mit Boss-Schaden)',
     slots: {}, bonus: { shell: 3 },
   },
+  bike: {
+    name: 'Jagdbike', icon: '🏍️', cost: 1200, kind: 'ground',
+    desc: 'Schneller Schwebe-Jäger: jeder 5. Abschuss bringt doppelte Credits (Fangprämie)',
+    slots: {}, bonus: { hunt: 1 },
+  },
+  artillery: {
+    name: 'Schwebe-Artillerie', icon: '☄️', cost: 18000, kind: 'ground',
+    desc: 'Mobile Mörserplattform: unter 50 % Teamleben Deckungsfeuer, −30 % Schaden auf das Team',
+    slots: {}, bonus: { cover: 0.3 },
+  },
   stomper: {
     name: 'Stampfer', icon: '🦏', cost: 30000, kind: 'ground',
     desc: 'Vierbeiniger Kolossläufer: alle 12 s ein Stampfschlag, der den Gegner 2 s taumeln lässt (+75 % Schaden)',
@@ -201,6 +211,11 @@ export const VEHICLES = {
     name: 'Kanonenboot', icon: '🚁', cost: 2000000, kind: 'air',
     desc: 'Schwebendes Kanonenboot: +1 Luftplatz, Flieger +25 % Schaden',
     slots: { air: 1 }, bonus: { flyerAtk: 0.25 },
+  },
+  carrier: {
+    name: 'Drohnenträger', icon: '🛰️', cost: 8000000, kind: 'air',
+    desc: 'Fliegende Drohnenbasis: alle 6 s fängt eine Köderdrohne einen Treffer komplett ab',
+    slots: {}, bonus: { decoy: 1 },
   },
   dropship: {
     name: 'Landungsschiff', icon: '🛩️', cost: 5000000, kind: 'air',

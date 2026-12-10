@@ -95,6 +95,9 @@ export const MISSIONS = {
   calibrate: { name: 'Zielübung', icon: '🔆', vehicle: 'prism', crew: [1, 3], hours: [3], desc: 'Prisma-Panzer eicht die Mannschaft: jede Figur steigt eine Stufe auf (kostenlos).' },
   sapper: { name: 'Pionierkonvoi', icon: '🧨', vehicle: 'miner', crew: [1, 2], hours: [4], desc: 'Minenraupe schafft Werkstoff heran: das nächste Fahrzeug-Upgrade kostet 35 % weniger.' },
   airlift: { name: 'Anwerbeflug', icon: '🛩️', vehicle: 'dropship', crew: [1, 2], hours: [6], desc: 'Landungsschiff holt Freiwillige: 3 zusätzliche Markt-Wechsel (bis zur nächsten Marktauffrischung).' },
+  bounty: { name: 'Kopfgeldjagd', icon: '🎯', vehicle: 'bike', crew: [1, 2], hours: [2], desc: 'Jagdbike spürt Freiwillige auf: 2 zusätzliche Anwerbungen im Markt.' },
+  logistics: { name: 'Logistikflug', icon: '📡', vehicle: 'carrier', crew: [1, 2], hours: [3], desc: 'Drohnenträger beschleunigt den Nachschub: alle anderen laufenden Missionen 2 Std. schneller.' },
+  firesupport: { name: 'Feuerleitung', icon: '☄️', vehicle: 'artillery', crew: [1, 2], hours: [4], desc: 'Artillerie sichert den Rückzug: die nächste Niederlage kostet keine Rückzugszeit.' },
   strike: { name: 'Luftschlag', icon: '🎯', vehicle: 'gunship', crew: [1, 2], hours: [3], desc: 'Kanonenboot bombardiert Gegnerlager: 12 Std. keine Überfälle auf die Basis.' },
 };
 export const MISSION_IDS = Object.keys(MISSIONS);
@@ -117,6 +120,8 @@ export const STRIKE_SHIELD = 12 * H;
 export const FORT_CUT = 0.35; // Stellungsbau: nächster Überfall schwächer
 export const SAPPER_DISCOUNT = 0.35; // Pionierkonvoi: nächstes Fahrzeug-Upgrade günstiger
 export const AIRLIFT_REROLLS = 3;
+export const BOUNTY_HIRES = 2; // Kopfgeldjagd: zusätzliche Anwerbungen
+export const LOGISTICS_HOURS = 2; // Logistikflug: andere Missionen schneller
 export const RESCUE_EPIC = { base: 0.1, perLevel: 0.05 }; // Rettung: Chance auf episch
 
 /** Missionsplätze der Basis (Feldlager 2, Außenposten 3, Festung 4). */
@@ -159,6 +164,9 @@ export function missionReward(state, type, crew, hours) {
   if (type === 'assault') return { breach: Math.min(BREACH.max, BREACH.base + BREACH.perLevel * (lvl - 1) + 0.02 * (crew.length - 2)) };
   if (type === 'rescue') return { recruit: Math.min(0.6, RESCUE_EPIC.base + RESCUE_EPIC.perLevel * (lvl - 1) + 0.05 * (crew.length - 1)) };
   if (type === 'strike') return { shield: STRIKE_SHIELD };
+  if (type === 'bounty') return { hires: BOUNTY_HIRES + Math.floor((lvl - 1) / 4) };
+  if (type === 'logistics') return { speed: LOGISTICS_HOURS };
+  if (type === 'firesupport') return { retreat: 1 };
   if (type === 'fortify') return { fort: Math.min(0.6, FORT_CUT + 0.02 * (lvl - 1)) };
   if (type === 'calibrate') return { levels: 1 };
   if (type === 'sapper') return { discount: Math.min(0.6, SAPPER_DISCOUNT + 0.02 * (lvl - 1)) };
@@ -229,12 +237,15 @@ export function claimExpedition(state, index, now = state.lastTick ?? Date.now()
   if (fx.breach) base.breach = Math.max(base.breach ?? 0, fx.breach);
   if (fx.shield) base.shield = Math.max(base.shield ?? 0, fx.shield);
   if (fx.fort) base.fort = Math.max(base.fort ?? 0, fx.fort);
+  if (fx.retreat) base.retreat = 1;
   if (fx.discount) base.discount = Math.max(base.discount ?? 0, fx.discount);
   s = { ...s, base };
   if (fx.levels) {
     s = { ...s, roster: s.roster.map((c) => (crewOf(e).includes(c.id) && c.level < EXP_LEVEL_CAP ? { ...c, level: c.level + fx.levels } : c)) };
     s = { ...s, team: s.team };
   }
+  if (fx.speed) s = { ...s, expeditions: expList(s).map((x) => ({ ...x, start: x.start - fx.speed * H * 1e3 })) };
+  if (fx.hires && s.market) s = { ...s, market: { ...s.market, hires: Math.max(-fx.hires, (s.market.hires ?? 0) - fx.hires) } };
   if (fx.rerolls) {
     const m = s.market;
     if (m) s = { ...s, market: { ...m, rerolls: Math.max(-fx.rerolls, (m.rerolls ?? 0) - fx.rerolls) } };
@@ -381,6 +392,7 @@ export function baseSummary(state, now = state.lastTick ?? Date.now()) {
     shield: base.shield ?? 0,
     breach: base.breach ?? 0,
     fort: base.fort ?? 0,
+    retreat: base.retreat ?? 0,
     discount: base.discount ?? 0,
   };
 }
