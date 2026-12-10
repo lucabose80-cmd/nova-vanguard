@@ -222,12 +222,12 @@ function nextRegion(s) {
  * Spielt Kepler-7 durch. every: Sekunden zwischen zwei Entscheidungen (10 = aktiv, 1800 = gelegentlich).
  * Liefert Zeit bis zu jedem Gebietsboss und Kennzahlen.
  */
-export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600, seed = 7, offlineProbe = false, planet = 'p1', rally = every < 600, away = every >= 600, warp = 1 } = {}) {
+export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600, seed = 7, offlineProbe = false, planet = 'p1', rally = every < 600, away = every >= 600, warp = 1, start = null, clockMs = null } = {}) {
   const rng = mulberry(seed);
   const arch = archetype ? ARCHETYPES[archetype] : null;
-  let s = G.newGame(0);
-  s = { ...s, market: G.rollMarket(s, rng) };
-  if (arch) {
+  let s = start ?? G.newGame(0);
+  if (!start) s = { ...s, market: G.rollMarket(s, rng) };
+  if (arch && !start) {
     // Startfigur passend zur Teamidee
     const [classId, subclassId] = arch.picks[0];
     const c = G.makeCharacter(classId, 'common', 'Kael', { origin: arch.origin ?? 'terran', traits: ['leader'], subclassId });
@@ -244,6 +244,8 @@ export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600,
   const zoneTimes = {};
   let zoneStart = 0;
   while (t < maxTime) {
+    // Saison-Uhr für Wiederaufbau-Bonus (nur wenn clockMs gesetzt ist)
+    if (clockMs != null && t % 10 === 0) s = { ...s, lastTick: clockMs + t * 1000 };
     if (t >= nextDecision) {
       s = recruit(s, rng, arch);
       s = vehicles(s);

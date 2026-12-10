@@ -132,7 +132,7 @@ export function PlanetCard({ game, pid, actions, power }) {
       {sp.cooldown > 0 && <div className="muted">⏳ Aufgegeben, angreifbar in {fmtDuration(sp.cooldown)}</div>}
       {!war.joined && <div className="muted">🔒 Erst dem Krieg beitreten (nach ganz Kepler-7).</div>}
       {war.joined && !W.reachable(game, pid) && <div className="muted">🔒 Außer Reichweite: Erobere erst einen Nachbarplaneten oder öffne den Sprungpunkt.</div>}
-      {route.toll && <div className="muted">💸 Anreise nur durch fremdes Tor ({FACTIONS[W.gateOwner(game, route.toll)]?.name ?? 'Torherr'}): Maut 💰 {fmt(W.tollCost(pid))} pro Operation ({pct(WAR.toll.lootShare)} der Beute), {pct(WAR.toll.delay - 1)} länger. Besetze das Tor, um frei zu reisen.</div>}
+      {route.toll && <div className="muted">💸 Anreise nur durch fremdes Tor ({FACTIONS[W.gateOwner(game, route.toll)]?.name ?? 'Torherr'}): Maut 💰 {fmt(W.tollCost(pid, game))} pro Operation ({pct(WAR.toll.lootShare)} der Beute), {pct(WAR.toll.delay - 1)} länger. Besetze das Tor, um frei zu reisen.</div>}
       <EdgeLine game={game} owners={[hqO, ...sp.owners]} />
       {W.isFaction(hqO) && FACTION_TACTICS[hqO] && (
         <div className="muted">⚔️ Kampfstil {FACTIONS[hqO].name}: {FACTION_TACTICS[hqO].attacks.map((a) => ATTACKS[a]?.name).join(', ')}. Passende Konter im Team erhöhen die Siegchance.</div>
@@ -172,7 +172,7 @@ export function PlanetCard({ game, pid, actions, power }) {
           );
         })}
       </ul>
-      <div className="muted">Operation dauert {fmtDuration(W.opDuration(game, pid))} · Beute bis 💰 {fmt(W.captureLoot(pid))} pro Gebiet (weniger, wenn du viel stärker bist)</div>
+      <div className="muted">Operation dauert {fmtDuration(W.opDuration(game, pid))} · Beute bis 💰 {fmt(W.captureLoot(pid, game))} pro Gebiet (weniger, wenn du viel stärker bist)</div>
 
       {holdsAny && (
         <div className="garrison">
