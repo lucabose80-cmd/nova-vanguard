@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.23';
+export const APP_VERSION = '0.9.24';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.24',
+    date: '2026-12-10',
+    changes: [
+      'Expeditionen: Figuren auf der Bank (nicht im Trupp) schickst du für 1, 4 oder 8 Stunden los. Zwei Plätze, läuft auch offline, Belohnung in Credits (Crew-Tab)',
+    ],
+  },
   {
     version: '0.9.23',
     date: '2026-12-10',

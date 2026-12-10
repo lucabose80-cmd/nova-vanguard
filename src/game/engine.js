@@ -1069,8 +1069,10 @@ export function dismissRefund(c) {
 }
 
 /** Entlässt ein Crewmitglied, das nicht im Team ist (schafft Platz im Kader). */
+export const isAway = (state, charId) => (state.expeditions ?? []).some((e) => e.charId === charId);
+
 export function dismiss(state, charId) {
-  if (state.team.includes(charId) || state.roster.length <= 1 || isGarrisoned(state, charId)) return state;
+  if (isAway(state, charId) || state.team.includes(charId) || state.roster.length <= 1 || isGarrisoned(state, charId)) return state;
   const c = state.roster.find((x) => x.id === charId);
   if (!c) return state;
   const stats = { ...state.stats, dismissed: (state.stats?.dismissed ?? 0) + 1 };
@@ -1202,7 +1204,7 @@ export function toggleTeam(state, charId) {
     team = state.team.filter((id) => id !== charId);
   } else {
     const c = state.roster.find((x) => x.id === charId);
-    if (!c || !canJoinTeam(state, c) || isGarrisoned(state, charId)) return state;
+    if (!c || !canJoinTeam(state, c) || isGarrisoned(state, charId) || isAway(state, charId)) return state;
     team = [...state.team, charId];
   }
   return withTeamHpScaled(state, { ...state, team });
