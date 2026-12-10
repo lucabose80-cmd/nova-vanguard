@@ -87,6 +87,8 @@ export default function App() {
   // Spielschleife
   useEffect(() => {
     const id = setInterval(() => {
+      // Im Hintergrund nicht rendern: beim Zurückkehren holt dt die Zeit nach (Akku/Handy-Leistung)
+      if (document.visibilityState === 'hidden') return;
       const now = Date.now();
       setGame((g) => {
         const dt = (now - g.lastTick) / 1000;
@@ -109,7 +111,7 @@ export default function App() {
         if (d.infinite) s = D.topUpCredits(s);
         return { ...s, lastTick: now };
       });
-    }, 100);
+    }, 150);
     return () => clearInterval(id);
   }, []);
 
