@@ -769,3 +769,12 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .fleet-badge.own { color: #8fe8ff; }
 .fleet-badge.guard { color: #ffb070; }
 .fleet-badge.incoming { color: #ff7a6a; }
+.fleet-sheet { display: flex; flex-direction: column; gap: 8px; }
+.fleet-sheet .tile { align-items: center; text-align: center; gap: 2px; padding: 6px 4px 0; }
+.fleet-sheet .tile.dim { opacity: 0.55; }
+.fleet-sheet .tile .btn { width: 100%; border-radius: 0; margin-top: 4px; }
+.fleet-sheet .tile-add { color: var(--text); font: inherit; cursor: pointer; border-style: dashed; padding-bottom: 8px; }
+.fleet-sheet .tile-icon { font-size: 1.4rem; }
+.fleet-sheet .tile-sub { font-size: 0.68rem; color: var(--muted); }
+.fleet-pick { display: flex; flex-direction: column; gap: 4px; }
+.fleet-reports { display: flex; flex-direction: column; gap: 4px; }

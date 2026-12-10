@@ -203,7 +203,7 @@ export function spaceAssault(state, cid, pid, seed = seedFor(state, `${cid}:${pi
   let war = next.war;
   if (won) war = { ...war, orbit: { ...(war.orbit ?? {}), [pid]: { down: warTime(state) + FLEET.orbitDown } } };
   const p = planet(pid);
-  war = pushReport(war, { id: `${Math.floor(warTime(state))}-${cid}`, t: warTime(state), kind: 'assault', pid, seed, a: mine, b: g, won, aName: mine.name, bName: g.name });
+  war = pushReport(war, { id: `${Math.floor(warTime(state))}-${cid}`, t: warTime(state), kind: 'assault', cid, pid, seed, a: mine, b: g, won, aName: mine.name, bName: g.name });
   next = { ...next, war };
   const support = won ? 1 + FLEET.support * res.survive.a : 1;
   return { state: next, won, support, report: { won, pid, planet: p?.name } };
@@ -230,7 +230,7 @@ export function interceptIncoming(state, inc, system, seed) {
   const res = simulateBattle(mine, foe, seed ?? seedFor(state, inc.id));
   const won = res.winner === 'a';
   let next = damageCruiser(state, best.id, res);
-  next = { ...next, war: pushReport(next.war, { id: `${Math.floor(warTime(state))}-${inc.id}`, t: warTime(state), kind: 'intercept', pid: inc.pid, seed: seed ?? seedFor(state, inc.id), a: mine, b: foe, won, aName: mine.name, bName: foe.name }) };
+  next = { ...next, war: pushReport(next.war, { id: `${Math.floor(warTime(state))}-${inc.id}`, t: warTime(state), kind: 'intercept', cid: best.id, pid: inc.pid, seed: seed ?? seedFor(state, inc.id), a: mine, b: foe, won, aName: mine.name, bName: foe.name }) };
   return { state: next, inc: { ...inc, intercepted: won, fleetLevel: fleetLevel(foe) } };
 }
 
