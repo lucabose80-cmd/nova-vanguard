@@ -115,7 +115,9 @@ export function chapter(state, now = Date.now()) {
   const k = kindOf(id, dk);
   const date = worldDate(S.seasonNow(state, now));
   const w = worldState(state);
-  const v = { year: date.year, enemy: k.enemyName, leader: k.leader, event: eventTitle(id, dk), nests: Math.max(w.nests, S.cfg(state).nests.length), held: w.held };
+  // {doomed}: Planet, den der Sternbruch zerreißen wird (nur Art 'collapse', ab den Vorboten)
+  const doom = S.collapseOutlook(state, now)?.shattered;
+  const v = { year: date.year, enemy: k.enemyName, leader: k.leader, event: eventTitle(id, dk), nests: Math.max(w.nests, S.cfg(state).nests.length), held: w.held, doomed: doom?.name ?? 'eine der Welten' };
   const extra = STORY_EXTRA[id]?.[ph.id];
   if (ph.id === 'calm') {
     const text = id === 1 ? CALM_FIRST : fill(CALM, { ...v, prev: eventTitle(id - 1) });

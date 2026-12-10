@@ -1,13 +1,22 @@
-export const APP_VERSION = '0.9.74';
+export const APP_VERSION = '0.9.75';
 
 export const CHANGELOG = [
   {
-    version: '0.9.74',
+    version: '0.9.75',
     date: '2026-12-10',
     changes: [
       'Funkstille: Jede Saison beginnt mit 2 Tagen Ruhe. Die Sprungnetze werden wiederhergestellt, niemand verlässt sein Heimatsystem, Spieler können sich nicht angreifen. Die Story erzählt erst danach, wie die letzte Saison ausging',
       'Die Arten des Saison-Ereignisses kommen jetzt in zufälliger Folge (für alle gleich, nie zweimal hintereinander). Kehrt eine Art wieder, trägt sie einen eigenen Namen (z. B. „Die Brutnacht“, „Der Aschenwinter“), und jede Saison hat einen Anführer der Gegner',
       'Spielleiter: Anleitung docs/spielleiter.md für einen KI-Lauf (von Hand, geplant oder in Antigravity), der die Weltgeschichte aus den Online-Daten fortschreibt, die nächste Art wählt und neue Arten erschaffen kann (mit Sicherheitsgrenzen)',
+    ],
+  },
+  {
+    version: '0.9.74',
+    date: '2026-12-10',
+    changes: [
+      'Planetentypen: Jeder Planet ist jetzt eine Wüsten-, Lava-, Eis-, Dschungel-, Ozean-, Industrie- oder Kristallwelt oder ein Gasriese mit Ringen (Myrr). Jeder Typ hat eine Eigenheit im Krieg, z. B. Gasriese: längerer Anflug, aber +50 % Beute und +20 % Bonus; Eiswelt: Verteidiger +15 %',
+      'Monde: Fünf Monde mit je einem Gebiet und eigenem kleinen Bonus. Wer einen Mond hält, hat Orbitalhoheit: Der Mutterplanet wehrt sich nur mit 80 %, die eigene Garnison dort hält 15 % besser. Monde zählen nicht zur Überdehnung',
+      'Neue Purge-Art „Der Sternbruch“: Die Kernfresser zerreißen einen Planeten (Trümmergürtel oder Kollapskern mit viel Beute), aus einer Staubwolke entsteht eine junge Welt, frühere Trümmer verdichten sich zu neuen Planeten. Die Karte ändert sich für alle gleich; welcher Planet bebt, zeigt die Karte ab den Vorboten',
     ],
   },
   {

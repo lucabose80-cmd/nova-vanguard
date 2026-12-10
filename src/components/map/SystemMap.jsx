@@ -5,7 +5,11 @@ import { regionLiberation } from './PlanetMap.jsx';
 import { BASE_TIERS, baseLevel } from '../../game/base.js';
 import * as War from '../../game/war.js';
 import { iconUrl } from '../../pixel/icons.js';
-import { PLAYER, FACTIONS, LANES, JUMPS, SYSTEMS } from '../../game/warData.js';
+import { PLAYER, FACTIONS, JUMPS, SYSTEMS } from '../../game/warData.js';
+import { SECTOR } from '../../game/warData.js';
+import { lanes as worldLanes, typeInfo, typeLine, isMoon, moonsOf, orbitOwner } from '../../game/world.js';
+import { PLANET_TYPES, BASE_TYPE, DORMANT, ORBIT } from '../../game/planetData.js';
+import { collapseOutlook } from '../../game/season.js';
 import { SystemBonusLine } from './GalaxySystemsMap.jsx';
 import { SYSTEM_MAPS, systemOfBody, orbitPoint, rnd, starfield } from './mapLayout.js';
 
@@ -16,8 +20,10 @@ const LOOK = {
   p1: ['#e09a48', '#8a4a2a', '#24131a'],
   p2: ['#c8d8ee', '#5a6a8a', '#10141f'],
 };
-function lookOf(id) {
+function lookOf(id, type) {
   if (LOOK[id]) return LOOK[id];
+  const t = PLANET_TYPES[type ?? BASE_TYPE[id]];
+  if (t?.look?.colors) return t.look.colors;
   const h = Math.floor(rnd(id, 9) * 360);
   return [`hsl(${h} 60% 65%)`, `hsl(${h} 45% 35%)`, `hsl(${h} 40% 10%)`];
 }
@@ -64,6 +70,10 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
     const angle = o.angle + (t * 0.02) / Math.pow(i + 1, 1.2);
     const p = orbitPoint(cx, cy, rx, ry, angle);
     const planet = o.planet ? WORLD.find((w) => w.id === o.planet) : null;
+    if (o.war && !War.planetDef(o.war)) {
+      // Staubwolke: Hier kann bei einem Sternbruch ein neuer Planet entstehen
+      return { ...o, i, rx, ry, ...p, cloud: DORMANT.find((d) => d.id === o.war)?.cloud ?? 'Staubwolke', key: o.war };
+    }
     if (o.war) {
       const def = War.planetDef(o.war);
       const sp = war.sector[o.war];
@@ -78,9 +88,19 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
     }
     return { ...o, i, rx, ry, ...p, planet, status, key: o.planet ?? `u${i}` };
   });
+  // Monde kreisen eng um ihren Mutterplaneten
+  for (const m of SECTOR.planets.filter((x) => x.moonOf)) {
+    const parent = bodies.find((b) => b.key === m.moonOf);
+    if (!parent) continue;
+    const pr = parent.size * (wide ? 1 : 0.85);
+    const a = rnd(m.id, 3) * Math.PI * 2 + t * 0.15;
+    const d = pr + (wide ? 16 : 13);
+    bodies.push({ moon: true, i: parent.i, size: 5, x: parent.x + Math.cos(a) * d, y: parent.y + Math.sin(a) * d * 0.8, wp: m, sp: war.sector[m.id], key: m.id, reach: war.joined && War.reachable(game, m.id), mine: War.playerRegions(war, m.id) });
+  }
   const cur = bodies.find((b) => b.key === sel) ?? bodies.find((b) => b.planet || b.wp);
   const pos = Object.fromEntries(bodies.filter((b) => !b.belt).map((b) => [b.key, b]));
-  const lanes = LANES.filter(([a, b]) => pos[a] && pos[b]);
+  const lanes = worldLanes().filter(([a, b]) => pos[a] && pos[b] && !isMoon(a) && !isMoon(b));
+  const doom = collapseOutlook(game)?.shattered?.id ?? null;
   // Sprungpunkte am Rand des Systems
   const exits = Object.entries(JUMPS)
     .map(([jid, j]) => {
@@ -125,7 +145,7 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                 <stop offset="1" stopColor="#7c5cff" stopOpacity="0" />
               </radialGradient>
               {bodies.filter((b) => b.planet || b.wp).map((b) => {
-                const [a, m, c] = lookOf(b.key);
+                const [a, m, c] = lookOf(b.key, b.wp?.type);
                 return (
                   <radialGradient key={b.key} id={`sm-pl-${b.key}`} cx="0.35" cy="0.32" r="0.8">
                     <stop offset="0" stopColor={a} />
@@ -150,7 +170,7 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                     return <circle key={k} cx={p.x} cy={p.y} r={r.s} />;
                   })}
                 </g>
-              ) : (
+              ) : b.moon ? null : (
                 <ellipse key={`o${b.i}`} cx={cx} cy={cy} rx={b.rx} ry={b.ry} className={`sm-orbitline ${b.planet ? 'known' : ''} ${b.key === sel ? 'sel' : ''}`} />
               ),
             )}
@@ -174,39 +194,73 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
             ))}
 
             {/* Planeten */}
+            {bodies.filter((b) => b.cloud).map((b) => (
+              <g key={b.key} className="sm-planet locked sm-cloud" onClick={() => setSel(b.key)}>
+                <circle cx={b.x} cy={b.y} r={b.size + 12} fill="transparent" />
+                {sel === b.key && <circle cx={b.x} cy={b.y} r={b.size + 6} className="zn-selring" />}
+                {Array.from({ length: 14 }, (_, k) => (
+                  <circle key={k} cx={b.x + (rnd(b.key, k) - 0.5) * b.size * 2} cy={b.y + (rnd(b.key, k + 40) - 0.5) * b.size * 1.4} r={1 + rnd(b.key, k + 80) * 2.6} fill="#a89cc8" opacity={0.18 + rnd(b.key, k + 120) * 0.25} />
+                ))}
+              </g>
+            ))}
             {bodies.filter((b) => b.wp).map((b) => {
-              const r = b.size * (wide ? 1 : 0.85);
-              const seg = (2 * Math.PI * (r + 4)) / 3;
+              const r = b.size * (b.moon ? 1 : wide ? 1 : 0.85);
+              const n = b.sp?.owners.length || 1;
+              const seg = (2 * Math.PI * (r + (b.moon ? 2.5 : 4))) / n;
+              const look = PLANET_TYPES[b.wp.type]?.look ?? {};
+              if (!b.sp) return null;
               return (
                 <g key={b.key} className={`sm-planet ${b.reach || b.mine ? '' : 'locked'}`} onClick={() => setSel(b.key)}>
-                  <circle cx={b.x} cy={b.y} r={r + 14} fill="transparent" />
-                  {sel === b.key && <circle cx={b.x} cy={b.y} r={r + 8} className="zn-selring" />}
-                  <circle cx={b.x} cy={b.y} r={r} fill={`url(#sm-pl-${b.key})`} className="sm-body" />
+                  <circle cx={b.x} cy={b.y} r={r + (b.moon ? 8 : 14)} fill="transparent" />
+                  {sel === b.key && <circle cx={b.x} cy={b.y} r={r + (b.moon ? 5 : 8)} className="zn-selring" />}
+                  {look.glow && <circle cx={b.x} cy={b.y} r={r * 1.5} fill={look.glow} opacity="0.18" />}
+                  {look.rings && <ellipse cx={b.x} cy={b.y} rx={r * 1.9} ry={r * 0.5} fill="none" stroke={look.rings} strokeOpacity="0.45" strokeWidth={r * 0.28} transform={`rotate(-14 ${b.x} ${b.y})`} />}
+                  {look.debris ? (
+                    Array.from({ length: 11 }, (_, k) => (
+                      <circle key={k} cx={b.x + (rnd(b.key, k) - 0.5) * r * 2.2} cy={b.y + (rnd(b.key, k + 30) - 0.5) * r * 1.6} r={1.2 + rnd(b.key, k + 60) * r * 0.32} fill={`url(#sm-pl-${b.key})`} />
+                    ))
+                  ) : (
+                    <circle cx={b.x} cy={b.y} r={r} fill={`url(#sm-pl-${b.key})`} className="sm-body" />
+                  )}
+                  {look.bands && !look.debris && Array.from({ length: 3 }, (_, k) => (
+                    <ellipse key={`bd${k}`} cx={b.x} cy={b.y + (k - 1) * r * 0.42} rx={r * Math.sqrt(1 - ((k - 1) * 0.42) ** 2) * 0.96} ry={r * 0.09} fill={look.bands[k * 2 + 1]} opacity="0.45" pointerEvents="none" />
+                  ))}
+                  {look.rings && (
+                    <>
+                      <clipPath id={`sm-front-${b.key}`}>
+                        <rect x={b.x - r * 3} y={b.y} width={r * 6} height={r * 3} />
+                      </clipPath>
+                      <ellipse cx={b.x} cy={b.y} rx={r * 1.9} ry={r * 0.5} fill="none" stroke={look.rings} strokeOpacity="0.9" strokeWidth={r * 0.28} transform={`rotate(-14 ${b.x} ${b.y})`} clipPath={`url(#sm-front-${b.key})`} pointerEvents="none" />
+                    </>
+                  )}
+                  {doom === b.key && <text x={b.x + r} y={b.y - r} textAnchor="middle" fontSize="12" className="sm-doom">⚠️</text>}
                   {b.sp.owners.map((o, k) => (
                     <circle
                       key={k}
                       cx={b.x}
                       cy={b.y}
-                      r={r + 4}
+                      r={r + (b.moon ? 2.5 : 4)}
                       fill="none"
                       stroke={ownerColor(o)}
-                      strokeWidth="3"
-                      strokeDasharray={`${(seg - 3).toFixed(1)} 999`}
-                      transform={`rotate(${-90 + k * 120} ${b.x} ${b.y})`}
+                      strokeWidth={b.moon ? 2 : 3}
+                      strokeDasharray={n === 1 ? undefined : `${(seg - 3).toFixed(1)} 999`}
+                      transform={`rotate(${-90 + (k * 360) / n} ${b.x} ${b.y})`}
                     />
                   ))}
                   {b.sp.owners.every((o) => o === 'purge') && iconUrl('nest') && (
                     <image href={iconUrl('nest')} x={b.x + r * 0.45} y={b.y - r - 12} width="18" height="18" className="sm-nest" style={{ imageRendering: 'pixelated' }} />
                   )}
-                  {b.sp.claimed && <text x={b.x} y={b.y + 4} textAnchor="middle" className="sm-lock">👑</text>}
-                  <text x={b.x} y={b.y + r + 14} textAnchor="middle" className="sm-name">{b.wp.name.toUpperCase()}</text>
-                  <text x={b.x} y={b.y + r + 25} textAnchor="middle" className="sm-sub">
-                    {b.mine ? `${b.mine}/3 deins` : `Stufe ${b.wp.tier} · ${FACTIONS[b.sp.owners[0]]?.name ?? ''}`}
-                  </text>
+                  {b.sp.claimed && !b.moon && <text x={b.x} y={b.y + 4} textAnchor="middle" className="sm-lock">👑</text>}
+                  {!b.moon && <text x={b.x} y={b.y + r + 14} textAnchor="middle" className="sm-name">{b.wp.name.toUpperCase()}</text>}
+                  {!b.moon && (
+                    <text x={b.x} y={b.y + r + 25} textAnchor="middle" className="sm-sub">
+                      {b.mine ? `${b.mine}/${n} deins` : `${typeInfo(b.key).icon} Stufe ${b.wp.tier} · ${FACTIONS[b.sp.owners[0]]?.name ?? ''}`}
+                    </text>
+                  )}
                 </g>
               );
             })}
-            {bodies.filter((b) => !b.belt && !b.wp).map((b) => {
+            {bodies.filter((b) => !b.belt && !b.wp && !b.cloud).map((b) => {
               const r = b.size * (wide ? 1 : 0.85);
               const st = b.status;
               return (
@@ -261,11 +315,26 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                 <b>{cur.wp.icon} {cur.wp.name}</b>
               </div>
               <p className="muted">Stufe {cur.wp.tier} · Bonus: {War.formatBonus(cur.wp.bonus)}</p>
+              <p className="muted">{typeLine(cur.key)}</p>
+              {cur.wp.was && <p className="muted">{cur.wp.born ? `🌱 Junge Welt, entstanden aus ${cur.wp.was}.` : `💥 Einst ${cur.wp.was}, im Sternbruch zerbrochen.`}</p>}
+              {doom === cur.key && <p className="muted">⚠️ Kernbeben: Dieser Planet zerbricht beim Sternbruch am Ende der Saison.</p>}
+              {cur.moon && <p className="muted">🛰️ Mond von {War.planetDef(cur.wp.moonOf)?.name}. Halte ihn für Orbitalhoheit: Der Planet wehrt sich gegen dich nur mit {Math.round(ORBIT.attack * 100)} %, deine Garnison dort +{Math.round((ORBIT.defend - 1) * 100)} %.</p>}
+              {!cur.moon && moonsOf(cur.key).length > 0 && (
+                <p className="muted">🌑 {moonsOf(cur.key).map((id) => War.planetDef(id)?.name).join(', ')}{orbitOwner(war, cur.key) === PLAYER ? ': Du hast die Orbitalhoheit.' : ': Mond zuerst einnehmen macht den Planeten leichter.'}</p>
+              )}
               {!war.joined && <p className="muted">🔒 Erst nach ganz Kepler-7 und dem Beitritt zum Krieg.</p>}
               {war.joined && !cur.reach && !cur.mine && <p className="muted">🔒 Nur von Nachbarplaneten aus erreichbar{meta.home ? '' : ' oder über einen offenen Sprungpunkt'}.</p>}
               <button className="btn btn-primary rm-go" onClick={() => onOpen(cur.key)}>
                 🌐 Planet öffnen
               </button>
+            </>
+          ) : cur?.cloud ? (
+            <>
+              <div className="rm-info-head">
+                <span className="rm-badge locked">Staubwolke</span>
+                <b>{cur.cloud}</b>
+              </div>
+              <p className="muted">Kein Planet, nur Staub und Eis. Bei einem Sternbruch kann sich hier eine junge Welt bilden.</p>
             </>
           ) : cur?.planet ? (
             <>

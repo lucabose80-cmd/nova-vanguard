@@ -113,6 +113,15 @@ function SeasonSheet({ game, actions, onClose }) {
               {report.cosmetics?.length ? ` Kosmetik: ${report.cosmetics.join(', ')}.` : ''}
               {report.commandPoints ? ` +${report.commandPoints} Kommandopunkte.` : ''}
             </p>
+            {report.collapse && (
+              <p>
+                💥 Sternbruch:{' '}
+                {report.collapse.shattered && `${report.collapse.shattered.name} ist ${report.collapse.shattered.kind === 'core' ? 'zu einem Kollapskern implodiert' : 'zu einem Trümmergürtel zerbrochen'}. `}
+                {report.collapse.condensed && `Aus ${report.collapse.condensed.from} wurde die junge Welt ${report.collapse.condensed.to}. `}
+                {report.collapse.born && `In der ${report.collapse.born.cloud} ist ${report.collapse.born.name} entstanden. `}
+                Junge Welten bringen mehr Bonus, Trümmer viel Beute.
+              </p>
+            )}
             {(report.grace || report.archive > 0) && (
               <p className="muted">
                 {report.grace ? 'Schonfrist: Du warst erst kurz dabei, deine Überlebenden behalten ihr Level. ' : ''}

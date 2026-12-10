@@ -15,6 +15,7 @@ import { SECTOR } from './warData.js';
 import { inGrace, lateEventFactor, applyArchive } from './catchup.js';
 import { PURGE_KINDS, FOCUS_MULT, allKinds, pickKind, nameFor, leaderFor } from './purgeKinds.js';
 import { CUSTOM_KINDS } from './chronicleData.js';
+import { applyWorld, collapsePreview, normalizeSector } from './world.js';
 
 const DAY = 24 * 3600 * 1000;
 
@@ -444,6 +445,38 @@ export function rebuildBonus(state) {
 
 // ---------- Neue Saison ----------
 
+// ---------- Sternbruch: Gestalt der Karte ----------
+
+/**
+ * Saisons vor uptoId, in denen ein Sternbruch kam: aus dem gemeinsamen Plan, plus eigenes Archiv
+ * (deckt den Test-Modus ab, in dem die Art umgeschaltet wurde).
+ */
+export function collapseSeasons(state, uptoId = getSeason(state).id) {
+  const ids = new Set();
+  for (let i = 1; i < uptoId; i++) if (seasonConfig(i).kind === 'collapse') ids.add(i);
+  for (const a of state?.account?.seasons ?? []) if (a.kind === 'collapse' && a.id < uptoId) ids.add(a.id);
+  return [...ids].sort((a, b) => a - b);
+}
+
+/** Karte an die Saison anpassen (Sternbrüche) und den Kriegszustand angleichen. */
+export function syncWorld(state) {
+  applyWorld(collapseSeasons(state));
+  const war = state.war ? normalizeSector(state.war) : state.war;
+  return war === state.war ? state : { ...state, war };
+}
+
+/**
+ * Was der Sternbruch der laufenden Saison treffen wird (null, wenn diese Saison keiner kommt oder er noch
+ * nicht absehbar ist: erst ab den Vorboten).
+ */
+export function collapseOutlook(state, now = Date.now()) {
+  if (cfg(state).kind !== 'collapse') return null;
+  const ph = phaseAt(state, now);
+  if (!ph || !['omens', 'purge'].includes(ph.id)) return null;
+  const id = getSeason(state).id;
+  return collapsePreview(id, collapseSeasons(state, id));
+}
+
 /** Karte der neuen Saison: nur KI-Fraktionen, nie neutral. Der Gegner taucht erst mit den Vorboten auf (seedNests). Kepler-7 ist nicht Teil der Karte. */
 export function newSeasonWar() {
   return newWar();
@@ -553,6 +586,12 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
     veteran: (acc.veteran ?? 0) + (veteranSeason ? 1 : 0),
   };
 
+  // Sternbruch: Die Karte der neuen Saison entsteht nach den Sternbrüchen bis einschließlich dieser Saison
+  // (das Archiv enthält schon die endende Saison mit ihrer Art, auch wenn sie im Test-Modus umgeschaltet wurde)
+  const ids = collapseSeasons({ account }, newId);
+  applyWorld(ids);
+  if (C.kind === 'collapse') report.collapse = collapsePreview(old.id, ids.filter((x) => x < old.id));
+
   let s = {
     ...state,
     roster,
@@ -589,9 +628,9 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
  */
 export function checkSeason(state, now = Date.now()) {
   const id = seasonIdAt(seasonNow(state, now));
-  if (id > getSeason(state).id) return { state: purgeTransition(state, { toId: id, now }), purged: true };
+  if (id > getSeason(state).id) return { state: purgeTransition(syncWorld(state), { toId: id, now }), purged: true };
   // Kriegsarchiv: Sockel nachziehen (idempotent, z. B. für Spielstände von vor dieser Regel)
-  return { state: applyArchive(state), purged: false };
+  return { state: applyArchive(syncWorld(state)), purged: false };
 }
 
 /** Saisonrückblick nach dem Purge gelesen. */

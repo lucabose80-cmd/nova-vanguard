@@ -150,10 +150,38 @@ export const PURGE_KINDS = {
       chronicle: 'Die Nestkönige jagten die Besten.',
     },
   },
+  collapse: {
+    eventName: 'Der Sternbruch',
+    enemyName: 'Die Kernfresser',
+    tagline: 'Die Brut frisst sich in die Herzen der Planeten.',
+    rule: 'Bebenwarte: Der Funkdienst zählt anderthalbfach. Am Ende zerbricht ein Planet, ein neuer entsteht (Karte ändert sich).',
+    focus: 'scout',
+    overrides: {},
+    // Für den Story-Umbau (Namen späterer Auftritte, Anführer je Saison); die Kartenwirkung hängt an kind === 'collapse' (world.js)
+    names: ['Der Kernbruch', 'Das Zerbersten', 'Die Weltenschmiede'],
+    leaders: ['Kernmutter Ysh', 'Der Zermalmer', 'Brutfürst Oronn'],
+    lineups: [
+      ['purgeCarapace', 'purgeBrood'],
+      ['purgeBrood', 'purgeBrood', 'purgeSpitter'],
+      ['purgeCarapace', 'purgeCarapace'],
+      ['purgeRavager', 'purgeSpitter', 'purgeBrood'],
+      ['purgeOverlord', 'purgeCarapace'],
+    ],
+    story: {
+      omens: 'Beben erschüttern {nests} Welten. Tief unten fressen sich {enemy} durch Gestein und Magma. Die Geologen von Kepler-7 sind sich einig: {doomed} wird das nicht überstehen.',
+      finale: 'Der Sternbruch beginnt. {doomed} reißt auf, Glut und Brut schießen in den Orbit. Wer jetzt die Bebenwarten besetzt hält, rettet Leben auf allen anderen Welten.',
+      after: [
+        'Die Kernfresser haben eine Welt verschlungen. Wo sie stand, kreisen jetzt Trümmer, und in der Staubwolke daneben glüht etwas Neues.',
+        'Die Bebenwarten hielten die Evakuierung offen. Eine Welt ging verloren, ihre Menschen nicht. Am Himmel formt sich ein junger Planet.',
+        'Die Söldner jagten die Kernfresser zurück in die Glut. Ein Planet zerbrach trotzdem, doch aus seinem Staub wächst eine reiche, junge Welt.',
+      ],
+      chronicle: 'Ein Planet zerbrach, ein neuer entstand.',
+    },
+  },
 };
 
 /** Arten in der Auswahl ohne Plan-Eintrag. Die Wiederkehr braucht Gefallene, deshalb nie in Saison 1. */
-export const KIND_ROTATION = ['swarm', 'ashstorm', 'silence', 'return', 'hunt'];
+export const KIND_ROTATION = ['swarm', 'ashstorm', 'silence', 'return', 'hunt', 'collapse'];
 
 // ---------- Vom Spielleiter erschaffene Arten (chronicleData.js CUSTOM_KINDS) ----------
 // Eine neue Art baut auf einer bestehenden auf (base) und darf nur Werte in sicheren Grenzen ändern,

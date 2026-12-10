@@ -1,4 +1,5 @@
 // Daten für Galaxiekrieg und Kommando (Prestige). Alle Zahlen zum Balancing hier.
+import { MOONS } from './planetData.js';
 
 /** Eigentümer-ID des lokalen Spielers. Online später die Firebase-UID. */
 export const PLAYER = 'me';
@@ -57,7 +58,7 @@ export const SYSTEMS = {
 /** Systembonus: gilt, wenn du in einem System ALLE Planeten besetzt (HQ) und auf jedem die Mehrheit der Gebiete hältst. */
 export const SYSTEM_BONUS_PVP_KEYS = ['credits', 'discount', 'heal']; // im Spielerkampf zählen nur diese (kein Kampfvorteil gegen Schwächere)
 
-/** Umkämpfte Planeten. Jeder hat 3 Gebiete. */
+/** Umkämpfte Planeten (meist 3 Gebiete, Monde 1). Typen, Monde und Sternbruch: planetData.js / world.js. */
 export const SECTOR = {
   name: 'Nova-Galaxie',
   planets: [
@@ -71,6 +72,8 @@ export const SECTOR = {
     wp('w6', 'Ferron', '⚙️', 3, 'iron', { armor: 0.05 }, ['Gießerei', 'Panzerwerk', 'Prüfstand'], 's4'),
     wp('w7', 'Kobaltkrone', '🔷', 4, 'iron', { boss: 0.15 }, ['Kristallminen', 'Labore', 'Orbitalring'], 's4'),
     wp('w8', 'Nexus Ultima', '👁️', 5, 'iron', { credits: 0.25 }, ['Archiv', 'Kernreaktor', 'Konzernzentrale'], 's4'),
+    // Monde (planetData.js): ein Gebiet, Orbitalhoheit über den Mutterplaneten
+    ...MOONS.map((m) => ({ ...m, regions: [...m.regions] })),
   ],
 };
 
