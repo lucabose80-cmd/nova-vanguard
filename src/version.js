@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.28';
+export const APP_VERSION = '0.9.29';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.29',
+    date: '2026-12-10',
+    changes: [
+      'Willkommen-zurück-Fenster erinnert an abholbare Tagesaufträge und zurückgekehrte Expeditionen',
+    ],
+  },
   {
     version: '0.9.28',
     date: '2026-12-10',
