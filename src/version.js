@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.34';
+export const APP_VERSION = '0.9.35';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.35',
+    date: '2026-12-10',
+    changes: [
+      'Statistik-Fenster in den Optionen: Spielzeit, Gegner, Bosse, Zonen, Crew, Veteranen und Rekord-Credits mit Symbolen',
+    ],
+  },
   {
     version: '0.9.34',
     date: '2026-12-10',
