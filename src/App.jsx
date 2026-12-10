@@ -24,6 +24,7 @@ import { autoTeam } from './game/balance.js';
 import { tabBadges } from './game/badges.js';
 import { onboardingHint } from './game/hints.js';
 import { fmt, setNotation } from './components/format.js';
+import { scheduleFor, cancelAll, askPermission, notifyEnabled } from './native/notify.js';
 import { play, unlockAudio } from './audio.js';
 import { applyOfflineBoost } from './game/offlineBoost.js';
 import { pushWidgetSnapshot } from './native/widgets.js';
@@ -172,6 +173,16 @@ export default function App() {
     return () => clearInterval(id);
   }, []);
 
+  // Benachrichtigungen (APK): beim Verlassen planen (Mission fertig, Überfall), beim Zurückkehren löschen
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') scheduleFor(gameRef.current);
+      else cancelAll();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
   // Speichern: alle 5 Sekunden und beim Verlassen
   useEffect(() => {
     const save = () => saveGame(gameRef.current);
@@ -214,7 +225,7 @@ export default function App() {
     claimDaily: act(claimDaily, 'claim'),
     sendExpedition: act(sendExpedition),
     claimExpedition: act(claimExpedition, 'claim'),
-    sendMission: act(sendMission),
+    sendMission: act((g, ...a) => { if (notifyEnabled()) askPermission(); return sendMission(g, ...a); }),
     toggleGuard: act(toggleGuard),
     hintsOff: act((s) => ({ ...s, hintsOff: true })),
     advanceRegion: act(G.advanceRegion),
