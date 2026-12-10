@@ -1,0 +1,285 @@
+// Flotten der Kreuzer: Begleitschiffe kaufen und aufrüsten, Orbitalwachen der KI, Raumschlachten im Krieg.
+// Baut auf fleet.js auf (state.fleet.cruisers = [{ id, crew, op, ... }]); hier kommen nur dazu:
+//   cruiser.level   Kreuzerstufe (mehr Begleitplätze, stärkerer Kreuzer)
+//   cruiser.escorts [{ cls, level, repair }]  repair = Kriegszeit, bis das Schiff wieder fliegt
+//   cruiser.repair  Kriegszeit, bis der Kreuzer selbst wieder fliegt (nach verlorener Schlacht)
+//   war.orbit[pid]  { down } Kriegszeit, bis die Orbitalwache eines KI-Planeten wieder steht
+//   war.spaceLog    letzte Raumschlachten (Seed + Flotten, die Szene spielt sie daraus ab)
+import { SHIP_CLASSES, FLEET, FACTION_FLEETS } from './shipData.js';
+import { simulateBattle, battleChance, fleetLevel, fleetPower, composition } from './spaceBattle.js';
+import { frontierReward } from './engine.js';
+import { SECTOR, FACTIONS, PLAYER } from './warData.js';
+
+const LOG_MAX = 6;
+
+const warTime = (state) => state.war?.time ?? 0;
+const planet = (pid) => SECTOR.planets.find((p) => p.id === pid);
+
+export const getCruisers = (state) => state.fleet?.cruisers ?? [];
+export const findCruiser = (state, cid) => getCruisers(state).find((c) => c.id === cid);
+export const cruiserLevel = (c) => c?.level ?? 1;
+export const escortSlots = (c) => FLEET.slots(cruiserLevel(c));
+
+/** Begleitschiffe eines Kreuzers (neue Kreuzer bekommen die Startbesatzung). */
+export function escortsOf(c) {
+  if (!c) return [];
+  return c.escorts ?? FLEET.starter.map((cls) => ({ cls, level: 1 }));
+}
+
+const isReady = (x, now) => !x.repair || x.repair <= now;
+export const cruiserReady = (state, c) => !!c && isReady(c, warTime(state));
+
+/** Kampfflotte eines Kreuzers: nur einsatzbereite Begleitschiffe. */
+export function cruiserFleet(state, c) {
+  const now = warTime(state);
+  return {
+    name: c.name ?? 'Kreuzer',
+    capital: { level: cruiserLevel(c) },
+    ships: escortsOf(c).filter((e) => isReady(e, now)).map(({ cls, level }) => ({ cls, level })),
+  };
+}
+
+// ---------- Preise ----------
+
+const unit = (state) => Math.max(1, frontierReward(state));
+const price = (state, kills) => Math.ceil(Math.max(FLEET.cost.minCredits * (kills / FLEET.cost.build), kills * unit(state)));
+
+export const escortBuildCost = (state) => price(state, FLEET.cost.build);
+export const escortUpgradeCost = (state, level) => price(state, FLEET.cost.upgrade * Math.pow(FLEET.cost.upgradeGrowth, level - 1));
+export const cruiserUpgradeCost = (state, level) => price(state, FLEET.cost.cruiser * Math.pow(FLEET.cost.cruiserGrowth, level - 1));
+/** Sofortreparatur kostet ein Viertel des Aufrüstpreises der aktuellen Stufe. */
+export const repairCost = (state, level) => Math.ceil(escortUpgradeCost(state, level) / 4);
+
+function patchCruiser(state, cid, fn) {
+  const cruisers = getCruisers(state).map((c) => (c.id === cid ? fn({ ...c, escorts: escortsOf(c).map((e) => ({ ...e })) }) : c));
+  return { ...state, fleet: { ...state.fleet, cruisers } };
+}
+
+export function canBuildEscort(state, cid, cls) {
+  const c = findCruiser(state, cid);
+  return !!c && !!SHIP_CLASSES[cls] && escortsOf(c).length < escortSlots(c) && state.credits >= escortBuildCost(state);
+}
+
+export function buildEscort(state, cid, cls) {
+  if (!canBuildEscort(state, cid, cls)) return state;
+  const cost = escortBuildCost(state);
+  const next = patchCruiser(state, cid, (c) => ({ ...c, escorts: [...c.escorts, { cls, level: 1 }] }));
+  return { ...next, credits: state.credits - cost };
+}
+
+export function canUpgradeEscort(state, cid, idx) {
+  const e = escortsOf(findCruiser(state, cid))[idx];
+  return !!e && e.level < FLEET.maxLevel && state.credits >= escortUpgradeCost(state, e.level);
+}
+
+export function upgradeEscort(state, cid, idx) {
+  if (!canUpgradeEscort(state, cid, idx)) return state;
+  const cost = escortUpgradeCost(state, escortsOf(findCruiser(state, cid))[idx].level);
+  const next = patchCruiser(state, cid, (c) => {
+    c.escorts[idx] = { ...c.escorts[idx], level: c.escorts[idx].level + 1 };
+    return c;
+  });
+  return { ...next, credits: state.credits - cost };
+}
+
+/** Begleitschiff abwracken (Platz frei für eine andere Klasse). Keine Erstattung. */
+export function scrapEscort(state, cid, idx) {
+  const c = findCruiser(state, cid);
+  if (!c || !escortsOf(c)[idx]) return state;
+  return patchCruiser(state, cid, (x) => ({ ...x, escorts: x.escorts.filter((_, i) => i !== idx) }));
+}
+
+export function canUpgradeCruiser(state, cid) {
+  const c = findCruiser(state, cid);
+  return !!c && cruiserLevel(c) < FLEET.cruiserMaxLevel && state.credits >= cruiserUpgradeCost(state, cruiserLevel(c));
+}
+
+export function upgradeCruiser(state, cid) {
+  if (!canUpgradeCruiser(state, cid)) return state;
+  const cost = cruiserUpgradeCost(state, cruiserLevel(findCruiser(state, cid)));
+  const next = patchCruiser(state, cid, (c) => ({ ...c, level: cruiserLevel(c) + 1 }));
+  return { ...next, credits: state.credits - cost };
+}
+
+/** Sofort reparieren: alle beschädigten Schiffe dieses Kreuzers. */
+export function repairAllCost(state, cid) {
+  const c = findCruiser(state, cid);
+  const now = warTime(state);
+  if (!c) return 0;
+  let sum = isReady(c, now) ? 0 : repairCost(state, cruiserLevel(c) * 2);
+  for (const e of escortsOf(c)) if (!isReady(e, now)) sum += repairCost(state, e.level);
+  return sum;
+}
+
+export function repairAll(state, cid) {
+  const cost = repairAllCost(state, cid);
+  if (!cost || state.credits < cost) return state;
+  const next = patchCruiser(state, cid, (c) => ({ ...c, repair: 0, escorts: c.escorts.map((e) => ({ ...e, repair: 0 })) }));
+  return { ...next, credits: state.credits - cost };
+}
+
+// ---------- KI-Flotten ----------
+
+/** Flotte einer KI-Fraktion in Stärke einer Planetenstufe (Orbitalwache oder Angriffsflotte). */
+export function factionFleet(faction, tier, fort = 0) {
+  const g = FLEET.guard;
+  const mix = (FACTION_FLEETS[faction] ?? FACTION_FLEETS.rust).mix;
+  const n = Math.min(g.maxShips, g.baseShips + g.shipsPerTier * (tier - 1));
+  const level = Math.max(1, Math.round(1 + g.levelPerTier * (tier - 1) + fort * g.fortLevels));
+  return {
+    name: FACTION_FLEETS[faction]?.name ?? 'Flotte',
+    faction,
+    capital: { level },
+    ships: mix.slice(0, n).map((cls) => ({ cls, level })),
+  };
+}
+
+/** Orbitalwache über einem Planeten (null = keine: Planet gehört dir oder die Wache ist vernichtet). */
+export function guardFleet(state, pid) {
+  const sp = state.war?.sector?.[pid];
+  const p = planet(pid);
+  if (!sp || !p) return null;
+  const owner = sp.hq ?? sp.owners?.[0];
+  if (!owner || owner === PLAYER || !FACTIONS[owner]) return null;
+  if ((state.war.orbit?.[pid]?.down ?? 0) > warTime(state)) return null;
+  return factionFleet(owner, p.tier, sp.fort ?? 0);
+}
+
+/** Orbit frei: Wache kürzlich geschlagen. Gilt als Vorteil für alle eigenen Operationen gegen diesen Planeten. */
+export const orbitFree = (state, pid) => (state.war?.orbit?.[pid]?.down ?? 0) > warTime(state);
+export const orbitDefMult = (state, pid) => (orbitFree(state, pid) ? FLEET.orbitFreeDef : 1);
+
+// ---------- Schlachten ----------
+
+function seedFor(state, salt) {
+  const t = Math.floor(warTime(state));
+  let h = 2166136261 ^ t;
+  for (const ch of String(salt)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return h >>> 0;
+}
+
+/** Folgen für die eigene Flotte: zerstörte Schiffe müssen in die Reparatur. */
+function damageCruiser(state, cid, res) {
+  const now = warTime(state);
+  const lost = new Set(res.lost.a);
+  const ready = escortsOf(findCruiser(state, cid))
+    .map((e, i) => ({ e, i }))
+    .filter(({ e }) => isReady(e, now));
+  // res.lost.a nennt Indizes in der Kampfflotte (nur einsatzbereite Schiffe), zurück auf echte Plätze abbilden
+  const hit = new Set(ready.filter((_, k) => lost.has(k)).map(({ i }) => i));
+  return patchCruiser(state, cid, (c) => ({
+    ...c,
+    repair: lost.has('capital') ? now + FLEET.repair.capital : c.repair,
+    escorts: c.escorts.map((e, i) => (hit.has(i) ? { ...e, repair: now + FLEET.repair.escort } : e)),
+  }));
+}
+
+function pushReport(war, rep) {
+  return { ...war, spaceLog: [rep, ...(war.spaceLog ?? [])].slice(0, LOG_MAX) };
+}
+
+/** Siegchance eines Kreuzers gegen die Orbitalwache (für die Anzeige; 1 = keine Wache). */
+export function assaultChance(state, cid, pid) {
+  const g = guardFleet(state, pid);
+  const c = findCruiser(state, cid);
+  if (!g) return 1;
+  if (!cruiserReady(state, c)) return 0;
+  return battleChance(cruiserFleet(state, c), g);
+}
+
+/**
+ * Raumschlacht vor der Landung eines Kreuzers. Gibt { state, won, support } zurück:
+ * support = Faktor für die Bodenstärke (1 ohne Wache, bis 1 + FLEET.support nach glattem Sieg).
+ */
+export function spaceAssault(state, cid, pid, seed = seedFor(state, `${cid}:${pid}`)) {
+  const g = guardFleet(state, pid);
+  const c = findCruiser(state, cid);
+  if (!c) return { state, won: false, support: 1 };
+  if (!g) return { state, won: true, support: 1 };
+  const mine = cruiserFleet(state, c);
+  const res = simulateBattle(mine, g, seed);
+  const won = res.winner === 'a';
+  let next = damageCruiser(state, cid, res);
+  let war = next.war;
+  if (won) war = { ...war, orbit: { ...(war.orbit ?? {}), [pid]: { down: warTime(state) + FLEET.orbitDown } } };
+  const p = planet(pid);
+  war = pushReport(war, { id: `${Math.floor(warTime(state))}-${cid}`, t: warTime(state), kind: 'assault', pid, seed, a: mine, b: g, won, aName: mine.name, bName: g.name });
+  next = { ...next, war };
+  const support = won ? 1 + FLEET.support * res.survive.a : 1;
+  return { state: next, won, support, report: { won, pid, planet: p?.name } };
+}
+
+/** Kreuzer im System des Ziels, die gerade nichts tun und einsatzbereit sind (Abfangjäger der Station). */
+export function interceptors(state, system) {
+  if (!system || state.fleet?.station?.system !== system || state.fleet?.station?.moving) return [];
+  return getCruisers(state).filter((c) => !c.op && cruiserReady(state, c));
+}
+
+/**
+ * Anfliegenden KI-Angriff abfangen (einmal pro Anflug). Stärkster freier Kreuzer im Stationssystem kämpft.
+ * Sieg: Angriff kommt nur mit FLEET.intercept an. Gibt { state, inc } zurück.
+ */
+export function interceptIncoming(state, inc, system, seed) {
+  if (!inc || inc.intercepted !== undefined) return { state, inc };
+  const pool = interceptors(state, system);
+  if (!pool.length) return { state, inc };
+  const best = pool.reduce((a, b) => (fleetPower(cruiserFleet(state, b)) > fleetPower(cruiserFleet(state, a)) ? b : a));
+  const tier = inc.jump ? 3 : planet(inc.pid)?.tier ?? 1;
+  const foe = factionFleet(inc.faction, tier);
+  const mine = cruiserFleet(state, best);
+  const res = simulateBattle(mine, foe, seed ?? seedFor(state, inc.id));
+  const won = res.winner === 'a';
+  let next = damageCruiser(state, best.id, res);
+  next = { ...next, war: pushReport(next.war, { id: `${Math.floor(warTime(state))}-${inc.id}`, t: warTime(state), kind: 'intercept', pid: inc.pid, seed: seed ?? seedFor(state, inc.id), a: mine, b: foe, won, aName: mine.name, bName: foe.name }) };
+  return { state: next, inc: { ...inc, intercepted: won, fleetLevel: fleetLevel(foe) } };
+}
+
+// ---------- Karte ----------
+
+/** Kurzinfo einer Flotte für Marker: Stufe, Schiffe, Kraft, Klassen. */
+export function fleetBadge(fleet) {
+  if (!fleet) return null;
+  return { level: fleetLevel(fleet), ships: 1 + fleet.ships.length, power: fleetPower(fleet), mix: composition(fleet), faction: fleet.faction };
+}
+
+/** Alle Flotten-Marker für die Karte: eigene Kreuzer, Orbitalwachen, Angriffsflotten im Anflug. */
+export function mapFleets(state) {
+  const out = [];
+  const station = state.fleet?.station;
+  for (const c of getCruisers(state)) {
+    const f = cruiserFleet(state, c);
+    const target = c.op?.planet ?? c.op?.pid;
+    out.push({ kind: 'own', id: c.id, name: c.name ?? 'Kreuzer', system: target ? planet(target)?.system : station?.system, pid: target ?? null, ready: cruiserReady(state, c), ...fleetBadge(f) });
+  }
+  for (const p of SECTOR.planets) {
+    const g = guardFleet(state, p.id);
+    if (g) out.push({ kind: 'guard', id: `g-${p.id}`, name: g.name, system: p.system, pid: p.id, ...fleetBadge(g) });
+  }
+  for (const inc of state.war?.incoming ?? []) {
+    if (!inc.pid) continue;
+    const f = factionFleet(inc.faction, planet(inc.pid)?.tier ?? 1);
+    out.push({ kind: 'incoming', id: `i-${inc.id}`, name: f.name, system: planet(inc.pid)?.system, pid: inc.pid, arrive: inc.arrive, intercepted: inc.intercepted, ...fleetBadge(f) });
+  }
+  return out;
+}
+
+/** Marker gruppiert nach Planet (für die Systemkarte). */
+export function fleetsByPlanet(state) {
+  const by = {};
+  for (const m of mapFleets(state)) if (m.pid) (by[m.pid] ??= []).push(m);
+  return by;
+}
+
+/** Marker gruppiert nach System (für die Galaxiekarte): höchste Stufe je Art. */
+export function fleetsBySystem(state) {
+  const by = {};
+  for (const m of mapFleets(state)) {
+    if (!m.system) continue;
+    const s = (by[m.system] ??= { own: null, guard: null, incoming: null, count: 0 });
+    s.count++;
+    if (!s[m.kind] || m.level > s[m.kind].level) s[m.kind] = m;
+  }
+  return by;
+}
+
+export const lastSpaceBattle = (state) => state.war?.spaceLog?.[0] ?? null;
