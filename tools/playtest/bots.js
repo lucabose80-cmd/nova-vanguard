@@ -6,7 +6,7 @@ import { RARITIES, VEHICLES, WORLD } from '../../src/game/data.js';
 import * as B from '../../src/game/balance.js';
 import { syncDaily, dailyList, claimDaily } from '../../src/game/daily.js';
 import { expStatus, claimExpedition, sendExpedition, canSendExpedition } from '../../src/game/expedition.js';
-import { MISSIONS, sendMission, suggestCrew, missionBlock } from '../../src/game/base.js';
+import { MISSIONS, sendMission, suggestCrew, missionBlock, toggleGuard, guardIds, baseTier, baseLevel, atBase } from '../../src/game/base.js';
 
 /** Sturmbefehl (ab 0.9.5) zünden, sobald bereit. */
 function rally(s, ctx) {
@@ -37,6 +37,44 @@ function runExpeditions(s, ctx) {
 function claimDailies(s, ctx) {
   s = syncDaily(s, ctx.now());
   for (const q of dailyList(s)) if (q.ready) s = ctx.act('claimDaily', claimDaily, s, q.index);
+  return s;
+}
+
+/**
+ * Saison/Purge (ab 0.9.44): ein aktiver Spieler wehrt in Vorboten und Finale Wellen ab, funkt, spendet,
+ * setzt die Bastion und bestimmt vor dem Finale den Bunker. Eigene Aktionsnamen, damit der Bericht sie zählt.
+ */
+export function seasonStep(s, ctx, mem, { donate = true } = {}) {
+  const SE = ctx.SE;
+  if (!SE || !s.season) return s;
+  const now = ctx.now();
+  const open = SE.defenseOpen(s, now);
+  // Bunker (ab Beginn nutzbar): die höchsten Figuren
+  const want = [...s.roster].sort((a, b) => b.level - a.level).slice(0, SE.bunkerSlots(s)).map((c) => c.id);
+  for (const id of want) if (!SE.bunkerPick(s).includes(id) && SE.bunkerPick(s).length < SE.bunkerSlots(s)) s = ctx.act('toggleBunker', SE.toggleBunker, s, id);
+  if (!open) return s;
+  // Bastion: Figuren von der Bank
+  const bench = s.roster.filter((c) => !s.team.includes(c.id) && !isGarrisoned(s, c.id) && !G.isAway(s, c.id) && !SE.bastionPick(s).includes(c.id)).sort((a, b) => b.level - a.level);
+  while (SE.bastionPick(s).length < SE.SEASON.defense.bastionSlots && bench.length) s = ctx.act('toggleBastion', SE.toggleBastion, s, bench.shift().id);
+  s = ctx.act('scout', SE.scout, s, now);
+  if (donate && s.credits > 0) s = ctx.act('donate', SE.donate, s, Math.floor(s.credits * 0.05), now);
+  for (let i = 0; i < 3; i++) {
+    const st = SE.waveStatus(s, now);
+    if (!st.ok) break;
+    s = ctx.act('fightWave', (x) => SE.fightWave(x, ctx.rng, now).state, s);
+  }
+  return s;
+}
+
+/** Basis (ab 0.9.46): Wachen besetzen, wie ein Spieler es täte. */
+export function baseStep(s, ctx) {
+  if (baseLevel(s) < 1) return s;
+  const slots = baseTier(s).defenders;
+  const want = s.roster.filter((c) => atBase(s, c.id) || guardIds(s).includes(c.id)).sort((a, b) => b.level - a.level).slice(0, slots).map((c) => c.id);
+  const have = guardIds(s);
+  if (want.length === have.length && want.every((id) => have.includes(id))) return s;
+  for (const id of have) if (!want.includes(id)) s = ctx.act('toggleGuard', toggleGuard, s, id);
+  for (const id of want) if (!guardIds(s).includes(id)) s = ctx.act('toggleGuard', toggleGuard, s, id);
   return s;
 }
 
@@ -171,10 +209,12 @@ function warStep(s, ctx, { attack = true, garrison = true, skills = true } = {})
 // ---------- Strategien ----------
 
 /** Aktiv und optimiert: schaut alle 15 s rein, plant mit Probekämpfen, nutzt Synergien und Fahrzeuge. */
-function makeOptimizer({ id, label, tactics, schedule, auto }) {
+function makeOptimizer({ id, label, tactics, schedule, auto, season, warmup }) {
   return {
   id,
   label,
+  ...(season && { season }),
+  ...(warmup && { warmup }),
   ...(schedule && { schedule }),
   interval: 15,
   init: () => ({ lastTeam: -1e9, bossFails: 0, lastBossTry: -1e9 }),
@@ -259,6 +299,8 @@ function makeOptimizer({ id, label, tactics, schedule, auto }) {
     }
 
     s = warStep(s, ctx);
+    s = baseStep(s, ctx);
+    if (season) s = seasonStep(s, ctx, mem);
     return s;
   },
   };
@@ -267,6 +309,11 @@ function makeOptimizer({ id, label, tactics, schedule, auto }) {
 export const optimizer = makeOptimizer({ id: 'optimizer', label: 'Aktiv & optimiert' });
 /** Wie optimizer, wirbt aber vor dem Boss gezielt fehlende Konter an (Boss-Aufklärung). */
 export const tactician = makeOptimizer({ id: 'tactician', label: 'Taktiker (Konter vor dem Boss)', tactics: true });
+
+/** Aktiver Spieler durch Vorboten, Finale, Purge und die ersten Tage der neuen Saison (14 h Warm-up, dann Saisonuhr auf Tag 22). */
+export const seasonist = makeOptimizer({ id: 'seasonist', label: 'Saison: Abwehr und Purge (Optimierer)', season: { startDay: 22 }, warmup: { bot: 'optimizer', hours: 14 } });
+/** Gelegenheitsspieler im Purge: kurze Sitzungen, Abwehr nebenbei. */
+export const seasonCasual = makeOptimizer({ id: 'seasonCasual', label: 'Saison: Gelegenheitsspieler im Purge', season: { startDay: 22 }, warmup: { bot: 'optimizer', hours: 14 }, schedule: { online: 1800, offline: 9000 }, auto: true });
 
 /**
  * Gelegenheitsspieler (Mensch): spielt wie der Optimierer, aber nur 30 Minuten alle 3 Stunden
@@ -380,6 +427,19 @@ export const chaos = {
       else if (roll < 0.9) s = ctx.act('sendMission', sendMission, s, any([...Object.keys(MISSIONS), 'nope']), [char.id, char.id, ...s.team].slice(0, Math.floor(r() * 4)), any([1, 3, 4, 6, 8, -1]), ctx.now());
       else if (roll < 0.91) s = ctx.reload(s);
       else if (roll < 0.92) s = ctx.offline(s, Math.floor(r() * 4 * 3600));
+      else if (roll < 0.95 && ctx.SE) {
+        // Saison und Basis (ab 0.9.44/0.9.46): zufällige, auch unsinnige Aktionen
+        const SE = ctx.SE, now = ctx.now(), q = r();
+        if (q < 0.15) s = ctx.act('toggleBunker', SE.toggleBunker, s, char.id);
+        else if (q < 0.3) s = ctx.act('toggleBastion', SE.toggleBastion, s, char.id);
+        else if (q < 0.5) s = ctx.act('fightWave', (x) => SE.fightWave(x, r, now).state, s);
+        else if (q < 0.6) s = ctx.act('donate', SE.donate, s, Math.floor(r() * s.credits * 1.2) - 5, now);
+        else if (q < 0.7) s = ctx.act('scout', SE.scout, s, now);
+        else if (q < 0.85) s = ctx.act('toggleGuard', toggleGuard, s, char.id);
+        else if (q < 0.93) s = ctx.act('devNextPhase', (x) => SE.devNextPhase(x, now), s);
+        else if (q < 0.96 && s.season?.skew !== undefined) s = ctx.act('devPurgeNow', (x) => SE.devPurgeNow(x, now), s);
+        else s = ctx.act('settle', SE.settle, s, now + Math.floor(r() * 36e5));
+      }
       else if (W) {
         const wr = r();
         const p = any(ctx.SECTOR.planets);
@@ -406,4 +466,7 @@ export const chaos = {
 /** Chaos im Endspiel: startet nach 14 Spielstunden Optimierer (Kepler-7 durch, Krieg, Kommando-Skills). */
 export const chaosLate = { ...chaos, id: 'chaosLate', label: 'Chaos im Endspiel (nach 14 h Optimierer)', warmup: { bot: 'optimizer', hours: 14 } };
 
-export const BOTS = { optimizer, tactician, casual, casualAuto, idler, brute, chaos, chaosLate };
+/** Chaos während Vorboten und Finale: Saison-Aktionen, Phasensprünge und Purges durcheinander. */
+export const chaosSeason = { ...chaos, id: 'chaosSeason', label: 'Chaos in der Saison (Purge-Aktionen)', warmup: { bot: 'optimizer', hours: 14 }, season: { startDay: 26 }, interval: 3 };
+
+export const BOTS = { optimizer, tactician, casual, casualAuto, idler, brute, chaos, chaosLate, seasonist, seasonCasual, chaosSeason };

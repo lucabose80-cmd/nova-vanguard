@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.60';
+export const APP_VERSION = '0.9.61';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.61',
+    date: '2026-12-10',
+    changes: [
+      'Purge-Abwehr: Pro Tag zählen höchstens 12 Wellen (3 voll, 3 halb, 6 zu einem Viertel), danach „Tageslimit erreicht“. Vorher holte Dauertippen alle Stufen in etwa 2 Stunden',
+      'Nach dem Purge verschwinden gefallene Figuren auch aus den Basis-Wachen',
+    ],
+  },
   {
     version: '0.9.60',
     date: '2026-12-10',
