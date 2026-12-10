@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.43';
+export const APP_VERSION = '0.9.44';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.44',
+    date: '2026-12-10',
+    changes: [
+      'In den Optionen steht jetzt die OTA-Nummer (Version + Build-Kennung + Zeit) des geladenen Web-Stands',
+      'Grundstein für Homescreen-Widgets (Lauf-Fortschritt, Stand des Galaxiekriegs): Datenschnittstelle fertig, die Android-Widgets selbst folgen mit der APK',
+    ],
+  },
   {
     version: '0.9.43',
     date: '2026-12-10',
