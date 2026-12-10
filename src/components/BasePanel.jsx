@@ -24,6 +24,10 @@ function rewardLabel(e) {
   if (fx.breach) return `💣 −${pct(fx.breach)} Boss`;
   if (fx.recruit !== undefined) return '🆘 Rekrut';
   if (fx.shield) return '🎯 Schutz';
+  if (fx.fort) return `🏗️ Überfall −${pct(fx.fort)}`;
+  if (fx.levels) return `⭐ +${fx.levels} Stufe`;
+  if (fx.discount) return `🧨 Upgrade −${pct(fx.discount)}`;
+  if (fx.rerolls) return `🔄 +${fx.rerolls} Wechsel`;
   return `💰 ${fmt(e.reward ?? 0)}`;
 }
 
@@ -69,6 +73,8 @@ export default function BaseSheet({ game, actions, onClose }) {
               ? <span>🎯 Schutz {fmtDuration(sum.shield)}</span>
               : <span title="Abwehrchance gegen den nächsten Überfall">⚔️ {pct(raid.chance)} · ⏱️ {fmtDuration(sum.nextRaid)}</span>
           ) : <span className="muted">Noch keine Überfälle</span>}
+          {sum.fort > 0 && <span title="Der nächste Überfall trifft eine schwächere Angreifertruppe">🏗️ −{pct(sum.fort)}</span>}
+          {sum.discount > 0 && <span title="Das nächste Fahrzeug-Upgrade ist günstiger">🧨 −{pct(sum.discount)}</span>}
           {sum.breach > 0 && <span title="Der nächste Gebietsboss startet mit weniger Leben">💣 −{pct(sum.breach)}</span>}
         </div>
 

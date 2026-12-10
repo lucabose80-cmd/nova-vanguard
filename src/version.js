@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.56';
+export const APP_VERSION = '0.9.57';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.57',
+    date: '2026-12-10',
+    changes: [
+      'Vier neue Fahrzeuge, jedes mit eigener Mechanik: 🦏 Stampfer (vierbeiniger Kolossläufer, Stampfschlag lässt Gegner taumeln), 🔆 Prisma-Panzer (Dauerstrahl bündelt sich auf demselben Gegner), 🧨 Minenraupe (Kettenfahrzeug, Minenfeld unter jedem neuen Gegner), 🛩️ Landungsschiff (Truppen-Kanonenschiff, Landungswelle zu jedem Boss, +1 Bodenplatz)',
+      'Neue Basis-Missionen: Stellungsbau (nächster Überfall schwächer), Zielübung (Besatzung steigt eine Stufe auf), Pionierkonvoi (nächstes Fahrzeug-Upgrade günstiger), Anwerbeflug (zusätzliche Markt-Wechsel)',
+      'Alle Fahrzeuge groß und animiert in der Kampfszene; Hangar sortiert nach Boden und Luft, Missionswahl bricht am Handy um',
+    ],
+  },
   {
     version: '0.9.56',
     date: '2026-12-10',

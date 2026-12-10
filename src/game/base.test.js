@@ -81,6 +81,48 @@ describe('Planetenbasis', () => {
     expect(n.credits).toBe(credits);
   });
 
+  it('Stellungsbau: der nächste Überfall ist schwächer und der Vorteil verbraucht sich', () => {
+    let s = setup({ regions: 2, vehicles: { stomper: 1 } });
+    s = B.sendMission(s, 'fortify', ['b0', 'b1'], 5, T0);
+    s = B.claimExpedition(s, 0, T0 + 5 * H);
+    expect(B.getBase(s).fort).toBeCloseTo(B.FORT_CUT);
+    expect(B.baseSummary(s).fort).toBeCloseTo(B.FORT_CUT);
+    const after = B.resolveRaid(s, () => 0.5).state;
+    expect(B.getBase(after).fort).toBe(0);
+  });
+
+  it('Zielübung: jede Besatzungsfigur steigt eine Stufe auf', () => {
+    let s = setup({ vehicles: { prism: 1 } });
+    const lv = (id) => s.roster.find((c) => c.id === id).level;
+    const [a, b] = [lv('b0'), lv('b1')];
+    s = B.sendMission(s, 'calibrate', ['b0', 'b1'], 3, T0);
+    s = B.claimExpedition(s, 0, T0 + 3 * H);
+    expect(lv('b0')).toBe(a + 1);
+    expect(lv('b1')).toBe(b + 1);
+    expect(lv('b2')).toBe(12);
+  });
+
+  it('Pionierkonvoi: das nächste Fahrzeug-Upgrade ist günstiger, danach wieder normal', () => {
+    let s = setup({ vehicles: { miner: 1 } });
+    s = B.sendMission(s, 'sapper', ['b0'], 4, T0);
+    s = B.claimExpedition(s, 0, T0 + 4 * H);
+    const full = G.vehicleUpgradeCost('miner', 1);
+    expect(G.vehicleUpgradeCost('miner', 1, s)).toBe(Math.ceil(full * (1 - B.SAPPER_DISCOUNT)));
+    s = { ...s, credits: 1e9 };
+    s = G.upgradeVehicle(s, 'miner');
+    expect(s.credits).toBe(1e9 - Math.ceil(full * (1 - B.SAPPER_DISCOUNT)));
+    expect(G.vehicleUpgradeCost('miner', 2, s)).toBe(G.vehicleUpgradeCost('miner', 2));
+  });
+
+  it('Anwerbeflug: zusätzliche Markt-Wechsel', () => {
+    let s = setup({ vehicles: { dropship: 1 } });
+    s = { ...s, market: { ...(s.market ?? {}), rerolls: 2 } };
+    const before = G.rerollsLeft(s);
+    s = B.sendMission(s, 'airlift', ['b0'], 6, T0);
+    s = B.claimExpedition(s, 0, T0 + 6 * H);
+    expect(G.rerollsLeft(s)).toBe(before + B.AIRLIFT_REROLLS);
+  });
+
   it('Luftschlag: keine Überfälle, solange der Schutz hält', () => {
     let s = setup({ vehicles: { gunship: 1 } });
     s = B.sendMission(s, 'strike', ['b0'], 3, T0);

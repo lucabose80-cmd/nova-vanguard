@@ -766,6 +766,44 @@ describe('Jeder Bonus hat eine eigene Mechanik', () => {
     expect(run(base, 9.5).ev.some((e) => e.shell > 0)).toBe(false);
   });
 
+  it('Stampfer: Stampfschlag lässt den Gegner in festem Takt taumeln', () => {
+    const base = fight([char('soldier', 'terran', [])], { atk: 0 });
+    expect(run(base, 13.5).ev.some((e) => e.stomp > 0)).toBe(false);
+    const { s, ev } = run(withVeh(base, 'stomper'), 13.5);
+    expect(ev.some((e) => e.stomp > 0)).toBe(true);
+    expect(s.battle.enemy.stagger).toBeGreaterThan(0);
+  });
+
+  it('Prisma-Panzer: Schaden steigt, je länger derselbe Gegner lebt', () => {
+    const base = withVeh(fight([char('soldier', 'terran', [])]), 'prism');
+    const dmg = (s, secs) => { const hp = s.battle.enemy.hp; const r = run(s, secs).s; return [hp - r.battle.enemy.hp, r]; };
+    const [early, s1] = dmg(base, 1);
+    const [late] = dmg({ ...s1, battle: { ...s1.battle, enemy: { ...s1.battle.enemy, age: 10 } } }, 1);
+    expect(late).toBeGreaterThan(early * 1.4);
+    expect(late).toBeLessThan(early * 1.6);
+  });
+
+  it('Minenraupe: neue Gegner verlieren beim Auftauchen Leben (Bosse die Hälfte)', () => {
+    const base = fight([char('soldier', 'terran', [])]);
+    const hpAfter = (s, boss) => { const t = { ...s, battle: { ...s.battle, enemy: { ...s.battle.enemy, boss } } }; return run(t, 0.1).s.battle.enemy; };
+    const plain = hpAfter(base, false);
+    const mined = hpAfter(withVeh(base, 'miner'), false);
+    expect((plain.maxHp - mined.hp) / plain.maxHp).toBeGreaterThan(0.07);
+    const boss = hpAfter(withVeh(base, 'miner'), true);
+    expect(boss.maxHp - boss.hp).toBeLessThan((plain.maxHp - mined.hp) * 0.75);
+    expect(run(withVeh(base, 'miner'), 0.1).s.battle.fx.some((f) => f.type === 'mine')).toBe(true);
+  });
+
+  it('Landungsschiff: Landungswelle nur zum Boss-Kampf, plus ein Bodenplatz', () => {
+    const base = fight([char('soldier', 'terran', [])], { boss: true });
+    expect(run(base, 0.1).ev.some((e) => e.drop > 0)).toBe(false);
+    const { ev } = run(withVeh(base, 'dropship'), 0.1);
+    expect(ev.some((e) => e.drop > 0)).toBe(true);
+    expect(G.teamSlots(withVeh(base, 'dropship')).ground).toBe(G.teamSlots(base).ground + 1);
+    const trash = run(withVeh(fight([char('soldier', 'terran', [])]), 'dropship'), 0.1).ev;
+    expect(trash.some((e) => e.drop > 0)).toBe(false);
+  });
+
   it('keine zwei Eigenschaften oder Synergien teilen sich denselben Werteschlüssel', () => {
     const seen = {};
     const note = (key, who) => { (seen[key] ??= new Set()).add(who); };
