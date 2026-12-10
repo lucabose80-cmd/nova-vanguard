@@ -22,7 +22,13 @@ const AMOUNTS = [1, 10, 100, 'max'];
 export default function CrewPanel({ game, actions }) {
   const [sheetId, setSheetId] = useState(null);
   const [panel, setPanel] = useState(null); // 'base' | 'syn' | 'hangar' | 'daily' | null
-  const [amount, setAmount] = useState(1);
+  const [amount, setAmountState] = useState(() => {
+    try { const a = localStorage.getItem('nova-vanguard-buy-amount'); return a === 'max' ? 'max' : [1, 10, 100].includes(+a) ? +a : 1; } catch { return 1; }
+  });
+  const setAmount = (a) => {
+    setAmountState(a);
+    try { localStorage.setItem('nova-vanguard-buy-amount', String(a)); } catch { /* ignore */ }
+  };
   const [confirmId, setConfirmId] = useState(null);
   const cap = G.rosterCapacity(game);
   const sheetChar = game.roster.find((x) => x.id === sheetId);
