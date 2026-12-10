@@ -271,6 +271,7 @@ export const casual = makeOptimizer({ id: 'casual', label: 'Gelegenheitsspieler 
 /** Idle-lastig: alle 2 h für 3 Minuten online, sonst Offline-Fortschritt. Kauft dann pauschal ein. */
 export const idler = {
   id: 'idler',
+  stallHours: 8,
   label: 'Idle (alle 2 h kurz rein)',
   interval: 30,
   schedule: { online: 180, offline: 2 * 3600 },

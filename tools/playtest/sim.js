@@ -25,7 +25,7 @@ export const zoneLabel = (n) => {
 const SOURCE_OF = { claimDrop: 'Abwürfe', claimDaily: 'Tagesaufträge', claimExpedition: 'Expeditionen', dismiss: 'Entlassen (Abfindung)', abandonPlanet: 'Krieg' };
 
 export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {}) {
-  const HOURS = hours, DT = dt, STALL_H = stallHours;
+  const HOURS = hours, DT = dt, STALL_H = bot.stallHours ?? stallHours; // Idle-Spieler brauchen für Endbosse legitim länger
   const rng = install(seed * 7919 + bot.id.length * 104729);
   const end = HOURS * 3600 + (bot.warmup ? bot.warmup.hours * 3600 : 0);
   const findings = new Map(); // code -> { code, severity, msg, count, first }
