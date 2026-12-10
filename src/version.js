@@ -1,11 +1,19 @@
-export const APP_VERSION = '0.9.45';
+export const APP_VERSION = '0.9.46';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.46',
+    date: '2026-12-10',
+    changes: [
+      'Absturzmeldungen: Abstürze und Fehler werden anonym an Sentry gemeldet (keine Spielstände, keine Konto- oder Personendaten), damit sie schneller behoben werden. Bei einem Absturz erscheint statt eines leeren Bildschirms ein Hinweis mit „Neu laden“',
+    ],
+  },
   {
     version: '0.9.45',
     date: '2026-12-10',
     changes: [
-      'Absturzmeldungen: Abstürze und Fehler werden anonym an Sentry gemeldet (keine Spielstände, keine Konto- oder Personendaten), damit sie schneller behoben werden. Bei einem Absturz erscheint statt eines leeren Bildschirms ein Hinweis mit „Neu laden“',
+      'In den Optionen steht jetzt die OTA-Nummer (Version + Build-Kennung + Zeit) des geladenen Web-Stands',
+      'Grundstein für Homescreen-Widgets (Lauf-Fortschritt, Stand des Galaxiekriegs): Datenschnittstelle fertig, die Android-Widgets selbst folgen mit der APK',
     ],
   },
   {

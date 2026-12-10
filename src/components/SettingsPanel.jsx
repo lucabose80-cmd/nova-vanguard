@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { APP_VERSION, CHANGELOG } from '../version.js';
+import { OTA } from '../native/ota.js';
 import { fmt, fmtDuration } from './format.js';
 import CloudCard from './CloudCard.jsx';
 import Sheet from './Sheet.jsx';
@@ -147,6 +148,9 @@ export default function SettingsPanel({ game, actions, cloud, telemetry }) {
 
       <div className="card">
         <h3 onClick={tapVersion} style={{ userSelect: 'none' }}>Version {APP_VERSION}</h3>
+        <div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>
+          OTA {OTA.id}{OTA.time ? ` · ${new Date(OTA.time).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}` : ''}
+        </div>
         {CHANGELOG.slice(0, showAll ? CHANGELOG.length : 1).map((e) => (
           <div key={e.version} className="changelog">
             <b>{e.version}</b> <span className="muted">{e.date}</span>
