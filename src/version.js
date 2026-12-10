@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.21';
+export const APP_VERSION = '0.9.22';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.22',
+    date: '2026-12-10',
+    changes: [
+      'Erfolge (Crew-Tab): 25 Ziele für Abschüsse, Bosse, Zonen, Level, Sturmbefehle, Abwürfe, Rekruten und Tagesaufträge',
+      'Jeder Erfolg gibt +0,1 % Credits dauerhaft (höchstens +4 %)',
+    ],
+  },
   {
     version: '0.9.21',
     date: '2026-12-10',

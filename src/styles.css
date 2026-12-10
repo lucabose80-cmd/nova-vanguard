@@ -607,3 +607,4 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .hint-bar { display: flex; align-items: center; gap: 6px; margin: 4px 8px 0; padding: 6px 10px; border: 1px solid #ffd24d; border-radius: 10px; background: rgba(255, 210, 77, 0.08); font-size: 0.82rem; }
 .hint-text { flex: 1; text-align: left; background: none; border: 0; color: #ffd24d; padding: 0; font: inherit; cursor: pointer; }
 .hint-x { background: none; border: 0; color: var(--muted, #9aa); cursor: pointer; padding: 2px 6px; }
+.daily-row.locked { opacity: 0.6; }
