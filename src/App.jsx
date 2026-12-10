@@ -22,6 +22,7 @@ import { startResearch, syncResearch, seeRelics } from './game/meta.js';
 import { sendExpedition, claimExpedition } from './game/expedition.js';
 import { sendMission, toggleGuard } from './game/base.js';
 import { autoTeam } from './game/balance.js';
+import CampPanel from './components/CampPanel.jsx';
 import { tabBadges } from './game/badges.js';
 import { onboardingHint } from './game/hints.js';
 import { fmt, setNotation } from './components/format.js';
@@ -76,10 +77,12 @@ function initDev() {
 const MCrew = memo(CrewPanel);
 const MMarket = memo(MarketPanel);
 const MMap = memo(MapPanel);
+const MCamp = memo(CampPanel);
 
 const TABS = [
   { id: 'battle', label: 'Kampf', icon: '⚔️', phoneOnly: true },
   { id: 'crew', label: 'Crew', icon: '👥' },
+  { id: 'camp', label: 'Lager', icon: '🏕️' },
   { id: 'market', label: 'Markt', icon: '🏪' },
   { id: 'map', label: 'Karte', icon: '🗺️' },
   { id: 'settings', label: 'Optionen', icon: '⚙️' },
@@ -333,6 +336,7 @@ export default function App() {
           {!battleMode && (
             <div className="panel-scroll">
               {tab === 'crew' && <MCrew game={slowGame} actions={actions} />}
+              {tab === 'camp' && <MCamp game={slowGame} actions={actions} />}
               {tab === 'market' && <MMarket game={slowGame} actions={actions} />}
               {tab === 'map' && <MMap game={slowGame} actions={actions} />}
               {tab === 'settings' && <SettingsPanel game={slowGame} actions={actions} cloud={cloud} telemetry={telemetry} />}
