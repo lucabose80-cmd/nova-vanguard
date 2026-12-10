@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.72';
+export const APP_VERSION = '0.9.73';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.73',
+    date: '2026-12-10',
+    changes: [
+      'Neuer Tab Lager: Dein Lager als große Pixelansicht, die mit dem Fortschritt wächst (Feldlager, Außenposten, Festung; Raumschiff und Raumstation als Vorschau). Wachen und Fahrzeuge stehen sichtbar im Lager. Gebäude antippen: Kommando (Missionen), Wache, Hangar, Labor (Forschung), Aufträge',
+    ],
+  },
   {
     version: '0.9.72',
     date: '2026-12-10',

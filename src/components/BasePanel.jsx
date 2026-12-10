@@ -35,7 +35,9 @@ function rewardLabel(e) {
 }
 
 /** Basis-Sheet: Stufe, Verteidigung, laufende Missionen, neue Mission. */
-export default function BaseSheet({ game, actions, onClose }) {
+export default function BaseSheet({ game, actions, onClose, part = 'all' }) {
+  const showGuard = part !== 'missions';
+  const showMissions = part !== 'guard';
   const sum = B.baseSummary(game);
   const tier = sum.tier;
   const hint = B.nextTierHint(game);
@@ -64,8 +66,9 @@ export default function BaseSheet({ game, actions, onClose }) {
   const send = () => { actions.sendMission(type, crew, h); setCrewPick(null); };
 
   return (
-    <Sheet title={`${tier.icon} ${B.baseName(game)}`} onClose={onClose}>
+    <Sheet title={part === 'missions' ? `${tier.icon} Kommando: Missionen` : part === 'guard' ? `🛡️ Wache: ${B.baseName(game)}` : `${tier.icon} ${B.baseName(game)}`} onClose={onClose}>
       <div className="base-sheet">
+        {showGuard && <>
         <p className="muted base-desc">{tier.desc}{hint ? ` Nächste Stufe: ${hint}.` : ''}</p>
 
         <div className="base-def">
@@ -98,7 +101,9 @@ export default function BaseSheet({ game, actions, onClose }) {
           </div>
         </div>
 
-        {status.length > 0 && (
+        </>}
+
+        {showMissions && status.length > 0 && (
           <div className="base-list">
             {status.map((e) => {
               const mm = B.MISSIONS[e.type] ?? B.MISSIONS.recon;
@@ -114,7 +119,7 @@ export default function BaseSheet({ game, actions, onClose }) {
           </div>
         )}
 
-        <div className="base-new">
+        {showMissions && <div className="base-new">
           <div className="seg base-types" role="group" aria-label="Missionsart">
             {B.MISSION_IDS.map((t) => {
               const mt = B.MISSIONS[t];
@@ -145,9 +150,9 @@ export default function BaseSheet({ game, actions, onClose }) {
             {after !== null && <span className="muted" title="Abwehrchance der Basis, solange diese Crew unterwegs ist">🛡️ → {pct(after)}</span>}
             <button className="btn btn-primary" disabled={!!block} onClick={send}>{block ?? 'Losschicken'}</button>
           </div>
-        </div>
+        </div>}
 
-        {(base.log ?? []).length > 0 && (
+        {showGuard && (base.log ?? []).length > 0 && (
           <ul className="base-log muted">{base.log.map((t, i) => <li key={i}>{t}</li>)}</ul>
         )}
       </div>

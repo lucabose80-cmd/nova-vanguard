@@ -730,3 +730,25 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .cutscene-skip { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 10px; background: #000a; }
 .cutscene-caret { opacity: 0.7; }
 @keyframes cutfade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- Lager-Tab ---------- */
+.camp { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 12px; }
+.camp-stages { display: flex; gap: 6px; justify-content: center; }
+.camp-stage { background: #ffffff0d; border: 1px solid var(--panel-border); color: var(--text); border-radius: 10px; padding: 4px 12px; font-size: 1.15rem; }
+.camp-stage.on { border-color: var(--accent2); background: #3ee0ff22; }
+.camp-stage.locked { opacity: 0.55; }
+.camp-view { container-type: inline-size; position: relative; width: 100%; aspect-ratio: 192 / 120; border-radius: 12px; overflow: hidden; border: 1px solid var(--panel-border); background: #0b1030; }
+.camp-canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.camp-hot { position: absolute; background: none; border: none; padding: 0; color: inherit; cursor: pointer; display: flex; align-items: flex-end; justify-content: center; border-radius: 8px; -webkit-tap-highlight-color: transparent; }
+.camp-hot:active:not(:disabled) { background: #3ee0ff2a; }
+.camp-hot.off { cursor: default; }
+.camp-tag { transform: translateY(40%); background: #070b1ad9; border: 1px solid var(--panel-border); border-radius: 999px; padding: 1px 7px; font-size: 0.85rem; white-space: nowrap; display: inline-flex; gap: 3px; align-items: center; }
+.camp-tag small { display: none; font-size: 0.72rem; color: var(--muted); }
+@container (min-width: 520px) { .camp-tag small { display: inline; } }
+.camp-tag b { font-size: 0.7rem; color: var(--accent2); }
+.camp-hot.alert .camp-tag { border-color: #ffd24d; animation: camp-pulse 1.2s infinite; }
+.camp-hot.alert .camp-tag b { color: #ffd24d; }
+@keyframes camp-pulse { 50% { box-shadow: 0 0 10px #ffd24d; } }
+.camp-info { display: flex; flex-direction: column; gap: 4px; padding: 0 2px; }
+.camp-chips { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.95rem; }
+.camp-hint, .camp-info p { margin: 0; font-size: 0.85rem; }
