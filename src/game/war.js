@@ -11,6 +11,7 @@ import { matchupFactor, FACTION_PROFILES } from './matchup.js';
 import { squadSide, aiSide, clash } from './warCombat.js';
 import { WORLD, RARITIES } from './data.js';
 import { pvpOpen } from './season.js';
+import { CATCHUP, mentorFloor } from './catchup.js';
 import { PLAYER, FACTIONS, SECTOR, WAR, COMMAND_TREE, PLANET_BONUS, LANES, JUMPS, SYSTEMS, HOME_SYSTEM } from './warData.js';
 
 export const PLAYER_ID = PLAYER;
@@ -204,15 +205,18 @@ export function commandBonus(state, { pvp = false } = {}) {
   let atk = skillValue(state, 'firepower');
   let hpPct = skillValue(state, 'plating');
   if (pvp) {
-    atk = Math.min(atk, WAR.pvpCommandCap);
-    hpPct = Math.min(hpPct, WAR.pvpCommandCap);
+    // Ewigkeits-Deckel: Wer Monate früher eingestiegen ist, darf im Spielerkampf nur begrenzt davon profitieren
+    atk = Math.min(atk, WAR.pvpCommandCap, CATCHUP.pvpEternalCap);
+    hpPct = Math.min(hpPct, WAR.pvpCommandCap, CATCHUP.pvpEternalCap);
   }
   return { atk, hpPct, credits: skillValue(state, 'supply') };
 }
 
 /** Ausbilder (Veteranen im Ruhestand): +3 % Schaden/Leben für ihre Klasse. */
-export function mentorMult(state, classId) {
-  const n = Math.min(WAR.mentorMax, getCommand(state).mentors?.[classId] ?? 0);
+export function mentorMult(state, classId, { pvp = false } = {}) {
+  // Leih-Ausbilder: Sockel je Klasse, wächst mit den Saisons (Späteinsteiger, catchup.js)
+  const own = Math.max(getCommand(state).mentors?.[classId] ?? 0, mentorFloor(state.season?.id ?? 1));
+  const n = Math.min(pvp ? CATCHUP.pvpMentorCap : WAR.mentorMax, own);
   return 1 + n * WAR.mentorBonus;
 }
 

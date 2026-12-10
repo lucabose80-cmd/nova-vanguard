@@ -142,7 +142,7 @@ describe('engine', () => {
 
 const char = (classId, origin, traits, level = 1) => ({ ...G.makeCharacter(classId, 'common', 'Test', { origin, traits }), level });
 const withTeam = (members) => {
-  const s = G.newGame();
+  const s = G.newGame(Date.UTC(2026, 11, 7)); // Saisonbeginn: keine Frontzulage, kein Sockel (catchup.js)
   return { ...s, roster: members, team: members.map((c) => c.id) };
 };
 
