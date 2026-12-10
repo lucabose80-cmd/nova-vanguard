@@ -1,13 +1,42 @@
-export const APP_VERSION = '0.9.61';
+export const APP_VERSION = '0.9.65';
 
 export const CHANGELOG = [
   {
-    version: '0.9.61',
+    version: '0.9.65',
     date: '2026-12-10',
     changes: [
       'Story und Chronik: Die Galaxie hat eine Zeitrechnung (Saison 1 = Jahr 412 NZ, „nach dem Zusammenbruch“). Jede Saisonphase erzählt ein Kapitel, die Rückeroberung erzählt, wie die letzte Saison ausging (überrannt, gehalten, zurückgeschlagen)',
       'Fünf Arten des Saison-Ereignisses mit eigenem Gegner und eigener Regel: Verheerung, Glutsturm (Bastion zählt mehr), Große Stille (Funkdienst zählt dreifach), Wiederkehr (Gefallene kehren zurück, Spenden zählen mehr) und Treibjagd (härtere Wellen, mehr Punkte). Bei Wiederholung heißt es „Die Zweite …“',
       'Chronik der Galaxie im Saison-Fenster mit Lagebericht; neue Spieler erfahren, welches Jahr ist und wie lange die letzte Verheerung her ist. Gelber Punkt am Saison-Chip bei neuem Kapitel',
+    ],
+  },
+  {
+    version: '0.9.64',
+    date: '2026-12-10',
+    changes: [
+      'Geführter Einstieg: Nach Kampf, Upgrade, Anwerben und Sturmbefehl weisen die Hinweise jetzt auch auf den ersten Tagesauftrag und den Hangar hin',
+    ],
+  },
+  {
+    version: '0.9.63',
+    date: '2026-12-10',
+    changes: [
+      'Android-APK: Benachrichtigungen, wenn eine Basis-Mission fertig ist oder die Basis überfallen wird (in den Optionen abschaltbar). Braucht die neue APK, im Browser ändert sich nichts',
+    ],
+  },
+  {
+    version: '0.9.62',
+    date: '2026-12-10',
+    changes: [
+      'Ton: kurze Effekte (Upgrade, Anwerben, Sturmbefehl, Boss, Abholen, Boss-Sieg) und ruhige Hintergrundmusik, alles selbst erzeugt. In den Optionen getrennt schaltbar (Effekte an, Musik aus)',
+    ],
+  },
+  {
+    version: '0.9.61',
+    date: '2026-12-10',
+    changes: [
+      'Willkommen zurück: Nach längerer Pause lässt sich die Offline-Beute einmal alle 12 Std. mit ✨ verdoppeln',
+      'Optionen: Zahlen-Schreibweise wählbar (1,2M, 1,2e6 oder voll ausgeschrieben); die Kaufmenge ×1/×10/×100/Max im Crew-Tab bleibt gespeichert',
     ],
   },
   {

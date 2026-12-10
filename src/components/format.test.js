@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fmt } from './format.js';
+import { fmt, setNotation } from './format.js';
 
 describe('fmt', () => {
   it('kleine Zahlen ausgeschrieben', () => {
@@ -20,5 +20,14 @@ describe('fmt', () => {
     expect(fmt(-15_000)).toBe('−15,0K');
     expect(fmt(Infinity)).toBe('∞');
     expect(fmt(NaN)).toBe('0');
+  });
+  it('wählbare Schreibweise', () => {
+    setNotation('sci');
+    expect(fmt(1_234_567)).toBe('1,23e6');
+    expect(fmt(5000)).toBe('5.000');
+    setNotation('full');
+    expect(fmt(1_234_567)).toBe('1.234.567');
+    setNotation('short');
+    expect(fmt(1_234_567)).toBe('1,2M');
   });
 });
