@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.29';
+export const APP_VERSION = '0.9.30';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.30',
+    date: '2026-12-10',
+    changes: [
+      'Willkommen-zurück-Fenster sagt, wenn das Offline-Limit erreicht war',
+    ],
+  },
   {
     version: '0.9.29',
     date: '2026-12-10',
