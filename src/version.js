@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.40';
+export const APP_VERSION = '0.9.41';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.41',
+    date: '2026-12-10',
+    changes: [
+      'Auto-Upgrade ist jetzt schon nach den ersten zwei Gebietsbossen frei (statt erst über das Kommando) und hat einen Schalter 🤖 in der Crew-Leiste',
+    ],
+  },
   {
     version: '0.9.40',
     date: '2026-12-10',

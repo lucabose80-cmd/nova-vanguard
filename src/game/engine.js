@@ -527,8 +527,11 @@ export function setAutoUpgrade(state, on) {
   return { ...state, autoUpgrade: !!on };
 }
 
+/** Auto-Upgrade ist per Kommando-Skill frei oder schon nach den ersten zwei Gebietsbossen (Handy: weniger Antippen). */
+export const autoUpgradeUnlocked = (state) => autopilotUnlocked(state) || (state.stats?.bossKills ?? 0) >= 2;
+
 export function autoUpgrade(state) {
-  if (!state.autoUpgrade || !autopilotUnlocked(state)) return state;
+  if (!state.autoUpgrade || !autoUpgradeUnlocked(state)) return state;
   let s = state;
   for (let i = 0; i < AUTO_UPGRADE.perTick; i++) {
     let best = null;

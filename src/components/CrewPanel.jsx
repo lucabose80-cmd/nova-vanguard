@@ -47,6 +47,11 @@ export default function CrewPanel({ game, actions }) {
         {game.roster.length > game.team.length && (
           <button className="btn chip" onClick={actions.autoTeam} aria-label="Trupp automatisch aufstellen" title="Trupp automatisch aufstellen">✨</button>
         )}
+        {G.autoUpgradeUnlocked(game) && (
+          <button className={`btn chip ${game.autoUpgrade ? 'on' : ''}`} onClick={() => actions.setAutoUpgrade(!game.autoUpgrade)} aria-pressed={!!game.autoUpgrade} aria-label="Auto-Upgrade" title="Auto-Upgrade: Credits über einer Rücklage von 20 % gehen automatisch ins günstigste Teammitglied">
+            🤖 <b>{game.autoUpgrade ? 'an' : 'aus'}</b>
+          </button>
+        )}
         <DailyChip game={game} onClick={() => setPanel('daily')} />
         <button className="btn chip" onClick={() => setPanel('hangar')} aria-label="Hangar" disabled={!hangarOpen}>
           {vehicle ? vehicle.icon : hangarOpen ? '🚚' : '🔒'}

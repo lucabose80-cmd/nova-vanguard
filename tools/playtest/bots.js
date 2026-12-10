@@ -216,7 +216,7 @@ function makeOptimizer({ id, label, tactics, schedule, auto }) {
 
     // Upgrades: 80 % des Guthabens ins Team
     // Auto-Upgrade (Kommando-Skill, ab 0.9.25): wer es hat, schaltet es ein und kauft nicht mehr von Hand
-    if (auto && ctx.W?.autopilotUnlocked?.(s) && !s.autoUpgrade) s = ctx.act('setAutoUpgrade', G.setAutoUpgrade, s, true);
+    if (auto && G.autoUpgradeUnlocked?.(s) && !s.autoUpgrade) s = ctx.act('setAutoUpgrade', G.setAutoUpgrade, s, true);
     if (!(auto && s.autoUpgrade)) s = spendOnUpgrades(s, ctx, s.credits * 0.8);
 
     s = rally(s, ctx);
@@ -292,7 +292,7 @@ export const idler = {
       const cheap = s.market.offers.map((o, idx) => o && { idx, p: G.offerPrice(s, o) }).filter(Boolean).sort((a, b) => a.p - b.p)[0];
       if (cheap && G.canBuy(s, cheap.idx)) s = ctx.act('buyOffer', G.buyOffer, s, cheap.idx);
     }
-    if (ctx.W?.autopilotUnlocked?.(s) && !s.autoUpgrade) s = ctx.act('setAutoUpgrade', G.setAutoUpgrade, s, true);
+    if (G.autoUpgradeUnlocked?.(s) && !s.autoUpgrade) s = ctx.act('setAutoUpgrade', G.setAutoUpgrade, s, true);
     if (!s.autoUpgrade) s = spendOnUpgrades(s, ctx, s.credits);
     if (G.canChallengeBoss(s) && !G.zoneProgress(s).cleared) s = ctx.act('challengeBoss', G.challengeBoss, s);
     s = warStep(s, ctx, { garrison: true, skills: true });
