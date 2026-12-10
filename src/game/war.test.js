@@ -371,7 +371,7 @@ describe('Tor-Kontrolle', () => {
     expect(W.routeTo(s, 'w1').toll).toBe('j1');
     expect(W.opDuration(s, 'w1')).toBeCloseTo(W.opDuration(own, 'w1') * WAR.toll.delay);
     const after = W.startOperation(s, 'w1', 0);
-    expect(after.credits).toBe(s.credits - W.tollCost('w1'));
+    expect(after.credits).toBe(s.credits - W.tollCost('w1', s));
     expect(W.canAttack({ ...s, credits: 0 }, 'w1', 0)).toBe(false);
   });
 
