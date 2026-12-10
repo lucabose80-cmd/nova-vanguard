@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.30';
+export const APP_VERSION = '0.9.31';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.31',
+    date: '2026-12-10',
+    changes: [
+      'Auto-Team: der ✨-Knopf in der Crew-Leiste stellt den Trupp mit einem Tipp neu auf (füllt freie Plätze, tauscht Bankfiguren ein, vor einem Boss zählt die Boss-Aussicht)',
+    ],
+  },
   {
     version: '0.9.30',
     date: '2026-12-10',

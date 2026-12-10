@@ -96,3 +96,20 @@ describe('Aktiv gegen Idle', () => {
     expect(casual.time).toBeGreaterThan(active.time * 1.5);
   }, 60000);
 });
+
+describe('Auto-Team', () => {
+  it('füllt freie Plätze mit Bank-Figuren und verschlechtert nie', async () => {
+    const { autoTeam, farmScore } = await import('./balance.js');
+    let s = G.newGame(1);
+    s = { ...s, credits: 1e9 };
+    for (let i = 0; i < 4; i++) {
+      const c = G.makeCharacter(['soldier', 'guardian', 'medic', 'sniper'][i] ?? 'soldier', 'common');
+      s = { ...s, roster: [...s.roster, c] };
+    }
+    const before = farmScore(s);
+    const t = autoTeam(s);
+    expect(t.team.length).toBeGreaterThan(s.team.length);
+    expect(farmScore(t)).toBeGreaterThanOrEqual(before);
+    expect(autoTeam(t).team).toEqual(t.team);
+  });
+});

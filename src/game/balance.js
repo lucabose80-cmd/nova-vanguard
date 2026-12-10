@@ -133,7 +133,7 @@ function canHandle(s) {
 }
 
 /** Tauscht Bank-Figuren ins Team, solange das die Wertung verbessert (wie ein Spieler, der umstellt). */
-function optimizeTeam(s, score = farmScore) {
+export function optimizeTeam(s, score = farmScore) {
   for (let round = 0; round < 4; round++) {
     const base = score(s);
     let best = null;
@@ -341,3 +341,26 @@ export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600,
 }
 
 void ZONES_PER_REGION; void VEHICLES;
+
+/**
+ * Ein-Tipp-Aufstellung für Spieler: füllt freie Plätze und tauscht Bank-Figuren ein, solange die
+ * Wertung steigt. Vor einem Gebietsboss zählt die Boss-Aussicht, sonst die Farm-Leistung.
+ */
+export function autoTeam(state) {
+  const score = G.canChallengeBoss(state) && !G.zoneProgress(state).cleared ? bossScore : farmScore;
+  let s = state;
+  for (let i = 0; i < 8; i++) {
+    const base = score(s);
+    let best = null;
+    for (const c of s.roster) {
+      if (s.team.includes(c.id)) continue;
+      const t = G.toggleTeam(s, c.id);
+      if (t === s) continue;
+      const sc = score(t);
+      if (sc >= base && (!best || sc > best.sc)) best = { sc, t };
+    }
+    if (!best) break;
+    s = best.t;
+  }
+  return optimizeTeam(s, score);
+}

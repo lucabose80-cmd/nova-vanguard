@@ -44,6 +44,9 @@ export default function CrewPanel({ game, actions }) {
           {activeSyn.length ? activeSyn.slice(0, 4).map((s) => <span key={s.id}>{keyIcon(s)}</span>) : '🔗'}
           <b>{activeSyn.length}</b>
         </button>
+        {game.roster.length > game.team.length && (
+          <button className="btn chip" onClick={actions.autoTeam} aria-label="Trupp automatisch aufstellen" title="Trupp automatisch aufstellen">✨</button>
+        )}
         <DailyChip game={game} onClick={() => setPanel('daily')} />
         <button className="btn chip" onClick={() => setPanel('hangar')} aria-label="Hangar" disabled={!hangarOpen}>
           {vehicle ? vehicle.icon : hangarOpen ? '🚚' : '🔒'}

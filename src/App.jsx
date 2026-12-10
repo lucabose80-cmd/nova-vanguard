@@ -16,6 +16,7 @@ import * as W from './game/war.js';
 import * as D from './game/dev.js';
 import { syncDaily, claimDaily } from './game/daily.js';
 import { sendExpedition, claimExpedition } from './game/expedition.js';
+import { autoTeam } from './game/balance.js';
 import { onboardingHint } from './game/hints.js';
 import { fmt } from './components/format.js';
 
@@ -172,6 +173,7 @@ export default function App() {
     challengeBoss: act(G.challengeBoss),
     startRally: act(G.startRally),
     claimDrop: act(G.claimDrop),
+    autoTeam: act(autoTeam),
     claimDaily: act(claimDaily),
     sendExpedition: act(sendExpedition),
     claimExpedition: act(claimExpedition),
