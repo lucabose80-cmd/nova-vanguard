@@ -1,14 +1,22 @@
-export const APP_VERSION = '0.9.45';
+export const APP_VERSION = '0.9.46';
 
 export const CHANGELOG = [
   {
-    version: '0.9.45',
+    version: '0.9.46',
     date: '2026-12-10',
     changes: [
       'Saison-Ereignis ausgebaut: etwa ein Monat pro Saison (16 Tage Rückeroberung, 10 Tage Vorboten, 4 Tage Finale). Name von Ereignis und Gegner im Spiel sind pro Saison einstellbar (Platzhalter: „Die Verheerung“)',
       'Abwehr in den Vorboten und im Finale: Wellen bekämpfen (auf deinen Trupp zugeschnitten, 3 volle pro Tag), Bastion besetzen (Punkte pro Stunde, auch offline), Nachschub spenden (Wurzel, Tagesdeckel), täglicher Funkdienst. Beitragsstufen senken die Verluste',
       'Nester der Gegner werden jeden Tag schwächer. Belohnungen nach dem Finale: Titel, Banner, Trophäe, Kommandopunkte, Rückblick',
       'Jede Saison lässt sich über SEASON_PLAN anpassen, die Telemetrie meldet Beteiligung und Verluste pro Saison (Auswertung im Analyse-Skript). Test-Modus: +1 Tag',
+    ],
+  },
+  {
+    version: '0.9.45',
+    date: '2026-12-10',
+    changes: [
+      'In den Optionen steht jetzt die OTA-Nummer (Version + Build-Kennung + Zeit) des geladenen Web-Stands',
+      'Grundstein für Homescreen-Widgets (Lauf-Fortschritt, Stand des Galaxiekriegs): Datenschnittstelle fertig, die Android-Widgets selbst folgen mit der APK',
     ],
   },
   {

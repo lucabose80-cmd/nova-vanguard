@@ -21,6 +21,7 @@ import { autoTeam } from './game/balance.js';
 import { tabBadges } from './game/badges.js';
 import { onboardingHint } from './game/hints.js';
 import { fmt } from './components/format.js';
+import { pushWidgetSnapshot } from './native/widgets.js';
 import { checkSeason, toggleBunker, dismissReport, settle, toggleBastion, donate, scout, fightWave } from './game/season.js';
 import SeasonChip from './components/SeasonChip.jsx';
 
@@ -116,6 +117,12 @@ export default function App() {
   const telemetry = useTelemetry(gameRef, cloud.user, wide);
 
   const toggleDev = () => setDev(dev.on ? { on: false, speed: 1, infinite: false } : { ...dev, on: true });
+
+  // Homescreen-Widgets (nur in der APK): gedrosselt aktuellen Stand übergeben
+  useEffect(() => {
+    const id = setInterval(() => pushWidgetSnapshot(gameRef.current), 5000);
+    return () => clearInterval(id);
+  }, []);
 
   // Spielschleife
   useEffect(() => {
