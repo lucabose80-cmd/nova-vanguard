@@ -18,7 +18,7 @@ describe('Balancing Kepler-7', () => {
     const avg = runs.reduce((a, r) => a + r.time, 0) / runs.length;
     expect(avg).toBeGreaterThan(7 * h);
     expect(avg).toBeLessThan(15 * h);
-  });
+  }, 30_000); // zwei weitere Simulationsläufe, unter Last länger als die üblichen 5 s
 
   it('erste Sitzung: Gebiet 1 in 15-35 Minuten', () => {
     expect(dur[0]).toBeGreaterThan(15 * min);
