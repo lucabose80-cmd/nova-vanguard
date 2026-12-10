@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import * as G from './game/engine.js';
 import { loadGame, saveGame, deleteSave, exportCode, importCode } from './game/save.js';
 import BattlePanel from './components/BattlePanel.jsx';
@@ -18,6 +18,7 @@ import { syncDaily, claimDaily } from './game/daily.js';
 import { onboardingHint } from './game/hints.js';
 import { fmt } from './components/format.js';
 
+const PANEL_MS = 500; // Takt für Panels außerhalb des Kampfs
 const OFFLINE_THRESHOLD = 10; // Sekunden: längere Lücken zählen als Offline-Zeit
 
 function initGame() {
@@ -48,6 +49,10 @@ function initDev() {
   return { on, ...settings };
 }
 
+const MCrew = memo(CrewPanel);
+const MMarket = memo(MarketPanel);
+const MMap = memo(MapPanel);
+
 const TABS = [
   { id: 'battle', label: 'Kampf', icon: '⚔️', phoneOnly: true },
   { id: 'crew', label: 'Crew', icon: '👥' },
@@ -70,6 +75,17 @@ export default function App() {
   gameRef.current = game;
   const devRef = useRef(dev);
   devRef.current = dev;
+
+  // Panels (Crew/Markt/Karte/Optionen) zeichnen nur alle PANEL_MS neu oder sofort nach einer Aktion.
+  // Der Kampf (BattlePanel/BattleStrip) liest weiter den Live-Stand.
+  const slowRef = useRef({ game: init.game, at: Date.now() });
+  const forceRef = useRef(false);
+  const nowMs = Date.now();
+  if (forceRef.current || nowMs - slowRef.current.at >= PANEL_MS) {
+    slowRef.current = { game, at: nowMs };
+    forceRef.current = false;
+  }
+  const slowGame = slowRef.current.game;
 
   const setDev = (next) => {
     setDevState(next);
@@ -132,8 +148,14 @@ export default function App() {
     };
   }, []);
 
-  const act = (fn) => (...args) => setGame((g) => fn(g, ...args));
-  const actions = {
+  const act = (fn) => (...args) => {
+    forceRef.current = true;
+    setGame((g) => fn(g, ...args));
+  };
+  const toggleDevRef = useRef(null);
+  toggleDevRef.current = toggleDev;
+  // Stabil über alle Renders, damit memoisierte Panels nicht nur wegen neuer Funktionen neu zeichnen
+  const actions = useMemo(() => ({
     buyOffer: act(G.buyOffer),
     rerollMarket: act(G.rerollMarket),
     dismiss: act(G.dismiss),
@@ -162,7 +184,7 @@ export default function App() {
     buildGate: act(W.buildGate),
     startBreach: act(W.startBreach),
     startSeize: act(W.startSeize),
-    toggleDev,
+    toggleDev: () => toggleDevRef.current(),
     exportSave: () => exportCode(gameRef.current),
     // Gibt true zurück, wenn der Code gültig war; der Stand läuft ab jetzt weiter (keine doppelte Offline-Zeit)
     importSave: (text) => {
@@ -170,14 +192,16 @@ export default function App() {
       if (!s) return false;
       const next = { ...s, lastTick: Date.now() };
       saveGame(next);
+      forceRef.current = true;
       setGame(next);
       return true;
     },
     reset: () => {
       deleteSave();
+      forceRef.current = true;
       setGame(G.newGame());
     },
-  };
+  }), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const hint = onboardingHint(game);
   return (
@@ -217,10 +241,10 @@ export default function App() {
           </nav>
           {!battleMode && (
             <div className="panel-scroll">
-              {tab === 'crew' && <CrewPanel game={game} actions={actions} />}
-              {tab === 'market' && <MarketPanel game={game} actions={actions} />}
-              {tab === 'map' && <MapPanel game={game} actions={actions} />}
-              {tab === 'settings' && <SettingsPanel game={game} actions={actions} cloud={cloud} />}
+              {tab === 'crew' && <MCrew game={slowGame} actions={actions} />}
+              {tab === 'market' && <MMarket game={slowGame} actions={actions} />}
+              {tab === 'map' && <MMap game={slowGame} actions={actions} />}
+              {tab === 'settings' && <SettingsPanel game={slowGame} actions={actions} cloud={cloud} />}
             </div>
           )}
         </section>
