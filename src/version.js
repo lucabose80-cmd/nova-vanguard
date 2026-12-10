@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.62';
+export const APP_VERSION = '0.9.63';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.63',
+    date: '2026-12-10',
+    changes: [
+      'Android-APK: Benachrichtigungen, wenn eine Basis-Mission fertig ist oder die Basis überfallen wird (in den Optionen abschaltbar). Braucht die neue APK, im Browser ändert sich nichts',
+    ],
+  },
   {
     version: '0.9.62',
     date: '2026-12-10',
