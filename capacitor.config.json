@@ -2,5 +2,6 @@
   "appId": "de.novavanguard.app",
   "appName": "Nova Vanguard",
   "webDir": "dist",
+  "plugins": { "CapacitorUpdater": { "autoUpdate": false } },
   "android": { "allowMixedContent": false }
 }

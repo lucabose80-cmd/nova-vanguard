@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.59';
+export const APP_VERSION = '0.9.60';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.60',
+    date: '2026-12-10',
+    changes: [
+      'Die APK aktualisiert sich selbst (OTA): Sie sucht beim Start und alle 30 Minuten nach einem neuen Stand und lädt ihn im Hintergrund. Neu geladen wird erst auf Tipp bei „Update bereit“. In den Optionen gibt es „Nach Updates suchen“',
+    ],
+  },
   {
     version: '0.9.59',
     date: '2026-12-10',
