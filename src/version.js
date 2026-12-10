@@ -15,6 +15,7 @@ export const CHANGELOG = [
     version: '0.9.50',
     date: '2026-12-10',
     changes: [
+      'Die Brut-Gegner erscheinen in den Abwehr-Wellen: Das Saison-Sheet zeigt vor und nach jeder Welle die Aufstellung (Brutlinge, Sporenwerfer, Wüter, Panzerträger, alle sechs Wellen der Nestkönig)',
       'Android-Hülle (Capacitor) mit zwei schlichten Homescreen-Widgets: Lauf (Gebiet, Zone, Kader) und Krieg (Planeten und Gebiete). Die APK entsteht per GitHub Actions, die Web-App ist unverändert',
     ],
   },

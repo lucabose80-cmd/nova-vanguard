@@ -250,6 +250,17 @@ export function waveFoe(me, target) {
   return { foe, chance: clash(me, foe).chance };
 }
 
+/** Aufstellung der Welle (Grafik-Schlüssel wie enemy.sprite): wechselt reihum, jede sechste Welle bringt den Nestkönig. */
+const LINEUPS = [
+  ['purgeBrood', 'purgeBrood', 'purgeBrood'],
+  ['purgeBrood', 'purgeSpitter', 'purgeSpitter'],
+  ['purgeRavager', 'purgeBrood'],
+  ['purgeCarapace', 'purgeSpitter', 'purgeBrood'],
+  ['purgeRavager', 'purgeCarapace'],
+  ['purgeOverlord', 'purgeBrood', 'purgeBrood'],
+];
+export const waveLineup = (n) => LINEUPS[((n % LINEUPS.length) + LINEUPS.length) % LINEUPS.length];
+
 /** Eine Welle bekämpfen: Gegner auf den eigenen Trupp zugeschnitten (Siegchance waveChance). Gibt { state, win, points } zurück. */
 export function fightWave(state, rng = Math.random, now = Date.now()) {
   const st = waveStatus(state, now);
@@ -262,7 +273,7 @@ export function fightWave(state, rng = Math.random, now = Date.now()) {
   const pts = C.defense.wavePoints * st.weight * (win ? 1 : 0.25);
   let s = addPoints(state, pts, 'waves');
   if (win) s = { ...s, season: { ...s.season, stats: { ...s.season.stats, wins: (s.season.stats.wins ?? 0) + 1 } } };
-  s = { ...s, season: { ...s.season, lastWave: now, lastResult: { win, points: pts, at: now }, daily: { ...dailyOf(state, now), waves: st.n + 1 } } };
+  s = { ...s, season: { ...s.season, lastWave: now, lastResult: { win, points: pts, at: now, foes: waveLineup(st.n) }, daily: { ...dailyOf(state, now), waves: st.n + 1 } } };
   return { state: s, win, points: pts, chance };
 }
 

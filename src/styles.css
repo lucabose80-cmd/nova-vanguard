@@ -691,3 +691,6 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .season-bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #b63cff88, #ff5a5a88); }
 .season-bar span { position: relative; display: block; text-align: center; font-size: 0.74rem; line-height: 20px; }
 .season-sheet .btn-wide { width: 100%; margin: 6px 0; }
+.wave-foes { display: flex; justify-content: center; align-items: flex-end; gap: 4px; min-height: 70px; margin: 0; }
+.wave-foes img { height: 84px; width: auto; image-rendering: pixelated; transform: scaleX(-1); }
+.wave-foes.lost img { filter: none; }
