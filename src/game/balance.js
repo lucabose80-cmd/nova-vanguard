@@ -219,7 +219,7 @@ function nextRegion(s) {
  * Spielt Kepler-7 durch. every: Sekunden zwischen zwei Entscheidungen (10 = aktiv, 1800 = gelegentlich).
  * Liefert Zeit bis zu jedem Gebietsboss und Kennzahlen.
  */
-export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600, seed = 7, offlineProbe = false, planet = 'p1', rally = every < 600, away = every >= 600 } = {}) {
+export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600, seed = 7, offlineProbe = false, planet = 'p1', rally = every < 600, away = every >= 600, warp = 1 } = {}) {
   const rng = mulberry(seed);
   const arch = archetype ? ARCHETYPES[archetype] : null;
   let s = G.newGame(0);
@@ -230,6 +230,8 @@ export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600,
     const c = G.makeCharacter(classId, 'common', 'Kael', { origin: arch.origin ?? 'terran', traits: ['leader'], subclassId });
     s = G.resetBattle({ ...s, roster: [c], team: [c.id] });
   }
+  // Zeitdehnung testen: Stufe freigeschaltet und eingeschaltet (nur wenn aktiv gespielt wird, Rest offline x1)
+  if (warp > 1) s = { ...s, command: { ...(s.command ?? {}), skills: { ...(s.command?.skills ?? {}), timewarp: Math.round(Math.log2(warp)) } }, warp };
   const regions = [];
   const p = WORLD.find((x) => x.id === planet);
   let t = 0, nextDecision = 0, bossTries = 0, defeatsHere = 0, earned = 0, spent0 = 0;

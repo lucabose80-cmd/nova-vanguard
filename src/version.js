@@ -1,11 +1,18 @@
-export const APP_VERSION = '0.9.23';
+export const APP_VERSION = '0.9.24';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.24',
+    date: '2026-12-10',
+    changes: [
+      'Aufträge und Erfolge liegen jetzt hinter einem Knopf 📅 in der Crew-Leiste (Fenster), statt den Crew-Tab zu füllen. Erfolge zeigen nur das jeweils nächste Ziel',
+    ],
+  },
   {
     version: '0.9.23',
     date: '2026-12-10',
     changes: [
-      'Aufträge und Erfolge liegen jetzt hinter einem Knopf 📅 in der Crew-Leiste (Fenster), statt den Crew-Tab zu füllen. Erfolge zeigen nur das jeweils nächste Ziel',
+      'Zeitdehnung: neues Kommando-Upgrade (6 / 14 Skillpunkte) schaltet Kampf-Tempo x2 und x4 frei, umschaltbar im Kampf-Tab (⏩). Galaxiekrieg, Sturmbefehl, Versorgungsabwürfe und Offline-Fortschritt laufen unverändert in echter Zeit',
     ],
   },
   {
