@@ -5,6 +5,7 @@ import './rig/enemies.js';
 import { attackInfo, LEAD } from './enemyAttacks.js';
 import { sceneFor, drawBiome, enemyRigId, spawnWeather, stepWeather } from './biomes.js';
 import { getVehicle } from './rig/vehicles.js';
+import { VEH_SCALE, TRANS, vehicleSpot, memberTransition, dustPuff, snapshotCanvas, drawSnapshotWipe } from './vehicleScene.js';
 import { collectBonuses } from './bonusFx.js';
 import { glow, glowLine } from './softFx.js';
 import { bonusFlags, fxBack, fxFront, fxEnemy, fxSky, stepAirBomb, decorateShot, onKill, playEvents } from './bonusScene.js';
@@ -128,6 +129,12 @@ export default function PixelBattle({ game }) {
 
     let last = performance.now();
     let raf;
+    // Test-Modus: Fahrzeug-Ankunft ansehen, ohne das Gebiet zu wechseln
+    const onArrival = () => {
+      const vid = gameRef.current.vehicles?.active;
+      if (vid && !vs.trans) vs.trans = { t: 0, snap: snapshotCanvas(canvas), vid };
+    };
+    window.addEventListener('nv-veh-arrival', onArrival);
 
     // Handy: 30 statt 60 Bilder/s (halbiert die Zeichenlast, Pixelart wirkt gleich flüssig genug)
     const minFrameMs = window.matchMedia?.('(pointer: coarse)').matches ? 30 : 0;
@@ -146,6 +153,18 @@ export default function PixelBattle({ game }) {
       const traveling = !recovering && b.spawnIn > 0;
       const fighting = !recovering && !traveling && b.enemy.hp > 0;
       const boss = b.enemy.boss;
+
+      // Gebietswechsel mit Fahrzeug: Bild der alten Szene merken, Fahrzeug fährt in die neue
+      const locKey = `${g.location.planet}/${g.location.region}`;
+      if (vs.locKey && vs.locKey !== locKey && g.vehicles?.active && !vs.trans) {
+        vs.trans = { t: 0, snap: snapshotCanvas(canvas), vid: g.vehicles.active };
+      }
+      vs.locKey = locKey;
+      if (vs.trans) {
+        vs.trans.t += dt;
+        if (vs.trans.t > TRANS.total) vs.trans = null;
+        else if (vs.trans.t < TRANS.drive) vs.scroll += 150 * dt * (1 - vs.trans.t / TRANS.drive);
+      }
       const scene = sceneFor(g.location);
       const enemyRigName = enemyRigId(scene, b.enemy, hasCharacter);
       const enemyRig = getRig(enemyRigName);
@@ -174,7 +193,7 @@ export default function PixelBattle({ game }) {
       // Team-Positionen (Wächter vorne)
       const members = [...teamMembers(g)].sort((a, c) => FRONT_ORDER[c.classId] - FRONT_ORDER[a.classId]);
       const activeVeh = g.vehicles?.active ?? null;
-      const reserve = activeVeh === 'transport' ? 30 : activeVeh === 'walker' ? 26 : 0;
+      const reserve = 0; // Fahrzeuge stehen jetzt im Hintergrund, das Team hat die volle Breite
       const spacing = Math.min(28, Math.max(17, (W * 0.55 - reserve * 0.6) / Math.max(1, members.length)));
       const baseX = Math.max(9, W * 0.06);
       const startX = baseX + reserve;
@@ -241,9 +260,7 @@ export default function PixelBattle({ game }) {
       if (veh) {
         const vv = vs.veh;
         vv.attackT += dt;
-        if (veh.walker) vPos = { x: baseX + 8, y: groundY - 1 };
-        else if (veh.hover) vPos = { x: Math.max(30, W * 0.24), y: groundY - (vid === 'gunship' ? 58 : 50) + Math.round(Math.sin(vs.t * 2) * 2) };
-        else vPos = { x: baseX + 12, y: groundY + 1 - (traveling ? Math.floor(vs.t * 12) % 2 : 0) };
+        vPos = vehicleSpot(veh, vid, { W, groundY, t: vs.t, traveling, trans: vs.trans });
         if (fighting) {
           vv.atkT += dt;
           const period = vid === 'gunship' ? 0.35 : vid === 'walker' ? 1.6 : vid === 'medevac' ? 1.5 : 0;
@@ -253,12 +270,19 @@ export default function PixelBattle({ game }) {
             if (vid === 'medevac') {
               for (const o of team) vs.particles.push({ x: o.x, y: o.y - 30, vx: 0, vy: -14, life: 0.8, color: '#5dff8f', g: 0, plus: true });
             } else {
-              const mz = veh.walker ? veh.rig.attack[1].muzzle ?? [14, -30] : veh.muzzle;
+              const mz0 = veh.walker ? veh.rig.attack[1].muzzle ?? [14, -30] : veh.muzzle;
+              const mz = [mz0[0] * VEH_SCALE, mz0[1] * VEH_SCALE];
               vs.projectiles.push({ x: vPos.x + mz[0], y: vPos.y + mz[1], delay: 0, color: vid === 'gunship' ? '#ff5c3d' : '#ffd24d', speed: 300, dmg: null, vy: vid === 'gunship' ? (ey - 14 - (vPos.y + mz[1])) / Math.max(20, ex - vPos.x) * 300 : 0 });
             }
           }
         }
       }
+
+      // Während der Fahrzeug-Ankunft sitzt das Team im Fahrzeug und steigt dann aus
+      if (vs.trans && vPos) {
+        team.forEach((m, i) => memberTransition(m, i, vs.trans, vPos));
+        if (!veh.hover && vs.trans.t < TRANS.drive + 0.4 && Math.random() < dt * 30) dustPuff(vs, vPos.x - 24, groundY);
+      } else if (vPos && traveling && veh && !veh.hover && Math.random() < dt * 14) dustPuff(vs, vPos.x - 24, groundY);
 
       // Angriffe des Gegners
       const en = vs.enemy;
@@ -524,18 +548,19 @@ export default function PixelBattle({ game }) {
         drawFrame(ctx, f, c.x, c.y, { flip: true, scale: c.scale, alpha: Math.min(1, (1.1 - c.t) * 3) });
       }
 
-      // Fahrzeug (hinter dem Team)
+      // Fahrzeug (große Maschine im Hintergrund, hinter dem Team)
       if (veh && vPos) {
+        const moving = traveling || (vs.trans && vs.trans.t < TRANS.drive);
         if (veh.walker) {
           const vv = vs.veh;
-          const f = traveling ? frameAt(veh.rig, 'walk', vs.t, 8) : vv.attackT < 0.4 ? frameAt(veh.rig, 'attack', vv.attackT, 10, false) : frameAt(veh.rig, 'idle', vs.t, 3);
-          shadow(ctx, vPos.x, groundY, 18);
-          drawFrame(ctx, f, vPos.x, vPos.y);
+          const f = moving ? frameAt(veh.rig, 'walk', vs.t, 8) : vv.attackT < 0.4 ? frameAt(veh.rig, 'attack', vv.attackT, 10, false) : frameAt(veh.rig, 'idle', vs.t, 3);
+          shadow(ctx, vPos.x, vPos.groundY, 40);
+          drawFrame(ctx, f, vPos.x, vPos.y, { scale: VEH_SCALE });
         } else {
-          const fi = veh.hover ? Math.floor(vs.t * 10) % 2 : traveling ? Math.floor(vs.t * 10) % 2 : 0;
+          const fi = veh.hover || moving ? Math.floor(vs.t * 10) % 2 : 0;
           const f = veh.frames[fi];
-          shadow(ctx, vPos.x, groundY, veh.hover ? 14 : f.w - 6);
-          drawFrame(ctx, f, vPos.x, vPos.y);
+          shadow(ctx, vPos.x, vPos.groundY, veh.hover ? 30 : f.w * VEH_SCALE - 12);
+          drawFrame(ctx, f, vPos.x, vPos.y, { scale: VEH_SCALE });
         }
       }
 
@@ -548,8 +573,9 @@ export default function PixelBattle({ game }) {
       for (const m of team) {
         const ms = vs.members[m.c.id] ?? { attackT: 9, hurtT: 0, flash: 0 };
         let f;
+        if (m.hidden) continue;
         if (recovering) f = frameAt(m.rig, 'death', 5 - b.recoverIn, 8, false);
-        else if (traveling) f = frameAt(m.rig, 'walk', vs.t + m.x * 0.01, 12);
+        else if (traveling || m.walking) f = frameAt(m.rig, 'walk', vs.t + m.x * 0.01, 12);
         else if (ms.hurtT > 0) f = frameAt(m.rig, 'hurt', 0.2 - ms.hurtT, 10, false);
         else if (ms.attackT < 0.4) f = frameAt(m.rig, 'attack', ms.attackT, 10, false);
         else f = frameAt(m.rig, 'idle', vs.t + m.x * 0.05, 4);
@@ -761,11 +787,14 @@ export default function PixelBattle({ game }) {
       }
       ctx.globalAlpha = 1;
 
+      if (vs.trans) drawSnapshotWipe(ctx, canvas, vs.trans);
+
       raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     return () => {
       cancelAnimationFrame(raf);
+      window.removeEventListener('nv-veh-arrival', onArrival);
       ro.disconnect();
     };
   }, []);

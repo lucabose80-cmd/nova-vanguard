@@ -98,6 +98,7 @@ export default function DevPanel({ game, apply, dev, setDev, onOffline, onReset,
           {btn('Alle +100 Level', () => apply((g) => D.levelAll(g, 100)))}
           {btn('+10 Kaderplätze', () => apply((g) => D.addRosterSlots(g, 10)))}
           {btn('Alle Fahrzeuge', () => apply((g) => D.grantVehicles(g, 1)))}
+          {btn('Fahrzeug-Ankunft zeigen', () => { window.dispatchEvent(new Event('nv-veh-arrival')); say('Ankunft: Szene ansehen'); })}
           {btn('Fahrzeuge max.', () => apply((g) => D.grantVehicles(g, 99)))}
         </div>
       </section>
