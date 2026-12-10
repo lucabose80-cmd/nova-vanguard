@@ -63,7 +63,7 @@ export function isFlying(c) {
 }
 
 // Stärke pro Level: linear + leicht exponentiell, damit späte Gebiete erreichbar bleiben
-export const LEVEL = { lin: 0.1, exp: 1.055 };
+export const LEVEL = { lin: 0.1, exp: 1.053 };
 // Upgrade-Kosten: base × Seltenheit × growth^(Level−1). growth muss zu LEVEL.exp und SCALE passen,
 // sonst entsteht eine Upgrade-Wand (siehe scripts/balance-sim.mjs).
 export const COST = { base: 60, growth: 1.1 };
@@ -347,7 +347,7 @@ export function threatReport(attacks, enemyAtk, ts) {
 
 // Balancing (Zielkurve, gemessen mit scripts/balance-sim.mjs): Gebiet 1 ~25 Min., 2 ~40 Min.,
 // 3 ~1,5 Std., 4 ~2,5–3 Std., 5 ~4,5 Std. aktiv (Kepler-7 ~10 Std.). Faustregel: Gegner +15 %/Zone verlangen ~2 Level
-// pro Zone (LEVEL.exp 1,055); deren Kosten (COST.growth^2) wachsen etwas schneller als die Belohnung
+// pro Zone (LEVEL.exp 1,053); deren Kosten (COST.growth^2) wachsen etwas schneller als die Belohnung
 // (+16 %/Zone), deshalb werden Zonen sanft länger statt an einer Wand zu enden.
 // Skalierung pro Zone (über alle Gebiete fortlaufend)
 export const SCALE = { waves: WAVES_PER_ZONE, hp: 1.15, atk: 1.15, reward: 1.16, regionSteps: [4, 2, 1.15], bossHp: 10, bossAtk: 2.5, bossRelief: { hp: 0.8, atk: 0.8 }, bossReward: 60 };
