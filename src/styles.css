@@ -377,6 +377,9 @@ p { margin: 4px 0; }
 .tag.origin-android { background: #a0b4c826; }
 .tag.origin-xeno { background: #4ade8026; }
 .tag.origin-colonist { background: #ff9f5c26; }
+.tag.origin-pirate { background: #ff9f5c26; }
+.tag.origin-order { background: #ff7a2a26; }
+.tag.origin-helix { background: #2fd6c426; }
 .synergies { margin-bottom: 12px; }
 .synergies ul { list-style: none; padding: 0; margin: 4px 0; display: flex; flex-direction: column; gap: 6px; }
 .syn { display: flex; gap: 8px; align-items: flex-start; opacity: 0.6; font-size: 0.85rem; }
@@ -646,3 +649,7 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .offer-bio { font-size: 0.8rem; color: var(--muted); font-style: italic; margin: 4px 0; }
 .sheet { max-height: calc(100dvh - 40px); overflow-y: auto; }
 .sheet-milestone { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+
+.stats-open { width: 100%; }
+.stats-group { margin-bottom: 10px; }
+.stats-group h4 { margin: 4px 0 6px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }

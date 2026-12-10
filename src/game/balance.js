@@ -12,6 +12,8 @@ export const ARCHETYPES = {
   android: { name: 'Stahlverbund (Androiden)', origin: 'android', picks: [['guardian', 'colossus'], ['medic', 'fieldmedic'], ['sniper', 'marksman'], ['engineer', 'saboteur'], ['hunter', 'jetpack'], ['soldier', 'vanguard']] },
   xeno: { name: 'Schwarm (Xeno)', origin: 'xeno', picks: [['guardian', 'colossus'], ['medic', 'fieldmedic'], ['sniper', 'marksman'], ['engineer', 'saboteur'], ['hunter', 'jetpack'], ['soldier', 'vanguard']] },
   pirate: { name: 'Beuterecht (Piraten)', origin: 'pirate', picks: [['guardian', 'colossus'], ['medic', 'fieldmedic'], ['sniper', 'marksman'], ['engineer', 'saboteur'], ['hunter', 'trapper'], ['soldier', 'vanguard']] },
+  order: { name: 'Klingentanz (Aschenorden)', origin: 'order', picks: [['guardian', 'colossus'], ['medic', 'fieldmedic'], ['sniper', 'marksman'], ['engineer', 'saboteur'], ['hunter', 'jetpack'], ['soldier', 'vanguard']] },
+  helix: { name: 'Zielrechner (Helix)', origin: 'helix', picks: [['guardian', 'colossus'], ['medic', 'fieldmedic'], ['sniper', 'marksman'], ['engineer', 'saboteur'], ['hunter', 'jetpack'], ['soldier', 'vanguard']] },
   turtle: { name: 'Igel (2 Bollwerke, 2 Sanis)', origin: null, picks: [['guardian', 'colossus'], ['guardian', 'shieldbearer'], ['medic', 'fieldmedic'], ['medic', 'dronedoc'], ['sniper', 'scout'], ['sniper', 'marksman']] },
   snipers: { name: 'Kreuzfeuer (Scharfschützen)', origin: null, picks: [['sniper', 'marksman'], ['sniper', 'marksman'], ['sniper', 'scout'], ['hunter', 'trapper'], ['hunter', 'trapper'], ['engineer', 'saboteur']] },
 };

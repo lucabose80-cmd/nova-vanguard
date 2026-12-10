@@ -1,7 +1,31 @@
 import { useState } from 'react';
 import { APP_VERSION, CHANGELOG } from '../version.js';
-import { fmt } from './format.js';
+import { fmt, fmtDuration } from './format.js';
 import CloudCard from './CloudCard.jsx';
+import Sheet from './Sheet.jsx';
+import { statsGroups } from '../game/stats.js';
+
+/** Statistik-Fenster: Gruppen mit Symbolen und Zahlen, Details gibt es nicht. */
+function StatsSheet({ game }) {
+  const fmtValue = (i) => {
+    if (i.kind === 'duration') return fmtDuration(i.value);
+    if (i.kind === 'credits') return fmt(i.value);
+    return typeof i.value === 'number' ? fmt(i.value) : i.value;
+  };
+  return statsGroups(game).map((g) => (
+    <div key={g.title} className="stats-group">
+      <h4 className="muted">{g.title}</h4>
+      <div className="sheet-stats">
+        {g.items.map((i) => (
+          <div key={i.label} title={i.label}>
+            <b>{i.icon} {fmtValue(i)}</b>
+            <span>{i.label}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  ));
+}
 
 function SaveTransfer({ actions }) {
   const [mode, setMode] = useState(null); // 'export' | 'import'
@@ -78,6 +102,7 @@ export default function SettingsPanel({ game, actions, cloud, telemetry }) {
   const [confirm, setConfirm] = useState(false);
   const [taps, setTaps] = useState(0);
   const [showAll, setShowAll] = useState(false);
+  const [statsOpen, setStatsOpen] = useState(false);
   // Versteckt: 7x auf die Versionsnummer tippen schaltet den Test-Modus um
   const tapVersion = () => {
     const n = taps + 1;
@@ -90,6 +115,16 @@ export default function SettingsPanel({ game, actions, cloud, telemetry }) {
         <div className="card stat"><b>{fmt(game.stats.bossKills)}</b><span>👹 Bosse</span></div>
         <div className="card stat"><b>{game.roster.length}</b><span>👥 Crew</span></div>
       </div>
+
+      <div className="card">
+        <button className="btn btn-ghost stats-open" onClick={() => setStatsOpen(true)}>📊 Statistik</button>
+      </div>
+
+      {statsOpen && (
+        <Sheet title="📊 Statistik" onClose={() => setStatsOpen(false)}>
+          <StatsSheet game={game} />
+        </Sheet>
+      )}
 
       <div className="card">
         <div className="setting-row">
