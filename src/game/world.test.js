@@ -36,7 +36,8 @@ describe('Planetentypen', () => {
   it('Gasriese: längere Operation, mehr Beute als eine Felswelt gleicher Stufe', () => {
     const s = joinOpen();
     // Myrr (gas) und Thal-9 (jungle) sind beide Stufe 2: Zeit und Beute über den Typfaktor vergleichen
-    const ratioTime = W.opDuration(s, 'w4') / W.opDuration(s, 'w3');
+    // Reisezeit (Systemsprung) herausrechnen, sie hängt nicht vom Typ ab
+    const ratioTime = (W.opDuration(s, 'w4') - W.opTravel(s, 'w4')) / (W.opDuration(s, 'w3') - W.opTravel(s, 'w3'));
     expect(ratioTime).toBeCloseTo(typeFx('w4').time / typeFx('w3').time, 5);
     expect(W.captureLoot('w4', s)).toBeGreaterThan(W.captureLoot('w3', s));
   });

@@ -260,7 +260,7 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                 </g>
               );
             })}
-            {bodies.filter((b) => !b.belt && !b.wp).map((b) => {
+            {bodies.filter((b) => !b.belt && !b.wp && !b.cloud).map((b) => {
               const r = b.size * (wide ? 1 : 0.85);
               const st = b.status;
               return (

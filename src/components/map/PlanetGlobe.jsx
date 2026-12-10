@@ -24,7 +24,7 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
   const anim = useRef(0);
   const cx = S / 2;
   const cy = S / 2;
-  const R = S * (look?.rings ? 0.34 : 0.43); // mit Ringen kleiner, damit die Ringe ins Bild passen
+  const R = S * (look?.rings ? 0.31 : 0.43); // mit Ringen kleiner, damit die Ringe ins Bild passen
 
   // Beim Wählen eines Gebiets sanft dorthin drehen
   const turnTo = (id) => {
@@ -78,7 +78,7 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
   };
 
   // Ringe neigen sich mit dem Blickwinkel: flach von der Seite, offen von oben
-  const ring = look?.rings ? { rx: R * 1.55, ry: Math.max(4, R * 1.55 * Math.abs(Math.sin((view.tilt * Math.PI) / 180))), w: R * 0.16, rot: -8 } : null;
+  const ring = look?.rings ? { rx: R * 1.5, ry: Math.max(4, R * 1.5 * Math.abs(Math.sin((view.tilt * Math.PI) / 180))), w: R * 0.16, rot: -8 } : null;
   const P = (lat, lon) => globeProject(lat, lon, view.yaw, view.tilt, R, cx, cy);
   const polys = [];
   for (const c of geo.cells) {
@@ -88,7 +88,7 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
     if (!st) continue;
     let fill;
     // Gasriese: Wolkenbänder nach Breitengrad statt einer Grundfarbe
-    const base = look?.bands ? mix(look.bands[Math.min(look.bands.length - 1, Math.floor(((c.latc + 90) / 180) * look.bands.length))], st.base, 0.5) : st.base;
+    const base = look?.bands ? mix(look.bands[Math.min(look.bands.length - 1, Math.floor(((c.latc + 90) / 180) * look.bands.length))], st.base, 0.3) : st.base;
     if (st.locked) fill = mix(base, '#05070f', 0.7);
     else if (st.lib == null) fill = st.tint ? mix(base, st.tint, 0.5) : base;
     else if (c.order <= st.lib) fill = mix(base, st.tint ?? '#3ee0ff', 0.4);
