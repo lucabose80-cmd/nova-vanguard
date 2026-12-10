@@ -7,6 +7,7 @@ import { notifySupported, notifyEnabled, setNotifyEnabled } from '../native/noti
 import CloudCard from './CloudCard.jsx';
 import Sheet from './Sheet.jsx';
 import { statsGroups } from '../game/stats.js';
+import { cutscenesEnabled, setCutscenesEnabled, onCutsceneSetting } from '../game/cutscenes.js';
 
 /** Statistik-Fenster: Gruppen mit Symbolen und Zahlen, Details gibt es nicht. */
 function StatsSheet({ game }) {
@@ -101,6 +102,22 @@ function TelemetryRow({ telemetry }) {
   );
 }
 
+function CutsceneRow({ actions }) {
+  const [on, setOn] = useState(cutscenesEnabled);
+  useEffect(() => onCutsceneSetting(setOn), []);
+  return (
+    <div className="card">
+      <div className="setting-row">
+        <span>🎬 Zwischensequenzen</span>
+        <div className="row">
+          <button className={`btn btn-small ${on ? '' : 'btn-ghost'}`} aria-pressed={on} onClick={() => setCutscenesEnabled(!on)}>{on ? 'an' : 'aus'}</button>
+          <button className="btn btn-small btn-ghost" onClick={() => actions.replayCutscene?.()}>Aktuelles Kapitel ansehen</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function SoundRow() {
   const [a, setA] = useState(getAudio);
   useEffect(() => onAudioChange(setA), []);
@@ -182,6 +199,7 @@ export default function SettingsPanel({ game, actions, cloud, telemetry }) {
       </div>
 
       <SoundRow />
+      <CutsceneRow actions={actions} />
       <NotifyRow />
 
       <div className="card">
