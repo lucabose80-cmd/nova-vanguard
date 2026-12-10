@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.45';
+export const APP_VERSION = '0.9.46';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.46',
+    date: '2026-12-10',
+    changes: [
+      'Kampfszene im Hochformat nicht mehr gestaucht: Figuren haben wieder Platz wie im Querformat',
+    ],
+  },
   {
     version: '0.9.45',
     date: '2026-12-10',

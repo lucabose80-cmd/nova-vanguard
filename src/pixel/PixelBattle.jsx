@@ -12,6 +12,7 @@ import { charStats, teamMembers, SPAWN_DELAY } from '../game/engine.js';
 
 // Logische Höhe der Szene in Pixelart-Pixeln. Die Breite ergibt sich aus dem Platz.
 const LOGICAL_H = 112;
+const MIN_LOGICAL_W = 200;
 
 const ATTACK = {
   soldier: { period: 0.7, kind: 'shot', color: '#ff9e3d', speed: 240 },
@@ -76,7 +77,8 @@ export default function PixelBattle({ game }) {
       const rect = wrap.getBoundingClientRect();
       const dw = Math.max(1, Math.round(rect.width * dpr));
       const dh = Math.max(1, Math.round(rect.height * dpr));
-      px = Math.max(1, Math.floor(dh / LOGICAL_H));
+      // Hochformat: Pixelgröße auch an der Breite ausrichten, damit die Szene nicht gestaucht wirkt
+      px = Math.max(1, Math.min(Math.floor(dh / LOGICAL_H), Math.floor(dw / MIN_LOGICAL_W)));
       W = Math.ceil(dw / px);
       H = Math.ceil(dh / px);
       canvas.width = W * px;
