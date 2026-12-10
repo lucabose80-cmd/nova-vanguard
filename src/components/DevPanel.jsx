@@ -99,6 +99,8 @@ export default function DevPanel({ game, apply, dev, setDev, onOffline, onReset,
           {btn('+10 Kaderplätze', () => apply((g) => D.addRosterSlots(g, 10)))}
           {btn('Alle Fahrzeuge', () => apply((g) => D.grantVehicles(g, 1)))}
           {btn('Fahrzeuge max.', () => apply((g) => D.grantVehicles(g, 99)))}
+          {btn('Missionen fertig', () => apply(D.finishMissions))}
+          {btn('Überfall auf Basis', () => { apply(D.raidNow); say('Überfall aufgelöst (Basis-Protokoll im Crew-Tab)'); })}
         </div>
       </section>
 
