@@ -4,7 +4,7 @@ import * as W from '../game/war.js';
 import { CLASSES, RARITIES, WORLD, ATTACKS } from '../game/data.js';
 import { PLAYER, FACTIONS, WAR, COMMAND_TREE, JUMPS, FACTION_TACTICS } from '../game/warData.js';
 import { fmt, fmtDuration } from './format.js';
-import { teamMembers } from '../game/engine.js';
+import { teamMembers, autoUpgradeUnlocked } from '../game/engine.js';
 import { matchup, FACTION_PROFILES } from '../game/matchup.js';
 
 const ownerName = (o) => (o === PLAYER ? 'Du' : FACTIONS[o]?.name ?? 'Unbekannt');
@@ -257,7 +257,7 @@ export function CommandView({ game, actions }) {
             );
           })}
         </ul>
-        {W.autopilotUnlocked(game) && (
+        {autoUpgradeUnlocked(game) && (
           <label className="auto-toggle">
             <input type="checkbox" checked={!!game.autoUpgrade} onChange={(e) => actions.setAutoUpgrade(e.target.checked)} />
             🤖 Auto-Upgrade
