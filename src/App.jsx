@@ -15,6 +15,7 @@ import DevPanel from './components/DevPanel.jsx';
 import * as W from './game/war.js';
 import * as D from './game/dev.js';
 import { syncDaily, claimDaily } from './game/daily.js';
+import { onboardingHint } from './game/hints.js';
 import { fmt } from './components/format.js';
 
 const OFFLINE_THRESHOLD = 10; // Sekunden: längere Lücken zählen als Offline-Zeit
@@ -148,6 +149,7 @@ export default function App() {
     startRally: act(G.startRally),
     claimDrop: act(G.claimDrop),
     claimDaily: act(claimDaily),
+    hintsOff: act((s) => ({ ...s, hintsOff: true })),
     advanceRegion: act(G.advanceRegion),
     joinWar: act(W.joinWar),
     startOperation: act(W.startOperation),
@@ -176,6 +178,7 @@ export default function App() {
     },
   };
 
+  const hint = onboardingHint(game);
   return (
     <div className="app">
       <header className="topbar">
@@ -186,6 +189,13 @@ export default function App() {
           💰 <b>{fmt(game.credits)}</b>
         </div>
       </header>
+
+      {hint && (
+        <div className="hint-bar">
+          <button className="hint-text" onClick={() => hint.tab && setTab(hint.tab)}>{hint.icon} {hint.text}</button>
+          <button className="hint-x" aria-label="Hinweise ausblenden" title="Hinweise ausblenden" onClick={actions.hintsOff}>✕</button>
+        </div>
+      )}
 
       <main className={`layout ${battleMode ? 'mode-battle' : 'mode-panel'}`}>
         <section className="battle-col">
