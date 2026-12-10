@@ -16,6 +16,7 @@ export default function OfflineModal({ summary, game, onClose }) {
       <div className="modal card">
         <h2>Willkommen zurück, Commander!</h2>
         <p className="muted">Deine Crew hat {fmtDuration(summary.seconds)} weitergekämpft.</p>
+        {summary.capped && <p className="muted">⏳ Offline-Limit erreicht: länger als {fmtDuration(summary.seconds)} wird nicht gutgeschrieben.</p>}
         <div className="offline-stats">
           <div><b>{fmt(summary.kills)}</b><span>Gegner besiegt</span></div>
           <div><b>💰 {fmt(summary.credits)}</b><span>Credits verdient</span></div>
