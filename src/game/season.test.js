@@ -241,7 +241,7 @@ describe('Abwehr: Beitragspunkte', () => {
   });
   it('Tagesgewicht: 3 voll, 3 halb, danach ein Viertel; Wartezeit zwischen Wellen', () => {
     const C = S.seasonConfig(1);
-    expect([0, 2, 3, 5, 6, 20].map((n) => S.waveWeight(n, C))).toEqual([1, 1, 0.5, 0.5, 0.25, 0.25]);
+    expect([0, 2, 3, 5, 6, 11, 12, 20].map((n) => S.waveWeight(n, C))).toEqual([1, 1, 0.5, 0.5, 0.25, 0.25, 0, 0]); // Tageslimit
     let s = S.devNextPhase(bigGame(10, 60));
     let now = Date.now();
     const a = S.fightWave(s, rng(0), now);
@@ -250,6 +250,23 @@ describe('Abwehr: Beitragspunkte', () => {
     expect(S.fightWave(a.state, rng(0), now + 1000).win).toBeNull(); // Abklingzeit
     const b = S.fightWave(a.state, rng(0), now + 20_000);
     expect(b.state.season.points).toBeCloseTo(2 * C.defense.wavePoints);
+  });
+  it('Tageslimit: Dauertippen bringt nach 12 Wellen nichts mehr (Playtest Runde 6)', () => {
+    const C = S.seasonConfig(1);
+    let s = S.devNextPhase(bigGame(10, 60));
+    let now = Date.now();
+    for (let i = 0; i < 60; i++) { now += 20_000; s = S.fightWave(s, rng(0), now).state; }
+    const full = 3 * 10 + 3 * 5 + 6 * 2.5;
+    expect(s.season.points).toBeCloseTo(full, 5);
+    expect(S.waveStatus(s, now + 20_000).limit).toBe(true);
+    expect(S.waveStatus(s, now + 20_000).ok).toBe(false);
+  });
+  it('Purge trägt gefallene Wachen aus der Basis aus', () => {
+    let g = bigGame(10, 60);
+    const ids = g.roster.map((c) => c.id);
+    g = { ...g, base: { guards: ids.slice(-3), raidClock: 100, shield: 0, breach: 0, log: [] } };
+    const r = S.purgeTransition(g, { toId: 2, now: Date.now() });
+    expect(r.base.guards.every((id) => r.roster.some((c) => c.id === id))).toBe(true);
   });
   it('Verlorene Welle zählt ein Viertel, Gegner passt sich der Stärke an (Siegchance gleich bei klein und groß)', () => {
     const small = S.devNextPhase(bigGame(3, 20));
