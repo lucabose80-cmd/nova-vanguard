@@ -11,3 +11,13 @@ Die Optionen zeigen "OTA 0.9.45+abc1234 · Datum". Gleiche Nummer = gleicher Web
 - Lokal: `npm run build && npx cap sync android`, dann in `android/` `./gradlew assembleDebug` (braucht Android-SDK).
 - Grenze: Widgets zeigen den Stand vom letzten App-Betrieb; im Hintergrund läuft nichts weiter.
 - Offen: signierte Release-APK mit festem Schlüssel (Secret, nur nach Rückfrage beim Owner), OTA-Updates der APK.
+
+## Signierte Release-APK (Schlüssel einmalig anlegen)
+Der Schlüssel darf nur EINMAL entstehen und nie wechseln, sonst lässt sich keine neue APK über die alte installieren. Er wird lokal erzeugt (nicht im Chat, nicht im Repo) und als Repo-Secrets abgelegt:
+```
+keytool -genkeypair -v -keystore nova.keystore -alias nova -keyalg RSA -keysize 2048 -validity 10000
+base64 -w0 nova.keystore   # Ausgabe = Secret ANDROID_KEYSTORE_BASE64
+```
+Secrets (GitHub: Settings > Secrets and variables > Actions): `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` (nova), `ANDROID_KEY_PASSWORD`. Die Datei `nova.keystore` und die Passwörter zusätzlich sicher sichern (Passwortmanager): Secrets sind in GitHub nicht mehr lesbar.
+Danach: Actions > Android > Run workflow baut `nova-vanguard-release-apk` (versionCode = Laufnummer).
+Absturzmeldungen: laufen über das Sentry der Web-App (src/monitoring.js, im WebView aktiv). Nativer Sentry-Android-SDK ist nicht eingebaut.

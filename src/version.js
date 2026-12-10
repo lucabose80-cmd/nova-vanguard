@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.57';
+export const APP_VERSION = '0.9.58';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.58',
+    date: '2026-12-10',
+    changes: [
+      'Android: Workflow für eine signierte Release-APK mit festem Schlüssel (nur von Hand, braucht die Repo-Secrets). Die Web-App ist unverändert',
+    ],
+  },
   {
     version: '0.9.57',
     date: '2026-12-10',
