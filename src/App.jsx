@@ -23,7 +23,8 @@ import { sendMission, toggleGuard } from './game/base.js';
 import { autoTeam } from './game/balance.js';
 import { tabBadges } from './game/badges.js';
 import { onboardingHint } from './game/hints.js';
-import { fmt } from './components/format.js';
+import { fmt, setNotation } from './components/format.js';
+import { applyOfflineBoost } from './game/offlineBoost.js';
 import { pushWidgetSnapshot } from './native/widgets.js';
 import { checkSeason, toggleBunker, dismissReport, settle, toggleBastion, donate, scout, fightWave } from './game/season.js';
 import SeasonChip from './components/SeasonChip.jsx';
@@ -225,6 +226,7 @@ export default function App() {
     buildGate: act(W.buildGate),
     startBreach: act(W.startBreach),
     startSeize: act(W.startSeize),
+    setNotation: (id) => { setNotation(id); forceRef.current = true; setGame((g) => ({ ...g })); },
     toggleDev: () => toggleDevRef.current(),
     exportSave: () => exportCode(gameRef.current),
     // Gibt true zurück, wenn der Code gültig war; der Stand läuft ab jetzt weiter (keine doppelte Offline-Zeit)
@@ -321,7 +323,12 @@ export default function App() {
 
       {cloud.choice && <CloudChoiceModal choice={cloud.choice} onPick={cloud.resolveChoice} />}
       <OtaUpdate />
-      {!cloud.choice && offline && <OfflineModal summary={offline} game={game} onClose={() => setOffline(null)} />}
+      {!cloud.choice && offline && <OfflineModal
+        summary={offline}
+        game={game}
+        onClose={() => setOffline(null)}
+        onBoost={() => { forceRef.current = true; setGame((g) => applyOfflineBoost(g, offline)); setOffline({ ...offline, boosted: true }); }}
+      />}
     </div>
   );
 }
