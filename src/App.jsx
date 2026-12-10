@@ -9,6 +9,8 @@ import MarketPanel from './components/MarketPanel.jsx';
 import MapPanel from './components/MapPanel.jsx';
 import SettingsPanel from './components/SettingsPanel.jsx';
 import OfflineModal from './components/OfflineModal.jsx';
+import OtaUpdate from './components/OtaUpdate.jsx';
+import { startOta } from './native/ota.js';
 import CloudChoiceModal from './components/CloudChoiceModal.jsx';
 import { useCloudSync } from './online/useCloudSync.js';
 import { useTelemetry } from './online/useTelemetry.js';
@@ -118,6 +120,9 @@ export default function App() {
   const telemetry = useTelemetry(gameRef, cloud.user, wide);
 
   const toggleDev = () => setDev(dev.on ? { on: false, speed: 1, infinite: false } : { ...dev, on: true });
+
+  // OTA-Update der APK: bereit melden, nach neuem Stand suchen (nur in der APK aktiv)
+  useEffect(() => { startOta(); }, []);
 
   // Homescreen-Widgets (nur in der APK): gedrosselt aktuellen Stand übergeben
   useEffect(() => {
@@ -315,6 +320,7 @@ export default function App() {
       )}
 
       {cloud.choice && <CloudChoiceModal choice={cloud.choice} onPick={cloud.resolveChoice} />}
+      <OtaUpdate />
       {!cloud.choice && offline && <OfflineModal summary={offline} game={game} onClose={() => setOffline(null)} />}
     </div>
   );

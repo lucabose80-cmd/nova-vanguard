@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { APP_VERSION, CHANGELOG } from '../version.js';
-import { OTA } from '../native/ota.js';
+import { OTA, useOta, checkForUpdate, applyUpdate, otaSupported } from '../native/ota.js';
 import { fmt, fmtDuration } from './format.js';
 import CloudCard from './CloudCard.jsx';
 import Sheet from './Sheet.jsx';
@@ -105,6 +105,7 @@ export default function SettingsPanel({ game, actions, cloud, telemetry }) {
   const [showAll, setShowAll] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   // Versteckt: 7x auf die Versionsnummer tippen schaltet den Test-Modus um
+  const ota = useOta();
   const tapVersion = () => {
     const n = taps + 1;
     if (n >= 7) { actions.toggleDev?.(); setTaps(0); } else setTaps(n);
@@ -151,6 +152,16 @@ export default function SettingsPanel({ game, actions, cloud, telemetry }) {
         <div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>
           OTA {OTA.id}{OTA.time ? ` · ${new Date(OTA.time).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}` : ''}
         </div>
+        {otaSupported() && (
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
+            {ota.status === 'ready'
+              ? <button className="btn btn-small" onClick={applyUpdate}>Update {ota.version} jetzt laden</button>
+              : <button className="btn btn-small btn-ghost" disabled={ota.status === 'checking' || ota.status === 'downloading'} onClick={() => checkForUpdate({ manual: true })}>Nach Updates suchen</button>}
+            <span className="muted" style={{ fontSize: 12 }}>
+              {{ checking: 'Suche …', downloading: 'Lade Update …', current: 'Aktuell', error: `Fehler: ${ota.error}` }[ota.status] ?? ''}
+            </span>
+          </div>
+        )}
         {CHANGELOG.slice(0, showAll ? CHANGELOG.length : 1).map((e) => (
           <div key={e.version} className="changelog">
             <b>{e.version}</b> <span className="muted">{e.date}</span>
