@@ -4,6 +4,7 @@ import {
   MARKET_SIZE, MARKET_REFRESH, WORLD, ENEMY_TYPES, ATTACKS, ZONES_PER_REGION, ZONES_PER_SECTION, WAVES_PER_ZONE,
   findRegion, regionOrdinal,
 } from './data.js';
+import { achievementBonus } from './achievements.js';
 import { warpFactor, prestigeBonus, mentorMult, advanceWar, marketDiscount, offlineBonusHours, isGarrisoned, newWar, newCommand } from './war.js';
 
 export const SAVE_VERSION = 4;
@@ -199,7 +200,7 @@ export function teamStats(state) {
     heal: heal * (1 + syn.heal) + regen,
     regen,
     armor: Math.min(MAX_ARMOR, sumTeam(members, 'armor') + syn.armor),
-    creditMult: 1 + sumTeam(members, 'credits') + syn.credits + dailyBonus(state),
+    creditMult: 1 + sumTeam(members, 'credits') + syn.credits + dailyBonus(state) + achievementBonus(state),
     bossCreditMult: 1 + sumTeam(members, 'credits') + syn.credits + sumTeam(members, 'bossCredits') + syn.bossCredits,
     defense: teamDefense(members, atk > 0 ? pierceAtk / atk : 0, syn),
   };
