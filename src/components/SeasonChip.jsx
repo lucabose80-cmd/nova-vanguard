@@ -6,6 +6,7 @@ import { getRig } from '../pixel/rig/rig.js';
 import '../pixel/rig/purge.js';
 import * as S from '../game/season.js';
 import { catchupSummary } from '../game/catchup.js';
+import * as ST from '../game/story.js';
 import { CLASSES, RARITIES } from '../game/data.js';
 import { fmt } from './format.js';
 
@@ -17,11 +18,12 @@ export default function SeasonChip({ game, actions }) {
   const [open, setOpen] = useState(false);
   const ph = S.phaseAt(game);
   const report = S.getSeason(game).report;
+  const unread = ST.storyUnread(game);
   const cls = ph.id === 'purge' ? 'alarm' : ph.id === 'omens' ? 'warn' : '';
   return (
     <>
-      <button className={`season-chip ${cls}`} onClick={() => setOpen(true)} title="Saison und Ereignis">
-        {report ? <><PixelIcon name="memorial" size={16} /> Rückblick</> : ph.index >= 1 ? <><PixelIcon name="emblem" size={16} /> {left(ph.id === 'purge' ? ph.seasonLeft : ph.left)}</> : <>🚩 Saison {S.getSeason(game).id}</>}
+      <button className={`season-chip ${cls} ${unread ? 'unread' : ''}`} onClick={() => { setOpen(true); actions.markStoryRead?.(); }} title={unread ? 'Neues Kapitel der Chronik' : 'Saison und Ereignis'}>
+        {report ? <><PixelIcon name="memorial" size={16} /> Rückblick</> : ph.index >= 1 ? <><PixelIcon name="emblem" size={16} /> {left(ph.id === 'purge' ? ph.seasonLeft : ph.left)}</> : <>🚩 {ST.yearOf(S.getSeason(game).id)} NZ</>}
       </button>
       {(open || report) && createPortal(
         <SeasonSheet game={game} actions={actions} onClose={() => { setOpen(false); if (report) actions.dismissReport(); }} />,
@@ -82,15 +84,17 @@ function SeasonSheet({ game, actions, onClose }) {
   // Das Ereignis ist erst mit den Vorboten sichtbar (nicht von Saisonbeginn an)
   const revealed = ph.index >= 1;
   const donations = [0.01, 0.1, 0.5].map((f) => Math.floor(game.credits * f));
+  const ch = ST.chapter(game, now);
+  const title = revealed ? `${ST.eventTitle(season.id, season.devKind)}: ${ph.label}` : `Jahr ${ST.yearOf(season.id)} NZ: ${ph.label}`;
 
   return (
-    <Sheet title={revealed ? `${C.eventName}: ${ph.label}` : `Saison ${season.id}: ${ph.label}`} onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       <div className="season-sheet">
         {revealed && <div className={`season-banner ${ph.id}`}>
           <PixelIcon name="emblem" size={44} />
           <div>
             <b>{ph.icon} {ph.label}</b>
-            <div className="muted">{ph.id === 'purge' ? 'Der Schwarm greift an.' : `Phase ${ph.index + 1} von ${C.phases.length}`}</div>
+            <div className="muted">{ST.kindOf(season.id, season.devKind).tagline}</div>
           </div>
           <PixelIcon name="nest" size={44} className="nest" />
         </div>}
@@ -119,7 +123,12 @@ function SeasonSheet({ game, actions, onClose }) {
         )}
         <CatchupCard game={game} />
 
-        {!revealed && <div className="muted">Der Krieg um die Galaxie läuft. Baue deine Crew aus und erobere Planeten.</div>}
+        <div className="card story-card">
+          <div className="muted story-date">📜 {ch.date}</div>
+          <p>{ch.text}</p>
+          {ch.rule && <div className="story-rule">⚙️ {ch.rule}</div>}
+          <div className="muted">{ST.sitrep(game, now)}</div>
+        </div>
         {revealed && <><div className="phases">
           {C.phases.map((p, i) => (
             <span key={p.id} className={i === ph.index ? 'now' : ''}>{p.icon} {p.label}</span>
@@ -142,18 +151,18 @@ function SeasonSheet({ game, actions, onClose }) {
             </button>
             {last?.foes && <Foes ids={last.foes} win={last.win} />}
             {last && <div className="muted">Letzte Welle: {last.win ? '✅ gewonnen' : '❌ verloren'}, +{Math.round(last.points * 10) / 10} Punkte</div>}
-            {!last && wave.ok && <Foes ids={S.waveLineup(wave.n)} />}
+            {!last && wave.ok && <Foes ids={S.waveLineup(wave.n, C)} />}
             <div className="dev-row">
-              <button className="chip" disabled={daily.scouted} onClick={actions.scout}>📡 Funkdienst {daily.scouted ? '✓' : `+${C.defense.scoutPoints}`}</button>
+              <button className="chip" disabled={daily.scouted} onClick={actions.scout}>📡 Funkdienst {daily.scouted ? '✓' : `+${C.defense.scoutPoints * S.focusMult(C, 'scout')}`}</button>
               {donations.map((a, i) => (
                 <button key={i} className="chip" disabled={a <= 0 || daily.donated >= C.defense.donateCap} onClick={() => actions.donate(a)}>
-                  💰 {['1 %', '10 %', '50 %'][i]} <small>+{Math.round(S.donationPoints(game, a) * 10) / 10}</small>
+                  💰 {['1 %', '10 %', '50 %'][i]} <small>+{Math.round(S.donationPoints(game, a) * S.focusMult(C, 'donate') * 10) / 10}</small>
                 </button>
               ))}
             </div>
             <div className="muted">Spenden zählen mit der Wurzel, heute {Math.round(daily.donated)}/{C.defense.donateCap}.</div>
             <details open>
-              <summary>Bastion besetzen ({bastion.length}/{C.defense.bastionSlots}, {C.defense.bastionRate} Punkte/Std je Figur, auch offline)</summary>
+              <summary>Bastion besetzen ({bastion.length}/{C.defense.bastionSlots}, {Math.round(C.defense.bastionRate * S.focusMult(C, 'bastion') * 10) / 10} Punkte/Std je Figur, auch offline)</summary>
               <div className="bunker-list">
                 {game.roster.map((c) => (
                   <button key={c.id} className={`chip ${bastion.includes(c.id) ? 'on' : ''}`} disabled={!bastion.includes(c.id) && bastion.length >= C.defense.bastionSlots} onClick={() => actions.toggleBastion(c.id)}>
@@ -200,6 +209,17 @@ function SeasonSheet({ game, actions, onClose }) {
             <li>Bleibt: Kommando-Baum, Erfolge, Statistik, Ehrenmal. Gefallene ab Level {C.legendLevel} werden Ausbilder.</li>
           </ul>
         </details></>}
+
+        <details>
+          <summary>📜 Chronik der Galaxie</summary>
+          <p className="muted">{ST.newcomerIntro(game, now)}</p>
+          {ST.chronicle(game, now).map((e) => (
+            <div key={`${e.year}-${e.title}`} className="chronicle-entry">
+              <b>{e.year} NZ · {e.title}</b>{e.outcomeLabel && !e.prehistory ? <span className={`outcome o${e.outcome ?? 'x'}`}> {e.outcomeLabel}</span> : null}
+              <div className="muted">{e.text}</div>
+            </div>
+          ))}
+        </details>
 
         <details>
           <summary>Archiv und Belohnungen</summary>

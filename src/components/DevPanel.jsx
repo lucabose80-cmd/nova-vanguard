@@ -136,10 +136,11 @@ export default function DevPanel({ game, apply, dev, setDev, onOffline, onReset,
 
       <section>
         <h4>Saison und Purge</h4>
-        <div className="muted">Saison {S.getSeason(game).id}: {S.phaseAt(game).label}, Beitrag {S.getSeason(game).points}, Galaxie {S.getSeason(game).galaxyTier}</div>
+        <div className="muted">Saison {S.getSeason(game).id} ({S.cfg(game).eventName}): {S.phaseAt(game).label}, Beitrag {S.getSeason(game).points}, Galaxie {S.getSeason(game).galaxyTier}</div>
         <div className="dev-row">
           {btn('Phase springen', () => { apply((g) => S.devNextPhase(g)); say('Nächste Saisonphase'); }, 'btn-primary')}
           {btn('+1 Tag', () => { apply((g) => S.devSkipDay(g)); say('Einen Tag vorgespult'); })}
+          {btn('Ereignis-Art wechseln', () => { apply((g) => S.devCycleKind(g)); say('Ereignis-Art gewechselt'); })}
           {btn('Purge jetzt auslösen', () => { if (window.confirm('Purge jetzt? Crew, Fahrzeuge und Kampagne gehen verloren (Tipp: vorher Spielstand exportieren).')) { apply((g) => S.devPurgeNow(g)); say('Der Purge ist durch'); } }, 'btn-danger')}
         </div>
         <div className="dev-row">
