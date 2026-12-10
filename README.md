@@ -35,6 +35,12 @@ Vercel erkennt Vite automatisch (Build `npm run build`, Ausgabe `dist`).
 - Gespeichert wird jede Minute, solange das Spiel sichtbar ist, und beim Verlassen; beim Zurückkehren wird abgeglichen.
 - Hinweis für die Android-APK (Schritt 4): Google-Popup funktioniert in der WebView nicht, dort native Anmeldung (z. B. `@capacitor-firebase/authentication`) nutzen.
 
+## Spieler-Auswertung (Telemetrie)
+
+- Nur aktiv mit Firebase-Konfiguration **und** Zustimmung der Spielerin/des Spielers (Hinweisleiste nach den ersten Gegnern, Schalter in den Optionen). Opt-in, keine Namen/E-Mail/Konto-ID; eine zufällige Geräte-Kennung wird beim Ausschalten gelöscht.
+- Sammlung statt Firebase Analytics: spielspezifische Fragen (Zonenzeiten, Bossniederlagen, Teams) sind in Analytics ohne BigQuery kaum auswertbar. Eigene Sammlung `telemetry/{sid}`: ein Dokument pro Sitzung, wird höchstens alle 10 Min. und beim Verlassen überschrieben (ca. 5-12 Schreibzugriffe pro Spielstunde, Gratis-Kontingent 20 000/Tag). Regeln: Spieler dürfen schreiben, nie lesen.
+- Auswertung: `node scripts/analyze-telemetry.mjs --project ID --token "$(gcloud auth print-access-token)"` (oder `--file`, `--emulator`). Vergleicht mit Zielkurve und `playtest-report/report.json`; zeigt Engstellen, Abbruchpunkte, Boss-Wände, Funktionsnutzung. Testdaten: `scripts/telemetry-seed.mjs`.
+
 ## Roadmap
 
 1. ✅ Spielbarer Kern offline (Zone 1 auf Kepler-7)
