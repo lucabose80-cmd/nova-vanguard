@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.26';
+export const APP_VERSION = '0.9.27';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.27',
+    date: '2026-12-10',
+    changes: [
+      'Boss-Zermürbung stärker: jede verlorene Bossschlacht kostet den Boss 6 % Leben (max. 70 %) und bis zu 42 % Angriff. Schwächere Teams kommen so sicher durch die Gebietsbosse, ohne dass starke Teams etwas merken',
+    ],
+  },
   {
     version: '0.9.26',
     date: '2026-12-10',
