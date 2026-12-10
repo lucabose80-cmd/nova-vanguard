@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.71';
+export const APP_VERSION = '0.9.72';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.72',
+    date: '2026-12-10',
+    changes: [
+      'Anflugwarnung: Feindliche Flotten fliegen jetzt 4 bis 8 Minuten an (Aufklärung verlängert die Vorwarnzeit). Du siehst Ziel und Countdown im Krieg-Tab und bekommst in der APK eine Meldung. Mit „Alarm“ bekommt die Garnison +30 %, und du kannst sie vor der Ankunft noch umbauen. Ist das Ziel bis dahin weg, dreht die Flotte ab',
+      'Reisezeit: Ein Angriff in ein neues System braucht 2 Minuten Anflug extra (zählt als „Anflug“ in der Operationsleiste); im eigenen System entfällt sie',
+    ],
+  },
   {
     version: '0.9.71',
     date: '2026-12-10',

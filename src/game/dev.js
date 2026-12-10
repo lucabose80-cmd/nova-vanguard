@@ -159,7 +159,10 @@ export function aiAttackNow(state) {
   if (!state.war?.joined) return state;
   const sector = Object.fromEntries(Object.entries(state.war.sector).map(([k, v]) => [k, { ...v, shield: 0 }]));
   const war = { ...state.war, sector, aiClock: 0, window: { ...state.war.window, count: 0 } };
-  return W.advanceWar({ ...state, war }, 0.01).state;
+  const sent = W.advanceWar({ ...state, war }, 0.01).state;
+  // Anflug überspringen: Flotte ist sofort da
+  const w2 = { ...sent.war, incoming: (sent.war.incoming ?? []).map((i) => ({ ...i, arrive: 0 })) };
+  return W.advanceWar({ ...sent, war: w2 }, 0.01).state;
 }
 
 /** Einen Planeten sofort komplett erobern. */
