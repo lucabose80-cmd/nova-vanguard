@@ -11,7 +11,6 @@ import CharacterSheet from './CharacterSheet.jsx';
 import Sheet from './Sheet.jsx';
 import DailyCard, { DailyChip } from './DailyCard.jsx';
 import ArchivePanel, { ArchiveChip } from './ArchivePanel.jsx';
-import BaseSheet, { BaseChip } from './BasePanel.jsx';
 
 const AMOUNTS = [1, 10, 100, 'max'];
 
@@ -46,7 +45,6 @@ export default function CrewPanel({ game, actions }) {
   return (
     <div className="crew">
       <div className="crew-bar">
-        <BaseChip game={game} onClick={() => setPanel('base')} />
         <button className="btn chip" onClick={() => setPanel('syn')} aria-label="Synergien">
           {activeSyn.length ? activeSyn.slice(0, 4).map((s) => <span key={s.id}>{keyIcon(s)}</span>) : '🔗'}
           <b>{activeSyn.length}</b>
@@ -102,7 +100,6 @@ export default function CrewPanel({ game, actions }) {
         })}
       </ul>
 
-      {panel === 'base' && <BaseSheet game={game} actions={actions} onClose={() => setPanel(null)} />}
       {panel === 'syn' && (
         <Sheet title="Synergien" onClose={() => setPanel(null)}>
           <SynergyPanel game={game} />

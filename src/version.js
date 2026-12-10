@@ -1,13 +1,20 @@
-export const APP_VERSION = '0.9.73';
+export const APP_VERSION = '0.9.74';
 
 export const CHANGELOG = [
   {
-    version: '0.9.73',
+    version: '0.9.74',
     date: '2026-12-10',
     changes: [
       'Planetentypen: Jeder Planet ist jetzt eine Wüsten-, Lava-, Eis-, Dschungel-, Ozean-, Industrie- oder Kristallwelt oder ein Gasriese mit Ringen (Myrr). Jeder Typ hat eine Eigenheit im Krieg, z. B. Gasriese: längerer Anflug, aber +50 % Beute und +20 % Bonus; Eiswelt: Verteidiger +15 %',
       'Monde: Fünf Monde mit je einem Gebiet und eigenem kleinen Bonus. Wer einen Mond hält, hat Orbitalhoheit: Der Mutterplanet wehrt sich nur mit 80 %, die eigene Garnison dort hält 15 % besser. Monde zählen nicht zur Überdehnung',
       'Neue Purge-Art „Der Sternbruch“: Die Kernfresser zerreißen einen Planeten (Trümmergürtel oder Kollapskern mit viel Beute), aus einer Staubwolke entsteht eine junge Welt, frühere Trümmer verdichten sich zu neuen Planeten. Die Karte ändert sich für alle gleich; welcher Planet bebt, zeigt die Karte ab den Vorboten',
+    ],
+  },
+  {
+    version: '0.9.73',
+    date: '2026-12-10',
+    changes: [
+      'Neuer Tab Lager: Dein Lager als große Pixelansicht, die mit dem Fortschritt wächst (Feldlager, Außenposten, Festung; Raumschiff und Raumstation als Vorschau). Wachen und Fahrzeuge stehen sichtbar im Lager. Gebäude antippen: Kommando (Missionen), Wache, Hangar, Labor (Forschung), Aufträge',
     ],
   },
   {
