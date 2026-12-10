@@ -9,6 +9,7 @@ import { syncDaily, dailyList, claimDaily } from '../../src/game/daily.js';
 /** Sturmbefehl (ab 0.9.5) zünden, sobald bereit. */
 function rally(s, ctx) {
   s = claimDailies(s, ctx);
+  if (G.claimDrop && G.dropAvailable(s)) s = ctx.act('claimDrop', G.claimDrop, s);
   if (G.startRally && G.rallyStatus(s).phase === 'ready') return ctx.act('startRally', G.startRally, s);
   return s;
 }

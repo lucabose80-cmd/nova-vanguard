@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.19';
+export const APP_VERSION = '0.9.20';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.20',
+    date: '2026-12-10',
+    changes: [
+      'Versorgungsabwürfe: alle paar Minuten landet eine Kiste, antippen (25 s Zeit) gibt Credits. Nur bei aktivem Spiel, offline entstehen keine',
+    ],
+  },
   {
     version: '0.9.19',
     date: '2026-12-10',
