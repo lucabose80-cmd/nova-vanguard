@@ -1,7 +1,7 @@
 {
   "name": "nova-vanguard",
   "private": true,
-  "version": "0.9.49",
+  "version": "0.9.50",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,12 +11,15 @@
     "playtest": "node tools/playtest/run.js"
   },
   "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
     "@sentry/react": "^11.25.0",
     "firebase": "^13.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
     "@vitejs/plugin-react": "^6.3.1",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
