@@ -22,7 +22,7 @@ export const OFFLINE_RATE = 0.75;
 // teamStats, damit Galaxiekrieg/PvP (rechnen mit teamStats) davon unberührt bleiben.
 // Zermürbung: Jede verlorene Bossschlacht kostet den Gebietsboss dauerhaft etwas Leben (bis max).
 // Schutz für schwächere oder weniger taktische Spieler: Niemand bleibt ewig vor einem Boss hängen.
-export const BOSS_WEAR = { step: 0.04, max: 0.4 };
+export const BOSS_WEAR = { step: 0.06, max: 0.7, atkShare: 0.6 };
 export const RALLY = { duration: 90, cooldown: 90, atk: 0.3, credits: 0.5 };
 
 let idCounter = 0;
@@ -572,7 +572,11 @@ export function resetBattle(state, boss = false) {
   const zone = currentZone(state);
   const ts = teamStats(state);
   const enemy = spawnEnemy(zone, boss);
-  if (boss) enemy.hp *= 1 - bossWear(state, zone.key);
+  if (boss) {
+    const wear = bossWear(state, zone.key);
+    enemy.hp *= 1 - wear;
+    enemy.atk *= 1 - wear * BOSS_WEAR.atkShare;
+  }
   return {
     ...state,
     battle: {
