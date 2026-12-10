@@ -35,3 +35,34 @@ describe('Zwischensequenzen', () => {
     for (const t of THEMES_FOR_TEST) expect(() => drawScene(ops, 160, 200, 1.3, t)).not.toThrow();
   });
 });
+
+describe('Meilenstein-Sequenzen', () => {
+  const base = () => markCutsceneSeen(markCutsceneSeen(G.newGame(), 'intro'), 'first-boss');
+  it('Lager-Ausbau und seltene Funde lösen je einmal aus', () => {
+    let g = base();
+    g = { ...g, relics: { owned: { 'first-wave': 1 }, pity: 0, unseen: 1, last: 'first-wave' } };
+    const c = pendingCutscene(g, Date.now());
+    expect(c.id).toBe('relic-legendary');
+    g = markCutsceneSeen(g, c.id);
+    expect(pendingCutscene(g, Date.now())?.id ?? '').not.toMatch(/^relic/);
+  });
+  it('seltene Rekruten lösen aus', () => {
+    let g = base();
+    g = { ...g, roster: [...g.roster, { ...g.roster[0], rarity: 'epic' }] };
+    expect(pendingCutscene(g, Date.now())?.id).toBe('rare-epic');
+  });
+});
+
+describe('Ende des Purges', () => {
+  it('kurz vor Saisonende läuft die lange Endsequenz, je Art mit eigenem Text', async () => {
+    const { END_KINDS } = await import('./cutscenes.js');
+    const { PURGE_KINDS } = await import('./purgeKinds.js');
+    expect(END_KINDS().sort()).toEqual(Object.keys(PURGE_KINDS).sort());
+    let g = markCutsceneSeen(markCutsceneSeen(G.newGame(), 'intro'), 'omens-1');
+    const c = pendingCutscene(g, S.seasonEnd(1) - 3600e3);
+    expect(c.id).toBe('end-1');
+    expect(c.frames.length).toBeGreaterThanOrEqual(5);
+    g = markCutsceneSeen(g, c.id);
+    expect(pendingCutscene(g, S.seasonEnd(1) - 3600e3)?.id).not.toBe('end-1');
+  });
+});

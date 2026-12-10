@@ -332,14 +332,12 @@ export function fleetSummary(state) {
 
 // ---------- Zwischensequenzen (cutscenes.js) ----------
 
-/** Nächste ungesehene Flotten-Sequenz: Schiff gebaut, Station gebaut, ausgebaut, repariert. */
+/** Nächste ungesehene Flotten-Sequenz: Station ausgebaut, repariert (Schiff/Station gebaut zeigt cutscenes.js über die Lagerstufen camp-ship/camp-station). */
 export function fleetCutscene(state, seen) {
   const f = state.fleet;
   if (!f) return null;
   const st = f.station;
   const list = [
-    f.ship && { id: 'ship-built', title: `Die ${SHIP_NAME} hebt ab`, text: `Monate in der Werft, jetzt steht sie da: die ${SHIP_NAME}, dein eigenes Raumschiff. Die Triebwerke heulen auf, und Kepler-7 wird unter euch klein. Hyperion wartet, und dahinter die ganze Galaxie.`, themes: ['shipyard', 'launch'] },
-    st && { id: 'station-built', title: `Station ${STATION_NAME}`, text: `Im Orbit dreht sich ein neuer Ring aus Stahl. Die Station ${STATION_NAME} ist bezugsfertig, und ihre Docks warten auf Kreuzer. Von hier aus führst du mehr als ein Schiff in den Krieg.`, themes: ['station'] },
     st && (st.level ?? 1) >= 2 && { id: 'station-up-2', title: 'Neue Docks', text: `Schweißer arbeiten im Dreischichtbetrieb. ${STATION_NAME} bekommt einen zweiten Dockring, Platz für einen weiteren Kreuzer.`, themes: ['repair', 'station'] },
     st && (st.level ?? 1) >= 3 && { id: 'station-up-3', title: 'Flottenbasis', text: `Der dritte Ring schließt sich. ${STATION_NAME} ist jetzt eine echte Flottenbasis, und drei Kreuzer können gleichzeitig ausrücken.`, themes: ['repair', 'station'] },
     st && (st.repairs ?? 0) > 0 && { id: `station-repair-${st.repairs}`, title: `${STATION_NAME} lebt wieder`, text: `Die Verheerer haben die Station aufgerissen, aber nicht zerstört. Die Techniker flicken Hüllen und zünden die Reaktoren neu. ${STATION_NAME} ist zurück im Dienst.`, themes: ['repair', 'station'] },
