@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.52';
+export const APP_VERSION = '0.9.53';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.53',
+    date: '2026-12-10',
+    changes: [
+      'Das Saison-Ereignis ist nicht mehr von Anfang an da: 20 Tage normaler Krieg, dann 7 Tage Vorboten (Gegner taucht auf, Abwehr beginnt) und 3 Tage Finale',
+      'Vor den Vorboten zeigt das Saison-Sheet nur die Saison, danach Ereignis, Erwartete Verluste und Bunker',
+    ],
+  },
   {
     version: '0.9.52',
     date: '2026-12-10',

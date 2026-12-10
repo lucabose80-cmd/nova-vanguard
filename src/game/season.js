@@ -23,16 +23,16 @@ export const SEASON = {
   enemyName: 'Die Verheerer',
   // Phasen in Reihenfolge, zusammen etwa ein Monat; die letzte endet mit dem Finale (Purge).
   phases: [
-    { id: 'reconquest', label: 'Rückeroberung', icon: '🚩', days: 16 },
-    { id: 'omens', label: 'Vorboten', icon: '👁️', days: 10 },
-    { id: 'purge', label: 'Das Finale', icon: '☠️', days: 4 },
+    { id: 'reconquest', label: 'Rückeroberung', icon: '🚩', days: 20 },
+    { id: 'omens', label: 'Vorboten', icon: '👁️', days: 7 },
+    { id: 'purge', label: 'Das Finale', icon: '☠️', days: 3 },
   ],
   // Verluste: höchstens so viele überleben, mindestens die Hälfte fällt (zugunsten des Spielers gerundet)
   survivorBase: 4,
   contribMax: 3, // zusätzliche Überlebende für den eigenen Beitrag
   galaxyMax: 2, // zusätzliche Überlebende für das Galaxie-Ergebnis
-  contribSteps: [200, 600, 1300], // Beitragspunkte für Stufe 1, 2, 3
-  galaxySteps: [900, 2000], // lokal: eigene Punkte stehen stellvertretend für die Galaxie, online die Summe aller
+  contribSteps: [150, 450, 1000], // Beitragspunkte für Stufe 1, 2, 3
+  galaxySteps: [700, 1500], // lokal: eigene Punkte stehen stellvertretend für die Galaxie, online die Summe aller
   bunkerBase: 1, // Bunkerplätze für alle (Teil des Kontingents), dazu je Beitragsstufe einer
   levelCap: 40, // Überlebende fallen höchstens auf dieses Level (etwa Gebiet 2 der Zielkurve)
   bunkerCap: 100, // Bunkerfiguren behalten bis zu diesem Level (etwa Gebiet 4)
@@ -44,10 +44,10 @@ export const SEASON = {
   memorialMax: 200,
   // Wiederaufbau: Credit-Tempo, das über rebuild.days linear ausläuft
   rebuild: { days: 4, base: 0.5, perTier: 0.25, creditsPerTier: 2000 },
-  // Nester: Planeten, die in der neuen Saison dem Gegner gehören; Anfangsstärke sinkt über nestDecayDays auf 0
+  // Nester: Planeten, die der Gegner erst mit den Vorboten besetzt (nicht von Saisonbeginn an); Anfangsstärke sinkt über nestDecayDays auf 0
   nests: ['h2', 'w2', 'w3', 'w6', 'w8'],
   nestFort: 0.3,
-  nestDecayDays: 21,
+  nestDecayDays: 7,
   galaxyTiers: ['Gehalten', 'Zurückgeschlagen', 'Triumph'],
   // Abwehr (Beitragspunkte). Gilt in den Phasen "Vorboten" und "Finale".
   defense: {
@@ -321,6 +321,7 @@ export function scout(state, now = Date.now()) {
  * und die täglich sinkende Stärke der Nester. Läuft regelmäßig und beim Laden (offline).
  */
 export function settle(state, now = Date.now()) {
+  state = phaseAt(state, now).index >= 1 ? seedNests(state) : state;
   const s0 = getSeason(state);
   if (s0.lastSettle == null) return { ...state, season: { ...s0, lastSettle: now } };
   if (now - s0.lastSettle < 30_000) return state;
@@ -335,8 +336,8 @@ export function settle(state, now = Date.now()) {
   const crew = bastionPick(state).length;
   if (hours > 0 && crew > 0) s = addPoints(s, crew * C.defense.bastionRate * hours, 'bastionHours', crew * hours);
   // Nester: Stärke sinkt jeden Tag
-  const day = Math.max(0, Math.floor((t1 - seasonStart(s0.id)) / DAY));
-  if (day !== s0.nestDay && s.war?.sector) {
+  const day = Math.max(0, Math.floor((t1 - open) / DAY));
+  if (day !== s0.nestDay && s.war?.sector && s.season.nestsSeeded) {
     const fort = C.nestFort * Math.max(0, 1 - day / C.nestDecayDays);
     const sector = Object.fromEntries(Object.entries(s.war.sector).map(([k, v]) => [k, v.hq === 'purge' && v.lastAi === 'purge' ? { ...v, fort } : v]));
     s = { ...s, war: { ...s.war, sector } };
@@ -366,14 +367,23 @@ export function rebuildBonus(state) {
 
 // ---------- Neue Saison ----------
 
-/** Karte der neuen Saison: Purge-Nester und KI, nie neutral. Der Heimatplanet Kepler-7 ist nicht Teil der Karte. */
-export function newSeasonWar(C = SEASON) {
-  const war = newWar();
+/** Karte der neuen Saison: nur KI-Fraktionen, nie neutral. Der Gegner taucht erst mit den Vorboten auf (seedNests). Kepler-7 ist nicht Teil der Karte. */
+export function newSeasonWar() {
+  return newWar();
+}
+
+/** Der Gegner besetzt seine Nester, sobald die Vorboten beginnen. Gehaltene Planeten des Spielers bleiben seine. */
+export function seedNests(state) {
+  const s0 = getSeason(state);
+  if (s0.nestsSeeded || !state.war?.sector) return state;
+  const C = cfg(state);
+  const sector = { ...state.war.sector };
   for (const p of SECTOR.planets) {
-    if (!C.nests.includes(p.id)) continue;
-    war.sector[p.id] = { ...war.sector[p.id], owners: p.regions.map(() => 'purge'), hq: 'purge', lastAi: 'purge', fort: C.nestFort };
+    const sp = sector[p.id];
+    if (!C.nests.includes(p.id) || !sp || sp.claimed) continue;
+    sector[p.id] = { ...sp, owners: p.regions.map(() => 'purge'), hq: 'purge', lastAi: 'purge', fort: C.nestFort };
   }
-  return war;
+  return { ...state, war: { ...state.war, sector }, season: { ...s0, nestsSeeded: true } };
 }
 
 /** Fahrzeug, das im Hangar bleibt: das teuerste, das man besaß (bei Gleichstand das höhere Level). */
@@ -475,7 +485,7 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
     credits,
     account,
     command,
-    war: newSeasonWar(Cn),
+    war: newSeasonWar(),
     expeditions: [],
     location: { planet: home, region: homeRegion, zone: `z${index}`, zoneIndex: index },
     season: { ...newSeasonState(newId, skew ?? old.skew ?? 0, now), rebuild, report },
@@ -510,7 +520,8 @@ export function devNextPhase(state, now = Date.now()) {
   const ph = phaseAt(state, now);
   if (ph.index >= seasonConfig(getSeason(state).id).phases.length - 1) return devPurgeNow(state, now);
   const s = getSeason(state);
-  return { ...state, season: { ...s, skew: (s.skew ?? 0) + ph.left + 1000 } };
+  const next = { ...state, season: { ...s, skew: (s.skew ?? 0) + ph.left + 1000 } };
+  return phaseAt(next, now).index >= 1 ? seedNests(next) : next;
 }
 
 /** Löst den Purge sofort aus. Die Saisonuhr springt an den Anfang der nächsten Saison, damit der Plan stimmig bleibt. */

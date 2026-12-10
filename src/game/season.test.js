@@ -16,14 +16,15 @@ function bigGame(n = 16, level = 80) {
 }
 
 describe('Saisonplan', () => {
-  it('Phasen folgen dem Plan: 16 + 10 + 4 Tage (ein Monat)', () => {
+  it('Phasen folgen dem Plan: 20 + 7 + 3 Tage (ein Monat)', () => {
     const g = G.newGame(NOW);
     const id = S.getSeason(g).id;
     const start = S.seasonStart(id);
     const at = (days) => S.phaseAt(g, start + days * 864e5).id;
     expect(at(1)).toBe('reconquest');
-    expect(at(17)).toBe('omens');
-    expect(at(27)).toBe('purge');
+    expect(at(19)).toBe('reconquest');
+    expect(at(21)).toBe('omens');
+    expect(at(28)).toBe('purge');
     expect(S.seasonIdAt(S.seasonEnd(id) + 1)).toBe(id + 1);
     expect(S.seasonEnd(id) - start).toBe(30 * 864e5);
   });
@@ -135,7 +136,10 @@ describe('purgeTransition', () => {
   });
   it('Karte danach Purge und KI, nie neutral, Heimatplanet nicht Teil davon', () => {
     const s = run(bigGame(8, 50));
-    const owners = Object.values(s.war.sector).flatMap((p) => [p.hq, ...p.owners]);
+    const ownersOf = (x) => Object.values(x.war.sector).flatMap((p) => [p.hq, ...p.owners]);
+    expect(ownersOf(s).every((o) => ['rust', 'swarm', 'iron'].includes(o))).toBe(true); // Gegner noch nicht da
+    const later = S.devNextPhase(S.devNextPhase(s.season.id ? { ...s, season: { ...s.season, skew: 0 } } : s));
+    const owners = ownersOf(later);
     expect(owners.every((o) => ['purge', 'rust', 'swarm', 'iron'].includes(o))).toBe(true);
     expect(owners).toContain('purge');
     expect(s.war.sector.p1).toBeUndefined();
@@ -287,7 +291,8 @@ describe('Abwehr: Beitragspunkte', () => {
     expect(S.scout(S.devSkipDay(sc)).season.points).toBeGreaterThan(sc.season.points);
   });
   it('Nester werden jeden Tag schwächer', () => {
-    let g = S.devPurgeNow(bigGame(8, 50));
+    let g = S.devNextPhase(S.devPurgeNow(bigGame(8, 50)));
+    expect(S.phaseAt(g).id).toBe('omens');
     const fortOf = (s) => Object.values(s.war.sector).find((p) => p.hq === 'purge').fort;
     const f0 = fortOf(g);
     g = S.devSkipDay(S.devSkipDay(g));
