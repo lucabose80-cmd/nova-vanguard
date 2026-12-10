@@ -1,11 +1,28 @@
-export const APP_VERSION = '0.9.46';
+export const APP_VERSION = '0.9.48';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.48',
+    date: '2026-12-10',
+    changes: [
+      'Absturzmeldungen: Abstürze und Fehler werden anonym an Sentry gemeldet (keine Spielstände, keine Konto- oder Personendaten), damit sie schneller behoben werden. Bei einem Absturz erscheint statt eines leeren Bildschirms ein Hinweis mit „Neu laden“',
+    ],
+  },
+  {
+    version: '0.9.47',
+    date: '2026-12-10',
+    changes: [
+      'Saison-Ereignis ausgebaut: etwa ein Monat pro Saison (16 Tage Rückeroberung, 10 Tage Vorboten, 4 Tage Finale). Name von Ereignis und Gegner im Spiel sind pro Saison einstellbar (Platzhalter: „Die Verheerung“)',
+      'Abwehr in den Vorboten und im Finale: Wellen bekämpfen (auf deinen Trupp zugeschnitten, 3 volle pro Tag), Bastion besetzen (Punkte pro Stunde, auch offline), Nachschub spenden (Wurzel, Tagesdeckel), täglicher Funkdienst. Beitragsstufen senken die Verluste',
+      'Nester der Gegner werden jeden Tag schwächer. Belohnungen nach dem Finale: Titel, Banner, Trophäe, Kommandopunkte, Rückblick',
+      'Jede Saison lässt sich über SEASON_PLAN anpassen, die Telemetrie meldet Beteiligung und Verluste pro Saison (Auswertung im Analyse-Skript). Test-Modus: +1 Tag',
+    ],
+  },
   {
     version: '0.9.46',
     date: '2026-12-10',
     changes: [
-      'Absturzmeldungen: Abstürze und Fehler werden anonym an Sentry gemeldet (keine Spielstände, keine Konto- oder Personendaten), damit sie schneller behoben werden. Bei einem Absturz erscheint statt eines leeren Bildschirms ein Hinweis mit „Neu laden“',
+      'Kampfszene im Hochformat nicht mehr gestaucht: Figuren haben wieder Platz wie im Querformat',
     ],
   },
   {

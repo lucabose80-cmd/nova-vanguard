@@ -16,15 +16,16 @@ function bigGame(n = 16, level = 80) {
 }
 
 describe('Saisonplan', () => {
-  it('Phasen folgen dem Plan: 4 + 2 + 1 Wochen', () => {
+  it('Phasen folgen dem Plan: 16 + 10 + 4 Tage (ein Monat)', () => {
     const g = G.newGame(NOW);
     const id = S.getSeason(g).id;
     const start = S.seasonStart(id);
     const at = (days) => S.phaseAt(g, start + days * 864e5).id;
     expect(at(1)).toBe('reconquest');
-    expect(at(29)).toBe('omens');
-    expect(at(43)).toBe('purge');
+    expect(at(17)).toBe('omens');
+    expect(at(27)).toBe('purge');
     expect(S.seasonIdAt(S.seasonEnd(id) + 1)).toBe(id + 1);
+    expect(S.seasonEnd(id) - start).toBe(30 * 864e5);
   });
   it('Neues Spiel startet in der laufenden Saison', () => {
     const g = G.newGame(NOW);
@@ -68,7 +69,7 @@ describe('Verluste', () => {
     expect(ps.survivors.length).toBe(3);
     expect(pl.survivors.length).toBe(4);
     expect(pl.lossShare).toBeGreaterThan(ps.lossShare);
-    large = { ...large, season: { ...large.season, points: 9999, galaxyTier: 2 } };
+    large = { ...large, season: { ...large.season, points: 99999, galaxyTier: 2 } };
     expect(S.survivorQuota(large).total).toBe(9);
     expect(S.planPurge(large).survivors.length).toBe(9);
   });
@@ -80,7 +81,7 @@ describe('Verluste', () => {
   });
   it('Bunker zählt zum Kontingent, nie darüber', () => {
     let g = bigGame(20, 90);
-    g = { ...g, season: { ...g.season, points: 9999 } };
+    g = { ...g, season: { ...g.season, points: 99999 } };
     const ids = g.roster.slice(10, 20).map((c) => c.id);
     for (const id of ids) g = S.toggleBunker(g, id);
     expect(S.bunkerPick(g).length).toBe(S.bunkerSlots(g));
@@ -118,7 +119,7 @@ describe('purgeTransition', () => {
   });
   it('mit Beitrag bleibt ein Fahrzeug im Hangar, Neubau nach Bauplan kostet 25 %', () => {
     let g = bigGame(16, 80);
-    g = S.devAddPoints(g, 150);
+    g = S.devAddPoints(g, 250);
     const s = run(g);
     expect(Object.keys(s.vehicles.owned).length).toBe(1);
     expect(G.vehicleCost('transport', s)).toBe(Math.ceil(400 * S.SEASON.rebuildCost));
@@ -152,7 +153,7 @@ describe('purgeTransition', () => {
   });
   it('Wiederaufbau-Bonus wächst mit dem Beitrag und läuft aus', () => {
     const base = run(bigGame(8, 50));
-    const strong = run(S.devAddPoints(bigGame(8, 50), 600));
+    const strong = run(S.devAddPoints(bigGame(8, 50), 700));
     const at = (s, ms) => S.rebuildBonus({ ...s, lastTick: NOW + ms });
     expect(at(strong, 0)).toBeGreaterThan(at(base, 0));
     expect(at(base, 0)).toBeCloseTo(S.SEASON.rebuild.base);
@@ -217,5 +218,112 @@ describe('Test-Modus', () => {
     expect(g.account.seasons.length).toBe(1);
     expect(S.checkSeason(g).purged).toBe(false);
     expect(S.phaseAt(g).id).toBe('reconquest');
+  });
+});
+
+describe('Abwehr: Beitragspunkte', () => {
+  const rng = (v) => () => v;
+  const inOmens = (g = bigGame(10, 60)) => {
+    let s = S.devNextPhase(g);
+    return S.devNextPhase({ ...s, lastTick: Date.now() }) && s; // Vorboten
+  };
+
+  it('Wellen sind in der Rückeroberung gesperrt, in den Vorboten offen', () => {
+    const g = bigGame(10, 60);
+    expect(S.waveStatus(g).ok).toBe(false);
+    const o = S.devNextPhase(g);
+    expect(S.phaseAt(o).id).toBe('omens');
+    expect(S.waveStatus(o).ok).toBe(true);
+  });
+  it('Tagesgewicht: 3 voll, 3 halb, danach ein Viertel; Wartezeit zwischen Wellen', () => {
+    const C = S.seasonConfig(1);
+    expect([0, 2, 3, 5, 6, 20].map((n) => S.waveWeight(n, C))).toEqual([1, 1, 0.5, 0.5, 0.25, 0.25]);
+    let s = S.devNextPhase(bigGame(10, 60));
+    let now = Date.now();
+    const a = S.fightWave(s, rng(0), now);
+    expect(a.win).toBe(true);
+    expect(a.points).toBeCloseTo(C.defense.wavePoints);
+    expect(S.fightWave(a.state, rng(0), now + 1000).win).toBeNull(); // Abklingzeit
+    const b = S.fightWave(a.state, rng(0), now + 20_000);
+    expect(b.state.season.points).toBeCloseTo(2 * C.defense.wavePoints);
+  });
+  it('Verlorene Welle zählt ein Viertel, Gegner passt sich der Stärke an (Siegchance gleich bei klein und groß)', () => {
+    const small = S.devNextPhase(bigGame(3, 20));
+    const large = S.devNextPhase(bigGame(30, 150));
+    const a = S.fightWave(small, rng(0.999), Date.now());
+    expect(a.win).toBe(false);
+    expect(a.points).toBeCloseTo(2.5);
+    const cs = S.fightWave(small, rng(0), Date.now()).chance;
+    const cl = S.fightWave(large, rng(0), Date.now()).chance;
+    expect(cs).toBeCloseTo(0.7, 1);
+    expect(cl).toBeCloseTo(0.7, 1);
+  });
+  it('Bastion gibt Punkte pro Stunde, auch offline, aber nur in den Abwehrphasen', () => {
+    let g = bigGame(10, 60);
+    g = S.toggleBastion(S.toggleBastion(g, g.roster[1].id), g.roster[2].id);
+    const t0 = Date.now();
+    g = { ...g, season: { ...g.season, lastSettle: t0 } };
+    const before = S.settle(g, t0 + 3600e3 * 5);
+    expect(before.season.points).toBe(0); // noch Rückeroberung
+    let o = S.devNextPhase(g);
+    o = { ...o, season: { ...o.season, lastSettle: t0 } };
+    const after = S.settle(o, t0 + 3600e3 * 5);
+    expect(after.season.points).toBeCloseTo(2 * S.seasonConfig(1).defense.bastionRate * 5, 1);
+    expect(S.bastionPick(g).length).toBe(2);
+    for (const c of g.roster.slice(3, 8)) g = S.toggleBastion(g, c.id);
+    expect(S.bastionPick(g).length).toBe(S.seasonConfig(1).defense.bastionSlots);
+  });
+  it('Spenden zählen mit der Wurzel und sind pro Tag gedeckelt, Funkdienst einmal pro Tag', () => {
+    let g = { ...S.devNextPhase(bigGame(10, 60)), credits: 1e12 };
+    const p1 = S.donationPoints(g, 1e6);
+    const p4 = S.donationPoints(g, 4e6);
+    expect(p4 / p1).toBeCloseTo(2, 5);
+    const a = S.donate(g, 1e12);
+    expect(a.season.points).toBeLessThanOrEqual(S.seasonConfig(1).defense.donateCap + 1e-9);
+    expect(S.donate(a, 1e6).season.points).toBe(a.season.points); // Tagesdeckel erreicht
+    const sc = S.scout(g);
+    expect(sc.season.points).toBe(S.seasonConfig(1).defense.scoutPoints);
+    expect(S.scout(sc)).toBe(sc);
+    expect(S.scout(S.devSkipDay(sc)).season.points).toBeGreaterThan(sc.season.points);
+  });
+  it('Nester werden jeden Tag schwächer', () => {
+    let g = S.devPurgeNow(bigGame(8, 50));
+    const fortOf = (s) => Object.values(s.war.sector).find((p) => p.hq === 'purge').fort;
+    const f0 = fortOf(g);
+    g = S.devSkipDay(S.devSkipDay(g));
+    expect(fortOf(g)).toBeLessThan(f0);
+  });
+});
+
+describe('Eine ganze Saison (Bot)', () => {
+  it('Spieler mit Abwehr verliert weniger als einer ohne, Vielspieler nicht unbegrenzt mehr', () => {
+    const play = (wavesPerDay, bastion, donate) => {
+      let g = bigGame(20, 60);
+      g = { ...g, credits: 1e9 };
+      const t0 = Date.now();
+      g = { ...g, season: { ...g.season, lastSettle: t0 } };
+      if (bastion) for (const c of g.roster.slice(1, 4)) g = S.toggleBastion(g, c.id);
+      let now = t0;
+      const days = 30;
+      for (let d = 0; d < days; d++) {
+        g = S.devSkipDay(g, now);
+        for (let w = 0; w < wavesPerDay; w++) { now += 20_000; g = S.fightWave(g, () => 0.3, now).state; }
+        if (donate) g = S.donate(g, 1e9, now);
+        g = S.scout(g, now);
+        now += 1000;
+      }
+      return { g, plan: S.planPurge(g) };
+    };
+    const none = play(0, false, false);
+    const casual = play(3, true, false);
+    const heavy = play(40, true, true);
+    expect(none.plan.survivors.length).toBe(4);
+    expect(casual.plan.survivors.length).toBeGreaterThanOrEqual(5);
+    expect(heavy.plan.survivors.length).toBeLessThanOrEqual(9);
+    expect(heavy.g.season.points).toBeLessThan(casual.g.season.points * 3);
+    expect(heavy.g.season.points).toBeGreaterThan(casual.g.season.points);
+    const after = S.purgeTransition(heavy.g, { now: Date.now() });
+    expect(after.account.seasons[0].title).toBeTruthy();
+    expect(after.account.cosmetics.length).toBeGreaterThan(0);
   });
 });
