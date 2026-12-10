@@ -1,8 +1,8 @@
-export const APP_VERSION = '0.9.43';
+export const APP_VERSION = '0.9.44';
 
 export const CHANGELOG = [
   {
-    version: '0.9.43',
+    version: '0.9.44',
     date: '2026-12-10',
     changes: [
       'Der Purge kommt: Saisons mit festem Plan (4 Wochen Rückeroberung, 2 Wochen Vorboten, 1 Woche Purge). Am Ende fällt mindestens die Hälfte der Crew, wer mehr hat verliert mehr',
@@ -10,6 +10,7 @@ export const CHANGELOG = [
       'Neue Saison: Karte aus Purge-Nestern und KI, Wiederaufbau-Bonus auf Credits, Ehrenmal der Gefallenen, Ausbilder ab Level 25',
       'Neuer Chip in der Kopfzeile mit Saisonphase, Erwarteten Verlusten und Bunkerwahl. Im Test-Modus: Phase springen, Purge jetzt auslösen, Beitrag setzen',
       'Spielstand-Version 5: bisheriger Fortschritt bleibt, es geht nichts verloren. Behoben: Laden aus der Cloud schlug fehl (fehlende Funktion)',
+      'Kriegsbeute und Maut wachsen mit dem Fortschritt (10 Kills der vordersten Zone, je Planetenstufe verdoppelt) statt an einer festen frühen Boss-Belohnung zu hängen: die Maut kostet jetzt grob 2 bis 7 % des Einkommens einer Operation',
     ],
   },
   {

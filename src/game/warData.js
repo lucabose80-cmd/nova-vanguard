@@ -97,7 +97,7 @@ export const WAR = {
   // Stufe 1 = 0,5x dieses Bosses, jede Stufe x4 (Bot-Playtest: x2,5 war zu flach)
   garrison: { base: 0.6, step: 5 },
   // Beute pro erobertem Gebiet: Anteil der Kepler-7-Endboss-Belohnung, wächst je Stufe
-  loot: { base: 0.5, step: 2 },
+  loot: { base: 0.5, step: 2, kills: 10 }, // kills: Beute = so viele Kills der vordersten Zone (skaliert mit dem Fortschritt)
   fortifyOnAbandon: 0.2, // aufgegebener Planet: KI-Garnison +20 %
   fortifyMax: 1.0,
   // Operation (Angriff auf ein Gebiet)
