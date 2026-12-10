@@ -1,7 +1,7 @@
 // Fahrzeuge in der Kampfszene: große Maschinen im Hintergrund und die Ankunfts-Animation
 // beim Gebietswechsel (Fahrzeug rollt in die neue Szene, das Team steigt aus).
 
-/** Fahrzeuge sind so groß wie Bosse: doppelt so groß wie die Figuren. */
+/** Alte Pixel-Sprites (Flieger) werden doppelt gezeichnet; Läufer und Gleiter sind gleich in hoher Auflösung gezeichnet. */
 export const VEH_SCALE = 2;
 /** Ablauf der Ankunft in Sekunden: Einfahrt (Kamerafahrt), Aussteigen, Gesamtdauer. */
 export const TRANS = { wipe: 0.7, drive: 1.5, unload: 0.5, stagger: 0.14, total: 2.9 };
@@ -10,14 +10,27 @@ const easeOut = (k) => 1 - (1 - k) * (1 - k);
 
 /** Ort des Fahrzeugs: etwas hinter der Figurenreihe (höher im Bild), Flieger oben. */
 export function vehicleSpot(veh, vid, { W, groundY, t, traveling, trans }) {
-  const rest = Math.max(40, W * 0.3);
+  const rest = Math.max(veh.walker ? 46 : 52, W * 0.3);
   let x = rest;
-  if (trans && trans.t < TRANS.drive) x = -60 + (rest + 60) * easeOut(trans.t / TRANS.drive);
+  const arriving = trans && trans.t < TRANS.drive;
+  if (arriving) x = -80 + (rest + 80) * easeOut(trans.t / TRANS.drive);
+  else if (!veh.hover) x += Math.round(Math.sin(t * 0.5) * 3); // Fahrzeug patrouilliert leicht vor und zurück
   const lane = groundY - 7;
-  if (veh.walker) return { x, y: lane, groundY: lane };
   if (veh.hover) return { x, y: lane - (vid === 'gunship' ? 62 : 52) + Math.round(Math.sin(t * 2) * 2), groundY: lane };
-  const bump = traveling || (trans && trans.t < TRANS.drive) ? Math.floor(t * 12) % 2 : 0;
-  return { x, y: lane + 1 - bump, groundY: lane };
+  if (veh.walker) return { x, y: lane, groundY: lane };
+  // Schwebegleiter: leichtes Schaukeln, im Fahren nach vorn geneigt
+  return { x, y: lane - 3 + Math.round(Math.sin(t * 2.6) * 1), groundY: lane };
+}
+
+/** Passendes Bild: Läufer mit Schrittzyklus, Gleiter mit Neigung beim Fahren. */
+export function vehicleFrame(veh, { moving, attackT, t }) {
+  if (veh.walker) {
+    if (moving) return veh.move[Math.floor(t * 9) % veh.move.length];
+    if (attackT < 0.25) return veh.attack[attackT < 0.1 ? 0 : 1];
+    return veh.idle[Math.floor(t * 1.5) % 2];
+  }
+  const set = moving ? veh.move : veh.idle;
+  return set[Math.floor(t * (veh.hover ? 10 : 7)) % set.length];
 }
 
 /** Team beim Gebietswechsel: erst unsichtbar (im Fahrzeug), dann nacheinander aussteigen und laufen. */

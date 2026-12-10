@@ -148,14 +148,34 @@ export const MAX_TEAM_SIZE = TEAM_SLOTS.ground + TEAM_SLOTS.air;
 // slots: zusätzliche Einsatzplätze (fest), bonus: Prozent-Boni, die mit dem Fahrzeug-Level wachsen.
 export const VEHICLES = {
   transport: {
-    name: 'Truppentransporter', icon: '🚚', cost: 400, kind: 'ground',
-    desc: 'Gepanzerter Transporter: +1 Bodenplatz, +10 % Leben',
+    name: 'Truppengleiter', icon: '🚚', cost: 400, kind: 'ground',
+    desc: 'Schwebender Truppentransporter: +1 Bodenplatz, +10 % Leben',
     slots: { ground: 1 }, bonus: { hpPct: 0.1 },
   },
   walker: {
     name: 'Kampfläufer', icon: '🦿', cost: 3000, kind: 'ground',
-    desc: 'Zweibeiniger Läufer: Bordkanone durchschlägt Panzerung (+40 %), Flächenschläge −20 %',
+    desc: 'Zweibeiniger Panzer-Läufer: Bordkanone durchschlägt Panzerung (+40 %), Flächenschläge −20 %',
     slots: {}, bonus: { pierce: 0.4, blastCut: 0.2 },
+  },
+  scout: {
+    name: 'Späh-Gleiter', icon: '🛸', cost: 700, kind: 'ground',
+    desc: 'Schneller Aufklärer: Gegner erscheinen 30 % schneller, mehr Abschüsse pro Minute',
+    slots: {}, bonus: { spawnCut: 0.3 },
+  },
+  bunker: {
+    name: 'Bunker-Transporter', icon: '🛡️', cost: 1600, kind: 'ground',
+    desc: 'Schwer gepanzerter Gleiter: +1 Bodenplatz, +8 % Rüstung',
+    slots: { ground: 1 }, bonus: { armor: 0.08 },
+  },
+  striker: {
+    name: 'Sturmläufer', icon: '🤖', cost: 2200, kind: 'ground',
+    desc: 'Leichter Läufer: Hinterhalt, +80 % Schaden in den ersten 3 s gegen jeden neuen Gegner',
+    slots: {}, bonus: { ambush: 0.8 },
+  },
+  titan: {
+    name: 'Belagerungsläufer', icon: '🦾', cost: 12000, kind: 'ground',
+    desc: 'Schwerer Läufer: Mörserschuss alle 9 s (3 Sekunden Teamschaden, bei Bossen mit Boss-Schaden)',
+    slots: {}, bonus: { shell: 3 },
   },
   medevac: {
     name: 'Sanitätsgleiter', icon: '🚑', cost: 1000000, kind: 'air',

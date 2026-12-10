@@ -20,8 +20,7 @@ export default function SeasonChip({ game, actions }) {
   return (
     <>
       <button className={`season-chip ${cls}`} onClick={() => setOpen(true)} title="Saison und Ereignis">
-        <PixelIcon name={report ? 'memorial' : 'emblem'} size={16} />
-        {' '}{report ? 'Rückblick' : left(ph.id === 'purge' ? ph.seasonLeft : ph.left)}
+        {report ? <><PixelIcon name="memorial" size={16} /> Rückblick</> : ph.index >= 1 ? <><PixelIcon name="emblem" size={16} /> {left(ph.id === 'purge' ? ph.seasonLeft : ph.left)}</> : <>🚩 Saison {S.getSeason(game).id}</>}
       </button>
       {(open || report) && createPortal(
         <SeasonSheet game={game} actions={actions} onClose={() => { setOpen(false); if (report) actions.dismissReport(); }} />,
@@ -79,19 +78,21 @@ function SeasonSheet({ game, actions, onClose }) {
   const daily = S.dailyOf(game);
   const last = season.lastResult;
   const front = S.frontProgress(game);
+  // Das Ereignis ist erst mit den Vorboten sichtbar (nicht von Saisonbeginn an)
+  const revealed = ph.index >= 1;
   const donations = [0.01, 0.1, 0.5].map((f) => Math.floor(game.credits * f));
 
   return (
-    <Sheet title={`${C.eventName}: ${ph.label}`} onClose={onClose}>
+    <Sheet title={revealed ? `${C.eventName}: ${ph.label}` : `Saison ${season.id}: ${ph.label}`} onClose={onClose}>
       <div className="season-sheet">
-        <div className={`season-banner ${ph.id}`}>
+        {revealed && <div className={`season-banner ${ph.id}`}>
           <PixelIcon name="emblem" size={44} />
           <div>
             <b>{ph.icon} {ph.label}</b>
             <div className="muted">{ph.id === 'purge' ? 'Der Schwarm greift an.' : `Phase ${ph.index + 1} von ${C.phases.length}`}</div>
           </div>
           <PixelIcon name="nest" size={44} className="nest" />
-        </div>
+        </div>}
         {report && (
           <div className="card">
             <b><PixelIcon name="memorial" size={18} /> Rückblick: {report.eventName} (Saison {report.seasonId})</b>
@@ -110,7 +111,8 @@ function SeasonSheet({ game, actions, onClose }) {
           </div>
         )}
 
-        <div className="phases">
+        {!revealed && <div className="muted">Der Krieg um die Galaxie läuft. Baue deine Crew aus und erobere Planeten.</div>}
+        {revealed && <><div className="phases">
           {C.phases.map((p, i) => (
             <span key={p.id} className={i === ph.index ? 'now' : ''}>{p.icon} {p.label}</span>
           ))}
@@ -119,9 +121,9 @@ function SeasonSheet({ game, actions, onClose }) {
           {ph.index === C.phases.length - 1 ? `${C.enemyName} greifen an. ` : `Nächste Phase in ${left(ph.left)}. `}
           Das Finale endet in {left(ph.seasonLeft)}.
         </div>
-        {open && <Bar value={front} max={1} label={`Front: ${Math.round(front * 100)} %`} />}
+        {open && <Bar value={front} max={1} label={`Front: ${Math.round(front * 100)} %`} />}</>}
 
-        {open ? (
+        {revealed && (open ? (
           <>
             <h4>Abwehr</h4>
             <Bar value={points - (C.contribSteps[tier - 1] ?? 0)} max={(nextStep ?? points) - (C.contribSteps[tier - 1] ?? 0) || 1} label={`${points} Punkte · Stufe ${tier}/${C.contribMax}${nextStep ? ` · nächste bei ${nextStep}` : ' · Maximum'}`} />
@@ -152,11 +154,9 @@ function SeasonSheet({ game, actions, onClose }) {
               </div>
             </details>
           </>
-        ) : (
-          <div className="muted">Die Abwehr beginnt mit den Vorboten (in {left(ph.left)}): Wellen, Bastion, Spenden und Funkdienst bringen Beitragspunkte. Je mehr Beitrag, desto weniger Verluste.</div>
-        )}
+        ) : null)}
 
-        <h4>Erwartete Verluste</h4>
+        {revealed && <><h4>Erwartete Verluste</h4>
         <div className="loss">
           <b>{plan.crew - plan.survivors.length} von {plan.crew}</b> Figuren fallen
           {' '}<span className="muted">({Math.round(plan.lossShare * 100)} %)</span>
@@ -190,7 +190,7 @@ function SeasonSheet({ game, actions, onClose }) {
             <li>Der Galaxiekrieg beginnt neu ({C.enemyName} und KI besetzen die Karte, Heimatplanet bleibt).</li>
             <li>Bleibt: Kommando-Baum, Erfolge, Statistik, Ehrenmal. Gefallene ab Level {C.legendLevel} werden Ausbilder.</li>
           </ul>
-        </details>
+        </details></>}
 
         <details>
           <summary>Archiv und Belohnungen</summary>

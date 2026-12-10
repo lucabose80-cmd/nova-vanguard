@@ -6,10 +6,12 @@ import './rig/purge.js';
 import { attackInfo, LEAD } from './enemyAttacks.js';
 import { sceneFor, drawBiome, enemyRigId, spawnWeather, stepWeather } from './biomes.js';
 import { getVehicle } from './rig/vehicles.js';
-import { VEH_SCALE, TRANS, vehicleSpot, memberTransition, dustPuff, snapshotCanvas, drawSnapshotWipe } from './vehicleScene.js';
+import { TRANS, vehicleSpot, vehicleFrame, memberTransition, dustPuff, snapshotCanvas, drawSnapshotWipe } from './vehicleScene.js';
 import { collectBonuses } from './bonusFx.js';
 import { glow, glowLine } from './softFx.js';
 import { bonusFlags, fxBack, fxFront, fxEnemy, fxSky, stepAirBomb, decorateShot, onKill, playEvents } from './bonusScene.js';
+import { drawBase, startRaid, drawRaid } from './baseScene.js';
+import { baseTier, defenders as baseDefenders } from '../game/base.js';
 import { charStats, teamMembers, SPAWN_DELAY } from '../game/engine.js';
 
 // Logische Höhe der Szene in Pixelart-Pixeln. Die Breite ergibt sich aus dem Platz.
@@ -110,6 +112,7 @@ export default function PixelBattle({ game }) {
       lastBossKills: null,
       lastBoss: false,
       enemyPos: { x: 0, y: 0, w: 12, h: 12, rig: null, boss: false },
+      base: { tier: 'camp', approach: 3, t: -9, raid: null, seen: undefined },
     };
 
     const addNumber = (x, y, text, color) => vs.numbers.push({ x, y, text, color, life: 0.9 });
@@ -266,15 +269,15 @@ export default function PixelBattle({ game }) {
         vPos = vehicleSpot(veh, vid, { W, groundY, t: vs.t, traveling, trans: vs.trans });
         if (fighting) {
           vv.atkT += dt;
-          const period = vid === 'gunship' ? 0.35 : vid === 'walker' ? 1.6 : vid === 'medevac' ? 1.5 : 0;
+          const period = vid === 'gunship' ? 0.35 : veh.walker ? (vid === 'striker' ? 0.9 : vid === 'titan' ? 2.2 : 1.6) : vid === 'medevac' ? 1.5 : 0;
           if (period && vv.atkT >= period) {
             vv.atkT = 0;
             vv.attackT = 0;
             if (vid === 'medevac') {
               for (const o of team) vs.particles.push({ x: o.x, y: o.y - 30, vx: 0, vy: -14, life: 0.8, color: '#5dff8f', g: 0, plus: true });
             } else {
-              const mz0 = veh.walker ? veh.rig.attack[1].muzzle ?? [14, -30] : veh.muzzle;
-              const mz = [mz0[0] * VEH_SCALE, mz0[1] * VEH_SCALE];
+              const mz0 = veh.muzzle ?? [14, -30];
+              const mz = [mz0[0] * veh.scale, mz0[1] * veh.scale];
               vs.projectiles.push({ x: vPos.x + mz[0], y: vPos.y + mz[1], delay: 0, color: vid === 'gunship' ? '#ff5c3d' : '#ffd24d', speed: 300, dmg: null, vy: vid === 'gunship' ? (ey - 14 - (vPos.y + mz[1])) / Math.max(20, ex - vPos.x) * 300 : 0 });
             }
           }
@@ -544,6 +547,26 @@ export default function PixelBattle({ game }) {
         ctx.fillRect(0, 0, W, H);
       }
 
+      // Planetenbasis: feste Gebäude hinter dem Trupp, Überfälle laufen als Animation darüber
+      {
+        const vb = vs.base;
+        if (vs.t - vb.t > 0.5) {
+          const bt = baseTier(g);
+          vb.tier = bt.id;
+          vb.approach = bt.approach;
+          vb.t = vs.t;
+        }
+        const lr = g.base?.lastRaid ?? null;
+        const key = lr ? `${lr.won}|${lr.loot}|${lr.lost}|${lr.faction}|${lr.defenders}|${lr.chance}` : '';
+        if (vb.seen === undefined) vb.seen = key;
+        else if (key !== vb.seen) {
+          vb.seen = key;
+          if (lr && !vb.raid && !document.hidden) vb.raid = startRaid(lr, baseDefenders(g), vb.approach, Math.floor(vs.t * 10));
+        }
+        const bd = drawBase(ctx, vb.tier, groundY, { shake: vb.raid?.hit > 0.2, glowRed: vb.raid?.hit ?? 0 });
+        if (vb.raid && !drawRaid(ctx, vb.raid, dt, { W, groundY, posts: bd.posts, right: bd.right, burst, say })) vb.raid = null;
+      }
+
       // Gefallene Gegner (ziehen beim Weiterlaufen mit dem Boden mit)
       for (const c of vs.corpses) {
         const f = frameAt(c.rig, 'death', c.t, 8, false);
@@ -554,17 +577,9 @@ export default function PixelBattle({ game }) {
       // Fahrzeug (große Maschine im Hintergrund, hinter dem Team)
       if (veh && vPos) {
         const moving = traveling || (vs.trans && vs.trans.t < TRANS.drive);
-        if (veh.walker) {
-          const vv = vs.veh;
-          const f = moving ? frameAt(veh.rig, 'walk', vs.t, 8) : vv.attackT < 0.4 ? frameAt(veh.rig, 'attack', vv.attackT, 10, false) : frameAt(veh.rig, 'idle', vs.t, 3);
-          shadow(ctx, vPos.x, vPos.groundY, 40);
-          drawFrame(ctx, f, vPos.x, vPos.y, { scale: VEH_SCALE });
-        } else {
-          const fi = veh.hover || moving ? Math.floor(vs.t * 10) % 2 : 0;
-          const f = veh.frames[fi];
-          shadow(ctx, vPos.x, vPos.groundY, veh.hover ? 30 : f.w * VEH_SCALE - 12);
-          drawFrame(ctx, f, vPos.x, vPos.y, { scale: VEH_SCALE });
-        }
+        const f = vehicleFrame(veh, { moving, attackT: vs.veh.attackT, t: vs.t });
+        shadow(ctx, vPos.x, vPos.groundY, veh.hover ? 30 : Math.round(f.w * veh.scale * 0.6));
+        drawFrame(ctx, f, vPos.x, vPos.y, { scale: veh.scale });
       }
 
       // Bonus-Effekte: Szene-Zustand für alle Ebenen

@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { execSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { sentryVitePlugin } from '@sentry/vite-plugin';
 
 // OTA-/Bundle-Nummer: Version + Kurz-Hash des Commits + Build-Zeit. Sie identifiziert genau diesen Web-Stand,
 // auch wenn die APK-Hülle (Capacitor) älter ist. Wird in den Optionen angezeigt und als ota-manifest.json abgelegt.
@@ -15,7 +16,12 @@ const version = JSON.parse(readFileSync(resolve('package.json'), 'utf8')).versio
 const build = { version, commit: commitHash(), time: new Date().toISOString() };
 build.id = `${version}+${build.commit}`;
 
+// Source Maps für Sentry: nur mit SENTRY_AUTH_TOKEN (Vercel-Umgebungsvariable). Ohne Token passiert nichts.
+// Die Maps werden nach dem Hochladen gelöscht und landen weder im Web-Stand noch im OTA-Bundle.
+const sentryToken = process.env.SENTRY_AUTH_TOKEN;
+
 export default defineConfig({
+  build: { sourcemap: sentryToken ? 'hidden' : false },
   base: './',
   define: { __OTA__: JSON.stringify(build) },
   plugins: [
@@ -27,5 +33,15 @@ export default defineConfig({
         this.emitFile({ type: 'asset', fileName: 'ota-manifest.json', source: JSON.stringify(build, null, 2) });
       },
     },
-  ],
+    sentryToken &&
+      sentryVitePlugin({
+        authToken: sentryToken,
+        org: 'luca-bose',
+        project: 'nova-vanguard',
+        url: 'https://de.sentry.io',
+        release: { name: `nova-vanguard@${version}` },
+        sourcemaps: { filesToDeleteAfterUpload: ['dist/**/*.map'] },
+        telemetry: false,
+      }),
+  ].filter(Boolean),
 });

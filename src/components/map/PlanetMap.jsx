@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import * as G from '../../game/engine.js';
 import { ENEMY_TYPES, WORLD, ZONES_PER_REGION } from '../../game/data.js';
-import { getBiome, mix } from '../../pixel/biomes.js';
-import { hexCorners, liberation, planetHexes } from './mapLayout.js';
-
-const S = 360;
+import { getBiome } from '../../pixel/biomes.js';
+import { liberation } from './mapLayout.js';
+import PlanetGlobe from './PlanetGlobe.jsx';
+import { BASE_TIERS, baseLevel, nextTierHint } from '../../game/base.js';
 
 /** Befreiung aller Gebiete eines Planeten (0..1 je Gebiet). */
 export function regionLiberation(game, planetId, regionId) {
@@ -18,9 +18,6 @@ export default function PlanetMap({ game, planetId, wide, onOpen }) {
   const loc = game.location;
   const [sel, setSel] = useState(loc.planet === planetId ? loc.region : planet.regions[0].id);
 
-  const ids = planet.regions.map((r) => r.id);
-  const geo = useMemo(() => planetHexes(planetId, ids, S, 12), [planetId, ids.join()]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const status = planet.regions.map((r) => {
     const lock = G.regionLock(game, planetId, r.id);
     const lib = regionLiberation(game, planetId, r.id);
@@ -32,7 +29,16 @@ export default function PlanetMap({ game, planetId, wide, onOpen }) {
   const total = status.reduce((t, s) => t + s.lib, 0) / status.length;
   const held = status.filter((s) => s.done).length;
   const cur = byId[sel];
-  const hp = geo.hex;
+  // Basis steht auf dem Planeten, auf dem der Trupp ist: im ersten Gebiet (Landeplatz)
+  const tierIdx = baseLevel(game, planet);
+  const tier = BASE_TIERS[tierIdx];
+  const hasBase = loc.planet === planetId;
+  const markers = [];
+  if (hasBase) markers.push({ key: 'base', region: planet.regions[0].id, dlat: -15, dlon: 0, icon: tier.icon, big: true, title: `${tier.name}`, color: '#3ee0ff' });
+  status.forEach((s) => {
+    if (s.done) markers.push({ key: `held-${s.r.id}`, region: s.r.id, dlat: 14, dlon: -12, icon: '🚩', title: `${s.r.name} gehalten` });
+    else if (!s.lock) markers.push({ key: `boss-${s.r.id}`, region: s.r.id, dlat: 14, dlon: 12, icon: s.r.boss.icon, title: `Gebietsboss ${s.r.boss.name}` });
+  });
 
   return (
     <div className={`planet-map ${wide ? 'wide' : ''}`}>
@@ -51,78 +57,34 @@ export default function PlanetMap({ game, planetId, wide, onOpen }) {
         </div>
       </div>
       <div className="lib-bar"><i style={{ width: `${total * 100}%` }} /></div>
+      {hasBase && (
+        <div className="muted pg-hint">
+          {tier.icon} {tier.name} im Gebiet {planet.regions[0].name}
+          {nextTierHint(game) ? ` · ${nextTierHint(game)}` : ''}
+        </div>
+      )}
 
       <div className="rm-layout">
         <div className="rm-svgwrap pm-wrap">
-          <svg viewBox={`0 0 ${S} ${S}`} className="pm-svg" role="img" aria-label={`Weltkarte ${planet.name}`}>
-            <defs>
-              <clipPath id={`globe-${planetId}`}>
-                <circle cx={geo.cx} cy={geo.cy} r={geo.R} />
-              </clipPath>
-              <radialGradient id={`shade-${planetId}`} cx="0.36" cy="0.3" r="0.75">
-                <stop offset="0" stopColor="#fff" stopOpacity="0.14" />
-                <stop offset="0.55" stopColor="#000" stopOpacity="0" />
-                <stop offset="1" stopColor="#000" stopOpacity="0.75" />
-              </radialGradient>
-              <radialGradient id={`atmo-${planetId}`}>
-                <stop offset="0.88" stopColor="#3ee0ff" stopOpacity="0" />
-                <stop offset="0.95" stopColor="#3ee0ff" stopOpacity="0.28" />
-                <stop offset="1" stopColor="#3ee0ff" stopOpacity="0" />
-              </radialGradient>
-            </defs>
-
-            {/* Orbit-Ringe */}
-            <circle cx={geo.cx} cy={geo.cy} r={geo.R + 12} className="pm-orbit" />
-            <circle cx={geo.cx} cy={geo.cy} r={geo.R * 1.1} fill={`url(#atmo-${planetId})`} />
-
-            <g clipPath={`url(#globe-${planetId})`}>
-              <circle cx={geo.cx} cy={geo.cy} r={geo.R} fill="#05070f" />
-              {geo.cells.map((c) => {
-                const st = byId[c.region];
-                const base = st.biome.ground.top;
-                let fill;
-                if (st.lock) fill = mix(base, '#05070f', 0.7);
-                else if (c.order <= st.lib) fill = mix(base, '#3ee0ff', 0.38);
-                else fill = mix(base, '#7a1420', 0.45);
-                const pts = hexCorners(c.x, c.y, hp - 0.6).map((p) => p.map((v) => v.toFixed(1)).join(',')).join(' ');
-                return (
-                  <polygon
-                    key={`${c.q},${c.r}`}
-                    points={pts}
-                    fill={fill}
-                    className={`pm-cell ${c.region === sel ? 'sel' : ''}`}
-                    onClick={() => setSel(c.region)}
-                  />
-                );
-              })}
-              {geo.borders.map((b, i) => (
-                <line key={i} x1={b.x1} y1={b.y1} x2={b.x2} y2={b.y2} className={b.outer ? 'pm-edge' : 'pm-border'} />
-              ))}
-              <circle cx={geo.cx} cy={geo.cy} r={geo.R} fill={`url(#shade-${planetId})`} pointerEvents="none" />
-              <g className="pm-scan" style={{ transformOrigin: `${geo.cx}px ${geo.cy}px` }} pointerEvents="none">
-                <line x1={geo.cx} y1={geo.cy} x2={geo.cx + geo.R} y2={geo.cy} />
-              </g>
-            </g>
-
-            {/* Beschriftung der Gebiete */}
-            {geo.regions.map((g) => {
-              const st = byId[g.id];
-              const here = loc.planet === planetId && loc.region === g.id;
-              return (
-                <g key={g.id} className={`pm-label ${g.id === sel ? 'sel' : ''}`} onClick={() => setSel(g.id)}>
-                  <rect x={g.x - 46} y={g.y - 12} width="92" height="26" rx="4" />
-                  <text x={g.x} y={g.y - 1} textAnchor="middle" className="pm-name">
-                    {st.lock ? '🔒 ' : st.done ? '✓ ' : ''}
-                    {st.r.name.toUpperCase()}
-                  </text>
-                  <text x={g.x} y={g.y + 10} textAnchor="middle" className="pm-pct">
-                    {st.lock ? 'gesperrt' : `${Math.floor(st.lib * 100)} % befreit`}
-                  </text>
-                  {here && <path d={`M${g.x},${g.y - 15} l-6,-9 h12 Z`} className="zn-squad" />}
-                </g>
-              );
-            })}
-          </svg>
+          <PlanetGlobe
+            seedId={planetId}
+            aria={`Weltkarte ${planet.name}`}
+            selected={sel}
+            onSelect={setSel}
+            regions={status.map((s) => ({
+              id: s.r.id,
+              name: s.r.name,
+              short: s.r.name,
+              base: s.biome.ground.top,
+              lib: s.lib,
+              locked: !!s.lock,
+              done: s.done,
+              label: s.lock ? 'gesperrt' : `${Math.floor(s.lib * 100)} % befreit`,
+              here: loc.planet === planetId && loc.region === s.r.id,
+            }))}
+            markers={markers}
+          />
+          <div className="muted pg-hint">↔ Wischen dreht den Planeten · Tippen wählt ein Gebiet</div>
         </div>
 
         {cur && (

@@ -1,0 +1,346 @@
+// Planetenbasis: feste Stellung auf dem Planeten, auf dem dein Trupp kämpft.
+//
+// - Stufe ergibt sich aus dem Fortschritt auf dem Planeten: Feldlager -> Außenposten (Gebiet 1 erobert)
+//   -> Festung (alle Gebiete erobert, also alle KI-Gegner des Planeten besiegt). Im Galaxiekrieg
+//   ist das Hauptquartier eines Planeten seine Festung (dort reicht die Gebietsmehrheit, siehe war.js).
+// - Von der Basis aus gehen Missionen los (ersetzt die alten Expeditionen): zu Fuß oder mit einem
+//   Fahrzeug. Jedes Fahrzeug kann genau eine Mission mit eigener Belohnung (keine zwei mit gleicher Mechanik).
+// - Wer nicht im Trupp, nicht in einer Kriegsgarnison und nicht auf Mission ist, verschanzt sich in der
+//   Basis und verteidigt sie gegen Überfälle. Entsandte Figuren fehlen also der Verteidigung.
+// - Verschanzung: Angreifer müssen offenes Gelände überqueren. Die Verteidiger schießen während des
+//   Anlaufs, ohne getroffen zu werden (je größer die Basis, desto länger der Anlauf).
+//
+// Gespeichert in state.expeditions (laufende Missionen, Feldname aus Kompatibilität) und state.base.
+import { frontierReward, isAway, generateCandidate, canJoinTeam, garage, setVehicle, rosterCapacity, regionCleared, charStats } from './engine.js';
+import { isGarrisoned, anchorBoss } from './war.js';
+import { squadSide, aiSide, clash, sidePower } from './warCombat.js';
+import { WORLD, VEHICLES } from './data.js';
+
+const H = 3600;
+
+// ---------- Basis ----------
+
+export const BASE_TIERS = [
+  { id: 'camp', name: 'Feldlager', icon: '⛺', missions: 2, defenders: 3, approach: 3, desc: 'Zelte und Sandsäcke. Noch unentdeckt, keine Überfälle.' },
+  { id: 'outpost', name: 'Außenposten', icon: '🏗️', missions: 3, defenders: 5, approach: 6, desc: 'Bunker und Wachtürme. Gegner des Planeten überfallen ihn.' },
+  { id: 'fortress', name: 'Festung', icon: '🏰', missions: 4, defenders: 8, approach: 12, desc: 'Große Basis mit Mauern und Geschützstellungen.' },
+];
+
+export const newBase = () => ({ raidClock: RAID.interval, shield: 0, breach: 0, log: [], lastRaid: null });
+export const getBase = (state) => state.base ?? newBase();
+const planetOf = (state) => WORLD.find((p) => p.id === (state.location?.planet ?? 'p1')) ?? WORLD[0];
+
+/** Stufe der Basis auf dem aktuellen Planeten (0 Feldlager, 1 Außenposten, 2 Festung). */
+export function baseLevel(state, planet = planetOf(state)) {
+  if (planet.regions.every((r) => regionCleared(state, planet.id, r.id))) return 2;
+  if (regionCleared(state, planet.id, planet.regions[0].id)) return 1;
+  return 0;
+}
+export const baseTier = (state) => BASE_TIERS[baseLevel(state)];
+export const baseName = (state) => `${baseTier(state).name} ${planetOf(state).name}`;
+
+/** Was fehlt zur nächsten Stufe (Text) oder null. */
+export function nextTierHint(state) {
+  const lvl = baseLevel(state);
+  const p = planetOf(state);
+  if (lvl === 0) return `${BASE_TIERS[1].icon} ${BASE_TIERS[1].name}: ${p.regions[0].name} erobern`;
+  if (lvl === 1) {
+    const left = p.regions.filter((r) => !regionCleared(state, p.id, r.id)).length;
+    return `${BASE_TIERS[2].icon} ${BASE_TIERS[2].name}: alle Gebiete von ${p.name} erobern (noch ${left})`;
+  }
+  return null;
+}
+
+/** Frei in der Basis: nicht im Trupp, nicht in einer Kriegsgarnison, nicht auf Mission. */
+export const atBase = (state, charId) => !state.team.includes(charId) && !isGarrisoned(state, charId) && !isAway(state, charId);
+
+/** Verteidiger: die stärksten freien Figuren, bis die Basis voll ist (automatisch, nichts zu verwalten). */
+export function defenders(state) {
+  const n = baseTier(state).defenders;
+  return state.roster
+    .filter((c) => atBase(state, c.id))
+    .sort((a, b) => charStats(b).atk * charStats(b).hp - charStats(a).atk * charStats(a).hp)
+    .slice(0, n);
+}
+
+// ---------- Missionen ----------
+
+/**
+ * Missionsarten. vehicle: nötiges Fahrzeug (null = zu Fuß). crew: [min, max].
+ * hours: wählbare Dauern (erste ist Vorgabe im Sheet). Belohnung siehe missionReward.
+ */
+export const MISSIONS = {
+  recon: { name: 'Aufklärung', icon: '🧭', vehicle: null, crew: [1, 1], hours: [1, 4, 8], desc: 'Eine Figur zu Fuß: Credits.' },
+  supply: { name: 'Versorgungsfahrt', icon: '📦', vehicle: 'transport', crew: [1, 3], hours: [1, 4, 8], desc: 'Transporter nimmt bis zu 3 Figuren mit: Credits für alle, +10 % Ladung.' },
+  assault: { name: 'Vorstoß', icon: '💣', vehicle: 'walker', crew: [2, 3], hours: [4], desc: 'Läufer sprengt eine Bresche: der nächste Gebietsboss startet mit weniger Leben.' },
+  rescue: { name: 'Rettungseinsatz', icon: '🆘', vehicle: 'medevac', crew: [1, 2], hours: [6], desc: 'Gleiter birgt Versprengte: eine seltene oder epische Figur schließt sich an (kostenlos).' },
+  strike: { name: 'Luftschlag', icon: '🎯', vehicle: 'gunship', crew: [1, 2], hours: [3], desc: 'Kanonenboot bombardiert Gegnerlager: 12 Std. keine Überfälle auf die Basis.' },
+};
+export const MISSION_IDS = Object.keys(MISSIONS);
+const CREDITS_TYPES = ['recon', 'supply'];
+
+// Alte Expeditionswerte (Aufklärung). Playtest Runde 5: höchstens ~1/3 des Offline-Kampfeinkommens.
+export const EXP_OPTIONS = [
+  { hours: 1, mult: 1, label: '1 Std.' },
+  { hours: 4, mult: 1.15, label: '4 Std.' },
+  { hours: 8, mult: 1.3, label: '8 Std.' },
+];
+const BASE_PER_HOUR = 45;
+export const EXP_LEVEL_CAP = 100;
+export const SUPPLY_CARGO = 1.1; // Ladefläche: +10 % auf die Credits der Fahrt
+export const SUPPLY_EXTRA = 0.4; // Mitfahrer 2 und 3 bringen je 40 % (Balancing: Missionen bleiben Zusatz)
+export const CREDIT_SLOTS = 2; // höchstens 2 Credit-Missionen gleichzeitig, weitere Plätze für Sondermissionen
+export const VEHICLE_MISSION = { perLevel: 0.04, maxCut: 0.36 }; // Fahrzeug-Level: Mission kürzer
+export const BREACH = { base: 0.12, perLevel: 0.015, max: 0.3 }; // Vorstoß: Boss-Leben weniger
+export const STRIKE_SHIELD = 12 * H;
+export const RESCUE_EPIC = { base: 0.1, perLevel: 0.05 }; // Rettung: Chance auf episch
+
+/** Missionsplätze der Basis (Feldlager 2, Außenposten 3, Festung 4). */
+export const missionSlots = (state) => baseTier(state).missions;
+/** Alte Konstante (Feldlager); maßgeblich ist missionSlots(state). */
+export const EXP_SLOTS = BASE_TIERS[0].missions;
+
+export const expList = (state) => state.expeditions ?? [];
+export const crewOf = (e) => e.crew ?? [e.charId];
+/** Fahrzeuge, die gerade auf Mission sind. */
+export const vehiclesAway = (state) => expList(state).map((e) => e.vehicle).filter(Boolean);
+
+/** Credits einer Figur auf einer Credit-Mission (Aufklärung-Formel). */
+export function expReward(state, charId, hours) {
+  const c = state.roster.find((x) => x.id === charId);
+  const opt = EXP_OPTIONS.find((o) => o.hours === hours);
+  if (!c || !opt) return 0;
+  return Math.ceil(BASE_PER_HOUR * hours * opt.mult * (1 + Math.min(c.level, EXP_LEVEL_CAP) / 100) * frontierReward(state));
+}
+
+const vehicleLevel = (state, id) => (id ? garage(state).owned[id] ?? 0 : 0);
+
+/** Missionsdauer in Stunden: Fahrzeug-Level kürzt (bis −36 %). */
+export function missionHours(state, type, hours) {
+  const m = MISSIONS[type];
+  const lvl = vehicleLevel(state, m?.vehicle);
+  const cut = m?.vehicle ? Math.min(VEHICLE_MISSION.maxCut, VEHICLE_MISSION.perLevel * (lvl - 1)) : 0;
+  return hours * (1 - cut);
+}
+
+/** Belohnung einer Mission: { credits, breach, recruit, shield }. */
+export function missionReward(state, type, crew, hours) {
+  const m = MISSIONS[type];
+  const lvl = vehicleLevel(state, m.vehicle);
+  if (type === 'recon') return { credits: expReward(state, crew[0], hours) };
+  if (type === 'supply') {
+    const each = crew.map((id) => expReward(state, id, hours)).sort((a, b) => b - a);
+    return { credits: Math.ceil(each.reduce((n, x, i) => n + x * (i === 0 ? 1 : SUPPLY_EXTRA), 0) * SUPPLY_CARGO) };
+  }
+  if (type === 'assault') return { breach: Math.min(BREACH.max, BREACH.base + BREACH.perLevel * (lvl - 1) + 0.02 * (crew.length - 2)) };
+  if (type === 'rescue') return { recruit: Math.min(0.6, RESCUE_EPIC.base + RESCUE_EPIC.perLevel * (lvl - 1) + 0.05 * (crew.length - 1)) };
+  if (type === 'strike') return { shield: STRIKE_SHIELD };
+  return {};
+}
+
+/** Warum eine Mission gerade nicht startet (null = geht). */
+export function missionBlock(state, type, crew) {
+  const m = MISSIONS[type];
+  if (!m) return 'Unbekannt';
+  if (expList(state).length >= missionSlots(state)) return 'Alle Missionsplätze belegt';
+  if (CREDITS_TYPES.includes(type) && expList(state).filter((e) => CREDITS_TYPES.includes(e.type ?? 'recon')).length >= CREDIT_SLOTS) return `Höchstens ${CREDIT_SLOTS} Credit-Missionen`;
+  if (m.vehicle) {
+    if (!garage(state).owned[m.vehicle]) return `${VEHICLES[m.vehicle].icon} ${VEHICLES[m.vehicle].name} fehlt`;
+    if (vehiclesAway(state).includes(m.vehicle)) return `${VEHICLES[m.vehicle].icon} schon unterwegs`;
+  }
+  if (type === 'assault' && getBase(state).breach > 0) return 'Bresche liegt schon bereit';
+  if (type === 'rescue' && state.roster.length + expList(state).filter((e) => e.type === 'rescue').length >= rosterCapacity(state)) return 'Kader voll';
+  if (!crew || crew.length < m.crew[0]) return `Mindestens ${m.crew[0]} Figur${m.crew[0] > 1 ? 'en' : ''}`;
+  if (crew.length > m.crew[1] || new Set(crew).size !== crew.length) return 'Zu viele Figuren';
+  if (!crew.every((id) => state.roster.some((c) => c.id === id) && atBase(state, id))) return 'Figur nicht frei';
+  return null;
+}
+
+/** Freie Figuren für eine Mission, beste zuerst (Vorschlag im Sheet). */
+export function suggestCrew(state, type) {
+  const m = MISSIONS[type];
+  return state.roster.filter((c) => atBase(state, c.id)).sort((a, b) => b.level - a.level).slice(0, m.crew[1]).map((c) => c.id);
+}
+
+export function sendMission(state, type, crew, hours, now = state.lastTick ?? Date.now()) {
+  const m = MISSIONS[type];
+  if (!m || !m.hours.includes(hours) || missionBlock(state, type, crew)) return state;
+  const reward = missionReward(state, type, crew, hours);
+  let s = state;
+  // Fährt der eingesetzte Wagen los, fehlt er dem Trupp bis zur Rückkehr
+  if (m.vehicle && garage(s).active === m.vehicle) s = setVehicle(s, null);
+  const e = { type, charId: crew[0], crew, vehicle: m.vehicle, start: now, hours: missionHours(state, type, hours), reward: reward.credits ?? 0, effect: reward };
+  return { ...s, expeditions: [...expList(s), e] };
+}
+
+/** Alte Schnittstelle: eine Figur zu Fuß auf Aufklärung. */
+export const canSendExpedition = (state, charId) => !missionBlock(state, 'recon', [charId]);
+export const sendExpedition = (state, charId, hours, now) => sendMission(state, 'recon', [charId], hours, now);
+
+export function expStatus(state, now = state.lastTick ?? Date.now()) {
+  return expList(state).map((e, index) => {
+    const c = state.roster.find((x) => x.id === e.charId);
+    const total = e.hours * H * 1e3;
+    // Geräteuhr zurückgestellt: nie länger als die Dauer, nie negativer Fortschritt
+    const left = Math.min(total, Math.max(0, e.start + total - now));
+    return { ...e, type: e.type ?? 'recon', index, char: c, left: left / 1000, progress: Math.max(0, Math.min(1, 1 - left / total)), ready: left <= 0 };
+  });
+}
+
+export function claimExpedition(state, index, now = state.lastTick ?? Date.now(), rng = Math.random) {
+  const e = expStatus(state, now)[index];
+  if (!e || !e.ready) return state;
+  const fx = e.effect ?? {};
+  let s = {
+    ...state,
+    credits: state.credits + (e.reward ?? 0),
+    expeditions: expList(state).filter((_, i) => i !== index),
+    stats: { ...state.stats, expeditions: (state.stats?.expeditions ?? 0) + 1 },
+  };
+  const base = { ...getBase(s) };
+  if (fx.breach) base.breach = Math.max(base.breach ?? 0, fx.breach);
+  if (fx.shield) base.shield = Math.max(base.shield ?? 0, fx.shield);
+  s = { ...s, base };
+  if (fx.recruit !== undefined && s.roster.length < rosterCapacity(s)) {
+    const c = generateCandidate(rng, { rarity: rng() < fx.recruit ? 'epic' : 'rare' });
+    s = { ...s, roster: [...s.roster, c], lastRecruit: c.id, stats: { ...s.stats, rescued: (s.stats?.rescued ?? 0) + 1 } };
+    if (canJoinTeam(s, c)) s = { ...s, team: [...s.team, c.id] };
+  }
+  // Zurückgekehrtes Fahrzeug wieder einsetzen, wenn gerade keins fährt
+  if (e.vehicle && !garage(s).active && garage(s).owned[e.vehicle]) s = setVehicle(s, e.vehicle);
+  return s;
+}
+
+// ---------- Überfälle ----------
+
+/**
+ * interval: Sekunden zwischen Überfällen (echte Zeit, auch offline). relative: Stärke der Angreifer
+ * als Anteil der voll besetzten Basis (empty: Anteil des Trupps, wenn niemand außerhalb des Trupps ist). loot: Beute bei Abwehr in Kills der vordersten Zone.
+ * plunder: Anteil der Credits aus zurückgekehrten, nicht abgeholten Missionen, den Plünderer mitnehmen.
+ */
+export const RAID = { interval: 4 * H, relative: 0.75, empty: 0.15, roll: [0.85, 1.15], steep: 1.2, loot: 25, plunder: 0.5, logSize: 5 };
+const RAID_FACTIONS = ['rust', 'swarm', 'iron'];
+export const raidsActive = (state) => baseLevel(state) >= 1;
+
+/** Fraktion der Angreifer: wechselt mit dem Gebiet, in dem der Trupp steht. */
+export function raidFaction(state) {
+  const p = planetOf(state);
+  const i = Math.max(0, p.regions.findIndex((r) => r.id === state.location?.region));
+  return RAID_FACTIONS[i % RAID_FACTIONS.length];
+}
+
+/**
+ * Kampfkraft der Angreifer (ohne Würfel): Anteil dessen, was deine Basis voll besetzt aufbieten könnte
+ * (die stärksten Figuren außerhalb des Trupps, auch wenn sie gerade auf Mission sind). Wer Figuren
+ * losschickt, verteidigt also schwächer gegen gleich starke Angreifer.
+ */
+export function raidPower(state) {
+  const n = baseTier(state).defenders;
+  const pool = state.roster
+    .filter((c) => !state.team.includes(c.id) && !isGarrisoned(state, c.id))
+    .sort((a, b) => charStats(b).atk * charStats(b).hp - charStats(a).atk * charStats(a).hp)
+    .slice(0, n)
+    .map((c) => c.id);
+  if (!pool.length) return sidePower(squadSide(state, state.team)) * RAID.empty;
+  return sidePower(squadSide(state, pool)) * RAID.relative;
+}
+
+/**
+ * Gefecht Angreifer gegen Verteidiger. Konter, Boni und Angriffsmuster zählen wie im Krieg (warCombat).
+ * Anlauf-Beschuss: Die Verteidiger schießen approach Sekunden, bevor die Angreifer heran sind
+ * (die Angreifer verlieren so viel Leben). Bewusst weicher als ein Kriegsgefecht (RAID.steep),
+ * damit eine halb besetzte Basis noch eine Chance hat. Liefert die Abwehrchance (0..1).
+ */
+export function raidClash(state, power = raidPower(state)) {
+  const ids = defenders(state).map((c) => c.id);
+  const def = squadSide(state, ids);
+  if (def.empty) return { chance: 0, approachDmg: 0, defenders: 0 };
+  const att = aiSide(power, raidFaction(state), anchorBoss());
+  const approachDmg = Math.min(att.hp * 0.9, def.dps * baseTier(state).approach * (1 - (att.ts.armor ?? 0)));
+  const hp = att.hp - approachDmg;
+  const r = clash({ ...att, hp, ts: { ...att.ts, hp } }, def);
+  // Zeitverhältnis aus dem Gefecht, aber flachere Kurve
+  const q = Math.pow(Math.max(1e-9, r.killB) / Math.max(1e-9, r.killA), RAID.steep / 2);
+  const chance = Number.isFinite(q) ? q / (1 + q) : 1;
+  return { chance, approachDmg: approachDmg / att.hp, defenders: ids.length };
+}
+
+/** Credits, die Plünderer bei einer Niederlage mitnehmen würden. */
+export function plunderable(state, now = state.lastTick ?? Date.now()) {
+  return expStatus(state, now).filter((e) => e.ready).reduce((n, e) => n + Math.floor((e.reward ?? 0) * RAID.plunder), 0);
+}
+
+/** Uhr der Basis vorstellen (dt Sekunden echte Zeit). Gibt { state, raid } zurück. */
+export function advanceBase(state, dt, rng = Math.random) {
+  let base = getBase(state);
+  if (dt <= 0) return { state, raid: null };
+  const shield = Math.max(0, (base.shield ?? 0) - dt);
+  if (!raidsActive(state)) return { state: shield !== base.shield ? { ...state, base: { ...base, shield } } : state, raid: null };
+  base = { ...base, shield, raidClock: (base.raidClock ?? RAID.interval) - dt };
+  let s = { ...state, base };
+  let raid = null;
+  while (s.base.raidClock <= 0) {
+    s.base = { ...s.base, raidClock: s.base.raidClock + RAID.interval };
+    if ((s.base.shield ?? 0) > 0) continue; // Luftschlag: Gegnerlager zerstört
+    raid = resolveRaid(s, rng);
+    s = raid.state;
+  }
+  return { state: s, raid: raid?.result ?? null };
+}
+
+/** Einen Überfall jetzt auflösen (auch für den Testmodus). */
+export function resolveRaid(state, rng = Math.random) {
+  const [lo, hi] = RAID.roll;
+  const power = raidPower(state) * (lo + (hi - lo) * rng());
+  const { chance, defenders: n } = raidClash(state, power);
+  const won = rng() < chance;
+  const faction = raidFaction(state);
+  let s = { ...state };
+  let loot = 0;
+  let lost = 0;
+  if (won) {
+    loot = Math.ceil(RAID.loot * frontierReward(state));
+    s.credits = s.credits + loot;
+  } else {
+    const now = state.lastTick ?? Date.now();
+    const ready = new Set(expStatus(state, now).filter((e) => e.ready).map((e) => e.index));
+    s.expeditions = expList(state).map((e, i) => {
+      if (!ready.has(i) || !e.reward) return e;
+      const take = Math.floor(e.reward * RAID.plunder);
+      lost += take;
+      return { ...e, reward: e.reward - take };
+    });
+  }
+  const result = { won, loot, lost, faction, defenders: n, chance };
+  const text = won
+    ? `🛡️ Überfall abgewehrt (${n} Verteidiger): +${loot} Credits Beute`
+    : n === 0
+      ? `🔥 Basis überrannt, niemand zur Verteidigung${lost ? `: ${lost} Credits geplündert` : ''}`
+      : `🔥 Überfall nicht abgewehrt${lost ? `: ${lost} Credits geplündert` : ''}`;
+  const base = getBase(s);
+  s.base = { ...base, log: [text, ...(base.log ?? [])].slice(0, RAID.logSize), lastRaid: result };
+  s.stats = { ...s.stats, raidsWon: (s.stats?.raidsWon ?? 0) + (won ? 1 : 0), raidsLost: (s.stats?.raidsLost ?? 0) + (won ? 0 : 1) };
+  return { state: s, result };
+}
+
+/** Bresche des Vorstoßes für einen Boss verbrauchen: liefert Anteil weniger Leben. */
+export const breachOf = (state) => getBase(state).breach ?? 0;
+
+/** Kurzfassung für Chip und Hinweise. */
+export function baseSummary(state, now = state.lastTick ?? Date.now()) {
+  const st = expStatus(state, now);
+  const base = getBase(state);
+  return {
+    tier: baseTier(state),
+    level: baseLevel(state),
+    running: st.length,
+    ready: st.filter((e) => e.ready).length,
+    slots: missionSlots(state),
+    defenders: defenders(state).length,
+    raids: raidsActive(state),
+    nextRaid: base.raidClock ?? RAID.interval,
+    shield: base.shield ?? 0,
+    breach: base.breach ?? 0,
+  };
+}
+
