@@ -4,7 +4,8 @@ import {
   MARKET_SIZE, MARKET_REFRESH, WORLD, ENEMY_TYPES, ATTACKS, ZONES_PER_REGION, ZONES_PER_SECTION, WAVES_PER_ZONE,
   findRegion, regionOrdinal,
 } from './data.js';
-import { prestigeBonus, mentorMult, advanceWar, marketDiscount, offlineBonusHours, isGarrisoned, newWar, newCommand, autopilotUnlocked } from './war.js';
+import { achievementBonus } from './achievements.js';
+import { warpFactor, prestigeBonus, mentorMult, advanceWar, marketDiscount, offlineBonusHours, isGarrisoned, newWar, newCommand, autopilotUnlocked } from './war.js';
 
 export const SAVE_VERSION = 4;
 export const SPAWN_DELAY = 1.2; // Sekunden bis zum nächsten Gegner
@@ -199,7 +200,7 @@ export function teamStats(state) {
     heal: heal * (1 + syn.heal) + regen,
     regen,
     armor: Math.min(MAX_ARMOR, sumTeam(members, 'armor') + syn.armor),
-    creditMult: 1 + sumTeam(members, 'credits') + syn.credits + dailyBonus(state),
+    creditMult: 1 + sumTeam(members, 'credits') + syn.credits + dailyBonus(state) + achievementBonus(state),
     bossCreditMult: 1 + sumTeam(members, 'credits') + syn.credits + sumTeam(members, 'bossCredits') + syn.bossCredits,
     defense: teamDefense(members, atk > 0 ? pierceAtk / atk : 0, syn),
   };
@@ -601,21 +602,47 @@ function addLog(battle, text) {
 /** Dauerbonus aus abgeschlossenen Tagesaufträgen: +0,5 % Credits je Auftrag, höchstens +20 %. */
 export const dailyBonus = (state) => Math.min(0.2, 0.005 * (state.daily?.done ?? 0));
 
+/**
+ * Zeitdehnung (Kommando-Upgrade): der Kampf läuft x2/x4 schneller, in Teilschritten der Länge dt.
+ * Galaxiekrieg, Markt, Sturmbefehl und Versorgungsabwürfe laufen weiter in echter Zeit
+ * (sonst würde die Dehnung den Krieg/PvP beschleunigen und Aktiv-Belohnungen entwerten).
+ */
 export function tick(state, dt, rng = Math.random) {
   state = autoUpgrade(state);
+  const wf = warpFactor(state);
+  if (wf <= 1) return tickCore(state, dt, dt, rng);
+  let r = tickCore(state, dt, dt, rng);
+  for (let i = 1; i < wf; i++) {
+    const n = tickCore(r.state, dt, 0, rng);
+    r = { state: n.state, events: mergeEvents(r.events, n.events) };
+  }
+  return r;
+}
+
+function mergeEvents(a, b) {
+  const out = { ...a };
+  for (const [k, v] of Object.entries(b)) {
+    if (typeof v === 'number') out[k] = (out[k] ?? 0) + v;
+    else if (v === true) out[k] = true;
+    else if (out[k] === undefined) out[k] = v;
+  }
+  return out;
+}
+
+function tickCore(state, dt, rdt, rng) {
   const s = { ...state, battle: { ...state.battle, enemy: { ...state.battle.enemy } }, zones: { ...state.zones }, stats: { ...state.stats } };
   const b = s.battle;
   const zone = currentZone(s);
   const events = { kills: 0, credits: 0, bossKilled: false, defeated: false, marketRefreshed: false };
   const rallyOn = (s.rally?.left ?? 0) > 0 && !s.battle.enemy.boss;
-  if (s.rally) s.rally = advanceRally(s.rally, dt);
-  if (!s.offline) s.drop = advanceDrop(s.drop, dt);
+  if (s.rally && rdt > 0) s.rally = advanceRally(s.rally, rdt);
+  if (!s.offline && rdt > 0) s.drop = advanceDrop(s.drop, rdt);
 
 
   // Galaxiekrieg läuft nebenher (Operationen, KI-Angriffe). Vor teamStats, damit gewonnene
   // oder verlorene Herrschaftsboni sofort in Leben/Schaden zählen (sonst kurz HP über Maximum).
-  if (s.war?.joined) {
-    const w = advanceWar(s, dt, rng);
+  if (s.war?.joined && rdt > 0) {
+    const w = advanceWar(s, rdt, rng);
     s.war = w.state.war;
     s.credits = w.state.credits;
     events.war = w.events;
@@ -624,7 +651,7 @@ export function tick(state, dt, rng = Math.random) {
 
   // Rekrutierungsmarkt erneuert sich mit der Zeit (auch offline)
   if (s.market) {
-    const refreshIn = s.market.refreshIn - dt;
+    const refreshIn = s.market.refreshIn - rdt;
     if (refreshIn <= 0) {
       s.market = rollMarket(s, rng);
       events.marketRefreshed = true;

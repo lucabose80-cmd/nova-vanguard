@@ -416,3 +416,33 @@ describe('Kriegskampf (Kurzsimulation)', () => {
     expect(clash(a, a).chance).toBeCloseTo(0.5);
   });
 });
+
+describe('Zeitdehnung (Kommando-Upgrade)', () => {
+  const withWarp = (lvl, f) => ({ ...G.newGame(), command: { ...W.newCommand(), skills: { timewarp: lvl } }, warp: f });
+
+  it('ohne Upgrade bleibt x1, Stufen begrenzen den Faktor', () => {
+    expect(W.warpFactor({ ...G.newGame(), warp: 4 })).toBe(1);
+    expect(W.warpFactor(withWarp(1, 4))).toBe(2);
+    expect(W.warpFactor(withWarp(2, 4))).toBe(4);
+    expect(W.warpFactor({ ...withWarp(2, 4), offline: true })).toBe(1);
+    expect(W.setWarp(withWarp(2, 1), 8).warp).toBe(4);
+  });
+
+  it('Kampf läuft x4 schneller, Sturmbefehl, Abwürfe und Krieg in echter Zeit', () => {
+    const run = (s, sec) => { for (let i = 0; i < sec; i++) s = G.tick(s, 1, () => 0.5).state; return s; };
+    const base = run({ ...G.newGame(), command: undefined }, 60);
+    const fast = run(withWarp(2, 4), 60);
+    expect(fast.stats.kills).toBeGreaterThan(base.stats.kills * 3);
+    let r = G.startRally(withWarp(2, 4));
+    r = G.tick(r, 10, () => 0.5).state;
+    expect(r.rally.left).toBeCloseTo(G.RALLY.duration - 10, 5);
+    const w = { ...withWarp(2, 4), war: { ...W.newWar(), joined: true } };
+    expect(G.tick(w, 10, () => 0.5).state.war.time).toBeCloseTo(10, 5);
+  });
+
+  it('Offline-Fortschritt ignoriert die Dehnung', () => {
+    const a = G.simulateOffline(withWarp(2, 4), 600, () => 0.5).summary.kills;
+    const b = G.simulateOffline(withWarp(2, 1), 600, () => 0.5).summary.kills;
+    expect(a).toBe(b);
+  });
+});

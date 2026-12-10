@@ -260,7 +260,7 @@ export function CommandView({ game, actions }) {
         {W.autopilotUnlocked(game) && (
           <label className="auto-toggle">
             <input type="checkbox" checked={!!game.autoUpgrade} onChange={(e) => actions.setAutoUpgrade(e.target.checked)} />
-            🤖 Auto-Upgrade: 80 % der Credits ins günstigste Teammitglied
+            🤖 Auto-Upgrade
           </label>
         )}
       </div>
