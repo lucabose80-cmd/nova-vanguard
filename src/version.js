@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.47';
+export const APP_VERSION = '0.9.48';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.48',
+    date: '2026-12-10',
+    changes: [
+      'Fahrzeuge sind jetzt große Maschinen: doppelt so groß wie die Figuren, fahren oder laufen im Hintergrund der Kampfszene, das Team steht davor',
+      'Gebietswechsel mit Fahrzeug: die alte Szene schiebt sich weg, das Fahrzeug rollt staubend in die neue Szene und das Team steigt aus',
+      'Test-Modus: Button Fahrzeug-Ankunft zeigen',
+    ],
+  },
   {
     version: '0.9.47',
     date: '2026-12-10',
