@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.61';
+export const APP_VERSION = '0.9.62';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.62',
+    date: '2026-12-10',
+    changes: [
+      'Ton: kurze Effekte (Upgrade, Anwerben, Sturmbefehl, Boss, Abholen, Boss-Sieg) und ruhige Hintergrundmusik, alles selbst erzeugt. In den Optionen getrennt schaltbar (Effekte an, Musik aus)',
+    ],
+  },
   {
     version: '0.9.61',
     date: '2026-12-10',

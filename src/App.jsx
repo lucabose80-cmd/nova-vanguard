@@ -24,6 +24,7 @@ import { autoTeam } from './game/balance.js';
 import { tabBadges } from './game/badges.js';
 import { onboardingHint } from './game/hints.js';
 import { fmt, setNotation } from './components/format.js';
+import { play, unlockAudio } from './audio.js';
 import { applyOfflineBoost } from './game/offlineBoost.js';
 import { pushWidgetSnapshot } from './native/widgets.js';
 import { checkSeason, toggleBunker, dismissReport, settle, toggleBastion, donate, scout, fightWave } from './game/season.js';
@@ -123,7 +124,14 @@ export default function App() {
   const toggleDev = () => setDev(dev.on ? { on: false, speed: 1, infinite: false } : { ...dev, on: true });
 
   // OTA-Update der APK: bereit melden, nach neuem Stand suchen (nur in der APK aktiv)
-  useEffect(() => { startOta(); }, []);
+  useEffect(() => { startOta(); unlockAudio(); }, []);
+
+  // Klang bei besiegtem Boss
+  const prevBoss = useRef(game.stats.bossKills);
+  useEffect(() => {
+    if (game.stats.bossKills > prevBoss.current) play('victory');
+    prevBoss.current = game.stats.bossKills;
+  }, [game.stats.bossKills]);
 
   // Homescreen-Widgets (nur in der APK): gedrosselt aktuellen Stand übergeben
   useEffect(() => {
@@ -178,7 +186,8 @@ export default function App() {
     };
   }, []);
 
-  const act = (fn) => (...args) => {
+  const act = (fn, sound) => (...args) => {
+    if (sound) play(sound);
     forceRef.current = true;
     setGame((g) => fn(g, ...args));
   };
@@ -186,7 +195,7 @@ export default function App() {
   toggleDevRef.current = toggleDev;
   // Stabil über alle Renders, damit memoisierte Panels nicht nur wegen neuer Funktionen neu zeichnen
   const actions = useMemo(() => ({
-    buyOffer: act(G.buyOffer),
+    buyOffer: act(G.buyOffer, 'hire'),
     rerollMarket: act(G.rerollMarket),
     dismiss: act(G.dismiss),
     buyVehicle: act(G.buyVehicle),
@@ -196,15 +205,15 @@ export default function App() {
     setAutoAdvance: act(G.setAutoAdvance),
     setAutoUpgrade: act(G.setAutoUpgrade),
     openMarket: () => setTab('market'),
-    upgrade: act(G.upgrade),
+    upgrade: act(G.upgrade, 'upgrade'),
     toggleTeam: act(G.toggleTeam),
-    challengeBoss: act(G.challengeBoss),
-    startRally: act(G.startRally),
-    claimDrop: act(G.claimDrop),
+    challengeBoss: act(G.challengeBoss, 'boss'),
+    startRally: act(G.startRally, 'rally'),
+    claimDrop: act(G.claimDrop, 'claim'),
     autoTeam: act(autoTeam),
-    claimDaily: act(claimDaily),
+    claimDaily: act(claimDaily, 'claim'),
     sendExpedition: act(sendExpedition),
-    claimExpedition: act(claimExpedition),
+    claimExpedition: act(claimExpedition, 'claim'),
     sendMission: act(sendMission),
     toggleGuard: act(toggleGuard),
     hintsOff: act((s) => ({ ...s, hintsOff: true })),
