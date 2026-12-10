@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.16';
+export const APP_VERSION = '0.9.17';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.17',
+    date: '2026-12-09',
+    changes: [
+      'Level-Meilensteine: bei Level 25, 50 und 100 verdoppelt sich der Schaden einer Figur',
+      'Steckbrief zeigt den nächsten Meilenstein; Levelkurve angepasst, damit die Spielzeit gleich bleibt',
+    ],
+  },
   {
     version: '0.9.16',
     date: '2026-12-09',

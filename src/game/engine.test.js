@@ -740,3 +740,16 @@ describe('Jeder Bonus hat eine eigene Mechanik', () => {
     expect(dupes).toEqual([]);
   });
 });
+
+import { milestoneMult, nextMilestone, levelMult } from './engine.js';
+describe('Level-Meilensteine', () => {
+  it('verdoppelt den Schaden bei 25/50/100', () => {
+    expect(milestoneMult(24)).toBe(1);
+    expect(milestoneMult(25)).toBe(2);
+    expect(milestoneMult(50)).toBe(4);
+    expect(milestoneMult(100)).toBe(8);
+    expect(levelMult(25) / levelMult(24)).toBeGreaterThan(2);
+    expect(nextMilestone(30)).toBe(50);
+    expect(nextMilestone(100)).toBe(null);
+  });
+});

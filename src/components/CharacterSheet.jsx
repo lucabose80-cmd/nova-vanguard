@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { CLASSES, RARITIES } from '../game/data.js';
-import { charStats } from '../game/engine.js';
+import { charStats, nextMilestone } from '../game/engine.js';
 import { getPortrait } from '../pixel/rig/portraits.js';
 import { getRig } from '../pixel/rig/rig.js';
 import { fmt } from './format.js';
@@ -43,6 +43,7 @@ export default function CharacterSheet({ c, inTeam, onClose, extra }) {
         <p className="sheet-role">{ROLE[c.classId]}</p>
         <div className="sheet-stats">
           <div><span>Level</span><b>{c.level}</b></div>
+          {nextMilestone(c.level) && <div><span>Meilenstein</span><b>Lv. {nextMilestone(c.level)}: Schaden ×2</b></div>}
           <div><span>Angriff</span><b>{fmt(st.atk)}</b></div>
           <div><span>Leben</span><b>{fmt(st.hp)}</b></div>
           {st.heal > 0 && <div><span>Heilung/s</span><b>{fmt(st.heal)}</b></div>}
