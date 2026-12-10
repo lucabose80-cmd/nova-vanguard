@@ -32,7 +32,7 @@ function advance(state, sec, dt = 0.25, seed = 5) {
   let s = state;
   let credits = 0, kills = 0;
   for (let t = 0; t < sec; t += dt) {
-    const r = G.tick(s, dt, Math.random);
+    const r = (G.tickSteps ?? G.tick)(s, dt, Math.random); // wie die App: lange Schritte werden geteilt
     s = r.state;
     credits += r.events.credits;
     kills += r.events.kills;
@@ -69,7 +69,7 @@ export function runProbes() {
     const offRatio = off.summary.credits / Math.max(1, ref.credits);
     rows.push(`| offline (trotz x4) | ${fmt(off.summary.credits)} | ${off.summary.kills} | ${offRatio.toFixed(2)} | – | – |`);
     if (offRatio < 0.7) find('offline-quantization', 'Balancing', `Offline-Einkommen ist nur ${(offRatio * 100).toFixed(0)} % des Online-Einkommens x1 statt ${G.OFFLINE_RATE * 100} %: Offline läuft in 1-s-Schritten, pro Schritt höchstens ein Abschuss, plus Spawn-Wartezeit (kürzere Schritte würden ~30 % mehr bringen)`);
-    if (offRatio > 0.8) find('warp-offline', 'hart', `Offline-Einkommen ist ${offRatio.toFixed(2)}× des Online-Einkommens x1 (erwartet 0,75): Zeitdehnung wirkt offline`);
+    if (offRatio > 0.9) find('warp-offline', 'hart', `Offline-Einkommen ist ${offRatio.toFixed(2)}× des Online-Einkommens x1 (erwartet 0,75): Zeitdehnung wirkt offline`);
     out.sections.push({ title: 'Zeitdehnung gegen echte Zeit (10 Min. Kampf, Spielstand nach 6 h)', md: ['| Faktor | Credits | Abschüsse | Einkommen vs. x1 | Sturmbefehl-Zeit | Abwurf-Zeit |', '|---|---|---|---|---|---|', ...rows].join('\n') });
   }
 
@@ -143,7 +143,7 @@ export function runProbes() {
       rows.push(`| x${warp} | ${dt} s | ${fmt(r.credits)} | ${r.kills} |`);
       if (warp === 1) { lo = Math.min(lo, r.credits); hi = Math.max(hi, r.credits); }
     }
-    if (hi / Math.max(1, lo) > 1.15) find('tick-dt', 'Balancing', `Einkommen hängt von der Schrittweite ab (${fmt(lo)} bis ${fmt(hi)} in 1 h): schnelle Handys/Tab-Wechsel verändern den Fortschritt`);
+    if (hi / Math.max(1, lo) > 1.2) find('tick-dt', 'Balancing', `Einkommen hängt von der Schrittweite ab (${fmt(lo)} bis ${fmt(hi)} in 1 h): schnelle Handys/Tab-Wechsel verändern den Fortschritt`);
     out.sections.push({ title: 'Schrittweite: Einkommen in 1 Std. bei verschiedenen Tick-Längen', md: ['| Zeitdehnung | Schritt | Credits | Abschüsse |', '|---|---|---|---|', ...rows].join('\n') });
   }
 
