@@ -5,7 +5,7 @@ import {
   findRegion, regionOrdinal,
 } from './data.js';
 import { achievementBonus } from './achievements.js';
-import { warpFactor, prestigeBonus, mentorMult, advanceWar, marketDiscount, offlineBonusHours, isGarrisoned, newWar, newCommand } from './war.js';
+import { warpFactor, prestigeBonus, mentorMult, advanceWar, marketDiscount, offlineBonusHours, isGarrisoned, newWar, newCommand, autopilotUnlocked } from './war.js';
 
 export const SAVE_VERSION = 4;
 export const SPAWN_DELAY = 1.2; // Sekunden bis zum nächsten Gegner
@@ -22,7 +22,7 @@ export const OFFLINE_RATE = 0.75;
 // teamStats, damit Galaxiekrieg/PvP (rechnen mit teamStats) davon unberührt bleiben.
 // Zermürbung: Jede verlorene Bossschlacht kostet den Gebietsboss dauerhaft etwas Leben (bis max).
 // Schutz für schwächere oder weniger taktische Spieler: Niemand bleibt ewig vor einem Boss hängen.
-export const BOSS_WEAR = { step: 0.04, max: 0.4 };
+export const BOSS_WEAR = { step: 0.06, max: 0.7, atkShare: 0.6 };
 export const RALLY = { duration: 90, cooldown: 90, atk: 0.3, credits: 0.5 };
 
 let idCounter = 0;
@@ -509,6 +509,34 @@ export function setAutoAdvance(state, on) {
   return { ...state, autoAdvance: on };
 }
 
+// ---------- Auto-Upgrade (Kommando-Skill) ----------
+// Mit Schalter an und freigeschaltetem Skill gibt das Spiel Credits über der Rücklage
+// automatisch für das günstigste Teammitglied aus. Höchstens perTick Upgrades pro Tick.
+export const AUTO_UPGRADE = { reserve: 0.2, perTick: 20 };
+
+export function setAutoUpgrade(state, on) {
+  return { ...state, autoUpgrade: !!on };
+}
+
+export function autoUpgrade(state) {
+  if (!state.autoUpgrade || !autopilotUnlocked(state)) return state;
+  let s = state;
+  for (let i = 0; i < AUTO_UPGRADE.perTick; i++) {
+    let best = null;
+    let bestCost = Infinity;
+    for (const c of teamMembers(s)) {
+      const cost = upgradeCost(c, 1);
+      if (cost < bestCost) { best = c; bestCost = cost; }
+    }
+    // Nur ausgeben, wenn danach noch die Rücklage übrig bleibt
+    if (!best || bestCost > s.credits * (1 - AUTO_UPGRADE.reserve)) break;
+    const next = upgrade(s, best.id, 1);
+    if (next === s) break;
+    s = next;
+  }
+  return s;
+}
+
 export function newGame(now = Date.now()) {
   const starter = makeCharacter('soldier', 'common', 'Kael', { origin: 'terran', traits: ['leader'] });
   let state = {
@@ -519,6 +547,7 @@ export function newGame(now = Date.now()) {
     location: { planet: 'p1', region: 'r1', zone: 'z1', zoneIndex: 1 },
     zones: {}, // zoneKey -> { kills, cleared }
     autoAdvance: true,
+    autoUpgrade: false,
     battle: null,
     stats: { kills: 0, bossKills: 0 },
     vehicles: { owned: {}, active: null },
@@ -543,7 +572,11 @@ export function resetBattle(state, boss = false) {
   const zone = currentZone(state);
   const ts = teamStats(state);
   const enemy = spawnEnemy(zone, boss);
-  if (boss) enemy.hp *= 1 - bossWear(state, zone.key);
+  if (boss) {
+    const wear = bossWear(state, zone.key);
+    enemy.hp *= 1 - wear;
+    enemy.atk *= 1 - wear * BOSS_WEAR.atkShare;
+  }
   return {
     ...state,
     battle: {
@@ -579,6 +612,7 @@ export const dailyBonus = (state) => Math.min(0.2, 0.005 * (state.daily?.done ??
  * (sonst würde die Dehnung den Krieg/PvP beschleunigen und Aktiv-Belohnungen entwerten).
  */
 export function tick(state, dt, rng = Math.random) {
+  state = autoUpgrade(state);
   const wf = warpFactor(state);
   if (wf <= 1) return tickCore(state, dt, dt, rng);
   let r = tickCore(state, dt, dt, rng);
@@ -1069,8 +1103,10 @@ export function dismissRefund(c) {
 }
 
 /** Entlässt ein Crewmitglied, das nicht im Team ist (schafft Platz im Kader). */
+export const isAway = (state, charId) => (state.expeditions ?? []).some((e) => e.charId === charId);
+
 export function dismiss(state, charId) {
-  if (state.team.includes(charId) || state.roster.length <= 1 || isGarrisoned(state, charId)) return state;
+  if (isAway(state, charId) || state.team.includes(charId) || state.roster.length <= 1 || isGarrisoned(state, charId)) return state;
   const c = state.roster.find((x) => x.id === charId);
   if (!c) return state;
   const stats = { ...state.stats, dismissed: (state.stats?.dismissed ?? 0) + 1 };
@@ -1202,7 +1238,7 @@ export function toggleTeam(state, charId) {
     team = state.team.filter((id) => id !== charId);
   } else {
     const c = state.roster.find((x) => x.id === charId);
-    if (!c || !canJoinTeam(state, c) || isGarrisoned(state, charId)) return state;
+    if (!c || !canJoinTeam(state, c) || isGarrisoned(state, charId) || isAway(state, charId)) return state;
     team = [...state.team, charId];
   }
   return withTeamHpScaled(state, { ...state, team });

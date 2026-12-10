@@ -9,7 +9,8 @@ import SynergyPanel, { keyIcon } from './SynergyPanel.jsx';
 import HangarPanel from './HangarPanel.jsx';
 import CharacterSheet from './CharacterSheet.jsx';
 import Sheet from './Sheet.jsx';
-import DailyCard from './DailyCard.jsx';
+import DailyCard, { DailyChip } from './DailyCard.jsx';
+import ExpeditionCard from './ExpeditionCard.jsx';
 
 const AMOUNTS = [1, 10, 100, 'max'];
 
@@ -20,7 +21,7 @@ const AMOUNTS = [1, 10, 100, 'max'];
  */
 export default function CrewPanel({ game, actions }) {
   const [sheetId, setSheetId] = useState(null);
-  const [panel, setPanel] = useState(null); // 'syn' | 'hangar' | null
+  const [panel, setPanel] = useState(null); // 'syn' | 'hangar' | 'daily' | null
   const [amount, setAmount] = useState(1);
   const [confirmId, setConfirmId] = useState(null);
   const cap = G.rosterCapacity(game);
@@ -37,12 +38,13 @@ export default function CrewPanel({ game, actions }) {
 
   return (
     <div className="crew">
-      <DailyCard game={game} actions={actions} />
+      <ExpeditionCard game={game} actions={actions} />
       <div className="crew-bar">
         <button className="btn chip" onClick={() => setPanel('syn')} aria-label="Synergien">
           {activeSyn.length ? activeSyn.slice(0, 4).map((s) => <span key={s.id}>{keyIcon(s)}</span>) : '🔗'}
           <b>{activeSyn.length}</b>
         </button>
+        <DailyChip game={game} onClick={() => setPanel('daily')} />
         <button className="btn chip" onClick={() => setPanel('hangar')} aria-label="Hangar" disabled={!hangarOpen}>
           {vehicle ? vehicle.icon : hangarOpen ? '🚚' : '🔒'}
           {hangarOpen && !vehicle && <b className="dot-alert">!</b>}
@@ -87,6 +89,11 @@ export default function CrewPanel({ game, actions }) {
       {panel === 'syn' && (
         <Sheet title="Synergien" onClose={() => setPanel(null)}>
           <SynergyPanel game={game} />
+        </Sheet>
+      )}
+      {panel === 'daily' && (
+        <Sheet title="Aufträge & Erfolge" onClose={() => setPanel(null)}>
+          <DailyCard game={game} actions={actions} />
         </Sheet>
       )}
       {panel === 'hangar' && (

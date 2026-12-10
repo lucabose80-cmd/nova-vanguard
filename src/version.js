@@ -1,11 +1,39 @@
-export const APP_VERSION = '0.9.24';
+export const APP_VERSION = '0.9.28';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.28',
+    date: '2026-12-10',
+    changes: [
+      'Handy-Leistung: Crew, Markt, Karte und Optionen zeichnen nur noch alle 0,5 s oder sofort nach einer Aktion neu, der Kampf läuft weiter live. Kampfszene am Handy mit 30 Bildern/s, Leuchtknöpfe ohne Neuzeichnen',
+    ],
+  },
+  {
+    version: '0.9.27',
+    date: '2026-12-10',
+    changes: [
+      'Boss-Zermürbung stärker: jede verlorene Bossschlacht kostet den Boss 6 % Leben (max. 70 %) und bis zu 42 % Angriff. Schwächere Teams kommen so sicher durch die Gebietsbosse, ohne dass starke Teams etwas merken',
+    ],
+  },
+  {
+    version: '0.9.26',
+    date: '2026-12-10',
+    changes: [
+      'Aufträge und Erfolge liegen jetzt hinter einem Knopf 📅 in der Crew-Leiste (Fenster), statt den Crew-Tab zu füllen. Erfolge zeigen nur das jeweils nächste Ziel',
+    ],
+  },
+  {
+    version: '0.9.25',
+    date: '2026-12-10',
+    changes: [
+      'Kommando-Skill Auto-Upgrade (⭐ 4 Punkte): ein kleiner Schalter im Kommando-Tab gibt Credits über einer Rücklage von 20 % automatisch ins günstigste Teammitglied',
+    ],
+  },
   {
     version: '0.9.24',
     date: '2026-12-10',
     changes: [
-      'Handy-Leistung: Crew, Markt, Karte und Optionen zeichnen nur noch alle 0,5 s oder sofort nach einer Aktion neu, der Kampf läuft weiter live. Kampfszene am Handy mit 30 Bildern/s, Leuchtknöpfe ohne Neuzeichnen',
+      'Expeditionen: Figuren auf der Bank (nicht im Trupp) schickst du für 1, 4 oder 8 Stunden los. Zwei Plätze, läuft auch offline, Belohnung in Credits (Crew-Tab)',
     ],
   },
   {
