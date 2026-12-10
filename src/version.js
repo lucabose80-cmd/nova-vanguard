@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.33';
+export const APP_VERSION = '0.9.34';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.34',
+    date: '2026-12-10',
+    changes: [
+      'Anonyme Spieldaten (freiwillig, nur online): einmalige Nachfrage und Schalter in den Optionen, hilft Engpässe im Spiel zu finden',
+    ],
+  },
   {
     version: '0.9.33',
     date: '2026-12-10',

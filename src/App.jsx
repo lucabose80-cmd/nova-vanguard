@@ -11,6 +11,7 @@ import SettingsPanel from './components/SettingsPanel.jsx';
 import OfflineModal from './components/OfflineModal.jsx';
 import CloudChoiceModal from './components/CloudChoiceModal.jsx';
 import { useCloudSync } from './online/useCloudSync.js';
+import { useTelemetry } from './online/useTelemetry.js';
 import DevPanel from './components/DevPanel.jsx';
 import * as W from './game/war.js';
 import * as D from './game/dev.js';
@@ -102,6 +103,8 @@ export default function App() {
     saveGame(next.game);
     if (next.offline && next.offline.kills > 0) setOffline(next.offline);
   });
+
+  const telemetry = useTelemetry(gameRef, cloud.user, wide);
 
   const toggleDev = () => setDev(dev.on ? { on: false, speed: 1, infinite: false } : { ...dev, on: true });
 
@@ -223,6 +226,13 @@ export default function App() {
         </div>
       </header>
 
+      {telemetry.available && telemetry.consent == null && game.stats.kills >= 30 && (
+        <div className="hint-bar">
+          <span className="hint-text">📊 Anonyme Spieldaten senden, um das Spiel zu verbessern? Jederzeit in den Optionen änderbar.</span>
+          <button className="btn btn-small" onClick={() => telemetry.choose('yes')}>Ja</button>
+          <button className="btn btn-small btn-ghost" onClick={() => telemetry.choose('no')}>Nein</button>
+        </div>
+      )}
       {hint && (
         <div className="hint-bar">
           <button className="hint-text" onClick={() => hint.tab && setTab(hint.tab)}>{hint.icon} {hint.text}</button>
@@ -253,7 +263,7 @@ export default function App() {
               {tab === 'crew' && <MCrew game={slowGame} actions={actions} />}
               {tab === 'market' && <MMarket game={slowGame} actions={actions} />}
               {tab === 'map' && <MMap game={slowGame} actions={actions} />}
-              {tab === 'settings' && <SettingsPanel game={slowGame} actions={actions} cloud={cloud} />}
+              {tab === 'settings' && <SettingsPanel game={slowGame} actions={actions} cloud={cloud} telemetry={telemetry} />}
             </div>
           )}
         </section>

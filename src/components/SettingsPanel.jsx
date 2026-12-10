@@ -53,7 +53,28 @@ function SaveTransfer({ actions }) {
   );
 }
 
-export default function SettingsPanel({ game, actions, cloud }) {
+function TelemetryRow({ telemetry }) {
+  const [info, setInfo] = useState(false);
+  const on = telemetry.consent === 'yes';
+  return (
+    <div className="card">
+      <div className="setting-row">
+        <span>📊 Anonyme Spieldaten <small className="muted">{on ? 'an' : 'aus'}</small></span>
+        <button className="btn btn-small btn-ghost" onClick={() => telemetry.choose(on ? 'no' : 'yes')}>{on ? 'Ausschalten' : 'Einschalten'}</button>
+      </div>
+      <button className="btn btn-small btn-ghost" onClick={() => setInfo(!info)}>{info ? 'Weniger' : 'Was wird gesendet?'}</button>
+      {info && (
+        <p className="muted">
+          Nur Zähler (Gegner, Bosse, Sturmbefehle …), Zeitpunkte erreichter Zonen, verlorene Bosskämpfe, genutzte Funktionen,
+          Teamzusammensetzung (Fraktion/Klasse) und die Spielversion. Keine Namen, keine E-Mail, keine Konto-ID. Eine zufällige
+          Geräte-Kennung ordnet Sitzungen zu; beim Ausschalten wird sie gelöscht. Hilft, Engpässe im Spiel zu finden.
+        </p>
+      )}
+    </div>
+  );
+}
+
+export default function SettingsPanel({ game, actions, cloud, telemetry }) {
   const [confirm, setConfirm] = useState(false);
   const [taps, setTaps] = useState(0);
   const [showAll, setShowAll] = useState(false);
@@ -86,6 +107,8 @@ export default function SettingsPanel({ game, actions, cloud }) {
         </div>
         <SaveTransfer actions={actions} />
       </div>
+
+      {telemetry?.available && <TelemetryRow telemetry={telemetry} />}
 
       <div className="card">
         <h3 onClick={tapVersion} style={{ userSelect: 'none' }}>Version {APP_VERSION}</h3>
