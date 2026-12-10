@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.39';
+export const APP_VERSION = '0.9.40';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.40',
+    date: '2026-12-10',
+    changes: [
+      'Offline-Einkommen stimmt jetzt: Wer die App schließt, verdient 75 % des Online-Einkommens (vorher nur ca. 60 %, weil die Offline-Simulation zu grob rechnete)',
+      'Das hilft vor allem Gelegenheits- und Idle-Spielern, ca. 25 % mehr Credits für die Zeit, in der du nicht spielst',
+    ],
+  },
   {
     version: '0.9.39',
     date: '2026-12-10',
