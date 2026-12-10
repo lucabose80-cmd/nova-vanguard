@@ -5,6 +5,7 @@ export const CHANGELOG = [
     version: '0.9.49',
     date: '2026-12-10',
     changes: [
+      'Neue Grafiken fürs Saison-Event: Brut des Schwarms (5 Gegner im Figuren-Rig, Boss Nestkönig), Pixel-Symbole für Nest, Ehrenmal, Bunker und Emblem, Nest-Markierung auf der Systemkarte, Banner im Saison-Sheet',
       'Absturzmeldungen: Abstürze und Fehler werden anonym an Sentry gemeldet (keine Spielstände, keine Konto- oder Personendaten), damit sie schneller behoben werden. Bei einem Absturz erscheint statt eines leeren Bildschirms ein Hinweis mit „Neu laden“',
     ],
   },
