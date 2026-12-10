@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.33';
+export const APP_VERSION = '0.9.34';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.34',
+    date: '2026-12-10',
+    changes: [
+      'Zwei neue Fraktionen: Aschenorden (Kriegermönche mit Glutklingen, Synergie Klingentanz: ausweichen und zurückschlagen) und Helix-Konzern (Elite-Konzernsöldner, Synergie Zielrechner: kritische Treffer, die Panzerung durchschlagen)',
+      'Fraktionsring mit sechs Fraktionen: Legion > Xeno > Helix > Androiden > Piraten > Orden > Legion',
+    ],
+  },
   {
     version: '0.9.33',
     date: '2026-12-10',

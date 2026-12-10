@@ -20,3 +20,24 @@ describe('Steckbrief-Hintergrund', () => {
     expect(s.fears.length).toBeGreaterThan(0);
   });
 });
+
+import * as G from './engine.js';
+describe('Neue Fraktionen', () => {
+  const team = (origin, n) => {
+    const roster = Array.from({ length: n }, (_, i) => ({ ...G.makeCharacter(['soldier', 'guardian', 'medic', 'sniper', 'engineer'][i], 'common', 'X', { origin, traits: ['tough'] }), level: 10 }));
+    return { ...G.newGame(0), roster, team: roster.map((c) => c.id) };
+  };
+  it('Aschenorden weicht aus und schlägt zurück', () => {
+    const ts = G.teamStats(team('order', 4));
+    expect(ts.dodge).toBeCloseTo(0.3);
+    expect(ts.riposte).toBeGreaterThan(0);
+  });
+  it('Helix trifft kritisch und durchschlägt Panzerung', () => {
+    const base = G.teamStats(team('terran', 1));
+    const s = team('helix', 2);
+    const ts = G.teamStats(s);
+    expect(ts.crit).toBeCloseTo(0.1);
+    expect(ts.defense.pierce).toBeGreaterThanOrEqual(0.1);
+    expect(base.crit).toBe(0);
+  });
+});

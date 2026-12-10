@@ -43,6 +43,8 @@ export default function SynergyPanel({ game, compact = false }) {
             ts.barrier > 0 && `🛡️ Barriere ${fmt(ts.barrier)}`,
             ts.defense.intercept > 0 && `🔰 fängt ${ts.defense.intercept} Geschosse je Salve`,
             ts.reflect > 0 && `🤖 wirft ${Math.round(ts.reflect * 100)} % zurück`,
+            ts.dodge > 0 && `🔥 weicht ${Math.round(ts.dodge * 100)} % aus`,
+            ts.crit > 0 && `🧬 ${Math.round(ts.crit * 100)} % Krit`,
             ts.stim > 0 && '💉 Notfall-Stim',
             ts.execute && '🗡️ Exekution',
             ts.rush && '⭐ Sturmangriff',

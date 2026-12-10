@@ -109,7 +109,7 @@ export function synergyBonuses(members) {
   const bonus = {
     atk: 0, armor: 0, regen: 0, credits: 0, heal: 0, boss: 0, hpPct: 0, drone: 0, bossCredits: 0,
     reflect: 0, trash: 0, chargeBlock: 0, stim: 0, staggerTime: 0, execute: 0, interruptMult: 0, counterMult: 0,
-    pierce: 0, blastCut: 0, recover: 0, flyerAtk: 0,
+    pierce: 0, blastCut: 0, recover: 0, flyerAtk: 0, dodge: 0, riposte: 0, crit: 0,
   };
   for (const s of synergyStatus(members)) {
     if (!s.active) continue;
@@ -180,7 +180,8 @@ export function teamStats(state) {
     hp += s.hp;
     heal += s.heal + s.droneHeal * syn.drone;
   }
-  const atkMult = 1 + sumTeam(members, 'atk') + syn.atk;
+  // Zielrechner (Helix): kritische Treffer als fester Durchschnitt
+  const atkMult = (1 + sumTeam(members, 'atk') + syn.atk) * (1 + syn.crit * (CRIT.mult - 1));
   hp *= 1 + syn.hpPct;
   const regen = syn.regen * hp;
   return {
@@ -191,6 +192,9 @@ export function teamStats(state) {
     barrier: sumTeam(members, 'barrier') * hp, // Barriere-Pool (Schildgenerator)
     intercept: sumTeam(members, 'intercept'), // abgefangene Geschosse pro Salve
     reflect: syn.reflect, // Anteil zurückgeworfener Treffer (Androiden)
+    dodge: Math.min(0.5, syn.dodge), // Anteil ausgewichener Treffer (Aschenorden)
+    riposte: syn.riposte, // Gegenschlag nach Ausweichen in Sekunden Teamschaden (Aschenorden)
+    crit: syn.crit, // Anteil kritischer Treffer (Helix)
     stim: syn.stim, // Notfall-Stim (Sanitäter-Synergie)
     staggerMult: 1 + syn.staggerTime, // Taumeldauer (Scharfschützen)
     execute: syn.execute > 0, // Exekution (Jäger)
@@ -203,7 +207,7 @@ export function teamStats(state) {
     armor: Math.min(MAX_ARMOR, sumTeam(members, 'armor') + syn.armor),
     creditMult: 1 + sumTeam(members, 'credits') + syn.credits + dailyBonus(state) + achievementBonus(state),
     bossCreditMult: 1 + sumTeam(members, 'credits') + syn.credits + sumTeam(members, 'bossCredits') + syn.bossCredits,
-    defense: teamDefense(members, atk > 0 ? pierceAtk / atk : 0, syn),
+    defense: teamDefense(members, (atk > 0 ? pierceAtk / atk : 0) + syn.crit, syn),
   };
 }
 
@@ -218,6 +222,7 @@ export const BURST = { every: 6 }; // Überladung: Schuss alle 6 s
 export const RUSH = { time: 10, mult: 1.4 }; // Anführer: Sturmangriff
 export const BARRIER = { delay: 4, rate: 0.25 }; // Barriere lädt nach 4 s ohne Treffer mit 25 %/s
 export const EXECUTE = { trash: 0.25, boss: 0.05 }; // Jäger-Synergie
+export const CRIT = { mult: 2.5 }; // Helix: kritischer Treffer
 const FX_TTL = 1.5; // Sekunden, die ein Effekt in battle.fx bleibt
 const INTERRUPT_BY_SUB = { marksman: 1, scout: 1, saboteur: 1.5, trapper: 1, grenadier: 0.5 };
 
@@ -333,7 +338,9 @@ export function threatReport(attacks, enemyAtk, ts) {
   const platedShare = Math.min(1, platingTime / wind);
   const staggerShare = Math.min(1, staggerTime / wind);
   const dmgFactor = (1 - platedShare * PLATING_REDUCTION * (1 - ts.defense.pierce)) * (1 + staggerShare * (STAGGER.mult - 1));
-  return { rows, dps: dmg / wind, rawDps: raw / wind, dmgFactor };
+  // Klingentanz: ausgewichene Treffer
+  const dodge = 1 - (ts.dodge ?? 0);
+  return { rows, dps: (dmg / wind) * dodge, rawDps: raw / wind, dmgFactor };
 }
 
 // ---------- Welt und Fortschritt ----------
@@ -736,6 +743,18 @@ function tickCore(state, dt, rdt, rng) {
       const over = cast.t - cast.wind;
       const hit = resolveAttack(cast.id, e.atk, ts);
       let dmg = hit.dmg;
+      // Klingentanz (Aschenorden): fester Takt, jeder n-te Treffer geht ins Leere
+      if (ts.dodge > 0 && dmg > 0) {
+        b.dodgeAcc = (b.dodgeAcc ?? 0) + ts.dodge;
+        if (b.dodgeAcc >= 1) {
+          b.dodgeAcc -= 1;
+          pushFx(b, 'dodge', dmg);
+          events.dodged = (events.dodged ?? 0) + 1;
+          // Gegenschlag mit der Glutklinge
+          if (ts.riposte > 0) e.hp -= (e.boss ? ts.bossAtk : ts.atk) * ts.riposte * dmgF;
+          dmg = 0;
+        }
+      }
       if (hit.intercepted) pushFx(b, 'intercept', hit.intercepted);
       // Reaktivpanzer (Androiden): Teil des Treffers geht an den Gegner zurück
       if (ts.reflect > 0 && dmg > 0) {
