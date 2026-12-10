@@ -5,6 +5,7 @@ import PixelIcon from './PixelIcon.jsx';
 import { getRig } from '../pixel/rig/rig.js';
 import '../pixel/rig/purge.js';
 import * as S from '../game/season.js';
+import { catchupSummary } from '../game/catchup.js';
 import * as ST from '../game/story.js';
 import { CLASSES, RARITIES } from '../game/data.js';
 import { fmt } from './format.js';
@@ -112,8 +113,15 @@ function SeasonSheet({ game, actions, onClose }) {
               {report.cosmetics?.length ? ` Kosmetik: ${report.cosmetics.join(', ')}.` : ''}
               {report.commandPoints ? ` +${report.commandPoints} Kommandopunkte.` : ''}
             </p>
+            {(report.grace || report.archive > 0) && (
+              <p className="muted">
+                {report.grace ? 'Schonfrist: Du warst erst kurz dabei, deine Überlebenden behalten ihr Level. ' : ''}
+                {report.archive > 0 ? `Kriegsarchiv: +${report.archive} Kommandopunkte.` : ''}
+              </p>
+            )}
           </div>
         )}
+        <CatchupCard game={game} />
 
         <div className="card story-card">
           <div className="muted story-date">📜 {ch.date}</div>
@@ -224,5 +232,23 @@ function SeasonSheet({ game, actions, onClose }) {
         </details>
       </div>
     </Sheet>
+  );
+}
+
+/** Hilfe für Späteinsteiger, nur sichtbar, wenn etwas davon gerade wirkt (eine kurze Karte). */
+function CatchupCard({ game }) {
+  const c = catchupSummary(game);
+  const lines = [
+    c.frontBonus > 0 && `💰 Frontzulage: +${Math.round(c.frontBonus * 100)} % Credits, noch ${Math.ceil(c.frontDaysLeft)} T`,
+    c.archivePoints > 0 && `📜 Kriegsarchiv: ${c.archivePoints} Kommandopunkte erhalten`,
+    c.mentorFloor > 0 && `🎖️ Leih-Ausbilder: ${c.mentorFloor} je Klasse`,
+    c.grace && '🛡️ Schonfrist: Bei der Verheerung überlebt das volle Kontingent',
+  ].filter(Boolean);
+  if (!lines.length) return null;
+  return (
+    <div className="card">
+      <b>Verstärkung für Neuankömmlinge</b>
+      {lines.map((l) => <div key={l} className="muted">{l}</div>)}
+    </div>
   );
 }

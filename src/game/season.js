@@ -12,6 +12,7 @@ import { newWar, isGarrisoned, anchorBoss } from './war.js';
 import { squadSide, aiSide, clash, sidePower } from './warCombat.js';
 import { WORLD, ZONES_PER_REGION, TEAM_SLOTS, VEHICLES } from './data.js';
 import { SECTOR } from './warData.js';
+import { inGrace, lateEventFactor, applyArchive } from './catchup.js';
 import { PURGE_KINDS, kindIdFor, FOCUS_MULT } from './purgeKinds.js';
 
 const DAY = 24 * 3600 * 1000;
@@ -115,7 +116,18 @@ export function seasonIdAt(ms) {
   while (ms >= seasonEnd(id)) id++;
   return id;
 }
-export const cfg = (state) => seasonConfig(state.season?.id ?? 1, state.season?.devKind);
+/**
+ * Regeln der laufenden Saison für diesen Spieler. Wer erst während des Ereignisses einsteigt, braucht für die
+ * Beitragsstufen anteilig weniger Punkte (catchup.js, lateEventFactor).
+ */
+export function cfg(state) {
+  const C = seasonConfig(state.season?.id ?? 1, state.season?.devKind);
+  if (!state.account) return C;
+  const f = lateEventFactor(state, C.phases);
+  if (f >= 1) return C;
+  const scale = (xs) => xs.map((x) => Math.round(x * f));
+  return { ...C, contribSteps: scale(C.contribSteps), galaxySteps: scale(C.galaxySteps), lateFactor: f };
+}
 
 // ---------- Zustand ----------
 
@@ -164,7 +176,10 @@ export function survivorQuota(state) {
   const C = cfg(state);
   const contrib = Math.min(C.contribMax, contribTier(s.points ?? 0, C));
   const galaxy = Math.min(C.galaxyMax, s.galaxyTier ?? 0);
-  return { base: C.survivorBase, contrib, galaxy, total: C.survivorBase + contrib + galaxy };
+  // Schonfrist (catchup.js): Wer erst kurz vor der Verheerung kam, bekommt das volle Kontingent
+  const grace = !!state.account && inGrace(state);
+  const total = grace ? C.survivorBase + C.contribMax + C.galaxyMax : C.survivorBase + contrib + galaxy;
+  return { base: C.survivorBase, contrib, galaxy, grace, total };
 }
 
 /** Bunkerplätze (Teil des Kontingents, nicht zusätzlich). */
@@ -214,6 +229,7 @@ export function planPurge(state) {
     bunkered,
     fallen: state.roster.filter((c) => !survivors.includes(c.id)).map((c) => c.id),
     lossShare: n ? 1 - survivors.length / n : 0,
+    grace: q.grace,
     hangar: seasonTier(state) >= cfg(state).hangarTier,
   };
 }
@@ -411,7 +427,7 @@ function hangarKeeper(g) {
   return ids[0] ?? null;
 }
 
-const levelCapFor = (C, bunkered, id) => (bunkered.includes(id) ? C.bunkerCap : C.levelCap);
+const levelCapFor = (C, bunkered, id, grace = false) => (grace || bunkered.includes(id) ? C.bunkerCap : C.levelCap);
 
 /**
  * Der Purge: verbucht die Saison im Archiv, lässt die Crew fallen, zerstört Fahrzeuge, befällt die Kampagne,
@@ -444,7 +460,7 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
   // Crew: Überlebende, Level-Deckel
   const roster = state.roster
     .filter((c) => plan.survivors.includes(c.id))
-    .map((c) => ({ ...c, level: Math.min(c.level, levelCapFor(C, plan.bunkered, c.id)) }));
+    .map((c) => ({ ...c, level: Math.min(c.level, levelCapFor(C, plan.bunkered, c.id, plan.grace)) }));
 
   // Fahrzeuge: Baupläne bleiben, ein Fahrzeug im Hangar (ab Beitragsstufe)
   const g = G.garage(state);
@@ -467,7 +483,7 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
 
   const report = {
     seasonId: old.id, crew: plan.crew, kept: plan.survivors.length, fallen: plan.fallen.length, bunkered: plan.bunkered.length,
-    points: old.points ?? 0, tier, galaxyTier: old.galaxyTier ?? 0, hangar: keeper, legends: legends.length, creditsKept: credits,
+    points: old.points ?? 0, tier, galaxyTier: old.galaxyTier ?? 0, hangar: keeper, legends: legends.length, creditsKept: credits, grace: !!plan.grace,
   };
   const veteranSeason = (old.points ?? 0) > 0;
   // Kosmetik und Titel (nur Schmuck, keine Kampfkraft): Titel nach Beitragsstufe, Banner ab Stufe 1, Trophäe bei Triumph
@@ -517,6 +533,10 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
   s = { ...s, team: G.fitTeam(s) };
   if (s.team.length === 0 && roster[0]) s = { ...s, team: [roster[0].id] };
   s = { ...s, market: G.rollMarket(s) };
+  // Kriegsarchiv der neuen Saison (Kommandopunkte-Sockel, catchup.js)
+  s = applyArchive(s);
+  const archived = (s.command?.archive ?? 0) - (state.command?.archive ?? 0);
+  if (archived > 0) s = { ...s, season: { ...s.season, report: { ...s.season.report, archive: archived } } };
   return G.resetBattle(s);
 }
 
@@ -527,7 +547,8 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
 export function checkSeason(state, now = Date.now()) {
   const id = seasonIdAt(seasonNow(state, now));
   if (id > getSeason(state).id) return { state: purgeTransition(state, { toId: id, now }), purged: true };
-  return { state, purged: false };
+  // Kriegsarchiv: Sockel nachziehen (idempotent, z. B. für Spielstände von vor dieser Regel)
+  return { state: applyArchive(state), purged: false };
 }
 
 /** Saisonrückblick nach dem Purge gelesen. */

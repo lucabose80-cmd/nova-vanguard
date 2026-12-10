@@ -1,6 +1,16 @@
-export const APP_VERSION = '0.9.67';
+export const APP_VERSION = '0.9.68';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.68',
+    date: '2026-12-10',
+    changes: [
+      'Späteinsteiger holen auf: Das Kriegsarchiv schenkt Neuen (und allen, die weniger verdient haben) einen Sockel an Kommandopunkten, der mit jeder Saison wächst; Leih-Ausbilder geben jeder Klasse einen Ausbilder-Sockel',
+      'Frontzulage: Wer später einsteigt, bekommt 14 Tage lang mehr Credits (+25 % je verpasster Saison, höchstens +100 %, läuft aus)',
+      'Schonfrist: Wer weniger als 10 Tage vor der Verheerung kam, bekommt das volle Überlebens-Kontingent, die Überlebenden behalten ihr Level. Wer erst während des Ereignisses einsteigt, braucht anteilig weniger Beitragspunkte',
+      'Im Kampf gegen andere Spieler zählen ewige Boni nur gedeckelt (Kommando, Forschung und Relikte zusammen höchstens +25 %, höchstens 3 Ausbilder je Klasse)',
+    ],
+  },
   {
     version: '0.9.67',
     date: '2026-12-10',

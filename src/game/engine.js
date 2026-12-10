@@ -9,6 +9,7 @@ import { achievementBonus } from './achievements.js';
 import { metaBonus, offlineBonus, rollRelic, relicRng } from './meta.js';
 import { advanceBase, breachOf } from './base.js';
 import { rebuildBonus, newSeasonState, newAccount, seasonIdAt, SEASON } from './season.js';
+import { frontBonus, joinStamp, applyArchive } from './catchup.js';
 import { warpFactor, prestigeBonus, mentorMult, advanceWar, marketDiscount, offlineBonusHours, isGarrisoned, newWar, newCommand, autopilotUnlocked } from './war.js';
 
 export const SAVE_VERSION = 5;
@@ -163,20 +164,21 @@ export function teamMembers(state) {
  * atk: Schaden/s gegen normale Gegner, bossAtk: gegen Bosse, armor: Anteil weniger Schaden,
  * heal: Heilung/s (inkl. Regeneration), creditMult: Faktor auf Credits.
  */
-export function teamStats(state) {
+/** opts.pvp: Spielerkampf, ewige Boni zählen nur gedeckelt (Späteinsteiger, catchup.js). */
+export function teamStats(state, opts = {}) {
   const members = teamMembers(state);
   const syn = synergyBonuses(members);
   const vb = vehicleBonus(state);
   for (const [k, v] of Object.entries(vb)) syn[k] = (syn[k] ?? 0) + v;
   // Galaxiekrieg (Herrschaftsboni) und Kommando-Baum
-  for (const [k, v] of Object.entries(prestigeBonus(state))) syn[k] = (syn[k] ?? 0) + v;
+  for (const [k, v] of Object.entries(prestigeBonus(state, opts))) syn[k] = (syn[k] ?? 0) + v;
   // Forschung und Relikte (dauerhaft, überleben den Purge)
   for (const [k, v] of Object.entries(metaBonus(state))) syn[k] = (syn[k] ?? 0) + v;
   let atk = 0, bossAtk = 0, hp = 0, heal = 0, pierceAtk = 0, burst = 0;
   for (const c of members) {
     const s = charStats(c);
     // Ausbilder im Ruhestand stärken ihre Klasse
-    const mm = state.command ? mentorMult(state, c.classId) : 1;
+    const mm = state.command ? mentorMult(state, c.classId, opts) : 1;
     if (mm !== 1) { s.atk *= mm; s.drone *= mm; s.hp *= mm; s.burst *= mm; }
     // Kanonenboot: Flieger schießen stärker
     const fly = isFlying(c) ? 1 + syn.flyerAtk : 1;
@@ -224,7 +226,7 @@ export function teamStats(state) {
     heal: heal * (1 + syn.heal) + regen,
     regen,
     armor: Math.min(MAX_ARMOR, sumTeam(members, 'armor') + syn.armor),
-    creditMult: 1 + sumTeam(members, 'credits') + syn.credits + dailyBonus(state) + achievementBonus(state) + rebuildBonus(state),
+    creditMult: 1 + sumTeam(members, 'credits') + syn.credits + dailyBonus(state) + achievementBonus(state) + rebuildBonus(state) + frontBonus(state),
     bossCreditMult: 1 + sumTeam(members, 'credits') + syn.credits + sumTeam(members, 'bossCredits') + syn.bossCredits,
     defense: teamDefense(members, (atk > 0 ? pierceAtk / atk : 0) + syn.crit, syn),
   };
@@ -593,9 +595,11 @@ export function newGame(now = Date.now()) {
     war: newWar(),
     command: newCommand(),
     season: newSeasonState(seasonIdAt(now)),
-    account: newAccount(),
+    account: { ...newAccount(), ...joinStamp(seasonIdAt(now), now) },
     lastTick: now,
   };
+  // Kriegsarchiv: Späteinsteiger starten mit dem Kommandopunkte-Sockel der laufenden Saison
+  state = applyArchive(state);
   state = { ...state, market: rollMarket(state) };
   return resetBattle(state);
 }

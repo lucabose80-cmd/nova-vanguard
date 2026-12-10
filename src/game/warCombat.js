@@ -14,16 +14,19 @@ const FIGHT_TIME = 60;
 const emptyTs = () => ({ hp: 0, armor: 0, heal: 0, barrier: 0, stim: 0, reflect: 0, dodge: 0, slow: 0, burst: 0, rush: false, execute: false, staggerMult: 1, defense: teamDefense([]) });
 
 /** Seite aus Kadermitgliedern (Einsatzteam oder Garnison). */
-export function squadSide(state, ids) {
+export function squadSide(state, ids, opts = {}) {
   const members = ids.map((id) => state.roster.find((c) => c.id === id)).filter(Boolean);
   if (!members.length) return { kind: 'squad', empty: true, dps: 0, hp: 0, pattern: ['claw'], atkValue: 0, ts: emptyTs(), size: 0 };
-  const ts = teamStats({ ...state, team: members.map((c) => c.id) });
+  const ts = teamStats({ ...state, team: members.map((c) => c.id) }, opts);
   // Angriffsmuster aus den Klassen: jede Klasse steuert ihre typische Angriffsart bei
   const pattern = [...new Set(members.map((c) => CLASS_ATTACK[c.classId] ?? 'burst'))];
   // Grundwert so wählen, dass das Muster ohne Konter genau bossAtk Schaden/s macht
   const rawPerAtk = threatReport(pattern, 1, emptyTs()).rawDps || 1;
   return { kind: 'squad', dps: ts.bossAtk, hp: ts.hp, pattern, atkValue: ts.bossAtk / rawPerAtk, ts, size: members.length };
 }
+
+/** Seite für einen Spielerkampf: ewige Boni (Kommando, Ausbilder) nur gedeckelt, damit Späteinsteiger mithalten. */
+export const pvpSide = (state, ids) => squadSide(state, ids, { pvp: true });
 
 /**
  * KI-Wache (Garnison, Blockade, Torwache) wie ein Gebietsboss: Leben/Angriff im Verhältnis
