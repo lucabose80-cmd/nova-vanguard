@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { getAudio, setAudio, onAudioChange } from '../audio.js';
 import { APP_VERSION, CHANGELOG } from '../version.js';
 import { OTA, useOta, checkForUpdate, applyUpdate, otaSupported } from '../native/ota.js';
 import { fmt, fmtDuration, NOTATIONS, getNotation } from './format.js';
+import { notifySupported, notifyEnabled, setNotifyEnabled } from '../native/notify.js';
 import CloudCard from './CloudCard.jsx';
 import Sheet from './Sheet.jsx';
 import { statsGroups } from '../game/stats.js';
@@ -99,6 +101,40 @@ function TelemetryRow({ telemetry }) {
   );
 }
 
+function SoundRow() {
+  const [a, setA] = useState(getAudio);
+  useEffect(() => onAudioChange(setA), []);
+  const Toggle = ({ k, icon, label }) => (
+    <button className={`btn btn-small ${a[k] ? '' : 'btn-ghost'}`} aria-pressed={a[k]} onClick={() => setAudio({ [k]: !a[k] })}>
+      {icon} {label} <b>{a[k] ? 'an' : 'aus'}</b>
+    </button>
+  );
+  return (
+    <div className="card">
+      <div className="setting-row">
+        <span>🔊 Ton</span>
+        <div className="row">
+          <Toggle k="sfx" icon="🔔" label="Effekte" />
+          <Toggle k="music" icon="🎵" label="Musik" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NotifyRow() {
+  const [on, setOn] = useState(notifyEnabled);
+  if (!notifySupported()) return null;
+  return (
+    <div className="card">
+      <div className="setting-row">
+        <span>🔔 Meldungen <small className="muted">Mission fertig, Basis überfallen</small></span>
+        <button className={`btn btn-small ${on ? '' : 'btn-ghost'}`} aria-pressed={on} onClick={() => { setNotifyEnabled(!on); setOn(!on); }}>{on ? 'an' : 'aus'}</button>
+      </div>
+    </div>
+  );
+}
+
 export default function SettingsPanel({ game, actions, cloud, telemetry }) {
   const [confirm, setConfirm] = useState(false);
   const [taps, setTaps] = useState(0);
@@ -144,6 +180,9 @@ export default function SettingsPanel({ game, actions, cloud, telemetry }) {
         </div>
         <SaveTransfer actions={actions} />
       </div>
+
+      <SoundRow />
+      <NotifyRow />
 
       <div className="card">
         <div className="setting-row">

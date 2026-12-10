@@ -1,13 +1,34 @@
-export const APP_VERSION = '0.9.62';
+export const APP_VERSION = '0.9.65';
 
 export const CHANGELOG = [
   {
-    version: '0.9.62',
+    version: '0.9.65',
     date: '2026-12-10',
     changes: [
       '🔬 Neu: Forschung. Acht dauerhafte Projekte (Schaden, Leben, Heilung, Credits, Offline u. a.), ein Projekt gleichzeitig, läuft auch offline und bleibt nach dem Purge. Daten gibt es für Erfolge, Bosse und Tagesaufträge',
       '🏺 Neu: Relikte. Bosse lassen 16 seltene Funde fallen (Sammelbuch, Stufen durch Doppelfunde). Alles im neuen 🔬-Knopf der Crew-Leiste, dort auch die Erfolge',
       '🏆 Mehr Erfolge (10 Zähler, bis 40 Stufen): +0,1 % Credits und +0,05 % Schaden je Erfolg, dazu 2 Forschungsdaten',
+    ],
+  },
+  {
+    version: '0.9.64',
+    date: '2026-12-10',
+    changes: [
+      'Geführter Einstieg: Nach Kampf, Upgrade, Anwerben und Sturmbefehl weisen die Hinweise jetzt auch auf den ersten Tagesauftrag und den Hangar hin',
+    ],
+  },
+  {
+    version: '0.9.63',
+    date: '2026-12-10',
+    changes: [
+      'Android-APK: Benachrichtigungen, wenn eine Basis-Mission fertig ist oder die Basis überfallen wird (in den Optionen abschaltbar). Braucht die neue APK, im Browser ändert sich nichts',
+    ],
+  },
+  {
+    version: '0.9.62',
+    date: '2026-12-10',
+    changes: [
+      'Ton: kurze Effekte (Upgrade, Anwerben, Sturmbefehl, Boss, Abholen, Boss-Sieg) und ruhige Hintergrundmusik, alles selbst erzeugt. In den Optionen getrennt schaltbar (Effekte an, Musik aus)',
     ],
   },
   {

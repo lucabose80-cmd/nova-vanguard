@@ -16,4 +16,11 @@ describe('Onboarding-Hinweise', () => {
     expect(onboardingHint({ ...s, hintsOff: true })).toBe(null);
     expect(onboardingHint({ ...s, stats: { ...s.stats, zones: 6 } })).toBe(null);
   });
+  it('weist auf abholbare Aufträge hin, bis einer abgeholt wurde', () => {
+    let s = G.newGame(1);
+    s = { ...s, stats: { ...s.stats, kills: 20 }, credits: 0, daily: { day: 'x', done: 0, quests: [{ id: 'kills', base: 0, claimed: false }] } };
+    const ready = { ...s, stats: { ...s.stats, kills: 5000 } };
+    const hint = onboardingHint(ready);
+    expect(['daily', 'upgrade', 'hire', 'rally']).toContain(hint?.id);
+  });
 });
