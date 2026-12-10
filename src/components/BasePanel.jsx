@@ -45,6 +45,8 @@ export default function BaseSheet({ game, actions, onClose }) {
   const [hours, setHours] = useState(null);
   const h = m.hours.includes(hours) ? hours : m.hours[Math.min(1, m.hours.length - 1)];
   const free = game.roster.filter((c) => B.atBase(game, c.id)).sort((a, b) => b.level - a.level);
+  const guards = B.guardIds(game);
+  const defIds = B.defenders(game).map((c) => c.id);
   const crew = (crewPick ?? B.suggestCrew(game, type)).filter((id) => free.some((c) => c.id === id)).slice(0, m.crew[1]);
   const block = B.missionBlock(game, type, crew);
   const reward = crew.length ? B.missionReward(game, type, crew, h) : null;
@@ -74,6 +76,22 @@ export default function BaseSheet({ game, actions, onClose }) {
           {sum.fort > 0 && <span title="Der nächste Überfall trifft eine schwächere Angreifertruppe">🏗️ −{pct(sum.fort)}</span>}
           {sum.discount > 0 && <span title="Das nächste Fahrzeug-Upgrade ist günstiger">🧨 −{pct(sum.discount)}</span>}
           {sum.breach > 0 && <span title="Der nächste Gebietsboss startet mit weniger Leben">💣 −{pct(sum.breach)}</span>}
+        </div>
+
+        <div className="base-guard">
+          <b>🛡️ Wache</b> <small className="muted">{sum.raids ? 'Tippen = fest einteilen, freie Plätze füllt die Basis selbst' : 'Noch keine Überfälle, aber die Wache steht schon. Tippen = fest einteilen'}</small>
+          <div className="base-crew">
+            {free.length === 0 && <span className="muted">Niemand frei: alle im Trupp oder auf Mission</span>}
+            {free.slice(0, 12).map((c) => {
+              const pinned = guards.includes(c.id);
+              const on = defIds.includes(c.id);
+              return (
+                <button key={c.id} className={`chip ${pinned ? 'on' : on ? 'guard-auto' : ''}`} onClick={() => actions.toggleGuard(c.id)} title={pinned ? 'Fest eingeteilt' : on ? 'Hält automatisch Wache' : 'In Reserve'}>
+                  {pinned ? '📌' : on ? '🛡️' : '💤'} {c.name} <small>Lv {c.level}</small>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {status.length > 0 && (
@@ -109,7 +127,7 @@ export default function BaseSheet({ game, actions, onClose }) {
             {free.length === 0 && <span className="muted">Keine freie Figur in der Basis</span>}
             {free.slice(0, 10).map((c) => (
               <button key={c.id} className={`chip ${crew.includes(c.id) ? 'on' : ''}`} onClick={() => toggle(c.id)}>
-                {c.name} <small>Lv {c.level}</small>
+                {guards.includes(c.id) ? '📌 ' : ''}{c.name} <small>Lv {c.level}</small>
               </button>
             ))}
           </div>

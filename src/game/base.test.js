@@ -169,6 +169,18 @@ describe('Planetenbasis', () => {
     expect(B.missionBlock(s, 'assault', ['b2', 'b3'])).toBe(null);
   });
 
+  it('Wachen lassen sich schon im Feldlager einteilen und gehen vor', () => {
+    let s = setup({ regions: 0 });
+    s = B.toggleGuard(s, 'b0');
+    expect(B.defenders(s)[0].id).toBe('b0');
+    expect(B.suggestCrew(s, 'recon')).not.toContain('b0');
+    expect(B.toggleGuard(s, s.team[0])).toBe(s);
+    for (const id of ['b1', 'b2', 'b3']) s = B.toggleGuard(s, id);
+    expect(B.guardIds(s)).toHaveLength(3);
+    s = B.toggleGuard(s, 'b0');
+    expect(B.guardIds(s)).not.toContain('b0');
+  });
+
   it('keine Figur und kein Fahrzeug doppelt unterwegs', () => {
     let s = setup({ vehicles: { transport: 1 } });
     s = B.sendMission(s, 'supply', ['b0'], 1, T0);
