@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.35';
+export const APP_VERSION = '0.9.36';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.36',
+    date: '2026-12-10',
+    changes: [
+      'Balancing: Levelkurve leicht angepasst, damit Meilensteine, Erfolge und Aufträge die Spielzeit nicht verkürzen (aktiv ca. 8-9 h bis Kepler-7)',
+    ],
+  },
   {
     version: '0.9.35',
     date: '2026-12-10',
