@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.37';
+export const APP_VERSION = '0.9.38';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.38',
+    date: '2026-12-10',
+    changes: [
+      'Galaxiekrieg: 24-h-Vergeltungsrecht. Wer ein Gebiet an einen Spieler verliert, darf genau dieses Gebiet 24 Stunden lang auch dann zurückfordern, wenn der Gegner schwächer ist (Underdog-Bonus des Verteidigers bleibt)',
+    ],
+  },
   {
     version: '0.9.37',
     date: '2026-12-10',

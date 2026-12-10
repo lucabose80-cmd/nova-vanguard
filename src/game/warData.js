@@ -143,6 +143,8 @@ export const WAR = {
   // dein letztes Gebiet nimmt dir niemand; im PvP darfst du nur Ziele mit mindestens minTargetRatio deiner Stärke angreifen.
   aiRelative: 0.8,
   minTargetRatio: 0.7,
+  // Vergeltungsrecht: Wer ein Gebiet an einen Spieler verliert, darf genau dieses Gebiet so lange ohne 70-%-Regel zurückfordern.
+  revengeTime: 24 * 3600,
   // Sprungpunkte: Blockade so stark wie ein Gebiet der Stufe x blockade; Tor kostet x Kepler-7-Endboss-Belohnung
   blockade: 2.5,
   gate: { base: 3, step: 3 },
