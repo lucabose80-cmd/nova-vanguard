@@ -65,3 +65,19 @@ describe('Galaxien', () => {
     }
   });
 });
+
+describe('Globus', () => {
+  it('verteilt Felder auf alle Gebiete, deterministisch', async () => {
+    const { globeCells, globeProject } = await import('./mapLayout.js');
+    for (const p of WORLD) {
+      const ids = p.regions.map((r) => r.id);
+      const g = globeCells(p.id, ids);
+      for (const id of ids) expect(g.cells.some((c) => c.region === id)).toBe(true);
+      expect(g.regions).toHaveLength(ids.length);
+      expect(globeCells(p.id, ids).cells.map((c) => c.region)).toEqual(g.cells.map((c) => c.region));
+    }
+    const front = globeProject(0, 0, 0, 0, 100, 0, 0);
+    expect(front.z).toBeCloseTo(1);
+    expect(globeProject(0, 180, 0, 0, 100, 0, 0).z).toBeLessThan(0);
+  });
+});
