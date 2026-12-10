@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.74';
+export const APP_VERSION = '0.9.75';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.75',
+    date: '2026-12-10',
+    changes: [
+      'Mehr Zwischensequenzen, aber nur bei seltenen Momenten und je einmal: Lager-Ausbau (Außenposten, Festung, später Raumschiff und Station), erste Relikt-Funde (erster, epischer, legendärer) und der erste epische Rekrut',
+    ],
+  },
   {
     version: '0.9.74',
     date: '2026-12-10',

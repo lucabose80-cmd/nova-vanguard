@@ -35,3 +35,20 @@ describe('Zwischensequenzen', () => {
     for (const t of THEMES_FOR_TEST) expect(() => drawScene(ops, 160, 200, 1.3, t)).not.toThrow();
   });
 });
+
+describe('Meilenstein-Sequenzen', () => {
+  const base = () => markCutsceneSeen(markCutsceneSeen(G.newGame(), 'intro'), 'first-boss');
+  it('Lager-Ausbau und seltene Funde lösen je einmal aus', () => {
+    let g = base();
+    g = { ...g, relics: { owned: { 'first-wave': 1 }, pity: 0, unseen: 1, last: 'first-wave' } };
+    const c = pendingCutscene(g, Date.now());
+    expect(c.id).toBe('relic-legendary');
+    g = markCutsceneSeen(g, c.id);
+    expect(pendingCutscene(g, Date.now())?.id ?? '').not.toMatch(/^relic/);
+  });
+  it('seltene Rekruten lösen aus', () => {
+    let g = base();
+    g = { ...g, roster: [...g.roster, { ...g.roster[0], rarity: 'epic' }] };
+    expect(pendingCutscene(g, Date.now())?.id).toBe('rare-epic');
+  });
+});
