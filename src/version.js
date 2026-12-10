@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.22';
+export const APP_VERSION = '0.9.23';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.23',
+    date: '2026-12-10',
+    changes: [
+      'Zeitdehnung: neues Kommando-Upgrade (6 / 14 Skillpunkte) schaltet Kampf-Tempo x2 und x4 frei, umschaltbar im Kampf-Tab (⏩). Galaxiekrieg, Sturmbefehl, Versorgungsabwürfe und Offline-Fortschritt laufen unverändert in echter Zeit',
+    ],
+  },
   {
     version: '0.9.22',
     date: '2026-12-10',

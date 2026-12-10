@@ -158,6 +158,7 @@ export default function App() {
     abandonPlanet: act(W.abandonPlanet),
     retireVeteran: act(W.retireVeteran),
     buySkill: act(W.buySkill),
+    setWarp: act(W.setWarp),
     buildGate: act(W.buildGate),
     startBreach: act(W.startBreach),
     startSeize: act(W.startSeize),
