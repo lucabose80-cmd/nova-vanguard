@@ -84,7 +84,9 @@ describe('Aktiv gegen Idle', () => {
     }
     expect(lost).toBe(15);
     expect(G.bossWear(s)).toBeCloseTo(G.BOSS_WEAR.max);
-    expect(G.challengeBoss(G.resetBattle(s)).battle.enemy.hp).toBeCloseTo(full * (1 - G.BOSS_WEAR.max));
+    const worn = G.challengeBoss(G.resetBattle(s)).battle.enemy;
+    expect(worn.hp).toBeCloseTo(full * (1 - G.BOSS_WEAR.max));
+    expect(worn.atk).toBeLessThan(G.currentZone(s).boss.atk);
   });
 
   it('gelegentlicher Spieler (alle 30 Min., dazwischen offline) kommt durch, braucht aber deutlich länger', () => {

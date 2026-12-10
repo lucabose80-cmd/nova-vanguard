@@ -1,11 +1,25 @@
-export const APP_VERSION = '0.9.27';
+export const APP_VERSION = '0.9.29';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.29',
+    date: '2026-12-10',
+    changes: [
+      'Willkommen-zurück-Fenster erinnert an abholbare Tagesaufträge und zurückgekehrte Expeditionen',
+    ],
+  },
+  {
+    version: '0.9.28',
+    date: '2026-12-10',
+    changes: [
+      'Handy-Leistung: Crew, Markt, Karte und Optionen zeichnen nur noch alle 0,5 s oder sofort nach einer Aktion neu, der Kampf läuft weiter live. Kampfszene am Handy mit 30 Bildern/s, Leuchtknöpfe ohne Neuzeichnen',
+    ],
+  },
   {
     version: '0.9.27',
     date: '2026-12-10',
     changes: [
-      'Willkommen-zurück-Fenster erinnert an abholbare Tagesaufträge und zurückgekehrte Expeditionen',
+      'Boss-Zermürbung stärker: jede verlorene Bossschlacht kostet den Boss 6 % Leben (max. 70 %) und bis zu 42 % Angriff. Schwächere Teams kommen so sicher durch die Gebietsbosse, ohne dass starke Teams etwas merken',
     ],
   },
   {
