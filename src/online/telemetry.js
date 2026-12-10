@@ -81,6 +81,7 @@ export function seasonSnapshot(state, now = Date.now()) {
   return {
     id: s.id,
     phase: phaseAt(state, now).index,
+    phaseId: phaseAt(state, now).id,
     points: Math.round(s.points ?? 0),
     tier: seasonTier(state),
     galaxy: s.galaxyTier ?? 0,

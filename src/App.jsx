@@ -22,6 +22,7 @@ import { startResearch, syncResearch, seeRelics } from './game/meta.js';
 import { sendExpedition, claimExpedition } from './game/expedition.js';
 import { sendMission, toggleGuard } from './game/base.js';
 import { autoTeam } from './game/balance.js';
+import CampPanel from './components/CampPanel.jsx';
 import { tabBadges } from './game/badges.js';
 import { onboardingHint } from './game/hints.js';
 import { fmt, setNotation } from './components/format.js';
@@ -32,6 +33,8 @@ import { pushWidgetSnapshot } from './native/widgets.js';
 import { checkSeason, toggleBunker, dismissReport, settle, toggleBastion, donate, scout, fightWave } from './game/season.js';
 import SeasonChip from './components/SeasonChip.jsx';
 import { markStoryRead } from './game/story.js';
+import { pendingCutscene, markCutsceneSeen, replayCutscene, onCutsceneSetting } from './game/cutscenes.js';
+import Cutscene from './components/Cutscene.jsx';
 
 const PANEL_MS = 500; // Takt für Panels außerhalb des Kampfs
 const OFFLINE_THRESHOLD = 10; // Sekunden: längere Lücken zählen als Offline-Zeit
@@ -74,10 +77,12 @@ function initDev() {
 const MCrew = memo(CrewPanel);
 const MMarket = memo(MarketPanel);
 const MMap = memo(MapPanel);
+const MCamp = memo(CampPanel);
 
 const TABS = [
   { id: 'battle', label: 'Kampf', icon: '⚔️', phoneOnly: true },
   { id: 'crew', label: 'Crew', icon: '👥' },
+  { id: 'camp', label: 'Lager', icon: '🏕️' },
   { id: 'market', label: 'Markt', icon: '🏪' },
   { id: 'map', label: 'Karte', icon: '🗺️' },
   { id: 'settings', label: 'Optionen', icon: '⚙️' },
@@ -87,6 +92,10 @@ export default function App() {
   const [init] = useState(initGame);
   const [game, setGame] = useState(init.game);
   const [offline, setOffline] = useState(init.offline);
+  const [replay, setReplay] = useState(null);
+  const [cutDone, setCutDone] = useState([]);
+  const [cutTick, setCutTick] = useState(0);
+  useEffect(() => onCutsceneSetting(() => setCutTick((n) => n + 1)), []);
   const wide = useWide();
   const [tabState, setTab] = useState(() => (window.matchMedia?.('(min-width: 860px) and (orientation: landscape)').matches ? 'crew' : 'battle'));
   // Am PC gibt es keinen eigenen Kampf-Tab (der Kampf steht immer links)
@@ -236,6 +245,8 @@ export default function App() {
     toggleBunker: act(toggleBunker),
     dismissReport: act(dismissReport),
     markStoryRead: act((g) => markStoryRead(g)),
+    markCutsceneSeen: act((g, id) => markCutsceneSeen(g, id)),
+    replayCutscene: () => setReplay(replayCutscene(gameRef.current)),
     toggleBastion: act(toggleBastion),
     donate: act(donate),
     scout: act(scout),
@@ -244,6 +255,7 @@ export default function App() {
     startOperation: act(W.startOperation),
     cancelOperation: act(W.cancelOperation),
     toggleGarrison: act(W.toggleGarrison),
+    callAlarm: act(W.callAlarm),
     abandonPlanet: act(W.abandonPlanet),
     retireVeteran: act(W.retireVeteran),
     buySkill: act(W.buySkill),
@@ -271,6 +283,9 @@ export default function App() {
     },
   }), []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const nextCut = useMemo(() => pendingCutscene(slowGame), [slowGame, cutTick]);
+  const cutscene = replay ?? (nextCut && !cutDone.includes(nextCut.id) ? nextCut : null);
   const hint = onboardingHint(game);
   const badges = tabBadges(game);
   return (
@@ -322,6 +337,7 @@ export default function App() {
           {!battleMode && (
             <div className="panel-scroll">
               {tab === 'crew' && <MCrew game={slowGame} actions={actions} />}
+              {tab === 'camp' && <MCamp game={slowGame} actions={actions} />}
               {tab === 'market' && <MMarket game={slowGame} actions={actions} />}
               {tab === 'map' && <MMap game={slowGame} actions={actions} />}
               {tab === 'settings' && <SettingsPanel game={slowGame} actions={actions} cloud={cloud} telemetry={telemetry} />}
@@ -348,6 +364,7 @@ export default function App() {
 
       {cloud.choice && <CloudChoiceModal choice={cloud.choice} onPick={cloud.resolveChoice} />}
       <OtaUpdate />
+      {cutscene && !cloud.choice && !offline && <Cutscene key={cutscene.id} scene={cutscene} onDone={() => { if (replay) setReplay(null); else { setCutDone((d) => [...d, cutscene.id]); actions.markCutsceneSeen(cutscene.id); } }} />}
       {!cloud.choice && offline && <OfflineModal
         summary={offline}
         game={game}

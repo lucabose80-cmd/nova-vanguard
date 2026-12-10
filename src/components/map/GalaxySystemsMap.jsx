@@ -76,7 +76,7 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
                   {sys.id === home.id && <path d={`M${x},${y - 24} l-6,-9 h12 Z`} className="zn-squad" />}
                   <text x={x} y={y + 34} textAnchor="middle" className="sm-name">{sys.name.toUpperCase()}</text>
                   <text x={x} y={y + 45} textAnchor="middle" className="sm-sub">
-                    {SYSTEMS[sys.id]?.home ? 'HEIMAT · ' : ''}{info.mine}/{info.ids.length} Planeten
+                    {SYSTEMS[sys.id]?.home ? 'HEIMAT · ' : ''}{info.mine}/{info.ids.length} Planeten{W.systemProgress(game, sys.id).active ? ' ★' : ''}
                   </text>
                 </g>
               );
@@ -92,6 +92,7 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
                 <b>☀ {curSys.name}</b>
               </div>
               <p className="muted">{SYSTEMS[curSys.id]?.desc}</p>
+              <SystemBonusLine game={game} sysId={curSys.id} />
               <button className="btn btn-primary rm-go" onClick={() => onOpen(curSys.id)}>☀ System öffnen</button>
             </>
           )}
@@ -99,6 +100,18 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
         </div>
       </div>
     </div>
+  );
+}
+
+export function SystemBonusLine({ game, sysId }) {
+  const pr = W.systemProgress(game, sysId);
+  if (!pr.bonus) return null;
+  const { name, icon, ...b } = pr.bonus;
+  return (
+    <p className={pr.active ? '' : 'muted'}>
+      {icon} <b>{name}</b> ({pr.owned}/{pr.total} Planeten besetzt): {W.formatBonus(b)}
+      {pr.active ? ' ✔ aktiv' : ' · alle Planeten besetzen (HQ + Gebietsmehrheit)'}
+    </p>
   );
 }
 

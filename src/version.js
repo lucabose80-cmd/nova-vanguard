@@ -1,13 +1,43 @@
-export const APP_VERSION = '0.9.70';
+export const APP_VERSION = '0.9.74';
 
 export const CHANGELOG = [
   {
-    version: '0.9.70',
+    version: '0.9.74',
     date: '2026-12-10',
     changes: [
       'Funkstille: Jede Saison beginnt mit 2 Tagen Ruhe. Die Sprungnetze werden wiederhergestellt, niemand verlässt sein Heimatsystem, Spieler können sich nicht angreifen. Die Story erzählt erst danach, wie die letzte Saison ausging',
       'Die Arten des Saison-Ereignisses kommen jetzt in zufälliger Folge (für alle gleich, nie zweimal hintereinander). Kehrt eine Art wieder, trägt sie einen eigenen Namen (z. B. „Die Brutnacht“, „Der Aschenwinter“), und jede Saison hat einen Anführer der Gegner',
       'Spielleiter: Anleitung docs/spielleiter.md für einen KI-Lauf (von Hand, geplant oder in Antigravity), der die Weltgeschichte aus den Online-Daten fortschreibt, die nächste Art wählt und neue Arten erschaffen kann (mit Sicherheitsgrenzen)',
+    ],
+  },
+  {
+    version: '0.9.73',
+    date: '2026-12-10',
+    changes: [
+      'Neuer Tab Lager: Dein Lager als große Pixelansicht, die mit dem Fortschritt wächst (Feldlager, Außenposten, Festung; Raumschiff und Raumstation als Vorschau). Wachen und Fahrzeuge stehen sichtbar im Lager. Gebäude antippen: Kommando (Missionen), Wache, Hangar, Labor (Forschung), Aufträge',
+    ],
+  },
+  {
+    version: '0.9.72',
+    date: '2026-12-10',
+    changes: [
+      'Anflugwarnung: Feindliche Flotten fliegen jetzt 4 bis 8 Minuten an (Aufklärung verlängert die Vorwarnzeit). Du siehst Ziel und Countdown im Krieg-Tab und bekommst in der APK eine Meldung. Mit „Alarm“ bekommt die Garnison +30 %, und du kannst sie vor der Ankunft noch umbauen. Ist das Ziel bis dahin weg, dreht die Flotte ab',
+      'Reisezeit: Ein Angriff in ein neues System braucht 2 Minuten Anflug extra (zählt als „Anflug“ in der Operationsleiste); im eigenen System entfällt sie',
+    ],
+  },
+  {
+    version: '0.9.71',
+    date: '2026-12-10',
+    changes: [
+      'Zwischensequenzen: Kurze Pixelszenen mit Text zu Story-Momenten (Spielstart, Vorboten und Ausbruch je Art des Ereignisses, Ausgang der Vorsaison, erster Boss, erster Planet). Tippen für weiter, jederzeit überspringbar, in den Optionen abschaltbar oder erneut ansehbar',
+    ],
+  },
+  {
+    version: '0.9.70',
+    date: '2026-12-10',
+    changes: [
+      'Systembonus: Wer in einem System alle Planeten besetzt (HQ und Gebietsmehrheit), bekommt einen eigenen Bonus je System (Heimatwerften, Handelsroute, Lebensnetz, Rüstungsring). Sichtbar auf Galaxie- und Systemkarte; ein Stern markiert gehaltene Systeme',
+      'Fairness: Kampfanteile des Systembonus zählen im Spielerkampf nicht, im Rest gilt weiter der Deckel von +50 % Schaden und Leben',
     ],
   },
   {
