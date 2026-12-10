@@ -897,7 +897,7 @@ export function simulateOffline(state, seconds, rng = Math.random) {
   delete s.offline;
   return {
     state: s,
-    summary: { seconds: total, credits: s.credits - before.credits, kills: s.stats.kills - before.kills },
+    summary: { seconds: total, capped: seconds > cap, credits: s.credits - before.credits, kills: s.stats.kills - before.kills },
   };
 }
 

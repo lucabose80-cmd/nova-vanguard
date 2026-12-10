@@ -1,13 +1,41 @@
-export const APP_VERSION = '0.9.29';
+export const APP_VERSION = '0.9.33';
 
 export const CHANGELOG = [
   {
-    version: '0.9.29',
+    version: '0.9.33',
     date: '2026-12-10',
     changes: [
       'Fraktionen sehen jetzt unverwechselbar aus: Legion mit Kammhelm und Messing, Androiden mit Leuchtbalken und Antenne, Xeno mit Schädelkamm und Chitin, Piraten mit Kopftuch und Atemmaske',
       'Steckbriefe mit Rang, Spruch, Rolle, Stärken und Schwächen (inkl. Konter im Krieg) und Hintergrund zum Aufklappen',
       'Neue Rekruten tragen Namen passend zu ihrer Fraktion',
+    ],
+  },
+  {
+    version: '0.9.32',
+    date: '2026-12-10',
+    changes: [
+      'Gelber Hinweispunkt an den Tabs: Crew (Auftrag oder Expedition abholbar) und Markt (Anwerbung möglich)',
+    ],
+  },
+  {
+    version: '0.9.31',
+    date: '2026-12-10',
+    changes: [
+      'Auto-Team: der ✨-Knopf in der Crew-Leiste stellt den Trupp mit einem Tipp neu auf (füllt freie Plätze, tauscht Bankfiguren ein, vor einem Boss zählt die Boss-Aussicht)',
+    ],
+  },
+  {
+    version: '0.9.30',
+    date: '2026-12-10',
+    changes: [
+      'Willkommen-zurück-Fenster sagt, wenn das Offline-Limit erreicht war',
+    ],
+  },
+  {
+    version: '0.9.29',
+    date: '2026-12-10',
+    changes: [
+      'Willkommen-zurück-Fenster erinnert an abholbare Tagesaufträge und zurückgekehrte Expeditionen',
     ],
   },
   {
