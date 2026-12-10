@@ -1,8 +1,9 @@
 import { fmt, fmtDuration } from './format.js';
+import { canBoost, boostWaitMs } from '../game/offlineBoost.js';
 import { dailyList } from '../game/daily.js';
 import { expStatus } from '../game/expedition.js';
 
-export default function OfflineModal({ summary, game, onClose }) {
+export default function OfflineModal({ summary, game, onClose, onBoost }) {
   // Was wartet jetzt? (kurze Liste, damit nichts liegen bleibt)
   const todo = [];
   if (game) {
@@ -21,6 +22,13 @@ export default function OfflineModal({ summary, game, onClose }) {
           <div><b>{fmt(summary.kills)}</b><span>Gegner besiegt</span></div>
           <div><b>💰 {fmt(summary.credits)}</b><span>Credits verdient</span></div>
         </div>
+        {summary.boosted ? (
+          <p className="muted">✨ Verdoppelt: +💰 {fmt(summary.credits)}</p>
+        ) : game && canBoost(game, summary) ? (
+          <button className="btn" onClick={onBoost}>✨ Beute verdoppeln <small>+💰 {fmt(summary.credits)}</small></button>
+        ) : game && summary.seconds >= 600 && summary.credits > 0 ? (
+          <p className="muted">✨ Verdoppeln wieder in {fmtDuration(boostWaitMs(game) / 1000)}</p>
+        ) : null}
         {todo.length > 0 && <ul className="offline-todo">{todo.map((t) => <li key={t}>{t}</li>)}</ul>}
         <button className="btn btn-primary" onClick={onClose}>Weiter</button>
       </div>

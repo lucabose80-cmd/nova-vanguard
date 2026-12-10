@@ -23,7 +23,10 @@ import { sendMission, toggleGuard } from './game/base.js';
 import { autoTeam } from './game/balance.js';
 import { tabBadges } from './game/badges.js';
 import { onboardingHint } from './game/hints.js';
-import { fmt } from './components/format.js';
+import { fmt, setNotation } from './components/format.js';
+import { scheduleFor, cancelAll, askPermission, notifyEnabled } from './native/notify.js';
+import { play, unlockAudio } from './audio.js';
+import { applyOfflineBoost } from './game/offlineBoost.js';
 import { pushWidgetSnapshot } from './native/widgets.js';
 import { checkSeason, toggleBunker, dismissReport, settle, toggleBastion, donate, scout, fightWave } from './game/season.js';
 import SeasonChip from './components/SeasonChip.jsx';
@@ -122,7 +125,14 @@ export default function App() {
   const toggleDev = () => setDev(dev.on ? { on: false, speed: 1, infinite: false } : { ...dev, on: true });
 
   // OTA-Update der APK: bereit melden, nach neuem Stand suchen (nur in der APK aktiv)
-  useEffect(() => { startOta(); }, []);
+  useEffect(() => { startOta(); unlockAudio(); }, []);
+
+  // Klang bei besiegtem Boss
+  const prevBoss = useRef(game.stats.bossKills);
+  useEffect(() => {
+    if (game.stats.bossKills > prevBoss.current) play('victory');
+    prevBoss.current = game.stats.bossKills;
+  }, [game.stats.bossKills]);
 
   // Homescreen-Widgets (nur in der APK): gedrosselt aktuellen Stand übergeben
   useEffect(() => {
@@ -163,6 +173,16 @@ export default function App() {
     return () => clearInterval(id);
   }, []);
 
+  // Benachrichtigungen (APK): beim Verlassen planen (Mission fertig, Überfall), beim Zurückkehren löschen
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') scheduleFor(gameRef.current);
+      else cancelAll();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
   // Speichern: alle 5 Sekunden und beim Verlassen
   useEffect(() => {
     const save = () => saveGame(gameRef.current);
@@ -177,7 +197,8 @@ export default function App() {
     };
   }, []);
 
-  const act = (fn) => (...args) => {
+  const act = (fn, sound) => (...args) => {
+    if (sound) play(sound);
     forceRef.current = true;
     setGame((g) => fn(g, ...args));
   };
@@ -185,7 +206,7 @@ export default function App() {
   toggleDevRef.current = toggleDev;
   // Stabil über alle Renders, damit memoisierte Panels nicht nur wegen neuer Funktionen neu zeichnen
   const actions = useMemo(() => ({
-    buyOffer: act(G.buyOffer),
+    buyOffer: act(G.buyOffer, 'hire'),
     rerollMarket: act(G.rerollMarket),
     dismiss: act(G.dismiss),
     buyVehicle: act(G.buyVehicle),
@@ -195,16 +216,16 @@ export default function App() {
     setAutoAdvance: act(G.setAutoAdvance),
     setAutoUpgrade: act(G.setAutoUpgrade),
     openMarket: () => setTab('market'),
-    upgrade: act(G.upgrade),
+    upgrade: act(G.upgrade, 'upgrade'),
     toggleTeam: act(G.toggleTeam),
-    challengeBoss: act(G.challengeBoss),
-    startRally: act(G.startRally),
-    claimDrop: act(G.claimDrop),
+    challengeBoss: act(G.challengeBoss, 'boss'),
+    startRally: act(G.startRally, 'rally'),
+    claimDrop: act(G.claimDrop, 'claim'),
     autoTeam: act(autoTeam),
-    claimDaily: act(claimDaily),
+    claimDaily: act(claimDaily, 'claim'),
     sendExpedition: act(sendExpedition),
-    claimExpedition: act(claimExpedition),
-    sendMission: act(sendMission),
+    claimExpedition: act(claimExpedition, 'claim'),
+    sendMission: act((g, ...a) => { if (notifyEnabled()) askPermission(); return sendMission(g, ...a); }),
     toggleGuard: act(toggleGuard),
     hintsOff: act((s) => ({ ...s, hintsOff: true })),
     advanceRegion: act(G.advanceRegion),
@@ -225,6 +246,7 @@ export default function App() {
     buildGate: act(W.buildGate),
     startBreach: act(W.startBreach),
     startSeize: act(W.startSeize),
+    setNotation: (id) => { setNotation(id); forceRef.current = true; setGame((g) => ({ ...g })); },
     toggleDev: () => toggleDevRef.current(),
     exportSave: () => exportCode(gameRef.current),
     // Gibt true zurück, wenn der Code gültig war; der Stand läuft ab jetzt weiter (keine doppelte Offline-Zeit)
@@ -321,7 +343,12 @@ export default function App() {
 
       {cloud.choice && <CloudChoiceModal choice={cloud.choice} onPick={cloud.resolveChoice} />}
       <OtaUpdate />
-      {!cloud.choice && offline && <OfflineModal summary={offline} game={game} onClose={() => setOffline(null)} />}
+      {!cloud.choice && offline && <OfflineModal
+        summary={offline}
+        game={game}
+        onClose={() => setOffline(null)}
+        onBoost={() => { forceRef.current = true; setGame((g) => applyOfflineBoost(g, offline)); setOffline({ ...offline, boosted: true }); }}
+      />}
     </div>
   );
 }
