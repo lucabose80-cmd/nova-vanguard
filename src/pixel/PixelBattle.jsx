@@ -52,6 +52,17 @@ function drawFrame(ctx, f, x, y, { flip = false, scale = 1, white = false, alpha
   ctx.restore();
 }
 
+/** Fahrzeug-Lackierung: die häufigste Fraktion im Trupp (bei Gleichstand die erste). */
+function vehicleSkin(g) {
+  const count = {};
+  let best = '';
+  for (const c of teamMembers(g)) {
+    count[c.origin] = (count[c.origin] ?? 0) + 1;
+    if (!best || count[c.origin] > count[best]) best = c.origin;
+  }
+  return best;
+}
+
 export default function PixelBattle({ game }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
@@ -261,7 +272,7 @@ export default function PixelBattle({ game }) {
 
       // Fahrzeug: Position und Aktionen (rein optisch, die Werte rechnet die Spiellogik)
       const vid = g.vehicles?.active ?? null;
-      const veh = vid ? getVehicle(vid) : null;
+      const veh = vid ? getVehicle(vid, vehicleSkin(g)) : null;
       let vPos = null;
       if (veh) {
         const vv = vs.veh;
@@ -269,7 +280,7 @@ export default function PixelBattle({ game }) {
         vPos = vehicleSpot(veh, vid, { W, groundY, t: vs.t, traveling, trans: vs.trans });
         if (fighting) {
           vv.atkT += dt;
-          const period = vid === 'gunship' ? 0.35 : vid === 'dropship' ? 0.5 : vid === 'stomper' ? 2.6 : vid === 'miner' ? 1.8 : veh.walker ? (vid === 'striker' ? 0.9 : vid === 'titan' ? 2.2 : 1.6) : vid === 'medevac' ? 1.5 : 0; // Prisma-Panzer: Dauerstrahl statt Schüssen
+          const period = vid === 'gunship' ? 0.35 : vid === 'dropship' ? 0.5 : vid === 'carrier' ? 0.6 : vid === 'bike' ? 0.45 : vid === 'artillery' ? 2.1 : vid === 'stomper' ? 2.6 : vid === 'miner' ? 1.8 : veh.walker ? (vid === 'striker' ? 0.9 : vid === 'titan' ? 2.2 : 1.6) : vid === 'medevac' ? 1.5 : 0; // Prisma-Panzer: Dauerstrahl statt Schüssen
           if (period && vv.atkT >= period) {
             vv.atkT = 0;
             vv.attackT = 0;
@@ -278,7 +289,7 @@ export default function PixelBattle({ game }) {
             } else {
               const mz0 = veh.muzzle ?? [14, -30];
               const mz = [mz0[0] * veh.scale, mz0[1] * veh.scale];
-              vs.projectiles.push({ x: vPos.x + mz[0], y: vPos.y + mz[1], delay: 0, color: vid === 'gunship' ? '#ff5c3d' : vid === 'dropship' ? '#ff9a3d' : vid === 'miner' ? '#ff7a1a' : '#ffd24d', speed: vid === 'miner' ? 220 : 300, big: vid === 'stomper' || vid === 'miner', dmg: null, vy: (vid === 'gunship' || vid === 'dropship') ? (ey - 14 - (vPos.y + mz[1])) / Math.max(20, ex - vPos.x) * 300 : 0 });
+              vs.projectiles.push({ x: vPos.x + mz[0], y: vPos.y + mz[1], delay: 0, color: vid === 'gunship' ? '#ff5c3d' : vid === 'dropship' ? '#ff9a3d' : vid === 'carrier' ? '#3dd6e8' : vid === 'bike' ? '#3dffb0' : vid === 'artillery' ? '#ffcf3d' : vid === 'miner' ? '#ff7a1a' : '#ffd24d', speed: vid === 'miner' ? 220 : 300, big: vid === 'stomper' || vid === 'miner' || vid === 'artillery', dmg: null, vy: (vid === 'gunship' || vid === 'dropship' || vid === 'carrier') ? (ey - 14 - (vPos.y + mz[1])) / Math.max(20, ex - vPos.x) * 300 : 0 });
             }
           }
         }

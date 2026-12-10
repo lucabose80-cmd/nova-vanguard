@@ -3,6 +3,22 @@
 import { Bitmap } from './bitmap.js';
 import { shadeLayer, selOutline, tint } from './shading.js';
 
+// ---------- Fraktions-Skins ----------
+// Lackierung pro Fraktion: überschreibt die Hauptfarben (Rumpf, Schatten, Licht, Akzent, Leuchten).
+export const SKINS = {
+  terran: { hull: '#3f5675', dark: '#2a3a52', light: '#7591b8', accent: '#d9a93a', glow: '#ffd27a' },
+  android: { hull: '#8a93a3', dark: '#565e6e', light: '#c9d1de', accent: '#3ee0ff', glow: '#3ee0ff' },
+  xeno: { hull: '#5b3f7a', dark: '#3c2856', light: '#8f6bb8', accent: '#9dff3d', glow: '#9dff3d' },
+  pirate: { hull: '#8a4a2e', dark: '#5e3020', light: '#b87050', accent: '#e8c23a', glow: '#ffb13d' },
+  order: { hull: '#6b6560', dark: '#45403c', light: '#9a948c', accent: '#ff7a2a', glow: '#ff9e3d' },
+  helix: { hull: '#d8dee6', dark: '#9aa6b4', light: '#ffffff', accent: '#2fd6c4', glow: '#2fd6c4' },
+};
+let SKIN = null;
+function skinned(pal) {
+  if (!SKIN) return pal;
+  return { ...pal, ...SKIN, leg: SKIN.dark, legDark: tint(SKIN.dark, -0.3), pad: SKIN.glow };
+}
+
 // ---------- Zeichenhilfen ----------
 function rect(bm, x, y, w, h, c) {
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) bm.set(x + i, y + j, c);
@@ -72,7 +88,8 @@ export const WALKER_STYLES = {
 /** mode: walk (phase 0-1), idle (phase 0/1 = Atmen), attack (phase 0/1 = Rückstoß). */
 function walkerFrame(style, mode, phase) {
   const S = WALKER_STYLES[style];
-  const { pal, k } = S;
+  const pal = skinned(S.pal);
+  const k = S.k;
   const bm = new Bitmap(S.w, S.h);
   const cx = Math.round(S.w * 0.42);
   const ground = S.h - 4;
@@ -176,6 +193,16 @@ export const HOVER_STYLES = {
     pal: { hull: '#4a5f7a', dark: '#2c3a4d', light: '#86a2c4', accent: '#3dd6e8', glass: '#b8f0ff', glow: '#3dd6e8', pad: '#a6ffcf', metal: '#7a8392' },
     float: 6,
   },
+  bike: {
+    w: 74, h: 38,
+    pal: { hull: '#7a3f2f', dark: '#472219', light: '#c27a55', accent: '#3dffb0', glass: '#bfffe8', glow: '#3dffb0', pad: '#3dffb0', metal: '#7d7f86' },
+    float: 4, muzzle: [72, 12],
+  },
+  artillery: {
+    w: 108, h: 64,
+    pal: { hull: '#5f6b4a', dark: '#38412b', light: '#98a67c', accent: '#ffcf3d', glass: '#ffe9a0', glow: '#ff7a1a', pad: '#ffb03d', metal: '#767a82' },
+    float: 5, muzzle: [80, 3],
+  },
   prism: {
     w: 100, h: 52,
     pal: { hull: '#5a4f78', dark: '#352e4d', light: '#9488bd', accent: '#ff4fd8', glass: '#d6c4ff', glow: '#ff4fd8', pad: '#c58bff', metal: '#7d7c93' },
@@ -185,7 +212,7 @@ export const HOVER_STYLES = {
 
 function hoverFrame(style, flick, moving) {
   const S = HOVER_STYLES[style];
-  const { pal } = S;
+  const pal = skinned(S.pal);
   let bm = new Bitmap(S.w, S.h);
   const ground = S.h - 12; // Unterkante Rumpf
   const bot = ground;
@@ -233,6 +260,44 @@ function hoverFrame(style, flick, moving) {
     for (let i = 0; i < 3; i++) poly(bm, [[18 + i * 9, bot - 5], [22 + i * 9, bot - 5], [19 + i * 9, bot - 1], [15 + i * 9, bot - 1]], pal.accent);
     bm.line(16, 10, 14, 1, 1, () => pal.metal);
     bm.set(14, 0, pal.glow);
+  } else if (style === 'bike') {
+    // Jagdbike: schlanker Pfeil, Fahrer ducken sich hinter der Verkleidung, Frontlanze
+    rect(bm, 0, 12, 10, 8, pal.dark);
+    rect(bm, 0, 13, 3, 6, pal.glow);
+    poly(bm, [[8, bot - 2], [12, 12], [40, 9], [64, 15], [72, 20], [60, bot], [12, bot]], pal.hull);
+    poly(bm, [[12, 12], [40, 9], [44, 12], [16, 15]], pal.light);
+    poly(bm, [[10, bot - 2], [62, bot - 2], [60, bot], [12, bot]], pal.dark);
+    poly(bm, [[38, 10], [48, 8], [58, 15], [38, 15]], pal.glass);
+    bm.line(40, 10, 54, 14, 1, () => '#ffffff');
+    // Fahrer
+    disc(bm, 28, 8, 3, pal.dark);
+    rect(bm, 24, 10, 8, 4, pal.metal);
+    // Lanze
+    rect(bm, 60, 18, 14, 3, pal.metal);
+    rect(bm, 70, 17, 4, 5, pal.accent);
+    rect(bm, 18, 18, 18, 2, pal.accent);
+    bm.line(14, 11, 12, 3, 1, () => pal.metal);
+    bm.set(12, 2, pal.glow);
+  } else if (style === 'artillery') {
+    // Schwebe-Artillerie: breite Plattform mit schräg stehendem Mörserrohr und Munitionsregal
+    rect(bm, 2, 24, 14, 14, pal.dark);
+    rect(bm, 0, 27, 4, 8, pal.glow);
+    poly(bm, [[10, bot - 4], [16, 22], [84, 20], [98, 30], [96, bot - 2], [88, bot], [14, bot]], pal.hull);
+    poly(bm, [[16, 22], [84, 20], [88, 25], [20, 27]], pal.light);
+    poly(bm, [[14, bot - 3], [90, bot - 3], [88, bot], [14, bot]], pal.dark);
+    // Munitionsregal
+    for (let i = 0; i < 4; i++) { rect(bm, 20 + i * 9, 29, 7, 12, pal.dark); rect(bm, 22 + i * 9, 31, 3, 8, i === 3 && flick ? '#fff1c9' : pal.accent); }
+    // Mörserrohr, schräg nach vorn-oben
+    disc(bm, 52, 18, 9, pal.dark);
+    poly(bm, [[44, 18], [48, 10], [74, 2], [80, 6], [58, 20]], pal.metal);
+    poly(bm, [[48, 15], [51, 11], [72, 4], [74, 7], [54, 16]], pal.light);
+    rect(bm, 74, 0, 9, 5, pal.dark);
+    // Rückstoßdämpfer und Kanzel
+    rect(bm, 40, 14, 16, 5, pal.hull);
+    poly(bm, [[84, 22], [96, 28], [96, 34], [84, 34]], pal.glass);
+    for (let i = 0; i < 4; i++) poly(bm, [[18 + i * 8, bot - 5], [22 + i * 8, bot - 5], [19 + i * 8, bot - 1], [15 + i * 8, bot - 1]], pal.accent);
+    bm.line(18, 22, 16, 12, 1, () => pal.metal);
+    bm.set(16, 11, pal.glow);
   } else if (style === 'prism') {
     // Prisma-Panzer: flacher Schwebekörper, Prismenkristall und lange Strahlkanone
     rect(bm, 2, 18, 14, 12, pal.dark);
@@ -315,7 +380,7 @@ export const QUAD_STYLES = {
 
 function quadFrame(style, mode, phase) {
   const S = QUAD_STYLES[style];
-  const { pal } = S;
+  const pal = skinned(S.pal);
   const bm = new Bitmap(S.w, S.h);
   const cx = 58;
   const ground = S.h - 4;
@@ -404,7 +469,7 @@ export const TRACK_STYLES = {
 
 function trackedFrame(style, phase, firing) {
   const S = TRACK_STYLES[style];
-  const { pal } = S;
+  const pal = skinned(S.pal);
   const bm = new Bitmap(S.w, S.h);
   const gy = S.h - 3;
   // Laufwerk: Kette mit Rollen und Gliedern, Phase verschiebt die Glieder
@@ -459,7 +524,7 @@ export const DROP_STYLES = {
 
 function dropFrame(style, flick, moving) {
   const S = DROP_STYLES[style];
-  const { pal } = S;
+  const pal = skinned(S.pal);
   let bm = new Bitmap(S.w, S.h);
   const cy = 28; // Rumpfmitte
   // Heckflossen
@@ -514,10 +579,73 @@ function dropFrame(style, flick, moving) {
   return f;
 }
 
+// ---------- Drohnenträger (fliegende Drohnenbasis) ----------
+export const CARRIER_STYLES = {
+  carrier: {
+    w: 140, h: 62,
+    pal: { hull: '#3f5a66', dark: '#26363e', light: '#7fa3b3', accent: '#3dd6e8', glass: '#b8f0ff', glow: '#3dd6e8', metal: '#6f7a83', pad: '#3dd6e8' },
+  },
+};
+
+function carrierFrame(style, flick, moving) {
+  const S = CARRIER_STYLES[style];
+  const pal = skinned(S.pal);
+  let bm = new Bitmap(S.w, S.h);
+  const cy = 26;
+  // Flacher Trägerrumpf mit Landedeck
+  poly(bm, [[14, cy + 2], [30, cy - 8], [100, cy - 10], [128, cy], [134, cy + 8], [110, cy + 16], [24, cy + 16]], pal.hull);
+  poly(bm, [[30, cy - 8], [100, cy - 10], [108, cy - 5], [38, cy - 3]], pal.light);
+  poly(bm, [[24, cy + 11], [110, cy + 11], [110, cy + 16], [24, cy + 16]], pal.dark);
+  // Landedeck mit Leitlinien
+  rect(bm, 36, cy - 4, 64, 3, pal.dark);
+  for (let i = 0; i < 8; i++) rect(bm, 40 + i * 8, cy - 3, 4, 1, flick ? '#ffffff' : pal.accent);
+  // Brücke
+  poly(bm, [[96, cy - 10], [104, cy - 18], [116, cy - 16], [122, cy - 4]], pal.dark);
+  poly(bm, [[104, cy - 15], [114, cy - 14], [118, cy - 7], [102, cy - 7]], pal.glass);
+  // Drohnenbuchten: vier Klappen, ausgeklappte Drohnen kreisen unterhalb
+  for (let i = 0; i < 4; i++) { rect(bm, 40 + i * 14, cy + 4, 10, 6, pal.dark); rect(bm, 42 + i * 14, cy + 6, 6, 2, pal.accent); }
+  const drones = [[34 + (flick ? 2 : 0), cy + 26], [64 + (flick ? -2 : 2), cy + 30], [92 + (flick ? 2 : -1), cy + 26]];
+  for (const [dx, dy] of drones) {
+    rect(bm, dx, dy, 8, 3, pal.metal);
+    rect(bm, dx + 2, dy - 2, 4, 2, pal.accent);
+    rect(bm, dx - 2, dy + 1, 2, 1, pal.glow);
+    rect(bm, dx + 8, dy + 1, 2, 1, pal.glow);
+    bm.line(dx + 4, cy + 16, dx + 4, dy - 2, 1, () => '#3dd6e855');
+  }
+  // Triebwerke und Heck
+  rect(bm, 6, cy - 2, 10, 12, pal.dark);
+  rect(bm, 4, cy, 3, 8, pal.glow);
+  const flame = (moving ? 14 : 7) + (flick ? 3 : 0);
+  for (let i = 0; i < flame; i++) { const w = Math.max(1, 6 - Math.floor(i / 3)); rect(bm, 4 - i, cy + 4 - Math.floor(w / 2), 1, w, i < 3 ? '#fff1c9' : pal.glow); }
+  // Antennenmast und Radar
+  bm.line(70, cy - 10, 70, cy - 24, 1, () => pal.metal);
+  rect(bm, 64, cy - 26, 12, 2, pal.accent);
+  rect(bm, 118, cy + 6, 14, 2, pal.metal);
+  const out = new Bitmap(S.w + 14, S.h + 6);
+  const shear = moving ? 2 : 0;
+  for (let y = 0; y < bm.h; y++) for (let x = 0; x < bm.w; x++) { const c = bm.get(x, y); if (c) out.set(x + 14, y + 4 + Math.round(((x - S.w / 2) / (S.w / 2)) * shear), c); }
+  bm = out;
+  const f = finish(bm, [14 + Math.round(S.w * 0.5), Math.round(bm.h * 0.5)]);
+  f.muzzle = [14 + 130 - f.ax, cy + 7 + 4 - f.ay];
+  return f;
+}
+
 const cache = {};
 /** Alle Bilder eines gezeichneten Fahrzeugs: { idle[], move[], attack[], walker, float, scale }. */
-export function drawnVehicle(id) {
-  if (cache[id]) return cache[id];
+export function drawnVehicle(id, skin = '') {
+  const key = skin ? `${id}|${skin}` : id;
+  if (cache[key]) return cache[key];
+  SKIN = SKINS[skin] ?? null;
+  try {
+    const v = buildVehicle(id);
+    if (v) cache[key] = v;
+    return v;
+  } finally {
+    SKIN = null;
+  }
+}
+function buildVehicle(id) {
+  const cache = {};
   if (WALKER_STYLES[id]) {
     const walk = Array.from({ length: 8 }, (_, i) => walkerFrame(id, 'walk', i / 8));
     const idle = [walkerFrame(id, 'idle', 0), walkerFrame(id, 'idle', 1)];
@@ -535,6 +663,11 @@ export function drawnVehicle(id) {
     const idle = [trackedFrame(id, 0, false), trackedFrame(id, 0.1, false)];
     const attack = [trackedFrame(id, 0, true), trackedFrame(id, 0, false)];
     return (cache[id] = { idle, move, attack, tracked: true, hover: false, scale: 1, muzzle: move[0].muzzle });
+  }
+  if (CARRIER_STYLES[id]) {
+    const idle = [carrierFrame(id, false, false), carrierFrame(id, true, false)];
+    const move = [carrierFrame(id, false, true), carrierFrame(id, true, true)];
+    return (cache[id] = { idle, move, attack: idle, hover: true, scale: 1, muzzle: idle[0].muzzle });
   }
   if (DROP_STYLES[id]) {
     const idle = [dropFrame(id, false, false), dropFrame(id, true, false)];

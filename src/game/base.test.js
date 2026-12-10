@@ -123,6 +123,32 @@ describe('Planetenbasis', () => {
     expect(G.rerollsLeft(s)).toBe(before + B.AIRLIFT_REROLLS);
   });
 
+  it('Kopfgeldjagd: zusätzliche Anwerbungen im Markt', () => {
+    let s = setup({ vehicles: { bike: 1 } });
+    s = { ...s, market: { ...(s.market ?? {}), hires: 2 } };
+    const before = G.hiresLeft(s);
+    s = B.sendMission(s, 'bounty', ['b0'], 2, T0);
+    s = B.claimExpedition(s, 0, T0 + 2 * H);
+    expect(G.hiresLeft(s)).toBe(before + B.BOUNTY_HIRES);
+  });
+
+  it('Logistikflug: andere laufende Missionen werden schneller fertig', () => {
+    let s = setup({ vehicles: { carrier: 1, walker: 1 }, regions: 2 });
+    s = B.sendMission(s, 'assault', ['b1', 'b2'], 4, T0);
+    s = B.sendMission(s, 'logistics', ['b0'], 3, T0);
+    const left = (st) => B.expStatus(st, T0 + 3 * H).find((e) => e.type === 'assault').left;
+    const before = left(s);
+    s = B.claimExpedition(s, B.expStatus(s, T0 + 3 * H).find((e) => e.type === 'logistics').index, T0 + 3 * H);
+    expect(left(s)).toBe(Math.max(0, before - B.LOGISTICS_HOURS * 3600));
+  });
+
+  it('Feuerleitung: nächste Niederlage ohne Rückzugszeit, einmalig', () => {
+    let s = setup({ vehicles: { artillery: 1 } });
+    s = B.sendMission(s, 'firesupport', ['b0'], 4, T0);
+    s = B.claimExpedition(s, 0, T0 + 4 * H);
+    expect(B.baseSummary(s).retreat).toBe(1);
+  });
+
   it('Luftschlag: keine Überfälle, solange der Schutz hält', () => {
     let s = setup({ vehicles: { gunship: 1 } });
     s = B.sendMission(s, 'strike', ['b0'], 3, T0);
