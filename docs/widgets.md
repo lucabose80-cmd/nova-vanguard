@@ -4,14 +4,10 @@
 `vite.config.js` setzt beim Build `__OTA__ = { id: "<version>+<commit>", time }` und legt `ota-manifest.json` ins Bundle.
 Die Optionen zeigen "OTA 0.9.45+abc1234 · Datum". Gleiche Nummer = gleicher Web-Stand, egal wie alt die APK-Hülle ist.
 
-## Widgets (Web-Seite fertig, native Seite noch offen)
-Es gibt noch kein `android/`-Projekt und kein Capacitor. Fertig ist die Schnittstelle:
-- `src/game/widgetSnapshot.js`: kleiner JSON-Snapshot (Lauf: Planet/Gebiet/Zone x/20, Boss, Kader-Icons; Krieg: gehaltene Planeten/Gebiete).
-- `src/native/widgets.js`: ruft alle 30 s `window.Capacitor.Plugins.NovaWidget.update({ json })` auf, nur wenn es das Plugin gibt.
-
-### Nächste Schritte (braucht Android-Studio/CI, keine Konten)
-1. `npm i @capacitor/core @capacitor/cli @capacitor/android`, `npx cap init`, `webDir: dist`, `npx cap add android`.
-2. Kotlin-Plugin `NovaWidgetPlugin` (`@CapacitorPlugin`, Methode `update`): JSON in SharedPreferences `nova_widget` schreiben und `AppWidgetManager` aktualisieren.
-3. Zwei `AppWidgetProvider`: "Lauf" (Gebiet, Zonenbalken, Kader-Icons) und "Krieg" (Planeten x/y, Gebiete). Schlicht: ein Balken plus eine Zeile, Tipp öffnet die App.
-4. Bekannte Grenze: Widgets zeigen den Stand beim letzten App-Öffnen/-Betrieb; im Hintergrund läuft nichts weiter (Idle-Simulation offline erst beim Öffnen).
-5. APK per GitHub Actions bauen; Signierschlüssel als Secret (kein neues Konto nötig).
+## Widgets
+- Web: `src/game/widgetSnapshot.js` (JSON-Snapshot, Version 1) und `src/native/widgets.js` (ruft `NovaWidget.update({json})`, alle 30 s, nur in der APK).
+- Android: `android/` (Capacitor), Java-Plugin `NovaWidgetPlugin` speichert den Snapshot in SharedPreferences `nova_widget`; zwei Widgets `RunWidget` (Gebiet, Zone x/20, Kader-Icons) und `WarWidget` (Planeten/Gebiete). Tippen öffnet die App.
+- Build: `.github/workflows/android.yml` baut eine Debug-APK (Artefakt `nova-vanguard-debug-apk`), ohne Secrets.
+- Lokal: `npm run build && npx cap sync android`, dann in `android/` `./gradlew assembleDebug` (braucht Android-SDK).
+- Grenze: Widgets zeigen den Stand vom letzten App-Betrieb; im Hintergrund läuft nichts weiter.
+- Offen: signierte Release-APK mit festem Schlüssel (Secret, nur nach Rückfrage beim Owner), OTA-Updates der APK.
