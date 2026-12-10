@@ -1,13 +1,22 @@
-export const APP_VERSION = '0.9.65';
+export const APP_VERSION = '0.9.66';
 
 export const CHANGELOG = [
   {
-    version: '0.9.65',
+    version: '0.9.66',
     date: '2026-12-10',
     changes: [
       'Story und Chronik: Die Galaxie hat eine Zeitrechnung (Saison 1 = Jahr 412 NZ, „nach dem Zusammenbruch“). Jede Saisonphase erzählt ein Kapitel, die Rückeroberung erzählt, wie die letzte Saison ausging (überrannt, gehalten, zurückgeschlagen)',
       'Fünf Arten des Saison-Ereignisses mit eigenem Gegner und eigener Regel: Verheerung, Glutsturm (Bastion zählt mehr), Große Stille (Funkdienst zählt dreifach), Wiederkehr (Gefallene kehren zurück, Spenden zählen mehr) und Treibjagd (härtere Wellen, mehr Punkte). Bei Wiederholung heißt es „Die Zweite …“',
       'Chronik der Galaxie im Saison-Fenster mit Lagebericht; neue Spieler erfahren, welches Jahr ist und wie lange die letzte Verheerung her ist. Gelber Punkt am Saison-Chip bei neuem Kapitel',
+    ],
+  },
+  {
+    version: '0.9.65',
+    date: '2026-12-10',
+    changes: [
+      '🔬 Neu: Forschung. Acht dauerhafte Projekte (Schaden, Leben, Heilung, Credits, Offline u. a.), ein Projekt gleichzeitig, läuft auch offline und bleibt nach dem Purge. Daten gibt es für Erfolge, Bosse und Tagesaufträge',
+      '🏺 Neu: Relikte. Bosse lassen 16 seltene Funde fallen (Sammelbuch, Stufen durch Doppelfunde). Alles im neuen 🔬-Knopf der Crew-Leiste, dort auch die Erfolge',
+      '🏆 Mehr Erfolge (10 Zähler, bis 40 Stufen): +0,1 % Credits und +0,05 % Schaden je Erfolg, dazu 2 Forschungsdaten',
     ],
   },
   {

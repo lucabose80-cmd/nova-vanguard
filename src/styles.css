@@ -713,3 +713,7 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .chronicle-entry .outcome.o0 { color: #ff6a6a; }
 .chronicle-entry .outcome.o1 { color: #ffcf4a; }
 .chronicle-entry .outcome.o2 { color: #6aff9a; }
+.archive .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+.archive .tile { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 6px 4px; border: 1px solid var(--panel-border); border-radius: 8px; }
+.archive .tile.locked { opacity: 0.5; }
+.archive .daily-row small { display: block; }

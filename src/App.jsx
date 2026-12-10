@@ -18,6 +18,7 @@ import DevPanel from './components/DevPanel.jsx';
 import * as W from './game/war.js';
 import * as D from './game/dev.js';
 import { syncDaily, claimDaily } from './game/daily.js';
+import { startResearch, syncResearch, seeRelics } from './game/meta.js';
 import { sendExpedition, claimExpedition } from './game/expedition.js';
 import { sendMission, toggleGuard } from './game/base.js';
 import { autoTeam } from './game/balance.js';
@@ -149,7 +150,7 @@ export default function App() {
       const now = Date.now();
       setGame((g00) => {
         const g0 = settle(checkSeason(g00, now).state, now);
-        const g = syncDaily(g0, now);
+        const g = syncResearch(syncDaily(g0, now), now);
         const dt = (now - g.lastTick) / 1000;
         if (dt <= 0) return g;
         if (dt > OFFLINE_THRESHOLD) {
@@ -224,6 +225,8 @@ export default function App() {
     claimDrop: act(G.claimDrop, 'claim'),
     autoTeam: act(autoTeam),
     claimDaily: act(claimDaily, 'claim'),
+    startResearch: act(startResearch, 'claim'),
+    seeRelics: act(seeRelics),
     sendExpedition: act(sendExpedition),
     claimExpedition: act(claimExpedition, 'claim'),
     sendMission: act((g, ...a) => { if (notifyEnabled()) askPermission(); return sendMission(g, ...a); }),

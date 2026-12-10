@@ -100,6 +100,11 @@ export default function DevPanel({ game, apply, dev, setDev, onOffline, onReset,
           {btn('Alle Fahrzeuge', () => apply((g) => D.grantVehicles(g, 1)))}
           {btn('Fahrzeug-Ankunft zeigen', () => { window.dispatchEvent(new Event('nv-veh-arrival')); say('Ankunft: Szene ansehen'); })}
           {btn('Fahrzeuge max.', () => apply((g) => D.grantVehicles(g, 99)))}
+          {btn('+20 Forschungsdaten', () => apply((g) => D.addResearchData(g, 20)))}
+          {btn('Forschung fertig', () => apply(D.finishResearch))}
+          {btn('Relikt finden', () => apply((g) => D.findRelic(g)))}
+          {btn('Alle Relikte', () => apply((g) => D.grantRelics(g, 1)))}
+          {btn('Relikte max.', () => apply((g) => D.grantRelics(g, 3)))}
           {btn('Missionen fertig', () => apply(D.finishMissions))}
           {btn('Überfall auf Basis', () => { apply(D.raidNow); say('Überfall aufgelöst (Basis-Protokoll im Crew-Tab)'); })}
         </div>
