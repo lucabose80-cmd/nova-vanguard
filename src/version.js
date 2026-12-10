@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.70';
+export const APP_VERSION = '0.9.71';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.71',
+    date: '2026-12-10',
+    changes: [
+      'Zwischensequenzen: Kurze Pixelszenen mit Text zu Story-Momenten (Spielstart, Vorboten und Ausbruch je Art des Ereignisses, Ausgang der Vorsaison, erster Boss, erster Planet). Tippen für weiter, jederzeit überspringbar, in den Optionen abschaltbar oder erneut ansehbar',
+    ],
+  },
   {
     version: '0.9.70',
     date: '2026-12-10',
