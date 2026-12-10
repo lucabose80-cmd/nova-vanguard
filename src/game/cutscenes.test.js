@@ -52,3 +52,17 @@ describe('Meilenstein-Sequenzen', () => {
     expect(pendingCutscene(g, Date.now())?.id).toBe('rare-epic');
   });
 });
+
+describe('Ende des Purges', () => {
+  it('kurz vor Saisonende läuft die lange Endsequenz, je Art mit eigenem Text', async () => {
+    const { END_KINDS } = await import('./cutscenes.js');
+    const { PURGE_KINDS } = await import('./purgeKinds.js');
+    expect(END_KINDS().sort()).toEqual(Object.keys(PURGE_KINDS).sort());
+    let g = markCutsceneSeen(markCutsceneSeen(G.newGame(), 'intro'), 'omens-1');
+    const c = pendingCutscene(g, S.seasonEnd(1) - 3600e3);
+    expect(c.id).toBe('end-1');
+    expect(c.frames.length).toBeGreaterThanOrEqual(5);
+    g = markCutsceneSeen(g, c.id);
+    expect(pendingCutscene(g, S.seasonEnd(1) - 3600e3)?.id).not.toBe('end-1');
+  });
+});

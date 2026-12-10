@@ -16,6 +16,10 @@ const T = {
   station: { sky: ['#02030a', '#060a1c', '#12204a'], star: 1, ground: null, planet: { c: ['#c0884a', '#5a3820'], ring: false }, station: true },
   relic: { sky: ['#04040a', '#0e0a1c', '#241440'], star: 0.3, ground: '#07060c', relic: true },
   recruit: { sky: ['#0a0e22', '#1c2a54', '#2a3a70'], star: 0.5, ground: '#0a0c14', spot: true },
+  'collapse-omen': { sky: ['#0a0608', '#2a0e0e', '#5a1a10'], star: 0.5, ground: null, bigPlanet: { c: ['#c0704a', '#4a2418'] }, crack: true, embers: 25 },
+  collapse: { sky: ['#0a0406', '#200a0c', '#40100c'], star: 0.5, ground: null, bigPlanet: { c: ['#c0704a', '#4a2418'] }, shatter: true },
+  lost: { sky: ['#0a0406', '#2a0c0c', '#5a2010'], star: 0.1, ground: '#07040a', ruins: true, smoke: true, embers: 45, fallen: true },
+  void: { sky: ['#000000', '#02030a', '#04061a'], star: 0.08, ground: null, lone: true },
   'swarm-omen': { sky: ['#06060e', '#10162a', '#1c2a3a'], star: 0.9, ground: '#08080c', pods: 6, podColor: '#7dff9a' },
   swarm:  { sky: ['#12060a', '#3a0a14', '#7a1a18'], star: 0.3, ground: '#0a0406', pods: 26, podColor: '#9dff6a', red: true },
   'ash-omen': { sky: ['#1a0a0a', '#4a1a10', '#8a3014'], star: 0.2, ground: '#0e0605', sunRed: true, embers: 20 },
@@ -79,6 +83,7 @@ function ground(ctx, W, H, th, t) {
   }
   if (th.spot) { ctx.fillStyle = '#ffffff14'; ctx.beginPath(); ctx.moveTo(W * 0.5 - 4, 0); ctx.lineTo(W * 0.5 + 4, 0); ctx.lineTo(W * 0.5 + 34, gy); ctx.lineTo(W * 0.5 - 34, gy); ctx.fill(); const x = W * 0.5; px(ctx, x - 3, gy - 22, 6, 22, '#05060a'); px(ctx, x - 2, gy - 28, 4, 6, '#05060a'); px(ctx, x - 1, gy - 26, 2, 1, '#6af0ff'); }
   if (th.relic) { const x = W * 0.5, y = gy - 12 + Math.sin(t * 2) * 2; for (let r = 18; r > 0; r -= 3) px(ctx, x - r, y - r, r * 2, r * 2, `#b36bff${r < 7 ? '40' : '10'}`); px(ctx, x - 3, y - 5, 6, 10, '#d8b0ff'); px(ctx, x - 1, y - 8, 2, 4, '#ffffff'); px(ctx, x - 8, gy - 3, 16, 3, '#1a1426'); }
+  if (th.fallen) { for (let k = 0; k < 28; k++) px(ctx, W * 0.3 + k, gy - 2 - k * 0.15, 1, 1, '#8a7a60'); px(ctx, W * 0.3 + 14, gy - 5, 12, 4, '#7a2a24'); for (let i = 0; i < 4; i++) { const f = 2 + Math.round(Math.abs(Math.sin(t * 9 + i * 2)) * 3); px(ctx, W * (0.15 + i * 0.22), gy - f - 2, 3, f, i % 2 ? '#ff7a2a' : '#ffb040'); } }
   if (th.banner) { px(ctx, W * 0.5, gy - 30, 1, 30, '#c9b49a'); const w = Math.round(14 + Math.sin(t * 4) * 2); px(ctx, W * 0.5 + 1, gy - 30, w, 9, '#d9503a'); px(ctx, W * 0.5 + 3, gy - 27, 3, 3, '#ffe2a0'); }
   return gy;
 }
@@ -93,6 +98,31 @@ export function drawScene(ctx, W, H, t, themeId) {
     px(ctx, 0, 0, 0, 0, c);
     planet(ctx, W, H, t, W * 0.5, H * 0.62 - (th.sunRed ? 0 : 6), r, c, mix(c, '#400000', 0.5), false);
   }
+  if (th.bigPlanet) {
+    const cx = W * 0.5, cy = H * 0.45, R = W * 0.3, [c1, c2] = th.bigPlanet.c;
+    if (th.crack) {
+      const sh = Math.round(Math.sin(t * 30) * 1.2);
+      planet(ctx, W, H, t, cx + sh, cy, R, c1, c2, false);
+      for (let i = 0; i < 7; i++) { let x = cx + sh + (hash(i * 3) - 0.5) * R, y = cy - R * 0.8; for (let k = 0; k < 18; k++) { x += (hash(i * 11 + k) - 0.5) * 5; y += 4.2; if (Math.hypot(x - cx, y - cy) > R) break; px(ctx, x, y, 1, 1, Math.sin(t * 4 + i) > -0.3 ? '#ffd27a' : '#ff6a2a'); px(ctx, x + 1, y, 1, 1, '#ff6a2a'); } }
+    } else if (th.shatter) {
+      const p = (t % 7) / 7;
+      if (p < 0.18) { planet(ctx, W, H, t, cx + Math.round(Math.sin(t * 40) * 2), cy, R, c1, c2, false); }
+      else {
+        const q = (p - 0.18) / 0.82;
+        const flash = Math.max(0, 1 - q * 5);
+        for (let i = 0; i < 70; i++) {
+          const ang = hash(i * 2.3) * 6.283, sp = 0.4 + hash(i * 7.1), d = R * 0.3 + q * q * R * 2.2 * sp, r = 1 + hash(i * 5) * 4;
+          const x = cx + Math.cos(ang) * d, y = cy + Math.sin(ang) * d * 0.8;
+          px(ctx, x, y, r, r, mix(i % 3 ? c1 : '#ffb040', c2, q));
+        }
+        if (flash > 0) for (let r = R; r > 0; r -= 4) px(ctx, cx - r, cy - r * 0.8, r * 2, r * 1.6, `#ffd27a${Math.floor(flash * 60).toString(16).padStart(2, '0')}`);
+        const g = Math.min(1, q * 1.6);
+        if (q > 0.35) planet(ctx, W, H, t, W * 0.82, H * 0.2, Math.round(2 + 9 * Math.min(1, (q - 0.35) * 1.6)), '#7fe0a0', '#2a6a5a', false);
+        void g;
+      }
+    }
+  }
+  if (th.lone) { const x = W * 0.5, y = H * 0.4, a = 0.5 + 0.5 * Math.sin(t * 1.5); px(ctx, x, y, 2, 2, mix('#202840', '#ffffff', a)); px(ctx, x - 3, y, 8, 1, mix('#04061a', '#6a7aa0', a)); px(ctx, x, y - 3, 1, 8, mix('#04061a', '#6a7aa0', a)); }
   if (th.planet) planet(ctx, W, H, t, W * 0.62, H * 0.38, W * 0.26, th.planet.c[0], th.planet.c[1], th.planet.ring);
   if (th.portal) {
     const cx = W * 0.5, cy = H * 0.3;
