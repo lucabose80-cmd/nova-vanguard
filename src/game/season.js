@@ -12,6 +12,7 @@ import { newWar, isGarrisoned, anchorBoss } from './war.js';
 import { squadSide, aiSide, clash, sidePower } from './warCombat.js';
 import { WORLD, ZONES_PER_REGION, TEAM_SLOTS, VEHICLES } from './data.js';
 import { SECTOR } from './warData.js';
+import { PURGE_KINDS, kindIdFor, FOCUS_MULT } from './purgeKinds.js';
 
 const DAY = 24 * 3600 * 1000;
 
@@ -74,13 +75,29 @@ export const SEASON = {
  * Auswertung über die Telemetrie (doc.season) und das Saison-Archiv (account.seasons).
  */
 export const SEASON_PLAN = {
-  1: { note: 'Pilotsaison' },
+  1: { note: 'Pilotsaison', kind: 'swarm' },
 };
 
-export function seasonConfig(id) {
+/**
+ * Regeln der Saison id: SEASON, darüber die Art des Ereignisses (purgeKinds.js: Name, Gegner, Twist, Wellen),
+ * darüber der Plan-Eintrag. kind: Plan-Eintrag oder Rotation; devKind nur im Test-Modus.
+ */
+export function seasonConfig(id, devKind) {
   const o = SEASON_PLAN[id] ?? {};
-  return { ...SEASON, ...o, defense: { ...SEASON.defense, ...(o.defense ?? {}) }, rebuild: { ...SEASON.rebuild, ...(o.rebuild ?? {}) }, phases: o.phases ?? SEASON.phases };
+  const kind = devKind && PURGE_KINDS[devKind] ? devKind : kindIdFor(id, o.kind);
+  const k = PURGE_KINDS[kind];
+  const ko = k.overrides ?? {};
+  return {
+    ...SEASON, ...ko, ...o,
+    kind, eventName: o.eventName ?? k.eventName, enemyName: o.enemyName ?? k.enemyName, focus: o.focus ?? k.focus, lineups: k.lineups,
+    defense: { ...SEASON.defense, ...(ko.defense ?? {}), ...(o.defense ?? {}) },
+    rebuild: { ...SEASON.rebuild, ...(ko.rebuild ?? {}), ...(o.rebuild ?? {}) },
+    phases: o.phases ?? SEASON.phases,
+  };
 }
+
+/** Faktor für den Abwehrweg, auf den die Art des Ereignisses setzt (waves | bastion | donate | scout). */
+export const focusMult = (C, path) => (C.focus === path ? FOCUS_MULT : 1);
 
 /** Schlüssel im Spielstand, die der Purge neu anlegt (außer den Verlusten an Crew, Fahrzeugen, Kampagne, Credits). */
 export const SEASON_OWNED = ['war'];
@@ -98,7 +115,7 @@ export function seasonIdAt(ms) {
   while (ms >= seasonEnd(id)) id++;
   return id;
 }
-export const cfg = (state) => seasonConfig(state.season?.id ?? 1);
+export const cfg = (state) => seasonConfig(state.season?.id ?? 1, state.season?.devKind);
 
 // ---------- Zustand ----------
 
@@ -253,15 +270,10 @@ export function waveFoe(me, target) {
 }
 
 /** Aufstellung der Welle (Grafik-Schlüssel wie enemy.sprite): wechselt reihum, jede sechste Welle bringt den Nestkönig. */
-const LINEUPS = [
-  ['purgeBrood', 'purgeBrood', 'purgeBrood'],
-  ['purgeBrood', 'purgeSpitter', 'purgeSpitter'],
-  ['purgeRavager', 'purgeBrood'],
-  ['purgeCarapace', 'purgeSpitter', 'purgeBrood'],
-  ['purgeRavager', 'purgeCarapace'],
-  ['purgeOverlord', 'purgeBrood', 'purgeBrood'],
-];
-export const waveLineup = (n) => LINEUPS[((n % LINEUPS.length) + LINEUPS.length) % LINEUPS.length];
+export const waveLineup = (n, C = seasonConfig(1)) => {
+  const L = C.lineups ?? PURGE_KINDS.swarm.lineups;
+  return L[((n % L.length) + L.length) % L.length];
+};
 
 /** Eine Welle bekämpfen: Gegner auf den eigenen Trupp zugeschnitten (Siegchance waveChance). Gibt { state, win, points } zurück. */
 export function fightWave(state, rng = Math.random, now = Date.now()) {
@@ -272,10 +284,10 @@ export function fightWave(state, rng = Math.random, now = Date.now()) {
   if (me.empty) return { state, win: null, points: 0 };
   const { foe, chance } = waveFoe(me, C.defense.waveChance);
   const win = rng() < chance;
-  const pts = C.defense.wavePoints * st.weight * (win ? 1 : 0.25);
+  const pts = C.defense.wavePoints * st.weight * (win ? 1 : 0.25) * focusMult(C, 'waves');
   let s = addPoints(state, pts, 'waves');
   if (win) s = { ...s, season: { ...s.season, stats: { ...s.season.stats, wins: (s.season.stats.wins ?? 0) + 1 } } };
-  s = { ...s, season: { ...s.season, lastWave: now, lastResult: { win, points: pts, at: now, foes: waveLineup(st.n) }, daily: { ...dailyOf(state, now), waves: st.n + 1 } } };
+  s = { ...s, season: { ...s.season, lastWave: now, lastResult: { win, points: pts, at: now, foes: waveLineup(st.n, C) }, daily: { ...dailyOf(state, now), waves: st.n + 1 } } };
   return { state: s, win, points: pts, chance };
 }
 
@@ -306,7 +318,7 @@ export function donate(state, amount, now = Date.now()) {
   const room = C.defense.donateCap - d.donated;
   if (room <= 0) return state;
   const pts = Math.min(room, donationPoints(state, amount));
-  let s = addPoints({ ...state, credits: state.credits - amount }, pts, 'donated', amount);
+  let s = addPoints({ ...state, credits: state.credits - amount }, pts * focusMult(C, 'donate'), 'donated', amount);
   return { ...s, season: { ...s.season, daily: { ...d, donated: d.donated + pts } } };
 }
 
@@ -314,7 +326,8 @@ export function donate(state, amount, now = Date.now()) {
 export function scout(state, now = Date.now()) {
   const d = dailyOf(state, now);
   if (!defenseOpen(state, now) || d.scouted) return state;
-  let s = addPoints(state, cfg(state).defense.scoutPoints, 'scouts');
+  const C = cfg(state);
+  let s = addPoints(state, C.defense.scoutPoints * focusMult(C, 'scout'), 'scouts');
   return { ...s, season: { ...s.season, daily: { ...d, scouted: true } } };
 }
 
@@ -336,7 +349,7 @@ export function settle(state, now = Date.now()) {
   const to = Math.min(t1, seasonEnd(s0.id));
   const hours = Math.min(24, Math.max(0, (to - from) / 3600e3));
   const crew = bastionPick(state).length;
-  if (hours > 0 && crew > 0) s = addPoints(s, crew * C.defense.bastionRate * hours, 'bastionHours', crew * hours);
+  if (hours > 0 && crew > 0) s = addPoints(s, crew * C.defense.bastionRate * hours * focusMult(C, 'bastion'), 'bastionHours', crew * hours);
   // Nester: Stärke sinkt jeden Tag
   const day = Math.max(0, Math.floor((t1 - open) / DAY));
   if (day !== s0.nestDay && s.war?.sector && s.season.nestsSeeded) {
@@ -471,7 +484,7 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
   const account = {
     ...acc,
     seasons: [{
-      id: old.id, event: C.eventName, points: old.points ?? 0, tier, galaxyTier: old.galaxyTier ?? 0, veteran: veteranSeason, title,
+      id: old.id, event: C.eventName, kind: C.kind, points: old.points ?? 0, tier, galaxyTier: old.galaxyTier ?? 0, veteran: veteranSeason, title,
       fallen: plan.fallen.length, kept: plan.survivors.length, crew: plan.crew, stats: old.stats ?? {}, at: now,
     }, ...(acc.seasons ?? [])].slice(0, 50),
     cosmetics: [...(acc.cosmetics ?? []), ...cosmetics],
@@ -543,4 +556,11 @@ export const devSkipDay = (state, now = Date.now()) => {
   const s = getSeason(state);
   return settle({ ...state, season: { ...s, skew: (s.skew ?? 0) + DAY, lastSettle: (s.lastSettle ?? now) - DAY } }, now);
 };
+/** Test: Art des Ereignisses der laufenden Saison durchschalten. */
+export function devCycleKind(state) {
+  const ids = Object.keys(PURGE_KINDS);
+  const s = getSeason(state);
+  const cur = cfg(state).kind;
+  return { ...state, season: { ...s, devKind: ids[(ids.indexOf(cur) + 1) % ids.length] } };
+}
 export const devSetGalaxyTier = (state, tier) => ({ ...state, season: { ...getSeason(state), galaxyTier: Math.max(0, Math.min(2, tier)) } });
