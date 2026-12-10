@@ -10,6 +10,7 @@ import HangarPanel from './HangarPanel.jsx';
 import CharacterSheet from './CharacterSheet.jsx';
 import Sheet from './Sheet.jsx';
 import DailyCard, { DailyChip } from './DailyCard.jsx';
+import ArchivePanel, { ArchiveChip } from './ArchivePanel.jsx';
 import BaseSheet, { BaseChip } from './BasePanel.jsx';
 
 const AMOUNTS = [1, 10, 100, 'max'];
@@ -59,6 +60,7 @@ export default function CrewPanel({ game, actions }) {
           </button>
         )}
         <DailyChip game={game} onClick={() => setPanel('daily')} />
+        <ArchiveChip game={game} onClick={() => { setPanel('archive'); actions.seeRelics(); }} />
         <button className="btn chip" onClick={() => setPanel('hangar')} aria-label="Hangar" disabled={!hangarOpen}>
           {vehicle ? vehicle.icon : hangarOpen ? '🚚' : '🔒'}
           {hangarOpen && !vehicle && <b className="dot-alert">!</b>}
@@ -109,6 +111,11 @@ export default function CrewPanel({ game, actions }) {
       {panel === 'daily' && (
         <Sheet title="Aufträge & Erfolge" onClose={() => setPanel(null)}>
           <DailyCard game={game} actions={actions} />
+        </Sheet>
+      )}
+      {panel === 'archive' && (
+        <Sheet title="Forschung & Relikte" onClose={() => setPanel(null)}>
+          <ArchivePanel game={game} actions={actions} />
         </Sheet>
       )}
       {panel === 'hangar' && (

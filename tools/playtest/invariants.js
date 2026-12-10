@@ -21,6 +21,14 @@ export function checkState(s) {
   if (new Set(s.team).size !== s.team.length) bad('team-dup', 'Doppelte IDs im Team');
   for (const id of s.team) if (!ids.has(id)) bad('team-ghost', `Team verweist auf entlassene/unbekannte ID ${id}`);
 
+  // Forschung und Relikte (ab 0.9.62): Daten nie negativ, Stufen im Rahmen
+  if (s.research) {
+    if (!finite(s.research.spent) || s.research.spent < 0) bad('research-spent', `Forschung: ausgegeben ${s.research.spent}`);
+    const free = (s.research.bonus ?? 0) >= 0 ? null : 'x';
+    if (free) bad('research-bonus', 'Forschung: Bonusdaten negativ');
+  }
+  for (const [id, n] of Object.entries(s.relics?.owned ?? {})) if (!(n >= 1)) bad('relic-count', `Relikt ${id} mit Anzahl ${n}`);
+
   const u = G.slotUsage(s);
   if (u.ground > u.slots.ground || u.air > u.slots.air) bad('slots-over', `Team belegt ${u.ground}/${u.slots.ground} Boden, ${u.air}/${u.slots.air} Luft`);
 

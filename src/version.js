@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.61';
+export const APP_VERSION = '0.9.62';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.62',
+    date: '2026-12-10',
+    changes: [
+      '🔬 Neu: Forschung. Acht dauerhafte Projekte (Schaden, Leben, Heilung, Credits, Offline u. a.), ein Projekt gleichzeitig, läuft auch offline und bleibt nach dem Purge. Daten gibt es für Erfolge, Bosse und Tagesaufträge',
+      '🏺 Neu: Relikte. Bosse lassen 16 seltene Funde fallen (Sammelbuch, Stufen durch Doppelfunde). Alles im neuen 🔬-Knopf der Crew-Leiste, dort auch die Erfolge',
+      '🏆 Mehr Erfolge (10 Zähler, bis 40 Stufen): +0,1 % Credits und +0,05 % Schaden je Erfolg, dazu 2 Forschungsdaten',
+    ],
+  },
   {
     version: '0.9.61',
     date: '2026-12-10',

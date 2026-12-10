@@ -6,6 +6,7 @@ import {
   findRegion, regionOrdinal,
 } from './data.js';
 import { achievementBonus } from './achievements.js';
+import { metaBonus, offlineBonus, rollRelic, relicRng } from './meta.js';
 import { advanceBase, breachOf } from './base.js';
 import { rebuildBonus, newSeasonState, newAccount, seasonIdAt, SEASON } from './season.js';
 import { warpFactor, prestigeBonus, mentorMult, advanceWar, marketDiscount, offlineBonusHours, isGarrisoned, newWar, newCommand, autopilotUnlocked } from './war.js';
@@ -169,6 +170,8 @@ export function teamStats(state) {
   for (const [k, v] of Object.entries(vb)) syn[k] = (syn[k] ?? 0) + v;
   // Galaxiekrieg (Herrschaftsboni) und Kommando-Baum
   for (const [k, v] of Object.entries(prestigeBonus(state))) syn[k] = (syn[k] ?? 0) + v;
+  // Forschung und Relikte (dauerhaft, überleben den Purge)
+  for (const [k, v] of Object.entries(metaBonus(state))) syn[k] = (syn[k] ?? 0) + v;
   let atk = 0, bossAtk = 0, hp = 0, heal = 0, pierceAtk = 0, burst = 0;
   for (const c of members) {
     const s = charStats(c);
@@ -942,10 +945,21 @@ function tickCore(state, dt, rdt, rng) {
       events.credits += reward;
       events.bossKilled = true;
       s.stats.bossKills += 1;
+      {
+        const ord = regionOrdinal(zone.planet.id, zone.region.id);
+        const rr = rollRelic(s, relicRng(s.stats.bossKills, ord), ord);
+        if (rr.found) {
+          const { relics, research } = rr.state;
+          s.relics = relics;
+          if (research) s.research = research;
+          events.relic = rr.found;
+          addLog(b, `🏺 Fund: ${rr.found.relic.name}${rr.found.dup ? ` (Stufe ${Math.min(3, rr.found.count)})` : ''}`);
+        } else s.relics = rr.state.relics;
+      }
       addLog(b, `💀 Gebietsboss besiegt: ${b.enemy.name}! +${reward} Credits`);
       events.regionCleared = true;
     } else {
-      let reward = zone.reward * ts.creditMult * (rallyOn ? 1 + RALLY.credits : 1) * (s.offline ? OFFLINE_RATE : 1);
+      let reward = zone.reward * ts.creditMult * (rallyOn ? 1 + RALLY.credits : 1) * (s.offline ? OFFLINE_RATE + offlineBonus(s) : 1);
       // Fangprämie (Jagdbike): jeder 5. Abschuss bringt mehr
       if (ts.hunt > 0) {
         b.huntKills = (b.huntKills ?? 0) + 1;
