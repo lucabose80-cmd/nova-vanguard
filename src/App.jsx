@@ -23,7 +23,7 @@ import { tabBadges } from './game/badges.js';
 import { onboardingHint } from './game/hints.js';
 import { fmt } from './components/format.js';
 import { pushWidgetSnapshot } from './native/widgets.js';
-import { checkSeason, toggleBunker, dismissReport } from './game/season.js';
+import { checkSeason, toggleBunker, dismissReport, settle, toggleBastion, donate, scout, fightWave } from './game/season.js';
 import SeasonChip from './components/SeasonChip.jsx';
 
 const PANEL_MS = 500; // Takt für Panels außerhalb des Kampfs
@@ -36,9 +36,9 @@ function catchUp(saved, now = Date.now()) {
   const elapsed = (now - (saved.lastTick ?? now)) / 1000;
   if (elapsed > OFFLINE_THRESHOLD) {
     const { state, summary } = G.simulateOffline(base, elapsed);
-    return { game: { ...state, lastTick: now }, offline: summary };
+    return { game: settle({ ...state, lastTick: now }, now), offline: summary };
   }
-  return { game: { ...base, lastTick: now }, offline: null };
+  return { game: { ...settle(base, now), lastTick: now }, offline: null };
 }
 
 function initGame() {
@@ -132,7 +132,7 @@ export default function App() {
       if (document.visibilityState === 'hidden') return;
       const now = Date.now();
       setGame((g00) => {
-        const g0 = checkSeason(g00, now).state;
+        const g0 = settle(checkSeason(g00, now).state, now);
         const g = syncDaily(g0, now);
         const dt = (now - g.lastTick) / 1000;
         if (dt <= 0) return g;
@@ -204,6 +204,10 @@ export default function App() {
     advanceRegion: act(G.advanceRegion),
     toggleBunker: act(toggleBunker),
     dismissReport: act(dismissReport),
+    toggleBastion: act(toggleBastion),
+    donate: act(donate),
+    scout: act(scout),
+    fightWave: act((g) => fightWave(g).state),
     joinWar: act(W.joinWar),
     startOperation: act(W.startOperation),
     cancelOperation: act(W.cancelOperation),

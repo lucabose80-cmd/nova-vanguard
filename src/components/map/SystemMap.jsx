@@ -3,6 +3,7 @@ import * as G from '../../game/engine.js';
 import { WORLD } from '../../game/data.js';
 import { regionLiberation } from './PlanetMap.jsx';
 import * as War from '../../game/war.js';
+import { iconUrl } from '../../pixel/icons.js';
 import { PLAYER, FACTIONS, LANES, JUMPS, SYSTEMS } from '../../game/warData.js';
 import { SYSTEM_MAPS, systemOfBody, orbitPoint, rnd, starfield } from './mapLayout.js';
 
@@ -191,6 +192,9 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                       transform={`rotate(${-90 + k * 120} ${b.x} ${b.y})`}
                     />
                   ))}
+                  {b.sp.owners.every((o) => o === 'purge') && iconUrl('nest') && (
+                    <image href={iconUrl('nest')} x={b.x + r * 0.45} y={b.y - r - 12} width="18" height="18" className="sm-nest" style={{ imageRendering: 'pixelated' }} />
+                  )}
                   {b.sp.claimed && <text x={b.x} y={b.y + 4} textAnchor="middle" className="sm-lock">👑</text>}
                   <text x={b.x} y={b.y + r + 14} textAnchor="middle" className="sm-name">{b.wp.name.toUpperCase()}</text>
                   <text x={b.x} y={b.y + r + 25} textAnchor="middle" className="sm-sub">

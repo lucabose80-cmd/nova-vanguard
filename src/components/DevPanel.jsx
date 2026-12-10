@@ -98,6 +98,7 @@ export default function DevPanel({ game, apply, dev, setDev, onOffline, onReset,
           {btn('Alle +100 Level', () => apply((g) => D.levelAll(g, 100)))}
           {btn('+10 Kaderplätze', () => apply((g) => D.addRosterSlots(g, 10)))}
           {btn('Alle Fahrzeuge', () => apply((g) => D.grantVehicles(g, 1)))}
+          {btn('Fahrzeug-Ankunft zeigen', () => { window.dispatchEvent(new Event('nv-veh-arrival')); say('Ankunft: Szene ansehen'); })}
           {btn('Fahrzeuge max.', () => apply((g) => D.grantVehicles(g, 99)))}
           {btn('Missionen fertig', () => apply(D.finishMissions))}
           {btn('Überfall auf Basis', () => { apply(D.raidNow); say('Überfall aufgelöst (Basis-Protokoll im Crew-Tab)'); })}
@@ -133,6 +134,7 @@ export default function DevPanel({ game, apply, dev, setDev, onOffline, onReset,
         <div className="muted">Saison {S.getSeason(game).id}: {S.phaseAt(game).label}, Beitrag {S.getSeason(game).points}, Galaxie {S.getSeason(game).galaxyTier}</div>
         <div className="dev-row">
           {btn('Phase springen', () => { apply((g) => S.devNextPhase(g)); say('Nächste Saisonphase'); }, 'btn-primary')}
+          {btn('+1 Tag', () => { apply((g) => S.devSkipDay(g)); say('Einen Tag vorgespult'); })}
           {btn('Purge jetzt auslösen', () => { if (window.confirm('Purge jetzt? Crew, Fahrzeuge und Kampagne gehen verloren (Tipp: vorher Spielstand exportieren).')) { apply((g) => S.devPurgeNow(g)); say('Der Purge ist durch'); } }, 'btn-danger')}
         </div>
         <div className="dev-row">

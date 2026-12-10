@@ -1,14 +1,48 @@
-export const APP_VERSION = '0.9.46';
+export const APP_VERSION = '0.9.50';
 
 export const CHANGELOG = [
   {
-    version: '0.9.46',
+    version: '0.9.50',
     date: '2026-12-10',
     changes: [
       'Planetenbasis: Auf deinem Planeten steht jetzt eine feste Basis. Feldlager zu Beginn, Außenposten nach Gebiet 1, die große Festung erst, wenn alle Gebiete des Planeten erobert sind (Chip ⛺/🏗️/🏰 in der Crew-Leiste)',
       'Missionen ersetzen die Expeditionen: Aufklärung zu Fuß, Versorgungsfahrt (Transporter, bis 3 Figuren), Vorstoß (Läufer, schwächt den nächsten Gebietsboss), Rettungseinsatz (Sanitätsgleiter, bringt eine seltene oder epische Figur) und Luftschlag (Kanonenboot, 12 Std. keine Überfälle). Fahrzeug-Level macht Missionen kürzer. Höchstens 2 Credit-Missionen gleichzeitig, die weiteren Plätze (Außenposten 3, Festung 4) sind für Sondermissionen',
       'Überfälle ab dem Außenposten: Alle 4 Std. greifen Gegner die Basis an. Wer nicht im Trupp, in einer Garnison oder auf Mission ist, verschanzt sich und verteidigt. Angreifer müssen anlaufen und stehen dabei unter Beschuss (Festung: längster Anlauf). Abgewehrt gibt Beute, verloren plündert die Hälfte der nicht abgeholten Missionsbeute',
       'Das Sheet zeigt, wie stark die Basis verteidigt bleibt, wenn eine Crew losfährt. Fährt der eingesetzte Wagen los, fehlt er dem Trupp bis zur Rückkehr',
+    ],
+  },
+  {
+    version: '0.9.49',
+    date: '2026-12-10',
+    changes: [
+      'Neue Grafiken fürs Saison-Event: Brut des Schwarms (5 Gegner im Figuren-Rig, Boss Nestkönig), Pixel-Symbole für Nest, Ehrenmal, Bunker und Emblem, Nest-Markierung auf der Systemkarte, Banner im Saison-Sheet',
+      'Absturzmeldungen: Abstürze und Fehler werden anonym an Sentry gemeldet (keine Spielstände, keine Konto- oder Personendaten), damit sie schneller behoben werden. Bei einem Absturz erscheint statt eines leeren Bildschirms ein Hinweis mit „Neu laden“',
+    ],
+  },
+  {
+    version: '0.9.48',
+    date: '2026-12-10',
+    changes: [
+      'Fahrzeuge sind jetzt große Maschinen: doppelt so groß wie die Figuren, fahren oder laufen im Hintergrund der Kampfszene, das Team steht davor',
+      'Gebietswechsel mit Fahrzeug: die alte Szene schiebt sich weg, das Fahrzeug rollt staubend in die neue Szene und das Team steigt aus',
+      'Test-Modus: Button Fahrzeug-Ankunft zeigen',
+    ],
+  },
+  {
+    version: '0.9.47',
+    date: '2026-12-10',
+    changes: [
+      'Saison-Ereignis ausgebaut: etwa ein Monat pro Saison (16 Tage Rückeroberung, 10 Tage Vorboten, 4 Tage Finale). Name von Ereignis und Gegner im Spiel sind pro Saison einstellbar (Platzhalter: „Die Verheerung“)',
+      'Abwehr in den Vorboten und im Finale: Wellen bekämpfen (auf deinen Trupp zugeschnitten, 3 volle pro Tag), Bastion besetzen (Punkte pro Stunde, auch offline), Nachschub spenden (Wurzel, Tagesdeckel), täglicher Funkdienst. Beitragsstufen senken die Verluste',
+      'Nester der Gegner werden jeden Tag schwächer. Belohnungen nach dem Finale: Titel, Banner, Trophäe, Kommandopunkte, Rückblick',
+      'Jede Saison lässt sich über SEASON_PLAN anpassen, die Telemetrie meldet Beteiligung und Verluste pro Saison (Auswertung im Analyse-Skript). Test-Modus: +1 Tag',
+    ],
+  },
+  {
+    version: '0.9.46',
+    date: '2026-12-10',
+    changes: [
+      'Kampfszene im Hochformat nicht mehr gestaucht: Figuren haben wieder Platz wie im Querformat',
     ],
   },
   {
