@@ -1,6 +1,52 @@
-export const APP_VERSION = '0.9.54';
+export const APP_VERSION = '0.9.60';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.60',
+    date: '2026-12-10',
+    changes: [
+      'Die APK aktualisiert sich selbst (OTA): Sie sucht beim Start und alle 30 Minuten nach einem neuen Stand und lädt ihn im Hintergrund. Neu geladen wird erst auf Tipp bei „Update bereit“. In den Optionen gibt es „Nach Updates suchen“',
+    ],
+  },
+  {
+    version: '0.9.59',
+    date: '2026-12-10',
+    changes: [
+      'Drei weitere Fahrzeuge mit eigener Mechanik: 🏍️ Jagdbike (jeder 5. Abschuss bringt doppelte Credits), ☄️ Schwebe-Artillerie (unter halbem Teamleben Deckungsfeuer, −30 % Schaden), 🛰️ Drohnenträger (Köderdrohne fängt alle 6 s einen Treffer ab)',
+      'Neue Basis-Missionen: Kopfgeldjagd (2 zusätzliche Anwerbungen), Feuerleitung (nächste Niederlage ohne Rückzugszeit), Logistikflug (andere Missionen 2 Std. schneller)',
+      'Fraktions-Lackierung: Alle Läufer, Gleiter und Panzer tragen die Farben der häufigsten Fraktion im Trupp (Legion, Androiden, Xeno, Piraten, Orden, Helix)',
+    ],
+  },
+  {
+    version: '0.9.58',
+    date: '2026-12-10',
+    changes: [
+      'Android: Workflow für eine signierte Release-APK mit festem Schlüssel (nur von Hand, braucht die Repo-Secrets). Die Web-App ist unverändert',
+    ],
+  },
+  {
+    version: '0.9.57',
+    date: '2026-12-10',
+    changes: [
+      'Vier neue Fahrzeuge, jedes mit eigener Mechanik: 🦏 Stampfer (vierbeiniger Kolossläufer, Stampfschlag lässt Gegner taumeln), 🔆 Prisma-Panzer (Dauerstrahl bündelt sich auf demselben Gegner), 🧨 Minenraupe (Kettenfahrzeug, Minenfeld unter jedem neuen Gegner), 🛩️ Landungsschiff (Truppen-Kanonenschiff, Landungswelle zu jedem Boss, +1 Bodenplatz)',
+      'Neue Basis-Missionen: Stellungsbau (nächster Überfall schwächer), Zielübung (Besatzung steigt eine Stufe auf), Pionierkonvoi (nächstes Fahrzeug-Upgrade günstiger), Anwerbeflug (zusätzliche Markt-Wechsel)',
+      'Alle Fahrzeuge groß und animiert in der Kampfszene; Hangar sortiert nach Boden und Luft, Missionswahl bricht am Handy um',
+    ],
+  },
+  {
+    version: '0.9.56',
+    date: '2026-12-10',
+    changes: [
+      'Basis: Wachen lassen sich jetzt schon im Feldlager einteilen (📌 fest eingeteilt, 🛡️ hält automatisch Wache, 💤 Reserve). Eingeteilte Wachen verteidigen zuerst und werden nicht für Missionen vorgeschlagen',
+    ],
+  },
+  {
+    version: '0.9.55',
+    date: '2026-12-10',
+    changes: [
+      'Das Saison-Ereignis gibt es nur in den letzten 7 Tagen der Saison: 23 Tage normaler Krieg, 4 Tage Vorboten mit Abwehr, 3 Tage Finale. Im Finale sind keine Kämpfe zwischen Spielern mehr möglich',
+    ],
+  },
   {
     version: '0.9.54',
     date: '2026-12-10',

@@ -52,6 +52,17 @@ function drawFrame(ctx, f, x, y, { flip = false, scale = 1, white = false, alpha
   ctx.restore();
 }
 
+/** Fahrzeug-Lackierung: die häufigste Fraktion im Trupp (bei Gleichstand die erste). */
+function vehicleSkin(g) {
+  const count = {};
+  let best = '';
+  for (const c of teamMembers(g)) {
+    count[c.origin] = (count[c.origin] ?? 0) + 1;
+    if (!best || count[c.origin] > count[best]) best = c.origin;
+  }
+  return best;
+}
+
 export default function PixelBattle({ game }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
@@ -261,7 +272,7 @@ export default function PixelBattle({ game }) {
 
       // Fahrzeug: Position und Aktionen (rein optisch, die Werte rechnet die Spiellogik)
       const vid = g.vehicles?.active ?? null;
-      const veh = vid ? getVehicle(vid) : null;
+      const veh = vid ? getVehicle(vid, vehicleSkin(g)) : null;
       let vPos = null;
       if (veh) {
         const vv = vs.veh;
@@ -269,7 +280,7 @@ export default function PixelBattle({ game }) {
         vPos = vehicleSpot(veh, vid, { W, groundY, t: vs.t, traveling, trans: vs.trans });
         if (fighting) {
           vv.atkT += dt;
-          const period = vid === 'gunship' ? 0.35 : veh.walker ? (vid === 'striker' ? 0.9 : vid === 'titan' ? 2.2 : 1.6) : vid === 'medevac' ? 1.5 : 0;
+          const period = vid === 'gunship' ? 0.35 : vid === 'dropship' ? 0.5 : vid === 'carrier' ? 0.6 : vid === 'bike' ? 0.45 : vid === 'artillery' ? 2.1 : vid === 'stomper' ? 2.6 : vid === 'miner' ? 1.8 : veh.walker ? (vid === 'striker' ? 0.9 : vid === 'titan' ? 2.2 : 1.6) : vid === 'medevac' ? 1.5 : 0; // Prisma-Panzer: Dauerstrahl statt Schüssen
           if (period && vv.atkT >= period) {
             vv.atkT = 0;
             vv.attackT = 0;
@@ -278,7 +289,7 @@ export default function PixelBattle({ game }) {
             } else {
               const mz0 = veh.muzzle ?? [14, -30];
               const mz = [mz0[0] * veh.scale, mz0[1] * veh.scale];
-              vs.projectiles.push({ x: vPos.x + mz[0], y: vPos.y + mz[1], delay: 0, color: vid === 'gunship' ? '#ff5c3d' : '#ffd24d', speed: 300, dmg: null, vy: vid === 'gunship' ? (ey - 14 - (vPos.y + mz[1])) / Math.max(20, ex - vPos.x) * 300 : 0 });
+              vs.projectiles.push({ x: vPos.x + mz[0], y: vPos.y + mz[1], delay: 0, color: vid === 'gunship' ? '#ff5c3d' : vid === 'dropship' ? '#ff9a3d' : vid === 'carrier' ? '#3dd6e8' : vid === 'bike' ? '#3dffb0' : vid === 'artillery' ? '#ffcf3d' : vid === 'miner' ? '#ff7a1a' : '#ffd24d', speed: vid === 'miner' ? 220 : 300, big: vid === 'stomper' || vid === 'miner' || vid === 'artillery', dmg: null, vy: (vid === 'gunship' || vid === 'dropship' || vid === 'carrier') ? (ey - 14 - (vPos.y + mz[1])) / Math.max(20, ex - vPos.x) * 300 : 0 });
             }
           }
         }
@@ -580,6 +591,17 @@ export default function PixelBattle({ game }) {
         const f = vehicleFrame(veh, { moving, attackT: vs.veh.attackT, t: vs.t });
         shadow(ctx, vPos.x, vPos.groundY, veh.hover ? 30 : Math.round(f.w * veh.scale * 0.6));
         drawFrame(ctx, f, vPos.x, vPos.y, { scale: veh.scale });
+        // Prisma-Panzer: Dauerstrahl, der sich mit der Zeit auf demselben Gegner bündelt
+        if (vid === 'prism' && fighting && !recovering && !traveling && veh.muzzle) {
+          const k = Math.min(1, (b.enemy?.age ?? 0) / 10);
+          const mx = vPos.x + veh.muzzle[0];
+          const my = vPos.y + veh.muzzle[1];
+          const tx = ex - (en.lunge ?? 0);
+          const ty = ey - eH * 0.5;
+          const col = k > 0.6 ? '#ffffff' : '#ff4fd8';
+          glowLine(ctx, [[mx, my], [(mx + tx) / 2, my + (ty - my) / 2 + Math.sin(vs.t * 40) * 0.6], [tx, ty]], col, 0.5 + k * 0.45, 0.9 + k * 2.2, null);
+          glow(ctx, tx, ty, 3 + k * 6, '#ff4fd8', 0.35 + k * 0.4);
+        }
       }
 
       // Bonus-Effekte: Szene-Zustand für alle Ebenen

@@ -114,6 +114,8 @@ export function synergyBonuses(members) {
     reflect: 0, trash: 0, chargeBlock: 0, stim: 0, staggerTime: 0, execute: 0, interruptMult: 0, counterMult: 0,
     pierce: 0, blastCut: 0, recover: 0, flyerAtk: 0, dodge: 0, riposte: 0, crit: 0,
     spawnCut: 0, ambush: 0, shell: 0, // Fahrzeuge: Späh-Gleiter, Sturmläufer, Belagerungsläufer
+    stomp: 0, focus: 0, mines: 0, drop: 0, // Fahrzeuge: Stampfer, Prisma-Panzer, Minenraupe, Landungsschiff
+    hunt: 0, cover: 0, decoy: 0, // Fahrzeuge: Jagdbike, Schwebe-Artillerie, Drohnenträger
   };
   for (const s of synergyStatus(members)) {
     if (!s.active) continue;
@@ -208,6 +210,13 @@ export function teamStats(state) {
     spawnMult: 1 - Math.min(SCOUT_CAP, syn.spawnCut), // Wartezeit auf den nächsten Gegner (Späh-Gleiter)
     ambush: syn.ambush, // Hinterhalt: Mehrschaden auf frische Gegner (Sturmläufer)
     shell: syn.shell, // Mörserschuss in Sekunden Teamschaden (Belagerungsläufer)
+    stomp: syn.stomp, // Stampfschlag: Taumeln in Sekunden (Stampfer)
+    focus: syn.focus, // Strahlbündelung: Mehrschaden pro Sekunde (Prisma-Panzer)
+    mines: syn.mines, // Minenfeld: Lebensverlust neuer Gegner (Minenraupe)
+    hunt: syn.hunt, // Fangprämie: jeder 5. Abschuss bringt Mehr-Credits (Jagdbike)
+    cover: Math.min(0.6, syn.cover), // Deckungsfeuer unter halbem Teamleben (Schwebe-Artillerie)
+    decoy: Math.min(3, Math.round(syn.decoy)), // Köderdrohnen-Ladungen (Drohnenträger)
+    drop: syn.drop, // Landungswelle zum Boss-Kampf in Sekunden Boss-Schaden (Landungsschiff)
     hp,
     heal: heal * (1 + syn.heal) + regen,
     regen,
@@ -233,6 +242,12 @@ export const CRIT = { mult: 2.5 }; // Helix: kritischer Treffer
 export const SCOUT_CAP = 0.7; // Späh-Gleiter: höchstens 70 % kürzere Wartezeit
 export const AMBUSH = { time: 3 }; // Sturmläufer: so lange gilt der Hinterhalt nach dem Auftauchen
 export const SHELL = { every: 9 }; // Belagerungsläufer: Mörserschuss alle 9 s
+export const STOMP = { every: 12 }; // Stampfer: Stampfschlag alle 12 s
+export const FOCUS = { cap: 10 }; // Prisma-Panzer: so viele Sekunden steigt der Strahlschaden
+export const HUNT = { every: 5 }; // Jagdbike: jeder 5. Abschuss
+export const COVER = { below: 0.5 }; // Schwebe-Artillerie: unter diesem Anteil Teamleben
+export const DECOY = { every: 6 }; // Drohnenträger: Sekunden bis zur nächsten Köderdrohne
+export const MINES = { boss: 0.5 }; // Minenraupe: Bosse verlieren nur die Hälfte
 const FX_TTL = 1.5; // Sekunden, die ein Effekt in battle.fx bleibt
 const INTERRUPT_BY_SUB = { marksman: 1, scout: 1, saboteur: 1.5, trapper: 1, grenadier: 0.5 };
 
@@ -769,8 +784,40 @@ function tickCore(state, dt, rdt, rng) {
   const rush = b.rush > 0 ? RUSH.mult : 1;
   if (b.rush > 0) b.rush = Math.max(0, b.rush - dt);
   e.age = (e.age ?? 0) + dt;
+  // Beim Auftauchen: Minenfeld (Minenraupe) und Landungswelle (Landungsschiff, nur Bosse)
+  if (!e.opened) {
+    e.opened = true;
+    if (ts.mines > 0) {
+      const cut = e.maxHp * ts.mines * (e.boss ? MINES.boss : 1);
+      e.hp -= cut;
+      pushFx(b, 'mine', cut);
+      events.mines = (events.mines ?? 0) + cut;
+    }
+    if (ts.drop > 0 && e.boss) {
+      const hit = ts.bossAtk * ts.drop * damageFactor(e, ts);
+      e.hp -= hit;
+      pushFx(b, 'drop', hit);
+      events.drop = (events.drop ?? 0) + hit;
+    }
+  }
   const ambush = ts.ambush > 0 && e.age < AMBUSH.time ? 1 + ts.ambush : 1;
-  const dmgF = damageFactor(e, ts) * rush * ambush;
+  const focus = ts.focus > 0 ? 1 + ts.focus * Math.min(FOCUS.cap, e.age) : 1; // Prisma-Panzer: Strahl bündelt sich
+  const dmgF = damageFactor(e, ts) * rush * ambush * focus;
+  // Köderdrohnen laden nach (Drohnenträger)
+  if (ts.decoy > 0 && (b.decoys ?? ts.decoy) < ts.decoy) {
+    b.decoyIn = (b.decoyIn ?? DECOY.every) - dt;
+    if (b.decoyIn <= 0) { b.decoys = (b.decoys ?? 0) + 1; b.decoyIn = DECOY.every; }
+  } else b.decoyIn = DECOY.every;
+  // Stampfschlag (Stampfer): lässt den Gegner taumeln
+  if (ts.stomp > 0) {
+    b.stompIn = (b.stompIn ?? STOMP.every) - dt;
+    if (b.stompIn <= 0) {
+      b.stompIn += STOMP.every;
+      e.stagger = Math.max(e.stagger ?? 0, ts.stomp);
+      pushFx(b, 'stomp', ts.stomp);
+      events.stomp = (events.stomp ?? 0) + 1;
+    }
+  }
   e.hp -= (e.boss ? ts.bossAtk : ts.atk * (rallyOn ? 1 + RALLY.atk : 1)) * dmgF * dt;
   // Mörserschuss (Belagerungsläufer): schwerer Schlag in festem Takt
   if (ts.shell > 0) {
@@ -833,6 +880,19 @@ function tickCore(state, dt, rdt, rng) {
         pushFx(b, 'reflect', back);
         events.reflected = (events.reflected ?? 0) + back;
       }
+      // Köderdrohne (Drohnenträger): fängt einen ganzen Treffer ab
+      if (ts.decoy > 0 && dmg > 0 && (b.decoys ?? ts.decoy) > 0) {
+        b.decoys = (b.decoys ?? ts.decoy) - 1;
+        pushFx(b, 'decoy', dmg);
+        events.decoyed = (events.decoyed ?? 0) + 1;
+        dmg = 0;
+      }
+      // Deckungsfeuer (Schwebe-Artillerie): unter halbem Teamleben weniger Schaden
+      if (ts.cover > 0 && dmg > 0 && b.teamHp < ts.hp * COVER.below) {
+        pushFx(b, 'cover', dmg * ts.cover);
+        events.covered = (events.covered ?? 0) + dmg * ts.cover;
+        dmg *= 1 - ts.cover;
+      }
       // Barriere schluckt zuerst
       if (b.barrier && dmg > 0) {
         b.barrier.idle = 0;
@@ -885,7 +945,12 @@ function tickCore(state, dt, rdt, rng) {
       addLog(b, `💀 Gebietsboss besiegt: ${b.enemy.name}! +${reward} Credits`);
       events.regionCleared = true;
     } else {
-      const reward = zone.reward * ts.creditMult * (rallyOn ? 1 + RALLY.credits : 1) * (s.offline ? OFFLINE_RATE : 1);
+      let reward = zone.reward * ts.creditMult * (rallyOn ? 1 + RALLY.credits : 1) * (s.offline ? OFFLINE_RATE : 1);
+      // Fangprämie (Jagdbike): jeder 5. Abschuss bringt mehr
+      if (ts.hunt > 0) {
+        b.huntKills = (b.huntKills ?? 0) + 1;
+        if (b.huntKills % HUNT.every === 0) { reward *= 1 + ts.hunt; pushFx(b, 'hunt', reward); events.hunted = (events.hunted ?? 0) + 1; }
+      }
       prog.kills += 1;
       b.lossStreak = 0;
       if (b.retreatFrom) b.farmKills = (b.farmKills ?? 0) + 1;
@@ -951,6 +1016,12 @@ function tickCore(state, dt, rdt, rng) {
     b.teamHp = 0;
     b.dot = null;
     b.recoverIn = RECOVER_TIME * ts.recoverMult;
+    // Artillerie deckt den Rückzug (Mission Feuerleitung): einmal keine Rückzugszeit
+    if ((s.base?.retreat ?? 0) > 0) {
+      b.recoverIn = 0.4;
+      s.base = { ...s.base, retreat: 0 };
+      addLog(b, '☄️ Artillerie deckt den Rückzug');
+    }
     // Auto-Weiter darf das Team nicht in eine Zone schieben, in der es nichts mehr verdient:
     // nach mehreren Niederlagen ohne Abschuss eine Zone zurück zum Farmen (Softlock-Schutz).
     if (!b.enemy.boss) {
@@ -1269,8 +1340,9 @@ export function vehicleCost(id, state = null) {
   return state?.account?.blueprints?.includes(id) ? Math.ceil(base * SEASON.rebuildCost) : base;
 }
 
-export function vehicleUpgradeCost(id, level) {
-  return Math.ceil(VEHICLES[id].cost * 0.5 * Math.pow(1.6, level - 1));
+export function vehicleUpgradeCost(id, level, state = null) {
+  const disc = Math.min(0.9, state?.base?.discount ?? 0); // Pionierkonvoi der Minenraupe
+  return Math.ceil(VEHICLES[id].cost * 0.5 * Math.pow(1.6, level - 1) * (1 - disc));
 }
 
 /** Kürzt das Team, falls nach einem Fahrzeugwechsel Plätze fehlen (vorne bleibt). */
@@ -1297,9 +1369,10 @@ export function upgradeVehicle(state, id) {
   const g = garage(state);
   const level = g.owned[id];
   if (!level || level >= VEHICLE_MAX_LEVEL) return state;
-  const cost = vehicleUpgradeCost(id, level);
+  const cost = vehicleUpgradeCost(id, level, state);
   if (state.credits < cost) return state;
-  return withTeamHpScaled(state, { ...state, credits: state.credits - cost, vehicles: { ...g, owned: { ...g.owned, [id]: level + 1 } } });
+  const base = state.base?.discount ? { ...state.base, discount: 0 } : state.base;
+  return withTeamHpScaled(state, { ...state, ...(base ? { base } : {}), credits: state.credits - cost, vehicles: { ...g, owned: { ...g.owned, [id]: level + 1 } } });
 }
 
 /** Fahrzeug einsetzen (id) oder abziehen (null). */

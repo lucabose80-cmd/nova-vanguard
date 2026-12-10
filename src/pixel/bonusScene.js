@@ -570,6 +570,39 @@ export function playEvents(S, list, say) {
       say?.('Notfall-Stim!', 'good');
       for (const m of team) for (let i = 0; i < 6; i++) vs.particles.push({ x: m.x, y: m.y - 20, vx: (Math.random() - 0.5) * 40, vy: -30 - Math.random() * 30, life: 0.9, color: '#5dff8f', g: 40, plus: true, soft: true });
       vs.flashes.push({ x: front.x, y: groundY - 20, life: 0.6, r: 12 });
+    } else if (e.type === 'stomp') {
+      // Stampfer: Erschütterung, Staubring am Boden, Gegner taumelt
+      say?.('Stampfschlag!', 'good');
+      vs.shake = Math.max(vs.shake, 0.4);
+      for (let i = 0; i < 16; i++) vs.particles.push({ x: ex + (i - 8) * 3, y: groundY - 2, vx: (i - 8) * 9, vy: -14 - Math.random() * 14, life: 0.6, color: i % 2 ? '#c9b48a' : '#8f7f62', g: 30, size: 2, soft: true });
+      vs.numbers.push({ x: ex, y: ey - eH - 8, text: 'Taumelt', color: '#ffd24d', life: 0.9 });
+    } else if (e.type === 'mine') {
+      // Minenraupe: Minenfeld zündet unter dem frischen Gegner
+      for (let k = 0; k < 4; k++) {
+        const mx = ex - 12 + k * 8;
+        vs.flashes.push({ x: mx, y: groundY - 4, life: 0.35 + k * 0.05, r: 6 });
+        for (let i = 0; i < 6; i++) vs.particles.push({ x: mx, y: groundY - 4, vx: (Math.random() - 0.5) * 50, vy: -30 - Math.random() * 40, life: 0.5, color: i % 2 ? '#ff7a1a' : '#ffd24d', g: 60, size: 2, soft: true });
+      }
+      if (e.amount) vs.numbers.push({ x: ex, y: ey - eH - 8, text: `💣 ${Math.round(e.amount)}`, color: '#ff9a3d', life: 0.9 });
+    } else if (e.type === 'drop') {
+      // Landungsschiff: Landungswelle seilt sich über dem Boss ab
+      say?.('Landungswelle!', 'good');
+      for (let i = 0; i < 6; i++) vs.particles.push({ x: ex - 14 + i * 6, y: 4 + i * 3, vx: 0, vy: 70 + Math.random() * 30, life: 0.7, color: i % 2 ? '#ff9a3d' : '#ffffff', g: 0, size: 2, soft: true });
+      vs.flashes.push({ x: ex, y: ey - eH / 2, life: 0.5, r: 14 });
+      vs.shake = Math.max(vs.shake, 0.3);
+      if (e.amount) vs.numbers.push({ x: ex, y: ey - eH - 8, text: `🛩️ ${Math.round(e.amount)}`, color: '#ff9a3d', life: 1 });
+    } else if (e.type === 'decoy') {
+      // Drohnenträger: Köderdrohne fängt den Treffer und verglüht
+      for (let i = 0; i < 8; i++) vs.particles.push({ x: front.x + 10, y: front.y - 36 + Math.random() * 10, vx: (Math.random() - 0.3) * 60, vy: (Math.random() - 0.5) * 40, life: 0.45, color: i % 2 ? '#3dd6e8' : '#ffffff', g: 0, size: 2, soft: true });
+      vs.numbers.push({ x: front.x, y: front.y - 40, text: 'Köder', color: '#3dd6e8', life: 0.8 });
+    } else if (e.type === 'cover') {
+      // Artillerie: Deckungsfeuer schlägt vor dem Team ein
+      for (let k = 0; k < 3; k++) { vs.flashes.push({ x: front.x + 20 + k * 10, y: groundY - 4, life: 0.4, r: 6 }); }
+      vs.numbers.push({ x: front.x, y: front.y - 40, text: 'Deckung', color: '#ffcf3d', life: 0.8 });
+    } else if (e.type === 'hunt') {
+      // Jagdbike: Fangprämie
+      say?.('Fangprämie!', 'good');
+      for (let i = 0; i < 8; i++) vs.particles.push({ x: ex, y: ey - eH / 2, vx: (Math.random() - 0.5) * 50, vy: -30 - Math.random() * 30, life: 0.8, color: '#ffd24d', g: 50, size: 2, soft: true });
     } else if (e.type === 'execute') {
       say?.('Exekution!', 'danger');
       // Großes rotes X über dem Gegner

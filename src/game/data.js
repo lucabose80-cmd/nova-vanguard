@@ -177,6 +177,31 @@ export const VEHICLES = {
     desc: 'Schwerer Läufer: Mörserschuss alle 9 s (3 Sekunden Teamschaden, bei Bossen mit Boss-Schaden)',
     slots: {}, bonus: { shell: 3 },
   },
+  bike: {
+    name: 'Jagdbike', icon: '🏍️', cost: 1200, kind: 'ground',
+    desc: 'Schneller Schwebe-Jäger: jeder 5. Abschuss bringt doppelte Credits (Fangprämie)',
+    slots: {}, bonus: { hunt: 1 },
+  },
+  artillery: {
+    name: 'Schwebe-Artillerie', icon: '☄️', cost: 18000, kind: 'ground',
+    desc: 'Mobile Mörserplattform: unter 50 % Teamleben Deckungsfeuer, −30 % Schaden auf das Team',
+    slots: {}, bonus: { cover: 0.3 },
+  },
+  stomper: {
+    name: 'Stampfer', icon: '🦏', cost: 30000, kind: 'ground',
+    desc: 'Vierbeiniger Kolossläufer: alle 12 s ein Stampfschlag, der den Gegner 2 s taumeln lässt (+75 % Schaden)',
+    slots: {}, bonus: { stomp: 2 },
+  },
+  prism: {
+    name: 'Prisma-Panzer', icon: '🔆', cost: 8000, kind: 'ground',
+    desc: 'Schwebepanzer mit Strahlkanone: Dauerstrahl, +5 % Schaden pro Sekunde auf demselben Gegner (bis +50 %)',
+    slots: {}, bonus: { focus: 0.05 },
+  },
+  miner: {
+    name: 'Minenraupe', icon: '🧨', cost: 5000, kind: 'ground',
+    desc: 'Kettenfahrzeug streut Minen: jeder neue Gegner verliert beim Auftauchen 8 % Leben (Bosse die Hälfte)',
+    slots: {}, bonus: { mines: 0.08 },
+  },
   medevac: {
     name: 'Sanitätsgleiter', icon: '🚑', cost: 1000000, kind: 'air',
     desc: 'Fliegendes Lazarett: Rückzug nach einer Niederlage 60 % kürzer',
@@ -186,6 +211,16 @@ export const VEHICLES = {
     name: 'Kanonenboot', icon: '🚁', cost: 2000000, kind: 'air',
     desc: 'Schwebendes Kanonenboot: +1 Luftplatz, Flieger +25 % Schaden',
     slots: { air: 1 }, bonus: { flyerAtk: 0.25 },
+  },
+  carrier: {
+    name: 'Drohnenträger', icon: '🛰️', cost: 8000000, kind: 'air',
+    desc: 'Fliegende Drohnenbasis: alle 6 s fängt eine Köderdrohne einen Treffer komplett ab',
+    slots: {}, bonus: { decoy: 1 },
+  },
+  dropship: {
+    name: 'Landungsschiff', icon: '🛩️', cost: 5000000, kind: 'air',
+    desc: 'Truppen-Kanonenschiff: +1 Bodenplatz, setzt zu jedem Boss-Kampf eine Landungswelle ab (6 s Boss-Schaden sofort)',
+    slots: { ground: 1 }, bonus: { drop: 6 },
   },
 };
 export const VEHICLE_MAX_LEVEL = 10;

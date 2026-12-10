@@ -81,6 +81,74 @@ describe('Planetenbasis', () => {
     expect(n.credits).toBe(credits);
   });
 
+  it('Stellungsbau: der nächste Überfall ist schwächer und der Vorteil verbraucht sich', () => {
+    let s = setup({ regions: 2, vehicles: { stomper: 1 } });
+    s = B.sendMission(s, 'fortify', ['b0', 'b1'], 5, T0);
+    s = B.claimExpedition(s, 0, T0 + 5 * H);
+    expect(B.getBase(s).fort).toBeCloseTo(B.FORT_CUT);
+    expect(B.baseSummary(s).fort).toBeCloseTo(B.FORT_CUT);
+    const after = B.resolveRaid(s, () => 0.5).state;
+    expect(B.getBase(after).fort).toBe(0);
+  });
+
+  it('Zielübung: jede Besatzungsfigur steigt eine Stufe auf', () => {
+    let s = setup({ vehicles: { prism: 1 } });
+    const lv = (id) => s.roster.find((c) => c.id === id).level;
+    const [a, b] = [lv('b0'), lv('b1')];
+    s = B.sendMission(s, 'calibrate', ['b0', 'b1'], 3, T0);
+    s = B.claimExpedition(s, 0, T0 + 3 * H);
+    expect(lv('b0')).toBe(a + 1);
+    expect(lv('b1')).toBe(b + 1);
+    expect(lv('b2')).toBe(12);
+  });
+
+  it('Pionierkonvoi: das nächste Fahrzeug-Upgrade ist günstiger, danach wieder normal', () => {
+    let s = setup({ vehicles: { miner: 1 } });
+    s = B.sendMission(s, 'sapper', ['b0'], 4, T0);
+    s = B.claimExpedition(s, 0, T0 + 4 * H);
+    const full = G.vehicleUpgradeCost('miner', 1);
+    expect(G.vehicleUpgradeCost('miner', 1, s)).toBe(Math.ceil(full * (1 - B.SAPPER_DISCOUNT)));
+    s = { ...s, credits: 1e9 };
+    s = G.upgradeVehicle(s, 'miner');
+    expect(s.credits).toBe(1e9 - Math.ceil(full * (1 - B.SAPPER_DISCOUNT)));
+    expect(G.vehicleUpgradeCost('miner', 2, s)).toBe(G.vehicleUpgradeCost('miner', 2));
+  });
+
+  it('Anwerbeflug: zusätzliche Markt-Wechsel', () => {
+    let s = setup({ vehicles: { dropship: 1 } });
+    s = { ...s, market: { ...(s.market ?? {}), rerolls: 2 } };
+    const before = G.rerollsLeft(s);
+    s = B.sendMission(s, 'airlift', ['b0'], 6, T0);
+    s = B.claimExpedition(s, 0, T0 + 6 * H);
+    expect(G.rerollsLeft(s)).toBe(before + B.AIRLIFT_REROLLS);
+  });
+
+  it('Kopfgeldjagd: zusätzliche Anwerbungen im Markt', () => {
+    let s = setup({ vehicles: { bike: 1 } });
+    s = { ...s, market: { ...(s.market ?? {}), hires: 2 } };
+    const before = G.hiresLeft(s);
+    s = B.sendMission(s, 'bounty', ['b0'], 2, T0);
+    s = B.claimExpedition(s, 0, T0 + 2 * H);
+    expect(G.hiresLeft(s)).toBe(before + B.BOUNTY_HIRES);
+  });
+
+  it('Logistikflug: andere laufende Missionen werden schneller fertig', () => {
+    let s = setup({ vehicles: { carrier: 1, walker: 1 }, regions: 2 });
+    s = B.sendMission(s, 'assault', ['b1', 'b2'], 4, T0);
+    s = B.sendMission(s, 'logistics', ['b0'], 3, T0);
+    const left = (st) => B.expStatus(st, T0 + 3 * H).find((e) => e.type === 'assault').left;
+    const before = left(s);
+    s = B.claimExpedition(s, B.expStatus(s, T0 + 3 * H).find((e) => e.type === 'logistics').index, T0 + 3 * H);
+    expect(left(s)).toBe(Math.max(0, before - B.LOGISTICS_HOURS * 3600));
+  });
+
+  it('Feuerleitung: nächste Niederlage ohne Rückzugszeit, einmalig', () => {
+    let s = setup({ vehicles: { artillery: 1 } });
+    s = B.sendMission(s, 'firesupport', ['b0'], 4, T0);
+    s = B.claimExpedition(s, 0, T0 + 4 * H);
+    expect(B.baseSummary(s).retreat).toBe(1);
+  });
+
   it('Luftschlag: keine Überfälle, solange der Schutz hält', () => {
     let s = setup({ vehicles: { gunship: 1 } });
     s = B.sendMission(s, 'strike', ['b0'], 3, T0);
@@ -125,6 +193,18 @@ describe('Planetenbasis', () => {
     s = B.sendMission(s, 'recon', ['b1'], 1, T0);
     expect(B.missionBlock(s, 'recon', ['b2'])).toMatch(/Credit/);
     expect(B.missionBlock(s, 'assault', ['b2', 'b3'])).toBe(null);
+  });
+
+  it('Wachen lassen sich schon im Feldlager einteilen und gehen vor', () => {
+    let s = setup({ regions: 0 });
+    s = B.toggleGuard(s, 'b0');
+    expect(B.defenders(s)[0].id).toBe('b0');
+    expect(B.suggestCrew(s, 'recon')).not.toContain('b0');
+    expect(B.toggleGuard(s, s.team[0])).toBe(s);
+    for (const id of ['b1', 'b2', 'b3']) s = B.toggleGuard(s, id);
+    expect(B.guardIds(s)).toHaveLength(3);
+    s = B.toggleGuard(s, 'b0');
+    expect(B.guardIds(s)).not.toContain('b0');
   });
 
   it('keine Figur und kein Fahrzeug doppelt unterwegs', () => {

@@ -766,6 +766,90 @@ describe('Jeder Bonus hat eine eigene Mechanik', () => {
     expect(run(base, 9.5).ev.some((e) => e.shell > 0)).toBe(false);
   });
 
+  it('Stampfer: Stampfschlag lässt den Gegner in festem Takt taumeln', () => {
+    const base = fight([char('soldier', 'terran', [])], { atk: 0 });
+    expect(run(base, 13.5).ev.some((e) => e.stomp > 0)).toBe(false);
+    const { s, ev } = run(withVeh(base, 'stomper'), 13.5);
+    expect(ev.some((e) => e.stomp > 0)).toBe(true);
+    expect(s.battle.enemy.stagger).toBeGreaterThan(0);
+  });
+
+  it('Prisma-Panzer: Schaden steigt, je länger derselbe Gegner lebt', () => {
+    const base = withVeh(fight([char('soldier', 'terran', [])]), 'prism');
+    const dmg = (s, secs) => { const hp = s.battle.enemy.hp; const r = run(s, secs).s; return [hp - r.battle.enemy.hp, r]; };
+    const [early, s1] = dmg(base, 1);
+    const [late] = dmg({ ...s1, battle: { ...s1.battle, enemy: { ...s1.battle.enemy, age: 10 } } }, 1);
+    expect(late).toBeGreaterThan(early * 1.4);
+    expect(late).toBeLessThan(early * 1.6);
+  });
+
+  it('Minenraupe: neue Gegner verlieren beim Auftauchen Leben (Bosse die Hälfte)', () => {
+    const base = fight([char('soldier', 'terran', [])]);
+    const hpAfter = (s, boss) => { const t = { ...s, battle: { ...s.battle, enemy: { ...s.battle.enemy, boss } } }; return run(t, 0.1).s.battle.enemy; };
+    const plain = hpAfter(base, false);
+    const mined = hpAfter(withVeh(base, 'miner'), false);
+    expect((plain.maxHp - mined.hp) / plain.maxHp).toBeGreaterThan(0.07);
+    const boss = hpAfter(withVeh(base, 'miner'), true);
+    expect(boss.maxHp - boss.hp).toBeLessThan((plain.maxHp - mined.hp) * 0.75);
+    expect(run(withVeh(base, 'miner'), 0.1).s.battle.fx.some((f) => f.type === 'mine')).toBe(true);
+  });
+
+  it('Landungsschiff: Landungswelle nur zum Boss-Kampf, plus ein Bodenplatz', () => {
+    const base = fight([char('soldier', 'terran', [])], { boss: true });
+    expect(run(base, 0.1).ev.some((e) => e.drop > 0)).toBe(false);
+    const { ev } = run(withVeh(base, 'dropship'), 0.1);
+    expect(ev.some((e) => e.drop > 0)).toBe(true);
+    expect(G.teamSlots(withVeh(base, 'dropship')).ground).toBe(G.teamSlots(base).ground + 1);
+    const trash = run(withVeh(fight([char('soldier', 'terran', [])]), 'dropship'), 0.1).ev;
+    expect(trash.some((e) => e.drop > 0)).toBe(false);
+  });
+
+  it('Drohnenträger: Köderdrohne fängt Treffer ab und lädt nach', () => {
+    const hurt = (s, secs) => G.teamStats(s).hp - run(s, secs).s.battle.teamHp;
+    const base = fight([char('soldier', 'terran', [])], { atk: 50 });
+    const plain = hurt(base, 1.5);
+    expect(plain).toBeGreaterThan(0);
+    const carr = withVeh(base, 'carrier');
+    const { s, ev } = run(carr, 1.5);
+    expect(ev.some((e) => e.decoyed > 0)).toBe(true);
+    expect(G.teamStats(s).hp - s.battle.teamHp).toBeLessThan(plain);
+    expect(s.battle.decoys).toBe(0);
+    const calm = { ...s, battle: { ...s.battle, enemy: { ...s.battle.enemy, atk: 0 } } };
+    expect(run(calm, 7).s.battle.decoys).toBeGreaterThan(0);
+  });
+
+  it('Schwebe-Artillerie: Deckungsfeuer nur unter halbem Teamleben', () => {
+    const base = fight([char('soldier', 'terran', [])], { atk: 50 });
+    const dmgAt = (s, frac) => { const t = { ...s, battle: { ...s.battle, teamHp: G.teamStats(s).hp * frac } }; const r = run(t, 1.5); return [G.teamStats(t).hp * frac - r.s.battle.teamHp, r.ev]; };
+    const art = withVeh(base, 'artillery');
+    const [full, evFull] = dmgAt(art, 0.9);
+    expect(evFull.some((e) => e.covered > 0)).toBe(false);
+    const [low, evLow] = dmgAt(art, 0.45);
+    const [plainLow] = dmgAt(base, 0.45);
+    expect(evLow.some((e) => e.covered > 0)).toBe(true);
+    expect(low).toBeLessThan(plainLow);
+    expect(full).toBeGreaterThan(0);
+  });
+
+  it('Jagdbike: jeder 5. Abschuss bringt doppelte Credits', () => {
+    const killAll = (s) => {
+      let st = s; const gains = [];
+      for (let i = 0; i < 5; i++) {
+        st = { ...st, battle: { ...st.battle, spawnIn: 0, enemy: { ...st.battle.enemy, hp: 1, maxHp: 1, atk: 0, boss: false } } };
+        const c0 = st.credits;
+        st = run(st, 0.3).s;
+        gains.push(st.credits - c0);
+      }
+      return gains;
+    };
+    const base = fight([char('soldier', 'terran', [])], { atk: 0 });
+    const plain = killAll(base);
+    const bike = killAll(withVeh(base, 'bike'));
+    expect(plain[4]).toBeGreaterThan(0);
+    expect(bike[4]).toBeGreaterThan(bike[3] * 1.8);
+    expect(plain[4]).toBeLessThan(plain[3] * 1.2);
+  });
+
   it('keine zwei Eigenschaften oder Synergien teilen sich denselben Werteschlüssel', () => {
     const seen = {};
     const note = (key, who) => { (seen[key] ??= new Set()).add(who); };
