@@ -54,13 +54,30 @@ export function nextTierHint(state) {
 /** Frei in der Basis: nicht im Trupp, nicht in einer Kriegsgarnison, nicht auf Mission. */
 export const atBase = (state, charId) => !state.team.includes(charId) && !isGarrisoned(state, charId) && !isAway(state, charId);
 
-/** Verteidiger: die stärksten freien Figuren, bis die Basis voll ist (automatisch, nichts zu verwalten). */
+const power = (c) => charStats(c).atk * charStats(c).hp;
+
+/** Fest eingeteilte Wachen (nur freie Figuren zählen). */
+export const guardIds = (state) => (getBase(state).guards ?? []).filter((id) => state.roster.some((c) => c.id === id) && atBase(state, id));
+export const isGuard = (state, charId) => guardIds(state).includes(charId);
+
+/**
+ * Verteidiger: zuerst die eingeteilten Wachen, freie Plätze füllen die stärksten übrigen freien Figuren
+ * automatisch auf. Wachen schlägt der Missionsvorschlag nicht vor.
+ */
 export function defenders(state) {
   const n = baseTier(state).defenders;
-  return state.roster
-    .filter((c) => atBase(state, c.id))
-    .sort((a, b) => charStats(b).atk * charStats(b).hp - charStats(a).atk * charStats(a).hp)
-    .slice(0, n);
+  const pinned = guardIds(state).map((id) => state.roster.find((c) => c.id === id)).slice(0, n);
+  const rest = state.roster.filter((c) => atBase(state, c.id) && !pinned.includes(c)).sort((a, b) => power(b) - power(a));
+  return [...pinned, ...rest].slice(0, n);
+}
+
+/** Wache ein-/austeilen (höchstens so viele wie Verteidigerplätze). */
+export function toggleGuard(state, charId) {
+  const base = getBase(state);
+  const cur = guardIds(state);
+  if (cur.includes(charId)) return { ...state, base: { ...base, guards: cur.filter((x) => x !== charId) } };
+  if (!atBase(state, charId) || cur.length >= baseTier(state).defenders) return state;
+  return { ...state, base: { ...base, guards: [...cur, charId] } };
 }
 
 // ---------- Missionen ----------
@@ -74,6 +91,10 @@ export const MISSIONS = {
   supply: { name: 'Versorgungsfahrt', icon: '📦', vehicle: 'transport', crew: [1, 3], hours: [1, 4, 8], desc: 'Transporter nimmt bis zu 3 Figuren mit: Credits für alle, +10 % Ladung.' },
   assault: { name: 'Vorstoß', icon: '💣', vehicle: 'walker', crew: [2, 3], hours: [4], desc: 'Läufer sprengt eine Bresche: der nächste Gebietsboss startet mit weniger Leben.' },
   rescue: { name: 'Rettungseinsatz', icon: '🆘', vehicle: 'medevac', crew: [1, 2], hours: [6], desc: 'Gleiter birgt Versprengte: eine seltene oder epische Figur schließt sich an (kostenlos).' },
+  fortify: { name: 'Stellungsbau', icon: '🏗️', vehicle: 'stomper', crew: [2, 3], hours: [5], desc: 'Stampfer rammt Fundamente ein: der nächste Überfall trifft eine um 35 % schwächere Angreifertruppe.' },
+  calibrate: { name: 'Zielübung', icon: '🔆', vehicle: 'prism', crew: [1, 3], hours: [3], desc: 'Prisma-Panzer eicht die Mannschaft: jede Figur steigt eine Stufe auf (kostenlos).' },
+  sapper: { name: 'Pionierkonvoi', icon: '🧨', vehicle: 'miner', crew: [1, 2], hours: [4], desc: 'Minenraupe schafft Werkstoff heran: das nächste Fahrzeug-Upgrade kostet 35 % weniger.' },
+  airlift: { name: 'Anwerbeflug', icon: '🛩️', vehicle: 'dropship', crew: [1, 2], hours: [6], desc: 'Landungsschiff holt Freiwillige: 3 zusätzliche Markt-Wechsel (bis zur nächsten Marktauffrischung).' },
   strike: { name: 'Luftschlag', icon: '🎯', vehicle: 'gunship', crew: [1, 2], hours: [3], desc: 'Kanonenboot bombardiert Gegnerlager: 12 Std. keine Überfälle auf die Basis.' },
 };
 export const MISSION_IDS = Object.keys(MISSIONS);
@@ -93,6 +114,9 @@ export const CREDIT_SLOTS = 2; // höchstens 2 Credit-Missionen gleichzeitig, we
 export const VEHICLE_MISSION = { perLevel: 0.04, maxCut: 0.36 }; // Fahrzeug-Level: Mission kürzer
 export const BREACH = { base: 0.12, perLevel: 0.015, max: 0.3 }; // Vorstoß: Boss-Leben weniger
 export const STRIKE_SHIELD = 12 * H;
+export const FORT_CUT = 0.35; // Stellungsbau: nächster Überfall schwächer
+export const SAPPER_DISCOUNT = 0.35; // Pionierkonvoi: nächstes Fahrzeug-Upgrade günstiger
+export const AIRLIFT_REROLLS = 3;
 export const RESCUE_EPIC = { base: 0.1, perLevel: 0.05 }; // Rettung: Chance auf episch
 
 /** Missionsplätze der Basis (Feldlager 2, Außenposten 3, Festung 4). */
@@ -135,6 +159,10 @@ export function missionReward(state, type, crew, hours) {
   if (type === 'assault') return { breach: Math.min(BREACH.max, BREACH.base + BREACH.perLevel * (lvl - 1) + 0.02 * (crew.length - 2)) };
   if (type === 'rescue') return { recruit: Math.min(0.6, RESCUE_EPIC.base + RESCUE_EPIC.perLevel * (lvl - 1) + 0.05 * (crew.length - 1)) };
   if (type === 'strike') return { shield: STRIKE_SHIELD };
+  if (type === 'fortify') return { fort: Math.min(0.6, FORT_CUT + 0.02 * (lvl - 1)) };
+  if (type === 'calibrate') return { levels: 1 };
+  if (type === 'sapper') return { discount: Math.min(0.6, SAPPER_DISCOUNT + 0.02 * (lvl - 1)) };
+  if (type === 'airlift') return { rerolls: AIRLIFT_REROLLS + Math.floor((lvl - 1) / 3) };
   return {};
 }
 
@@ -159,7 +187,7 @@ export function missionBlock(state, type, crew) {
 /** Freie Figuren für eine Mission, beste zuerst (Vorschlag im Sheet). */
 export function suggestCrew(state, type) {
   const m = MISSIONS[type];
-  return state.roster.filter((c) => atBase(state, c.id)).sort((a, b) => b.level - a.level).slice(0, m.crew[1]).map((c) => c.id);
+  return state.roster.filter((c) => atBase(state, c.id) && !isGuard(state, c.id)).sort((a, b) => b.level - a.level).slice(0, m.crew[1]).map((c) => c.id);
 }
 
 export function sendMission(state, type, crew, hours, now = state.lastTick ?? Date.now()) {
@@ -200,7 +228,17 @@ export function claimExpedition(state, index, now = state.lastTick ?? Date.now()
   const base = { ...getBase(s) };
   if (fx.breach) base.breach = Math.max(base.breach ?? 0, fx.breach);
   if (fx.shield) base.shield = Math.max(base.shield ?? 0, fx.shield);
+  if (fx.fort) base.fort = Math.max(base.fort ?? 0, fx.fort);
+  if (fx.discount) base.discount = Math.max(base.discount ?? 0, fx.discount);
   s = { ...s, base };
+  if (fx.levels) {
+    s = { ...s, roster: s.roster.map((c) => (crewOf(e).includes(c.id) && c.level < EXP_LEVEL_CAP ? { ...c, level: c.level + fx.levels } : c)) };
+    s = { ...s, team: s.team };
+  }
+  if (fx.rerolls) {
+    const m = s.market;
+    if (m) s = { ...s, market: { ...m, rerolls: Math.max(-fx.rerolls, (m.rerolls ?? 0) - fx.rerolls) } };
+  }
   if (fx.recruit !== undefined && s.roster.length < rosterCapacity(s)) {
     const c = generateCandidate(rng, { rarity: rng() < fx.recruit ? 'epic' : 'rare' });
     s = { ...s, roster: [...s.roster, c], lastRecruit: c.id, stats: { ...s.stats, rescued: (s.stats?.rescued ?? 0) + 1 } };
@@ -291,7 +329,8 @@ export function advanceBase(state, dt, rng = Math.random) {
 /** Einen Überfall jetzt auflösen (auch für den Testmodus). */
 export function resolveRaid(state, rng = Math.random) {
   const [lo, hi] = RAID.roll;
-  const power = raidPower(state) * (lo + (hi - lo) * rng());
+  const fort = getBase(state).fort ?? 0;
+  const power = raidPower(state) * (lo + (hi - lo) * rng()) * (1 - fort);
   const { chance, defenders: n } = raidClash(state, power);
   const won = rng() < chance;
   const faction = raidFaction(state);
@@ -318,7 +357,7 @@ export function resolveRaid(state, rng = Math.random) {
       ? `🔥 Basis überrannt, niemand zur Verteidigung${lost ? `: ${lost} Credits geplündert` : ''}`
       : `🔥 Überfall nicht abgewehrt${lost ? `: ${lost} Credits geplündert` : ''}`;
   const base = getBase(s);
-  s.base = { ...base, log: [text, ...(base.log ?? [])].slice(0, RAID.logSize), lastRaid: result };
+  s.base = { ...base, fort: 0, log: [text, ...(base.log ?? [])].slice(0, RAID.logSize), lastRaid: result };
   s.stats = { ...s.stats, raidsWon: (s.stats?.raidsWon ?? 0) + (won ? 1 : 0), raidsLost: (s.stats?.raidsLost ?? 0) + (won ? 0 : 1) };
   return { state: s, result };
 }
@@ -341,6 +380,8 @@ export function baseSummary(state, now = state.lastTick ?? Date.now()) {
     nextRaid: base.raidClock ?? RAID.interval,
     shield: base.shield ?? 0,
     breach: base.breach ?? 0,
+    fort: base.fort ?? 0,
+    discount: base.discount ?? 0,
   };
 }
 

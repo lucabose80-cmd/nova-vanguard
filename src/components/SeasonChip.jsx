@@ -121,6 +121,7 @@ function SeasonSheet({ game, actions, onClose }) {
           {ph.index === C.phases.length - 1 ? `${C.enemyName} greifen an. ` : `Nächste Phase in ${left(ph.left)}. `}
           Das Finale endet in {left(ph.seasonLeft)}.
         </div>
+        {ph.id === 'purge' && <div className="muted">⚠️ Im Finale ruhen alle Kämpfe zwischen Spielern. Alle stehen gegen {C.enemyName}.</div>}
         {open && <Bar value={front} max={1} label={`Front: ${Math.round(front * 100)} %`} />}</>}
 
         {revealed && (open ? (

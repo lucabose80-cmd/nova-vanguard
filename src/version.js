@@ -1,11 +1,34 @@
-export const APP_VERSION = '0.9.55';
+export const APP_VERSION = '0.9.58';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.58',
+    date: '2026-12-10',
+    changes: [
+      'Android: Workflow für eine signierte Release-APK mit festem Schlüssel (nur von Hand, braucht die Repo-Secrets). Die Web-App ist unverändert',
+    ],
+  },
+  {
+    version: '0.9.57',
+    date: '2026-12-10',
+    changes: [
+      'Vier neue Fahrzeuge, jedes mit eigener Mechanik: 🦏 Stampfer (vierbeiniger Kolossläufer, Stampfschlag lässt Gegner taumeln), 🔆 Prisma-Panzer (Dauerstrahl bündelt sich auf demselben Gegner), 🧨 Minenraupe (Kettenfahrzeug, Minenfeld unter jedem neuen Gegner), 🛩️ Landungsschiff (Truppen-Kanonenschiff, Landungswelle zu jedem Boss, +1 Bodenplatz)',
+      'Neue Basis-Missionen: Stellungsbau (nächster Überfall schwächer), Zielübung (Besatzung steigt eine Stufe auf), Pionierkonvoi (nächstes Fahrzeug-Upgrade günstiger), Anwerbeflug (zusätzliche Markt-Wechsel)',
+      'Alle Fahrzeuge groß und animiert in der Kampfszene; Hangar sortiert nach Boden und Luft, Missionswahl bricht am Handy um',
+    ],
+  },
+  {
+    version: '0.9.56',
+    date: '2026-12-10',
+    changes: [
+      'Basis: Wachen lassen sich jetzt schon im Feldlager einteilen (📌 fest eingeteilt, 🛡️ hält automatisch Wache, 💤 Reserve). Eingeteilte Wachen verteidigen zuerst und werden nicht für Missionen vorgeschlagen',
+    ],
+  },
   {
     version: '0.9.55',
     date: '2026-12-10',
     changes: [
-      'Android: Workflow für eine signierte Release-APK mit festem Schlüssel (nur von Hand, braucht die Repo-Secrets). Die Web-App ist unverändert',
+      'Das Saison-Ereignis gibt es nur in den letzten 7 Tagen der Saison: 23 Tage normaler Krieg, 4 Tage Vorboten mit Abwehr, 3 Tage Finale. Im Finale sind keine Kämpfe zwischen Spielern mehr möglich',
     ],
   },
   {

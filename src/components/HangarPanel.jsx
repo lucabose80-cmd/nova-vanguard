@@ -14,10 +14,10 @@ export default function HangarPanel({ game, actions }) {
       {!unlocked && <p className="muted">🔒 Wird freigeschaltet, sobald du den Gebietsboss der Rostwüste besiegt hast. Ohne Bodenfahrzeug kommst du nicht in weitere Gebiete.</p>}
       {unlocked && (
         <ul className="vehicles">
-          {Object.entries(VEHICLES).map(([id, v]) => {
+          {Object.entries(VEHICLES).sort(([, a], [, b]) => (a.kind === b.kind ? a.cost - b.cost : a.kind === 'ground' ? -1 : 1)).map(([id, v]) => {
             const level = g.owned[id];
             const active = g.active === id;
-            const upCost = level ? G.vehicleUpgradeCost(id, level) : 0;
+            const upCost = level ? G.vehicleUpgradeCost(id, level, game) : 0;
             const avail = G.vehicleUnlocked(game, id);
             const onMission = (game.expeditions ?? []).some((e) => e.vehicle === id);
             return (
