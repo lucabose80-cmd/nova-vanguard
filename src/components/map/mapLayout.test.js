@@ -59,10 +59,15 @@ describe('Galaxien', () => {
   it('jeder umkämpfte Planet liegt in seinem System auf einer Umlaufbahn', async () => {
     const { SYSTEM_MAPS } = await import('./mapLayout.js');
     const { SECTOR } = await import('../../game/warData.js');
+    const { DORMANT } = await import('../../game/planetData.js');
+    // Monde kreisen um ihren Mutterplaneten, der auf einer Umlaufbahn liegt
     for (const p of SECTOR.planets) {
-      const sys = SYSTEM_MAPS.find((s) => s.orbits.some((o) => o.war === p.id));
+      const body = p.moonOf ?? p.id;
+      const sys = SYSTEM_MAPS.find((s) => s.orbits.some((o) => o.war === body));
       expect(sys?.id).toBe(p.system);
     }
+    // Staubwolken für neue Welten (Sternbruch) haben schon ihren Platz
+    for (const d of DORMANT) expect(SYSTEM_MAPS.find((s) => s.orbits.some((o) => o.war === d.id))?.id).toBe(d.system);
   });
 });
 
