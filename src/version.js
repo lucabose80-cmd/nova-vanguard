@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.53';
+export const APP_VERSION = '0.9.54';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.54',
+    date: '2026-12-10',
+    changes: [
+      'Das Saison-Ereignis gibt es nur in den letzten 7 Tagen der Saison: 23 Tage normaler Krieg, 4 Tage Vorboten mit Abwehr, 3 Tage Finale. Im Finale sind keine Kämpfe zwischen Spielern mehr möglich',
+    ],
+  },
   {
     version: '0.9.53',
     date: '2026-12-10',

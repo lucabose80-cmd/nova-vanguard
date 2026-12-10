@@ -23,16 +23,16 @@ export const SEASON = {
   enemyName: 'Die Verheerer',
   // Phasen in Reihenfolge, zusammen etwa ein Monat; die letzte endet mit dem Finale (Purge).
   phases: [
-    { id: 'reconquest', label: 'Rückeroberung', icon: '🚩', days: 20 },
-    { id: 'omens', label: 'Vorboten', icon: '👁️', days: 7 },
+    { id: 'reconquest', label: 'Rückeroberung', icon: '🚩', days: 23 },
+    { id: 'omens', label: 'Vorboten', icon: '👁️', days: 4 },
     { id: 'purge', label: 'Das Finale', icon: '☠️', days: 3 },
   ],
   // Verluste: höchstens so viele überleben, mindestens die Hälfte fällt (zugunsten des Spielers gerundet)
   survivorBase: 4,
   contribMax: 3, // zusätzliche Überlebende für den eigenen Beitrag
   galaxyMax: 2, // zusätzliche Überlebende für das Galaxie-Ergebnis
-  contribSteps: [150, 450, 1000], // Beitragspunkte für Stufe 1, 2, 3
-  galaxySteps: [700, 1500], // lokal: eigene Punkte stehen stellvertretend für die Galaxie, online die Summe aller
+  contribSteps: [120, 350, 750], // Beitragspunkte für Stufe 1, 2, 3
+  galaxySteps: [550, 1100], // lokal: eigene Punkte stehen stellvertretend für die Galaxie, online die Summe aller
   bunkerBase: 1, // Bunkerplätze für alle (Teil des Kontingents), dazu je Beitragsstufe einer
   levelCap: 40, // Überlebende fallen höchstens auf dieses Level (etwa Gebiet 2 der Zielkurve)
   bunkerCap: 100, // Bunkerfiguren behalten bis zu diesem Level (etwa Gebiet 4)
@@ -47,7 +47,7 @@ export const SEASON = {
   // Nester: Planeten, die der Gegner erst mit den Vorboten besetzt (nicht von Saisonbeginn an); Anfangsstärke sinkt über nestDecayDays auf 0
   nests: ['h2', 'w2', 'w3', 'w6', 'w8'],
   nestFort: 0.3,
-  nestDecayDays: 7,
+  nestDecayDays: 4,
   galaxyTiers: ['Gehalten', 'Zurückgeschlagen', 'Triumph'],
   // Abwehr (Beitragspunkte). Gilt in den Phasen "Vorboten" und "Finale".
   defense: {
@@ -344,6 +344,9 @@ export function settle(state, now = Date.now()) {
   }
   return { ...s, season: { ...s.season, lastSettle: now, nestDay: day } };
 }
+
+/** Spielerkämpfe (PvP um Gebiete) sind im Finale nicht möglich: alle stehen gegen den gemeinsamen Gegner. */
+export const pvpOpen = (state, now = Date.now()) => phaseAt(state, now).index < seasonConfig(getSeason(state).id).phases.length - 1;
 
 /** Fortschritt der Front (0 bis 1) über Vorboten und Finale, für den Balken. */
 export function frontProgress(state, now = Date.now()) {
