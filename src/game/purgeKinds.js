@@ -8,12 +8,15 @@
 //   overrides: Werte, die SEASON überschreiben (defense wird zusammengeführt).
 //   lineups: Wellen-Aufstellungen (Grafik-Schlüssel aus pixel/rig/purge.js).
 //   story: omens (Vorboten), finale, after[outcome] mit outcome 0 Überrannt, 1 Gehalten, 2 Zurückgeschlagen.
-//   Platzhalter: {year} {enemy} {event} {nests} {held} {prev}.
+//   names: Namen für spätere Auftritte (statt "Die Zweite ..."), leaders: Anführer, je Saison einer.
+//   Platzhalter: {year} {enemy} {event} {nests} {held} {prev} {leader}.
 
 export const FOCUS_MULT = 1.5;
 
 export const PURGE_KINDS = {
   swarm: {
+    names: ['Die Brutnacht', 'Der Sporenregen', 'Die Schwarze Saat', 'Der Fall der Kapseln', 'Die Hungernde Flut'],
+    leaders: ['Brutmutter Vhal\'Sek', 'Der Tausendleib', 'Kraa, die Schwarmstimme', 'Ossk-Ur, der Erste Keim'],
     eventName: 'Die Verheerung',
     enemyName: 'Die Verheerer',
     tagline: 'Die Brut fällt aus dem Himmel.',
@@ -40,6 +43,8 @@ export const PURGE_KINDS = {
     },
   },
   ashstorm: {
+    names: ['Die Rote Sonne', 'Der Aschenwinter', 'Die Glutflut', 'Der Kohleregen', 'Die Brennende Front'],
+    leaders: ['Die Glutkönigin', 'Kessar, der Funkenträger', 'Der Aschenhirte', 'Ember-Prime'],
     eventName: 'Der Glutsturm',
     enemyName: 'Die Aschenbrut',
     tagline: 'Ein sterbender Stern speit Feuer und Sporen.',
@@ -65,6 +70,8 @@ export const PURGE_KINDS = {
     },
   },
   silence: {
+    names: ['Das Schwarze Band', 'Die Funkstille', 'Der Taube Himmel', 'Die Lautlose Flut', 'Die Leere Frequenz'],
+    leaders: ['Der Signalfresser', 'Mutter Null', 'Der Lauscher', 'Echo ohne Stimme'],
     eventName: 'Die Große Stille',
     enemyName: 'Die Stummen',
     tagline: 'Alle Kanäle verstummen. Dann kommen sie.',
@@ -90,6 +97,8 @@ export const PURGE_KINDS = {
     },
   },
   return: {
+    names: ['Die Nacht der Gräber', 'Der Marsch der Gefallenen', 'Die Asche ruft', 'Das Falsche Leben', 'Die Ehrlose Rückkehr'],
+    leaders: ['Der Bleiche Zenturio', 'Witwe Corvin', 'Der Grabkönig', 'Hauptmann Niemand'],
     eventName: 'Die Wiederkehr',
     enemyName: 'Die Wiedergänger',
     tagline: 'Die Gefallenen stehen wieder auf. Aber nicht für uns.',
@@ -115,6 +124,8 @@ export const PURGE_KINDS = {
     },
   },
   hunt: {
+    names: ['Die Große Hatz', 'Die Nacht der Krallen', 'Das Königsrennen', 'Die Trophäenjagd', 'Der Blutmond'],
+    leaders: ['Kragh, der Schädelsammler', 'Die Zwillingskönige', 'Vhorr, der Unversehrte', 'Die Alte Klaue'],
     eventName: 'Die Treibjagd',
     enemyName: 'Die Nestkönige',
     tagline: 'Sie jagen nicht die Schwachen. Sie jagen die Besten.',
@@ -141,19 +152,92 @@ export const PURGE_KINDS = {
   },
 };
 
-/** Reihenfolge, in der die Arten ohne Plan-Eintrag wechseln. Die Wiederkehr braucht Gefallene, deshalb nie zuerst. */
+/** Arten in der Auswahl ohne Plan-Eintrag. Die Wiederkehr braucht Gefallene, deshalb nie in Saison 1. */
 export const KIND_ROTATION = ['swarm', 'ashstorm', 'silence', 'return', 'hunt'];
 
-/** Art der Saison id: Plan-Eintrag (kind) gewinnt, sonst die Rotation. */
-export function kindIdFor(id, planKind) {
-  if (planKind && PURGE_KINDS[planKind]) return planKind;
-  return KIND_ROTATION[(Math.max(1, id) - 1) % KIND_ROTATION.length];
+// ---------- Vom Spielleiter erschaffene Arten (chronicleData.js CUSTOM_KINDS) ----------
+// Eine neue Art baut auf einer bestehenden auf (base) und darf nur Werte in sicheren Grenzen ändern,
+// damit ein Story-Einfall nie das Balancing sprengt. Fehlendes kommt von der Basis-Art.
+export const LIMITS = {
+  survivorBase: [3, 6],
+  nestFort: [0.1, 0.5],
+  nestDecayDays: [2, 6],
+  defense: {
+    waveChance: [0.5, 0.8], wavePoints: [6, 16], waveFull: [1, 5], waveCooldown: [10, 60],
+    bastionSlots: [2, 4], bastionRate: [0.8, 2], donateCap: [15, 60], scoutPoints: [4, 24],
+  },
+};
+const clamp = (v, [lo, hi]) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : undefined);
+const FOCI = [null, 'waves', 'bastion', 'donate', 'scout'];
+
+/** Prüft eine Art des Spielleiters und füllt sie aus der Basis auf. Gibt null zurück, wenn sie unbrauchbar ist. */
+export function sanitizeKind(raw, kinds = PURGE_KINDS) {
+  const base = kinds[raw?.base] ?? PURGE_KINDS[raw?.base];
+  if (!raw || !base || !raw.eventName || !raw.enemyName) return null;
+  const o = raw.overrides ?? {};
+  const overrides = {};
+  for (const k of ['survivorBase', 'nestFort', 'nestDecayDays']) if (o[k] != null) overrides[k] = clamp(o[k], LIMITS[k]);
+  if (Array.isArray(o.nests)) overrides.nests = o.nests.filter((x) => typeof x === 'string').slice(0, 8);
+  const d = {};
+  for (const [k, r] of Object.entries(LIMITS.defense)) if (o.defense?.[k] != null) d[k] = clamp(o.defense[k], r);
+  if (Object.keys(d).length) overrides.defense = d;
+  const story = { ...base.story, ...(raw.story ?? {}) };
+  if (!Array.isArray(story.after) || story.after.length !== 3) story.after = base.story.after;
+  return {
+    ...base,
+    ...raw,
+    focus: FOCI.includes(raw.focus) ? raw.focus : base.focus,
+    overrides: { ...(base.overrides ?? {}), ...overrides, defense: { ...(base.overrides?.defense ?? {}), ...(overrides.defense ?? {}) } },
+    lineups: Array.isArray(raw.lineups) && raw.lineups.length ? raw.lineups : base.lineups,
+    names: raw.names ?? [],
+    leaders: raw.leaders?.length ? raw.leaders : base.leaders,
+    effects: Array.isArray(raw.effects) ? raw.effects : [],
+    story,
+    custom: true,
+  };
 }
 
-/** Wie oft diese Art bis einschließlich Saison id schon kam (1 = zum ersten Mal), für "die zweite Treibjagd". */
-export function kindCount(id, kindOf) {
-  const k = kindOf(id);
-  let n = 0;
-  for (let i = 1; i <= id; i++) if (kindOf(i) === k) n++;
-  return n;
+/** Alle Arten: feste plus die gültigen des Spielleiters. rotate: true nimmt eine neue Art in die Zufallsauswahl auf. */
+export function allKinds(custom = {}) {
+  const out = { ...PURGE_KINDS };
+  for (const [id, raw] of Object.entries(custom)) {
+    if (PURGE_KINDS[id]) continue;
+    const k = sanitizeKind(raw);
+    if (k) out[id] = k;
+  }
+  return out;
 }
+export const rotationOf = (kinds) => [...KIND_ROTATION, ...Object.keys(kinds).filter((id) => kinds[id].custom && kinds[id].rotate)];
+
+// ---------- Zufall, für alle Spieler gleich ----------
+
+/** Fester Zufallswert 0..1 aus einer Zahl und einem Salz (gleich auf jedem Gerät). */
+export function seeded(n, salt = 0) {
+  let h = (Math.imul(n ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(salt + 1, 0xc2b2ae35)) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/**
+ * Zufällige Art für Saison id. recent: Arten der letzten Saisons (neueste zuerst); die letzten zwei kommen nicht
+ * wieder, solange genug andere da sind. Nie die Wiederkehr in Saison 1.
+ */
+export function pickKind(id, recent = [], kinds = PURGE_KINDS) {
+  const last = [].concat(recent ?? []).filter(Boolean);
+  const all = rotationOf(kinds).filter((k) => kinds[k] && !(id <= 1 && k === 'return'));
+  const fresh = all.filter((k) => !last.slice(0, 2).includes(k));
+  const pool = fresh.length >= 2 ? fresh : all.filter((k) => k !== last[0]);
+  return pool[Math.floor(seeded(id, 1) * pool.length)] ?? 'swarm';
+}
+
+/** Name für den n-ten Auftritt einer Art: beim ersten der Grundname, danach ein eigener Name aus der Liste. */
+export function nameFor(kind, count, id) {
+  const names = kind.names ?? [];
+  if (count <= 1 || names.length === 0) return kind.eventName;
+  const off = Math.floor(seeded(id, 2) * names.length);
+  return names[(count - 2 + off) % names.length];
+}
+
+/** Anführer der Gegner in Saison id. */
+export const leaderFor = (kind, id) => (kind.leaders?.length ? kind.leaders[Math.floor(seeded(id, 3) * kind.leaders.length)] : null);

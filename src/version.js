@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.69';
+export const APP_VERSION = '0.9.70';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.70',
+    date: '2026-12-10',
+    changes: [
+      'Funkstille: Jede Saison beginnt mit 2 Tagen Ruhe. Die Sprungnetze werden wiederhergestellt, niemand verlässt sein Heimatsystem, Spieler können sich nicht angreifen. Die Story erzählt erst danach, wie die letzte Saison ausging',
+      'Die Arten des Saison-Ereignisses kommen jetzt in zufälliger Folge (für alle gleich, nie zweimal hintereinander). Kehrt eine Art wieder, trägt sie einen eigenen Namen (z. B. „Die Brutnacht“, „Der Aschenwinter“), und jede Saison hat einen Anführer der Gegner',
+      'Spielleiter: Anleitung docs/spielleiter.md für einen KI-Lauf (von Hand, geplant oder in Antigravity), der die Weltgeschichte aus den Online-Daten fortschreibt, die nächste Art wählt und neue Arten erschaffen kann (mit Sicherheitsgrenzen)',
+    ],
+  },
   {
     version: '0.9.69',
     date: '2026-12-10',

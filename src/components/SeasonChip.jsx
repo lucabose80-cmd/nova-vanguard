@@ -23,7 +23,7 @@ export default function SeasonChip({ game, actions }) {
   return (
     <>
       <button className={`season-chip ${cls} ${unread ? 'unread' : ''}`} onClick={() => { setOpen(true); actions.markStoryRead?.(); }} title={unread ? 'Neues Kapitel der Chronik' : 'Saison und Ereignis'}>
-        {report ? <><PixelIcon name="memorial" size={16} /> Rückblick</> : ph.index >= 1 ? <><PixelIcon name="emblem" size={16} /> {left(ph.id === 'purge' ? ph.seasonLeft : ph.left)}</> : <>🚩 {ST.yearOf(S.getSeason(game).id)} NZ</>}
+        {report ? <><PixelIcon name="memorial" size={16} /> Rückblick</> : S.EVENT_PHASES.includes(ph.id) ? <><PixelIcon name="emblem" size={16} /> {left(ph.id === 'purge' ? ph.seasonLeft : ph.left)}</> : <>{ph.id === 'calm' ? '📡' : '🚩'} {ST.yearOf(S.getSeason(game).id)} NZ</>}
       </button>
       {(open || report) && createPortal(
         <SeasonSheet game={game} actions={actions} onClose={() => { setOpen(false); if (report) actions.dismissReport(); }} />,
@@ -82,7 +82,7 @@ function SeasonSheet({ game, actions, onClose }) {
   const last = season.lastResult;
   const front = S.frontProgress(game);
   // Das Ereignis ist erst mit den Vorboten sichtbar (nicht von Saisonbeginn an)
-  const revealed = ph.index >= 1;
+  const revealed = S.EVENT_PHASES.includes(ph.id);
   const donations = [0.01, 0.1, 0.5].map((f) => Math.floor(game.credits * f));
   const ch = ST.chapter(game, now);
   const title = revealed ? `${ST.eventTitle(season.id, season.devKind)}: ${ph.label}` : `Jahr ${ST.yearOf(season.id)} NZ: ${ph.label}`;
@@ -130,8 +130,8 @@ function SeasonSheet({ game, actions, onClose }) {
           <div className="muted">{ST.sitrep(game, now)}</div>
         </div>
         {revealed && <><div className="phases">
-          {C.phases.map((p, i) => (
-            <span key={p.id} className={i === ph.index ? 'now' : ''}>{p.icon} {p.label}</span>
+          {C.phases.filter((p) => S.EVENT_PHASES.includes(p.id) || p.id === 'reconquest').map((p) => (
+            <span key={p.id} className={p.id === ph.id ? 'now' : ''}>{p.icon} {p.label}</span>
           ))}
         </div>
         <div className="muted">
