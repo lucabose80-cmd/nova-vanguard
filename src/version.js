@@ -1,6 +1,110 @@
-export const APP_VERSION = '0.9.60';
+export const APP_VERSION = '0.9.73';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.73',
+    date: '2026-12-10',
+    changes: [
+      'Neuer Tab Lager: Dein Lager als große Pixelansicht, die mit dem Fortschritt wächst (Feldlager, Außenposten, Festung; Raumschiff und Raumstation als Vorschau). Wachen und Fahrzeuge stehen sichtbar im Lager. Gebäude antippen: Kommando (Missionen), Wache, Hangar, Labor (Forschung), Aufträge',
+    ],
+  },
+  {
+    version: '0.9.72',
+    date: '2026-12-10',
+    changes: [
+      'Anflugwarnung: Feindliche Flotten fliegen jetzt 4 bis 8 Minuten an (Aufklärung verlängert die Vorwarnzeit). Du siehst Ziel und Countdown im Krieg-Tab und bekommst in der APK eine Meldung. Mit „Alarm“ bekommt die Garnison +30 %, und du kannst sie vor der Ankunft noch umbauen. Ist das Ziel bis dahin weg, dreht die Flotte ab',
+      'Reisezeit: Ein Angriff in ein neues System braucht 2 Minuten Anflug extra (zählt als „Anflug“ in der Operationsleiste); im eigenen System entfällt sie',
+    ],
+  },
+  {
+    version: '0.9.71',
+    date: '2026-12-10',
+    changes: [
+      'Zwischensequenzen: Kurze Pixelszenen mit Text zu Story-Momenten (Spielstart, Vorboten und Ausbruch je Art des Ereignisses, Ausgang der Vorsaison, erster Boss, erster Planet). Tippen für weiter, jederzeit überspringbar, in den Optionen abschaltbar oder erneut ansehbar',
+    ],
+  },
+  {
+    version: '0.9.70',
+    date: '2026-12-10',
+    changes: [
+      'Systembonus: Wer in einem System alle Planeten besetzt (HQ und Gebietsmehrheit), bekommt einen eigenen Bonus je System (Heimatwerften, Handelsroute, Lebensnetz, Rüstungsring). Sichtbar auf Galaxie- und Systemkarte; ein Stern markiert gehaltene Systeme',
+      'Fairness: Kampfanteile des Systembonus zählen im Spielerkampf nicht, im Rest gilt weiter der Deckel von +50 % Schaden und Leben',
+    ],
+  },
+  {
+    version: '0.9.69',
+    date: '2026-12-10',
+    changes: [
+      'Purge: Beitragsstufen bei 300/600/950 Punkten, Galaxie-Stufen bei 500/950, Bastion bringt 0,6 Punkte pro Figur und Stunde. Wer nur die Bastion besetzt, erreicht Stufe 1, Gelegenheitsspieler Stufe 2, aktive Spieler Stufe 3',
+      'Basis-Überfälle sind stärker (Festung am meisten): Bei einer Niederlage geht mehr verloren, nämlich 70 % abholbereiter Missionsbeute und 2 % der Credits',
+      'Jagdbike: jeder 5. Abschuss bringt 50 % mehr Credits (vorher doppelt). Kanonenboot: Flieger +12 % Schaden (vorher +25 %)',
+    ],
+  },
+  {
+    version: '0.9.68',
+    date: '2026-12-10',
+    changes: [
+      'Späteinsteiger holen auf: Das Kriegsarchiv schenkt Neuen (und allen, die weniger verdient haben) einen Sockel an Kommandopunkten, der mit jeder Saison wächst; Leih-Ausbilder geben jeder Klasse einen Ausbilder-Sockel',
+      'Frontzulage: Wer später einsteigt, bekommt 14 Tage lang mehr Credits (+25 % je verpasster Saison, höchstens +100 %, läuft aus)',
+      'Schonfrist: Wer weniger als 10 Tage vor der Verheerung kam, bekommt das volle Überlebens-Kontingent, die Überlebenden behalten ihr Level. Wer erst während des Ereignisses einsteigt, braucht anteilig weniger Beitragspunkte',
+      'Im Kampf gegen andere Spieler zählen ewige Boni nur gedeckelt (Kommando, Forschung und Relikte zusammen höchstens +25 %, höchstens 3 Ausbilder je Klasse)',
+    ],
+  },
+  {
+    version: '0.9.67',
+    date: '2026-12-10',
+    changes: [
+      'Story und Chronik: Die Galaxie hat eine Zeitrechnung (Saison 1 = Jahr 412 NZ, „nach dem Zusammenbruch“). Jede Saisonphase erzählt ein Kapitel, die Rückeroberung erzählt, wie die letzte Saison ausging (überrannt, gehalten, zurückgeschlagen)',
+      'Fünf Arten des Saison-Ereignisses mit eigenem Gegner und eigener Regel: Verheerung, Glutsturm (Bastion zählt mehr), Große Stille (Funkdienst zählt dreifach), Wiederkehr (Gefallene kehren zurück, Spenden zählen mehr) und Treibjagd (härtere Wellen, mehr Punkte). Bei Wiederholung heißt es „Die Zweite …“',
+      'Chronik der Galaxie im Saison-Fenster mit Lagebericht; neue Spieler erfahren, welches Jahr ist und wie lange die letzte Verheerung her ist. Gelber Punkt am Saison-Chip bei neuem Kapitel',
+    ],
+  },
+  {
+    version: '0.9.66',
+    date: '2026-12-10',
+    changes: [
+      'Purge-Abwehr: Pro Tag zählen höchstens 12 Wellen (3 voll, 3 halb, 6 zu einem Viertel), danach „Tageslimit erreicht“. Vorher holte Dauertippen alle Stufen in etwa 2 Stunden',
+      'Nach dem Purge verschwinden gefallene Figuren auch aus den Basis-Wachen',
+    ],
+  },
+  {
+    version: '0.9.65',
+    date: '2026-12-10',
+    changes: [
+      '🔬 Neu: Forschung. Acht dauerhafte Projekte (Schaden, Leben, Heilung, Credits, Offline u. a.), ein Projekt gleichzeitig, läuft auch offline und bleibt nach dem Purge. Daten gibt es für Erfolge, Bosse und Tagesaufträge',
+      '🏺 Neu: Relikte. Bosse lassen 16 seltene Funde fallen (Sammelbuch, Stufen durch Doppelfunde). Alles im neuen 🔬-Knopf der Crew-Leiste, dort auch die Erfolge',
+      '🏆 Mehr Erfolge (10 Zähler, bis 40 Stufen): +0,1 % Credits und +0,05 % Schaden je Erfolg, dazu 2 Forschungsdaten',
+    ],
+  },
+  {
+    version: '0.9.64',
+    date: '2026-12-10',
+    changes: [
+      'Geführter Einstieg: Nach Kampf, Upgrade, Anwerben und Sturmbefehl weisen die Hinweise jetzt auch auf den ersten Tagesauftrag und den Hangar hin',
+    ],
+  },
+  {
+    version: '0.9.63',
+    date: '2026-12-10',
+    changes: [
+      'Android-APK: Benachrichtigungen, wenn eine Basis-Mission fertig ist oder die Basis überfallen wird (in den Optionen abschaltbar). Braucht die neue APK, im Browser ändert sich nichts',
+    ],
+  },
+  {
+    version: '0.9.62',
+    date: '2026-12-10',
+    changes: [
+      'Ton: kurze Effekte (Upgrade, Anwerben, Sturmbefehl, Boss, Abholen, Boss-Sieg) und ruhige Hintergrundmusik, alles selbst erzeugt. In den Optionen getrennt schaltbar (Effekte an, Musik aus)',
+    ],
+  },
+  {
+    version: '0.9.61',
+    date: '2026-12-10',
+    changes: [
+      'Willkommen zurück: Nach längerer Pause lässt sich die Offline-Beute einmal alle 12 Std. mit ✨ verdoppeln',
+      'Optionen: Zahlen-Schreibweise wählbar (1,2M, 1,2e6 oder voll ausgeschrieben); die Kaufmenge ×1/×10/×100/Max im Crew-Tab bleibt gespeichert',
+    ],
+  },
   {
     version: '0.9.60',
     date: '2026-12-10',

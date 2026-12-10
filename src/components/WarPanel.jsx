@@ -58,6 +58,7 @@ export function WarBar({ game, actions, view, onView }) {
         <span title="Feindliche Angriffe auf dich heute">⚠️ {war.window.count}/{WAR.aiDailyCap}</span>
       </div>
       {over > 0 && <div className="war-warn">Überdehnt: Garnisonen −{pct(Math.min(1 - WAR.overextendFloor, WAR.overextendPenalty * over))}, Fraktionen greifen härter an. Gib einen Planeten auf oder skille Logistik.</div>}
+      <IncomingStatus war={war} onAlarm={actions.callAlarm} />
       {war.op && <OpStatus war={war} onCancel={actions.cancelOperation} />}
       <div className="row war-switch">
         <button className={`btn btn-small ${view === 'map' ? 'btn-primary' : ''}`} onClick={() => onView('map')}>🗺️ Karte</button>
@@ -78,6 +79,30 @@ export function WarLog({ game }) {
   );
 }
 
+/** Anflugwarnung: feindliche Flotten mit Countdown, Alarm-Knopf. Garnison lässt sich währenddessen ändern. */
+function IncomingStatus({ war, onAlarm }) {
+  const list = war.incoming ?? [];
+  if (!list.length) return null;
+  return (
+    <div className="war-incoming">
+      {list.map((i) => {
+        const left = Math.max(0, i.arrive - (war.time ?? 0));
+        const total = Math.max(1, i.arrive - i.from);
+        return (
+          <div key={i.id} className="war-op war-op-alert">
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <span>🚨 {FACTIONS[i.faction ?? (i.pid && war.sector[i.pid]?.lastAi)]?.name ?? 'Feind'} → {W.incomingLabel(i)}</span>
+              <span className="muted">{fmtDuration(left)}</span>
+            </div>
+            <div className="bar bar-wave"><div className="bar-fill" style={{ width: pct(1 - left / total), background: 'var(--danger, #e55)' }} /></div>
+            <button className="btn btn-small" disabled={i.alarm} onClick={() => onAlarm(i.id)}>{i.alarm ? '📯 Alarm gegeben' : `📯 Alarm (+${Math.round((WAR.travel.alarmBuff - 1) * 100)} %)`}</button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function OpStatus({ war, onCancel }) {
   const p = war.op.planet && W.planetDef(war.op.planet);
   const label = p ? `${war.op.idx === W.HQ ? 'Hauptquartier' : p.regions[war.op.idx]} (${p.name})` : `${war.op.seize ? 'Torwache' : 'Blockade'} ${JUMPS[war.op.jump]?.name ?? ''}`;
@@ -85,7 +110,7 @@ function OpStatus({ war, onCancel }) {
   return (
     <div className="war-op">
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <span>🚀 {label}</span>
+        <span>🚀 {war.op.travel > 0 && war.op.left > war.op.total - war.op.travel ? 'Anflug: ' : ''}{label}</span>
         <span className="muted">{fmtDuration(Math.max(0, war.op.left))}</span>
       </div>
       <div className="bar bar-wave"><div className="bar-fill" style={{ width: pct(done), background: 'var(--accent)' }} /></div>
@@ -242,6 +267,7 @@ export function PlanetCard({ game, pid, actions, power }) {
 
 export function BonusSummary({ game }) {
   const list = W.warBonusList(game);
+  const sysList = W.systemBonusList(game);
   if (!list.length) return null;
   return (
     <div className="card">
@@ -253,6 +279,14 @@ export function BonusSummary({ game }) {
           </li>
         ))}
       </ul>
+      {sysList.length > 0 && (
+        <ul className="war-bonus">
+          {sysList.map((x) => {
+            const { name, icon, ...b } = x.bonus;
+            return <li key={x.id}>{icon} Systembonus {name}: {W.formatBonus(b)}</li>;
+          })}
+        </ul>
+      )}
       <div className="muted">Jeder weitere Planet zählt weniger ({pct(WAR.diminish)} des vorigen). Schaden und Leben aus Krieg und Kommando höchstens +{pct(WAR.combatCap)}.</div>
     </div>
   );

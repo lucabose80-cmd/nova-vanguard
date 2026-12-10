@@ -142,7 +142,7 @@ describe('engine', () => {
 
 const char = (classId, origin, traits, level = 1) => ({ ...G.makeCharacter(classId, 'common', 'Test', { origin, traits }), level });
 const withTeam = (members) => {
-  const s = G.newGame();
+  const s = G.newGame(Date.UTC(2026, 11, 7)); // Saisonbeginn: keine Frontzulage, kein Sockel (catchup.js)
   return { ...s, roster: members, team: members.map((c) => c.id) };
 };
 
@@ -831,7 +831,7 @@ describe('Jeder Bonus hat eine eigene Mechanik', () => {
     expect(full).toBeGreaterThan(0);
   });
 
-  it('Jagdbike: jeder 5. Abschuss bringt doppelte Credits', () => {
+  it('Jagdbike: jeder 5. Abschuss bringt 50 % mehr Credits', () => {
     const killAll = (s) => {
       let st = s; const gains = [];
       for (let i = 0; i < 5; i++) {
@@ -846,7 +846,7 @@ describe('Jeder Bonus hat eine eigene Mechanik', () => {
     const plain = killAll(base);
     const bike = killAll(withVeh(base, 'bike'));
     expect(plain[4]).toBeGreaterThan(0);
-    expect(bike[4]).toBeGreaterThan(bike[3] * 1.8);
+    expect(bike[4]).toBeGreaterThan(bike[3] * 1.35);
     expect(plain[4]).toBeLessThan(plain[3] * 1.2);
   });
 

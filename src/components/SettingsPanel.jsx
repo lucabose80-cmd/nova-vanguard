@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { getAudio, setAudio, onAudioChange } from '../audio.js';
 import { APP_VERSION, CHANGELOG } from '../version.js';
 import { OTA, useOta, checkForUpdate, applyUpdate, otaSupported } from '../native/ota.js';
-import { fmt, fmtDuration } from './format.js';
+import { fmt, fmtDuration, NOTATIONS, getNotation } from './format.js';
+import { notifySupported, notifyEnabled, setNotifyEnabled } from '../native/notify.js';
 import CloudCard from './CloudCard.jsx';
 import Sheet from './Sheet.jsx';
 import { statsGroups } from '../game/stats.js';
+import { cutscenesEnabled, setCutscenesEnabled, onCutsceneSetting } from '../game/cutscenes.js';
 
 /** Statistik-Fenster: Gruppen mit Symbolen und Zahlen, Details gibt es nicht. */
 function StatsSheet({ game }) {
@@ -99,6 +102,56 @@ function TelemetryRow({ telemetry }) {
   );
 }
 
+function CutsceneRow({ actions }) {
+  const [on, setOn] = useState(cutscenesEnabled);
+  useEffect(() => onCutsceneSetting(setOn), []);
+  return (
+    <div className="card">
+      <div className="setting-row">
+        <span>🎬 Zwischensequenzen</span>
+        <div className="row">
+          <button className={`btn btn-small ${on ? '' : 'btn-ghost'}`} aria-pressed={on} onClick={() => setCutscenesEnabled(!on)}>{on ? 'an' : 'aus'}</button>
+          <button className="btn btn-small btn-ghost" onClick={() => actions.replayCutscene?.()}>Aktuelles Kapitel ansehen</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SoundRow() {
+  const [a, setA] = useState(getAudio);
+  useEffect(() => onAudioChange(setA), []);
+  const Toggle = ({ k, icon, label }) => (
+    <button className={`btn btn-small ${a[k] ? '' : 'btn-ghost'}`} aria-pressed={a[k]} onClick={() => setAudio({ [k]: !a[k] })}>
+      {icon} {label} <b>{a[k] ? 'an' : 'aus'}</b>
+    </button>
+  );
+  return (
+    <div className="card">
+      <div className="setting-row">
+        <span>🔊 Ton</span>
+        <div className="row">
+          <Toggle k="sfx" icon="🔔" label="Effekte" />
+          <Toggle k="music" icon="🎵" label="Musik" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NotifyRow() {
+  const [on, setOn] = useState(notifyEnabled);
+  if (!notifySupported()) return null;
+  return (
+    <div className="card">
+      <div className="setting-row">
+        <span>🔔 Meldungen <small className="muted">Mission fertig, Basis überfallen</small></span>
+        <button className={`btn btn-small ${on ? '' : 'btn-ghost'}`} aria-pressed={on} onClick={() => { setNotifyEnabled(!on); setOn(!on); }}>{on ? 'an' : 'aus'}</button>
+      </div>
+    </div>
+  );
+}
+
 export default function SettingsPanel({ game, actions, cloud, telemetry }) {
   const [confirm, setConfirm] = useState(false);
   const [taps, setTaps] = useState(0);
@@ -143,6 +196,21 @@ export default function SettingsPanel({ game, actions, cloud, telemetry }) {
         )}
         </div>
         <SaveTransfer actions={actions} />
+      </div>
+
+      <SoundRow />
+      <CutsceneRow actions={actions} />
+      <NotifyRow />
+
+      <div className="card">
+        <div className="setting-row">
+          <span>🔢 Zahlen</span>
+          <div className="seg" role="group" aria-label="Zahlen-Schreibweise">
+            {NOTATIONS.map((x) => (
+              <button key={x.id} className={getNotation() === x.id ? 'on' : ''} onClick={() => actions.setNotation(x.id)}>{x.label}</button>
+            ))}
+          </div>
+        </div>
       </div>
 
       {telemetry?.available && <TelemetryRow telemetry={telemetry} />}

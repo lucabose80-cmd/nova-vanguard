@@ -10,7 +10,7 @@ import HangarPanel from './HangarPanel.jsx';
 import CharacterSheet from './CharacterSheet.jsx';
 import Sheet from './Sheet.jsx';
 import DailyCard, { DailyChip } from './DailyCard.jsx';
-import BaseSheet, { BaseChip } from './BasePanel.jsx';
+import ArchivePanel, { ArchiveChip } from './ArchivePanel.jsx';
 
 const AMOUNTS = [1, 10, 100, 'max'];
 
@@ -22,7 +22,13 @@ const AMOUNTS = [1, 10, 100, 'max'];
 export default function CrewPanel({ game, actions }) {
   const [sheetId, setSheetId] = useState(null);
   const [panel, setPanel] = useState(null); // 'base' | 'syn' | 'hangar' | 'daily' | null
-  const [amount, setAmount] = useState(1);
+  const [amount, setAmountState] = useState(() => {
+    try { const a = localStorage.getItem('nova-vanguard-buy-amount'); return a === 'max' ? 'max' : [1, 10, 100].includes(+a) ? +a : 1; } catch { return 1; }
+  });
+  const setAmount = (a) => {
+    setAmountState(a);
+    try { localStorage.setItem('nova-vanguard-buy-amount', String(a)); } catch { /* ignore */ }
+  };
   const [confirmId, setConfirmId] = useState(null);
   const cap = G.rosterCapacity(game);
   const sheetChar = game.roster.find((x) => x.id === sheetId);
@@ -39,7 +45,6 @@ export default function CrewPanel({ game, actions }) {
   return (
     <div className="crew">
       <div className="crew-bar">
-        <BaseChip game={game} onClick={() => setPanel('base')} />
         <button className="btn chip" onClick={() => setPanel('syn')} aria-label="Synergien">
           {activeSyn.length ? activeSyn.slice(0, 4).map((s) => <span key={s.id}>{keyIcon(s)}</span>) : '🔗'}
           <b>{activeSyn.length}</b>
@@ -53,6 +58,7 @@ export default function CrewPanel({ game, actions }) {
           </button>
         )}
         <DailyChip game={game} onClick={() => setPanel('daily')} />
+        <ArchiveChip game={game} onClick={() => { setPanel('archive'); actions.seeRelics(); }} />
         <button className="btn chip" onClick={() => setPanel('hangar')} aria-label="Hangar" disabled={!hangarOpen}>
           {vehicle ? vehicle.icon : hangarOpen ? '🚚' : '🔒'}
           {hangarOpen && !vehicle && <b className="dot-alert">!</b>}
@@ -94,7 +100,6 @@ export default function CrewPanel({ game, actions }) {
         })}
       </ul>
 
-      {panel === 'base' && <BaseSheet game={game} actions={actions} onClose={() => setPanel(null)} />}
       {panel === 'syn' && (
         <Sheet title="Synergien" onClose={() => setPanel(null)}>
           <SynergyPanel game={game} />
@@ -103,6 +108,11 @@ export default function CrewPanel({ game, actions }) {
       {panel === 'daily' && (
         <Sheet title="Aufträge & Erfolge" onClose={() => setPanel(null)}>
           <DailyCard game={game} actions={actions} />
+        </Sheet>
+      )}
+      {panel === 'archive' && (
+        <Sheet title="Forschung & Relikte" onClose={() => setPanel(null)}>
+          <ArchivePanel game={game} actions={actions} />
         </Sheet>
       )}
       {panel === 'hangar' && (

@@ -100,6 +100,11 @@ export default function DevPanel({ game, apply, dev, setDev, onOffline, onReset,
           {btn('Alle Fahrzeuge', () => apply((g) => D.grantVehicles(g, 1)))}
           {btn('Fahrzeug-Ankunft zeigen', () => { window.dispatchEvent(new Event('nv-veh-arrival')); say('Ankunft: Szene ansehen'); })}
           {btn('Fahrzeuge max.', () => apply((g) => D.grantVehicles(g, 99)))}
+          {btn('+20 Forschungsdaten', () => apply((g) => D.addResearchData(g, 20)))}
+          {btn('Forschung fertig', () => apply(D.finishResearch))}
+          {btn('Relikt finden', () => apply((g) => D.findRelic(g)))}
+          {btn('Alle Relikte', () => apply((g) => D.grantRelics(g, 1)))}
+          {btn('Relikte max.', () => apply((g) => D.grantRelics(g, 3)))}
           {btn('Missionen fertig', () => apply(D.finishMissions))}
           {btn('Überfall auf Basis', () => { apply(D.raidNow); say('Überfall aufgelöst (Basis-Protokoll im Crew-Tab)'); })}
         </div>
@@ -131,10 +136,11 @@ export default function DevPanel({ game, apply, dev, setDev, onOffline, onReset,
 
       <section>
         <h4>Saison und Purge</h4>
-        <div className="muted">Saison {S.getSeason(game).id}: {S.phaseAt(game).label}, Beitrag {S.getSeason(game).points}, Galaxie {S.getSeason(game).galaxyTier}</div>
+        <div className="muted">Saison {S.getSeason(game).id} ({S.cfg(game).eventName}): {S.phaseAt(game).label}, Beitrag {S.getSeason(game).points}, Galaxie {S.getSeason(game).galaxyTier}</div>
         <div className="dev-row">
           {btn('Phase springen', () => { apply((g) => S.devNextPhase(g)); say('Nächste Saisonphase'); }, 'btn-primary')}
           {btn('+1 Tag', () => { apply((g) => S.devSkipDay(g)); say('Einen Tag vorgespult'); })}
+          {btn('Ereignis-Art wechseln', () => { apply((g) => S.devCycleKind(g)); say('Ereignis-Art gewechselt'); })}
           {btn('Purge jetzt auslösen', () => { if (window.confirm('Purge jetzt? Crew, Fahrzeuge und Kampagne gehen verloren (Tipp: vorher Spielstand exportieren).')) { apply((g) => S.devPurgeNow(g)); say('Der Purge ist durch'); } }, 'btn-danger')}
         </div>
         <div className="dev-row">

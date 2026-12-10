@@ -6,8 +6,10 @@ import {
   findRegion, regionOrdinal,
 } from './data.js';
 import { achievementBonus } from './achievements.js';
+import { metaBonus, offlineBonus, rollRelic, relicRng } from './meta.js';
 import { advanceBase, breachOf } from './base.js';
 import { rebuildBonus, newSeasonState, newAccount, seasonIdAt, SEASON } from './season.js';
+import { frontBonus, joinStamp, applyArchive } from './catchup.js';
 import { warpFactor, prestigeBonus, mentorMult, advanceWar, marketDiscount, offlineBonusHours, isGarrisoned, newWar, newCommand, autopilotUnlocked } from './war.js';
 
 export const SAVE_VERSION = 5;
@@ -162,18 +164,21 @@ export function teamMembers(state) {
  * atk: Schaden/s gegen normale Gegner, bossAtk: gegen Bosse, armor: Anteil weniger Schaden,
  * heal: Heilung/s (inkl. Regeneration), creditMult: Faktor auf Credits.
  */
-export function teamStats(state) {
+/** opts.pvp: Spielerkampf, ewige Boni zählen nur gedeckelt (Späteinsteiger, catchup.js). */
+export function teamStats(state, opts = {}) {
   const members = teamMembers(state);
   const syn = synergyBonuses(members);
   const vb = vehicleBonus(state);
   for (const [k, v] of Object.entries(vb)) syn[k] = (syn[k] ?? 0) + v;
   // Galaxiekrieg (Herrschaftsboni) und Kommando-Baum
-  for (const [k, v] of Object.entries(prestigeBonus(state))) syn[k] = (syn[k] ?? 0) + v;
+  for (const [k, v] of Object.entries(prestigeBonus(state, opts))) syn[k] = (syn[k] ?? 0) + v;
+  // Forschung und Relikte (dauerhaft, überleben den Purge)
+  for (const [k, v] of Object.entries(metaBonus(state))) syn[k] = (syn[k] ?? 0) + v;
   let atk = 0, bossAtk = 0, hp = 0, heal = 0, pierceAtk = 0, burst = 0;
   for (const c of members) {
     const s = charStats(c);
     // Ausbilder im Ruhestand stärken ihre Klasse
-    const mm = state.command ? mentorMult(state, c.classId) : 1;
+    const mm = state.command ? mentorMult(state, c.classId, opts) : 1;
     if (mm !== 1) { s.atk *= mm; s.drone *= mm; s.hp *= mm; s.burst *= mm; }
     // Kanonenboot: Flieger schießen stärker
     const fly = isFlying(c) ? 1 + syn.flyerAtk : 1;
@@ -221,7 +226,7 @@ export function teamStats(state) {
     heal: heal * (1 + syn.heal) + regen,
     regen,
     armor: Math.min(MAX_ARMOR, sumTeam(members, 'armor') + syn.armor),
-    creditMult: 1 + sumTeam(members, 'credits') + syn.credits + dailyBonus(state) + achievementBonus(state) + rebuildBonus(state),
+    creditMult: 1 + sumTeam(members, 'credits') + syn.credits + dailyBonus(state) + achievementBonus(state) + rebuildBonus(state) + frontBonus(state),
     bossCreditMult: 1 + sumTeam(members, 'credits') + syn.credits + sumTeam(members, 'bossCredits') + syn.bossCredits,
     defense: teamDefense(members, (atk > 0 ? pierceAtk / atk : 0) + syn.crit, syn),
   };
@@ -590,9 +595,11 @@ export function newGame(now = Date.now()) {
     war: newWar(),
     command: newCommand(),
     season: newSeasonState(seasonIdAt(now)),
-    account: newAccount(),
+    account: { ...newAccount(), ...joinStamp(seasonIdAt(now), now) },
     lastTick: now,
   };
+  // Kriegsarchiv: Späteinsteiger starten mit dem Kommandopunkte-Sockel der laufenden Saison
+  state = applyArchive(state);
   state = { ...state, market: rollMarket(state) };
   return resetBattle(state);
 }
@@ -942,10 +949,21 @@ function tickCore(state, dt, rdt, rng) {
       events.credits += reward;
       events.bossKilled = true;
       s.stats.bossKills += 1;
+      {
+        const ord = regionOrdinal(zone.planet.id, zone.region.id);
+        const rr = rollRelic(s, relicRng(s.stats.bossKills, ord), ord);
+        if (rr.found) {
+          const { relics, research } = rr.state;
+          s.relics = relics;
+          if (research) s.research = research;
+          events.relic = rr.found;
+          addLog(b, `🏺 Fund: ${rr.found.relic.name}${rr.found.dup ? ` (Stufe ${Math.min(3, rr.found.count)})` : ''}`);
+        } else s.relics = rr.state.relics;
+      }
       addLog(b, `💀 Gebietsboss besiegt: ${b.enemy.name}! +${reward} Credits`);
       events.regionCleared = true;
     } else {
-      let reward = zone.reward * ts.creditMult * (rallyOn ? 1 + RALLY.credits : 1) * (s.offline ? OFFLINE_RATE : 1);
+      let reward = zone.reward * ts.creditMult * (rallyOn ? 1 + RALLY.credits : 1) * (s.offline ? OFFLINE_RATE + offlineBonus(s) : 1);
       // Fangprämie (Jagdbike): jeder 5. Abschuss bringt mehr
       if (ts.hunt > 0) {
         b.huntKills = (b.huntKills ?? 0) + 1;

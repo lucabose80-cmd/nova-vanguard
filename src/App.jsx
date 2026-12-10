@@ -18,15 +18,23 @@ import DevPanel from './components/DevPanel.jsx';
 import * as W from './game/war.js';
 import * as D from './game/dev.js';
 import { syncDaily, claimDaily } from './game/daily.js';
+import { startResearch, syncResearch, seeRelics } from './game/meta.js';
 import { sendExpedition, claimExpedition } from './game/expedition.js';
 import { sendMission, toggleGuard } from './game/base.js';
 import { autoTeam } from './game/balance.js';
+import CampPanel from './components/CampPanel.jsx';
 import { tabBadges } from './game/badges.js';
 import { onboardingHint } from './game/hints.js';
-import { fmt } from './components/format.js';
+import { fmt, setNotation } from './components/format.js';
+import { scheduleFor, cancelAll, askPermission, notifyEnabled } from './native/notify.js';
+import { play, unlockAudio } from './audio.js';
+import { applyOfflineBoost } from './game/offlineBoost.js';
 import { pushWidgetSnapshot } from './native/widgets.js';
 import { checkSeason, toggleBunker, dismissReport, settle, toggleBastion, donate, scout, fightWave } from './game/season.js';
 import SeasonChip from './components/SeasonChip.jsx';
+import { markStoryRead } from './game/story.js';
+import { pendingCutscene, markCutsceneSeen, replayCutscene, onCutsceneSetting } from './game/cutscenes.js';
+import Cutscene from './components/Cutscene.jsx';
 
 const PANEL_MS = 500; // Takt für Panels außerhalb des Kampfs
 const OFFLINE_THRESHOLD = 10; // Sekunden: längere Lücken zählen als Offline-Zeit
@@ -69,10 +77,12 @@ function initDev() {
 const MCrew = memo(CrewPanel);
 const MMarket = memo(MarketPanel);
 const MMap = memo(MapPanel);
+const MCamp = memo(CampPanel);
 
 const TABS = [
   { id: 'battle', label: 'Kampf', icon: '⚔️', phoneOnly: true },
   { id: 'crew', label: 'Crew', icon: '👥' },
+  { id: 'camp', label: 'Lager', icon: '🏕️' },
   { id: 'market', label: 'Markt', icon: '🏪' },
   { id: 'map', label: 'Karte', icon: '🗺️' },
   { id: 'settings', label: 'Optionen', icon: '⚙️' },
@@ -82,6 +92,10 @@ export default function App() {
   const [init] = useState(initGame);
   const [game, setGame] = useState(init.game);
   const [offline, setOffline] = useState(init.offline);
+  const [replay, setReplay] = useState(null);
+  const [cutDone, setCutDone] = useState([]);
+  const [cutTick, setCutTick] = useState(0);
+  useEffect(() => onCutsceneSetting(() => setCutTick((n) => n + 1)), []);
   const wide = useWide();
   const [tabState, setTab] = useState(() => (window.matchMedia?.('(min-width: 860px) and (orientation: landscape)').matches ? 'crew' : 'battle'));
   // Am PC gibt es keinen eigenen Kampf-Tab (der Kampf steht immer links)
@@ -122,7 +136,14 @@ export default function App() {
   const toggleDev = () => setDev(dev.on ? { on: false, speed: 1, infinite: false } : { ...dev, on: true });
 
   // OTA-Update der APK: bereit melden, nach neuem Stand suchen (nur in der APK aktiv)
-  useEffect(() => { startOta(); }, []);
+  useEffect(() => { startOta(); unlockAudio(); }, []);
+
+  // Klang bei besiegtem Boss
+  const prevBoss = useRef(game.stats.bossKills);
+  useEffect(() => {
+    if (game.stats.bossKills > prevBoss.current) play('victory');
+    prevBoss.current = game.stats.bossKills;
+  }, [game.stats.bossKills]);
 
   // Homescreen-Widgets (nur in der APK): gedrosselt aktuellen Stand übergeben
   useEffect(() => {
@@ -138,7 +159,7 @@ export default function App() {
       const now = Date.now();
       setGame((g00) => {
         const g0 = settle(checkSeason(g00, now).state, now);
-        const g = syncDaily(g0, now);
+        const g = syncResearch(syncDaily(g0, now), now);
         const dt = (now - g.lastTick) / 1000;
         if (dt <= 0) return g;
         if (dt > OFFLINE_THRESHOLD) {
@@ -163,6 +184,16 @@ export default function App() {
     return () => clearInterval(id);
   }, []);
 
+  // Benachrichtigungen (APK): beim Verlassen planen (Mission fertig, Überfall), beim Zurückkehren löschen
+  useEffect(() => {
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') scheduleFor(gameRef.current);
+      else cancelAll();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
+
   // Speichern: alle 5 Sekunden und beim Verlassen
   useEffect(() => {
     const save = () => saveGame(gameRef.current);
@@ -177,7 +208,8 @@ export default function App() {
     };
   }, []);
 
-  const act = (fn) => (...args) => {
+  const act = (fn, sound) => (...args) => {
+    if (sound) play(sound);
     forceRef.current = true;
     setGame((g) => fn(g, ...args));
   };
@@ -185,7 +217,7 @@ export default function App() {
   toggleDevRef.current = toggleDev;
   // Stabil über alle Renders, damit memoisierte Panels nicht nur wegen neuer Funktionen neu zeichnen
   const actions = useMemo(() => ({
-    buyOffer: act(G.buyOffer),
+    buyOffer: act(G.buyOffer, 'hire'),
     rerollMarket: act(G.rerollMarket),
     dismiss: act(G.dismiss),
     buyVehicle: act(G.buyVehicle),
@@ -195,21 +227,26 @@ export default function App() {
     setAutoAdvance: act(G.setAutoAdvance),
     setAutoUpgrade: act(G.setAutoUpgrade),
     openMarket: () => setTab('market'),
-    upgrade: act(G.upgrade),
+    upgrade: act(G.upgrade, 'upgrade'),
     toggleTeam: act(G.toggleTeam),
-    challengeBoss: act(G.challengeBoss),
-    startRally: act(G.startRally),
-    claimDrop: act(G.claimDrop),
+    challengeBoss: act(G.challengeBoss, 'boss'),
+    startRally: act(G.startRally, 'rally'),
+    claimDrop: act(G.claimDrop, 'claim'),
     autoTeam: act(autoTeam),
-    claimDaily: act(claimDaily),
+    claimDaily: act(claimDaily, 'claim'),
+    startResearch: act(startResearch, 'claim'),
+    seeRelics: act(seeRelics),
     sendExpedition: act(sendExpedition),
-    claimExpedition: act(claimExpedition),
-    sendMission: act(sendMission),
+    claimExpedition: act(claimExpedition, 'claim'),
+    sendMission: act((g, ...a) => { if (notifyEnabled()) askPermission(); return sendMission(g, ...a); }),
     toggleGuard: act(toggleGuard),
     hintsOff: act((s) => ({ ...s, hintsOff: true })),
     advanceRegion: act(G.advanceRegion),
     toggleBunker: act(toggleBunker),
     dismissReport: act(dismissReport),
+    markStoryRead: act((g) => markStoryRead(g)),
+    markCutsceneSeen: act((g, id) => markCutsceneSeen(g, id)),
+    replayCutscene: () => setReplay(replayCutscene(gameRef.current)),
     toggleBastion: act(toggleBastion),
     donate: act(donate),
     scout: act(scout),
@@ -218,6 +255,7 @@ export default function App() {
     startOperation: act(W.startOperation),
     cancelOperation: act(W.cancelOperation),
     toggleGarrison: act(W.toggleGarrison),
+    callAlarm: act(W.callAlarm),
     abandonPlanet: act(W.abandonPlanet),
     retireVeteran: act(W.retireVeteran),
     buySkill: act(W.buySkill),
@@ -225,6 +263,7 @@ export default function App() {
     buildGate: act(W.buildGate),
     startBreach: act(W.startBreach),
     startSeize: act(W.startSeize),
+    setNotation: (id) => { setNotation(id); forceRef.current = true; setGame((g) => ({ ...g })); },
     toggleDev: () => toggleDevRef.current(),
     exportSave: () => exportCode(gameRef.current),
     // Gibt true zurück, wenn der Code gültig war; der Stand läuft ab jetzt weiter (keine doppelte Offline-Zeit)
@@ -244,6 +283,9 @@ export default function App() {
     },
   }), []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const nextCut = useMemo(() => pendingCutscene(slowGame), [slowGame, cutTick]);
+  const cutscene = replay ?? (nextCut && !cutDone.includes(nextCut.id) ? nextCut : null);
   const hint = onboardingHint(game);
   const badges = tabBadges(game);
   return (
@@ -295,6 +337,7 @@ export default function App() {
           {!battleMode && (
             <div className="panel-scroll">
               {tab === 'crew' && <MCrew game={slowGame} actions={actions} />}
+              {tab === 'camp' && <MCamp game={slowGame} actions={actions} />}
               {tab === 'market' && <MMarket game={slowGame} actions={actions} />}
               {tab === 'map' && <MMap game={slowGame} actions={actions} />}
               {tab === 'settings' && <SettingsPanel game={slowGame} actions={actions} cloud={cloud} telemetry={telemetry} />}
@@ -321,7 +364,13 @@ export default function App() {
 
       {cloud.choice && <CloudChoiceModal choice={cloud.choice} onPick={cloud.resolveChoice} />}
       <OtaUpdate />
-      {!cloud.choice && offline && <OfflineModal summary={offline} game={game} onClose={() => setOffline(null)} />}
+      {cutscene && !cloud.choice && !offline && <Cutscene key={cutscene.id} scene={cutscene} onDone={() => { if (replay) setReplay(null); else { setCutDone((d) => [...d, cutscene.id]); actions.markCutsceneSeen(cutscene.id); } }} />}
+      {!cloud.choice && offline && <OfflineModal
+        summary={offline}
+        game={game}
+        onClose={() => setOffline(null)}
+        onBoost={() => { forceRef.current = true; setGame((g) => applyOfflineBoost(g, offline)); setOffline({ ...offline, boosted: true }); }}
+      />}
     </div>
   );
 }

@@ -12,6 +12,8 @@ import { newWar, isGarrisoned, anchorBoss } from './war.js';
 import { squadSide, aiSide, clash, sidePower } from './warCombat.js';
 import { WORLD, ZONES_PER_REGION, TEAM_SLOTS, VEHICLES } from './data.js';
 import { SECTOR } from './warData.js';
+import { inGrace, lateEventFactor, applyArchive } from './catchup.js';
+import { PURGE_KINDS, kindIdFor, FOCUS_MULT } from './purgeKinds.js';
 
 const DAY = 24 * 3600 * 1000;
 
@@ -31,8 +33,8 @@ export const SEASON = {
   survivorBase: 4,
   contribMax: 3, // zusätzliche Überlebende für den eigenen Beitrag
   galaxyMax: 2, // zusätzliche Überlebende für das Galaxie-Ergebnis
-  contribSteps: [120, 350, 750], // Beitragspunkte für Stufe 1, 2, 3
-  galaxySteps: [550, 1100], // lokal: eigene Punkte stehen stellvertretend für die Galaxie, online die Summe aller
+  contribSteps: [300, 600, 950], // Beitragspunkte für Stufe 1, 2, 3
+  galaxySteps: [500, 950], // lokal: eigene Punkte stehen stellvertretend für die Galaxie, online die Summe aller
   bunkerBase: 1, // Bunkerplätze für alle (Teil des Kontingents), dazu je Beitragsstufe einer
   levelCap: 40, // Überlebende fallen höchstens auf dieses Level (etwa Gebiet 2 der Zielkurve)
   bunkerCap: 100, // Bunkerfiguren behalten bis zu diesem Level (etwa Gebiet 4)
@@ -53,10 +55,11 @@ export const SEASON = {
   defense: {
     waveChance: 0.7, // Siegchance jeder Welle: die Welle wird auf den eigenen Trupp zugeschnitten, jeder Kampf ist für jeden gleich viel wert
     wavePoints: 10, // Punkte für einen gewonnenen Kampf (verlorener: ein Viertel)
+    waveMax: 12, // so viele Kämpfe pro Tag zählen überhaupt (danach 0 Punkte, sonst holt Dauertippen alle Stufen in ~2 Std.)
     waveFull: 3, // so viele Kämpfe pro Tag zählen voll, die nächsten gleich viele zur Hälfte, danach ein Viertel
     waveCooldown: 15, // Sekunden zwischen zwei Wellen
     bastionSlots: 3, // Figuren in der Bastion
-    bastionRate: 1.2, // Punkte je Figur und Stunde, auch offline
+    bastionRate: 0.6, // Punkte je Figur und Stunde, auch offline
     donateRef: 200, // Bezug: Spende in Vielfachen der Belohnung der vordersten Zone
     donateK: 10, // Punkte = donateK · Wurzel(Spende / Bezug)
     donateCap: 40, // Spendenpunkte pro Tag
@@ -73,13 +76,29 @@ export const SEASON = {
  * Auswertung über die Telemetrie (doc.season) und das Saison-Archiv (account.seasons).
  */
 export const SEASON_PLAN = {
-  1: { note: 'Pilotsaison' },
+  1: { note: 'Pilotsaison', kind: 'swarm' },
 };
 
-export function seasonConfig(id) {
+/**
+ * Regeln der Saison id: SEASON, darüber die Art des Ereignisses (purgeKinds.js: Name, Gegner, Twist, Wellen),
+ * darüber der Plan-Eintrag. kind: Plan-Eintrag oder Rotation; devKind nur im Test-Modus.
+ */
+export function seasonConfig(id, devKind) {
   const o = SEASON_PLAN[id] ?? {};
-  return { ...SEASON, ...o, defense: { ...SEASON.defense, ...(o.defense ?? {}) }, rebuild: { ...SEASON.rebuild, ...(o.rebuild ?? {}) }, phases: o.phases ?? SEASON.phases };
+  const kind = devKind && PURGE_KINDS[devKind] ? devKind : kindIdFor(id, o.kind);
+  const k = PURGE_KINDS[kind];
+  const ko = k.overrides ?? {};
+  return {
+    ...SEASON, ...ko, ...o,
+    kind, eventName: o.eventName ?? k.eventName, enemyName: o.enemyName ?? k.enemyName, focus: o.focus ?? k.focus, lineups: k.lineups,
+    defense: { ...SEASON.defense, ...(ko.defense ?? {}), ...(o.defense ?? {}) },
+    rebuild: { ...SEASON.rebuild, ...(ko.rebuild ?? {}), ...(o.rebuild ?? {}) },
+    phases: o.phases ?? SEASON.phases,
+  };
 }
+
+/** Faktor für den Abwehrweg, auf den die Art des Ereignisses setzt (waves | bastion | donate | scout). */
+export const focusMult = (C, path) => (C.focus === path ? FOCUS_MULT : 1);
 
 /** Schlüssel im Spielstand, die der Purge neu anlegt (außer den Verlusten an Crew, Fahrzeugen, Kampagne, Credits). */
 export const SEASON_OWNED = ['war'];
@@ -97,7 +116,18 @@ export function seasonIdAt(ms) {
   while (ms >= seasonEnd(id)) id++;
   return id;
 }
-export const cfg = (state) => seasonConfig(state.season?.id ?? 1);
+/**
+ * Regeln der laufenden Saison für diesen Spieler. Wer erst während des Ereignisses einsteigt, braucht für die
+ * Beitragsstufen anteilig weniger Punkte (catchup.js, lateEventFactor).
+ */
+export function cfg(state) {
+  const C = seasonConfig(state.season?.id ?? 1, state.season?.devKind);
+  if (!state.account) return C;
+  const f = lateEventFactor(state, C.phases);
+  if (f >= 1) return C;
+  const scale = (xs) => xs.map((x) => Math.round(x * f));
+  return { ...C, contribSteps: scale(C.contribSteps), galaxySteps: scale(C.galaxySteps), lateFactor: f };
+}
 
 // ---------- Zustand ----------
 
@@ -146,7 +176,10 @@ export function survivorQuota(state) {
   const C = cfg(state);
   const contrib = Math.min(C.contribMax, contribTier(s.points ?? 0, C));
   const galaxy = Math.min(C.galaxyMax, s.galaxyTier ?? 0);
-  return { base: C.survivorBase, contrib, galaxy, total: C.survivorBase + contrib + galaxy };
+  // Schonfrist (catchup.js): Wer erst kurz vor der Verheerung kam, bekommt das volle Kontingent
+  const grace = !!state.account && inGrace(state);
+  const total = grace ? C.survivorBase + C.contribMax + C.galaxyMax : C.survivorBase + contrib + galaxy;
+  return { base: C.survivorBase, contrib, galaxy, grace, total };
 }
 
 /** Bunkerplätze (Teil des Kontingents, nicht zusätzlich). */
@@ -196,6 +229,7 @@ export function planPurge(state) {
     bunkered,
     fallen: state.roster.filter((c) => !survivors.includes(c.id)).map((c) => c.id),
     lossShare: n ? 1 - survivors.length / n : 0,
+    grace: q.grace,
     hangar: seasonTier(state) >= cfg(state).hangarTier,
   };
 }
@@ -226,7 +260,7 @@ const addPoints = (state, n, statKey, statN = 1) => {
 /** Gewicht des n-ten Kampfes am Tag: voll, dann halb, dann ein Viertel. */
 export function waveWeight(n, C = SEASON) {
   const full = C.defense.waveFull;
-  return n < full ? 1 : n < full * 2 ? 0.5 : 0.25;
+  return n >= (C.defense.waveMax ?? Infinity) ? 0 : n < full ? 1 : n < full * 2 ? 0.5 : 0.25;
 }
 
 /** Wartezeit bis zur nächsten Welle (Sekunden) und ob eine Welle möglich ist. */
@@ -234,7 +268,8 @@ export function waveStatus(state, now = Date.now()) {
   const C = cfg(state);
   const d = dailyOf(state, now);
   const wait = Math.max(0, ((getSeason(state).lastWave ?? 0) + C.defense.waveCooldown * 1000 - now) / 1000);
-  return { n: d.waves, weight: waveWeight(d.waves, C), full: C.defense.waveFull, wait, ok: defenseOpen(state, now) && wait <= 0 && state.team.length > 0 };
+  const w = waveWeight(d.waves, C);
+  return { n: d.waves, weight: w, full: C.defense.waveFull, max: C.defense.waveMax, wait, limit: w <= 0, ok: defenseOpen(state, now) && wait <= 0 && w > 0 && state.team.length > 0 };
 }
 
 /** Gegner, dessen Stärke so gewählt ist, dass der Trupp mit der Zielchance gewinnt (Halbierung, Chance sinkt mit der Stärke). */
@@ -251,15 +286,10 @@ export function waveFoe(me, target) {
 }
 
 /** Aufstellung der Welle (Grafik-Schlüssel wie enemy.sprite): wechselt reihum, jede sechste Welle bringt den Nestkönig. */
-const LINEUPS = [
-  ['purgeBrood', 'purgeBrood', 'purgeBrood'],
-  ['purgeBrood', 'purgeSpitter', 'purgeSpitter'],
-  ['purgeRavager', 'purgeBrood'],
-  ['purgeCarapace', 'purgeSpitter', 'purgeBrood'],
-  ['purgeRavager', 'purgeCarapace'],
-  ['purgeOverlord', 'purgeBrood', 'purgeBrood'],
-];
-export const waveLineup = (n) => LINEUPS[((n % LINEUPS.length) + LINEUPS.length) % LINEUPS.length];
+export const waveLineup = (n, C = seasonConfig(1)) => {
+  const L = C.lineups ?? PURGE_KINDS.swarm.lineups;
+  return L[((n % L.length) + L.length) % L.length];
+};
 
 /** Eine Welle bekämpfen: Gegner auf den eigenen Trupp zugeschnitten (Siegchance waveChance). Gibt { state, win, points } zurück. */
 export function fightWave(state, rng = Math.random, now = Date.now()) {
@@ -270,10 +300,10 @@ export function fightWave(state, rng = Math.random, now = Date.now()) {
   if (me.empty) return { state, win: null, points: 0 };
   const { foe, chance } = waveFoe(me, C.defense.waveChance);
   const win = rng() < chance;
-  const pts = C.defense.wavePoints * st.weight * (win ? 1 : 0.25);
+  const pts = C.defense.wavePoints * st.weight * (win ? 1 : 0.25) * focusMult(C, 'waves');
   let s = addPoints(state, pts, 'waves');
   if (win) s = { ...s, season: { ...s.season, stats: { ...s.season.stats, wins: (s.season.stats.wins ?? 0) + 1 } } };
-  s = { ...s, season: { ...s.season, lastWave: now, lastResult: { win, points: pts, at: now, foes: waveLineup(st.n) }, daily: { ...dailyOf(state, now), waves: st.n + 1 } } };
+  s = { ...s, season: { ...s.season, lastWave: now, lastResult: { win, points: pts, at: now, foes: waveLineup(st.n, C) }, daily: { ...dailyOf(state, now), waves: st.n + 1 } } };
   return { state: s, win, points: pts, chance };
 }
 
@@ -304,7 +334,7 @@ export function donate(state, amount, now = Date.now()) {
   const room = C.defense.donateCap - d.donated;
   if (room <= 0) return state;
   const pts = Math.min(room, donationPoints(state, amount));
-  let s = addPoints({ ...state, credits: state.credits - amount }, pts, 'donated', amount);
+  let s = addPoints({ ...state, credits: state.credits - amount }, pts * focusMult(C, 'donate'), 'donated', amount);
   return { ...s, season: { ...s.season, daily: { ...d, donated: d.donated + pts } } };
 }
 
@@ -312,7 +342,8 @@ export function donate(state, amount, now = Date.now()) {
 export function scout(state, now = Date.now()) {
   const d = dailyOf(state, now);
   if (!defenseOpen(state, now) || d.scouted) return state;
-  let s = addPoints(state, cfg(state).defense.scoutPoints, 'scouts');
+  const C = cfg(state);
+  let s = addPoints(state, C.defense.scoutPoints * focusMult(C, 'scout'), 'scouts');
   return { ...s, season: { ...s.season, daily: { ...d, scouted: true } } };
 }
 
@@ -334,7 +365,7 @@ export function settle(state, now = Date.now()) {
   const to = Math.min(t1, seasonEnd(s0.id));
   const hours = Math.min(24, Math.max(0, (to - from) / 3600e3));
   const crew = bastionPick(state).length;
-  if (hours > 0 && crew > 0) s = addPoints(s, crew * C.defense.bastionRate * hours, 'bastionHours', crew * hours);
+  if (hours > 0 && crew > 0) s = addPoints(s, crew * C.defense.bastionRate * hours * focusMult(C, 'bastion'), 'bastionHours', crew * hours);
   // Nester: Stärke sinkt jeden Tag
   const day = Math.max(0, Math.floor((t1 - open) / DAY));
   if (day !== s0.nestDay && s.war?.sector && s.season.nestsSeeded) {
@@ -396,7 +427,7 @@ function hangarKeeper(g) {
   return ids[0] ?? null;
 }
 
-const levelCapFor = (C, bunkered, id) => (bunkered.includes(id) ? C.bunkerCap : C.levelCap);
+const levelCapFor = (C, bunkered, id, grace = false) => (grace || bunkered.includes(id) ? C.bunkerCap : C.levelCap);
 
 /**
  * Der Purge: verbucht die Saison im Archiv, lässt die Crew fallen, zerstört Fahrzeuge, befällt die Kampagne,
@@ -429,7 +460,7 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
   // Crew: Überlebende, Level-Deckel
   const roster = state.roster
     .filter((c) => plan.survivors.includes(c.id))
-    .map((c) => ({ ...c, level: Math.min(c.level, levelCapFor(C, plan.bunkered, c.id)) }));
+    .map((c) => ({ ...c, level: Math.min(c.level, levelCapFor(C, plan.bunkered, c.id, plan.grace)) }));
 
   // Fahrzeuge: Baupläne bleiben, ein Fahrzeug im Hangar (ab Beitragsstufe)
   const g = G.garage(state);
@@ -452,7 +483,7 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
 
   const report = {
     seasonId: old.id, crew: plan.crew, kept: plan.survivors.length, fallen: plan.fallen.length, bunkered: plan.bunkered.length,
-    points: old.points ?? 0, tier, galaxyTier: old.galaxyTier ?? 0, hangar: keeper, legends: legends.length, creditsKept: credits,
+    points: old.points ?? 0, tier, galaxyTier: old.galaxyTier ?? 0, hangar: keeper, legends: legends.length, creditsKept: credits, grace: !!plan.grace,
   };
   const veteranSeason = (old.points ?? 0) > 0;
   // Kosmetik und Titel (nur Schmuck, keine Kampfkraft): Titel nach Beitragsstufe, Banner ab Stufe 1, Trophäe bei Triumph
@@ -469,7 +500,7 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
   const account = {
     ...acc,
     seasons: [{
-      id: old.id, event: C.eventName, points: old.points ?? 0, tier, galaxyTier: old.galaxyTier ?? 0, veteran: veteranSeason, title,
+      id: old.id, event: C.eventName, kind: C.kind, points: old.points ?? 0, tier, galaxyTier: old.galaxyTier ?? 0, veteran: veteranSeason, title,
       fallen: plan.fallen.length, kept: plan.survivors.length, crew: plan.crew, stats: old.stats ?? {}, at: now,
     }, ...(acc.seasons ?? [])].slice(0, 50),
     cosmetics: [...(acc.cosmetics ?? []), ...cosmetics],
@@ -489,6 +520,8 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
     account,
     command,
     war: newSeasonWar(),
+    // Wachen der Basis: Gefallene austragen (sonst bleiben tote IDs im Spielstand)
+    ...(state.base ? { base: { ...state.base, guards: (state.base.guards ?? []).filter((id) => plan.survivors.includes(id)) } } : {}),
     expeditions: [],
     location: { planet: home, region: homeRegion, zone: `z${index}`, zoneIndex: index },
     season: { ...newSeasonState(newId, skew ?? old.skew ?? 0, now), rebuild, report },
@@ -500,6 +533,10 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
   s = { ...s, team: G.fitTeam(s) };
   if (s.team.length === 0 && roster[0]) s = { ...s, team: [roster[0].id] };
   s = { ...s, market: G.rollMarket(s) };
+  // Kriegsarchiv der neuen Saison (Kommandopunkte-Sockel, catchup.js)
+  s = applyArchive(s);
+  const archived = (s.command?.archive ?? 0) - (state.command?.archive ?? 0);
+  if (archived > 0) s = { ...s, season: { ...s.season, report: { ...s.season.report, archive: archived } } };
   return G.resetBattle(s);
 }
 
@@ -510,7 +547,8 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
 export function checkSeason(state, now = Date.now()) {
   const id = seasonIdAt(seasonNow(state, now));
   if (id > getSeason(state).id) return { state: purgeTransition(state, { toId: id, now }), purged: true };
-  return { state, purged: false };
+  // Kriegsarchiv: Sockel nachziehen (idempotent, z. B. für Spielstände von vor dieser Regel)
+  return { state: applyArchive(state), purged: false };
 }
 
 /** Saisonrückblick nach dem Purge gelesen. */
@@ -539,4 +577,11 @@ export const devSkipDay = (state, now = Date.now()) => {
   const s = getSeason(state);
   return settle({ ...state, season: { ...s, skew: (s.skew ?? 0) + DAY, lastSettle: (s.lastSettle ?? now) - DAY } }, now);
 };
+/** Test: Art des Ereignisses der laufenden Saison durchschalten. */
+export function devCycleKind(state) {
+  const ids = Object.keys(PURGE_KINDS);
+  const s = getSeason(state);
+  const cur = cfg(state).kind;
+  return { ...state, season: { ...s, devKind: ids[(ids.indexOf(cur) + 1) % ids.length] } };
+}
 export const devSetGalaxyTier = (state, tier) => ({ ...state, season: { ...getSeason(state), galaxyTier: Math.max(0, Math.min(2, tier)) } });

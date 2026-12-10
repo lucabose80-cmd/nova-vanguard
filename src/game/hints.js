@@ -1,6 +1,7 @@
 // Onboarding: ein kurzer Hinweis für die ersten Minuten, abhängig vom Spielstand.
 // Gibt { id, icon, text, tab } zurück oder null (Hinweise abgeschaltet oder nichts zu sagen).
-import { upgradeCost, rallyStatus, canBuy } from './engine.js';
+import { upgradeCost, rallyStatus, canBuy, hangarUnlocked, garage } from './engine.js';
+import { dailyList } from './daily.js';
 
 export function onboardingHint(state) {
   if (state.hintsOff) return null;
@@ -8,6 +9,11 @@ export function onboardingHint(state) {
   const kills = st.kills ?? 0;
   // Nach ein paar Gebieten kennt man das Spiel: keine Hinweise mehr
   if ((st.zones ?? 0) >= 6 || st.bossKills >= 2) return null;
+  // Zweite Stufe: erste Belohnungen und Systeme, jeweils bis zur ersten Nutzung
+  if (kills >= 10 && !(state.daily?.done > 0) && dailyList(state).some((q) => q.ready))
+    return { id: 'daily', icon: '📅', text: 'Ein Tagesauftrag ist erfüllt. Hol die Belohnung über 📅 im Crew-Tab ab.', tab: 'crew' };
+  if (hangarUnlocked(state) && !Object.keys(garage(state).owned).length)
+    return { id: 'hangar', icon: '🚚', text: 'Gebiet 1 ist gesichert: Im Hangar (🚚 im Crew-Tab) wartet das erste Fahrzeug.', tab: 'crew' };
   if (kills < 5) return { id: 'fight', icon: '⚔️', text: 'Dein Trupp kämpft automatisch. Jeder Abschuss bringt Credits.' };
   const first = state.roster[0];
   if (state.roster.length === 1 && first && first.level < 5 && state.credits >= upgradeCost(first, 1))

@@ -130,6 +130,8 @@ const BUILD = {
   },
 };
 
+export { C as BASE_COLORS, rect as bmRect, bags as bmBags, tent as bmTent, flag as bmFlag, tower as bmTower, wall as bmWall, crenel as bmCrenel, turret as bmTurret };
+
 const cache = {};
 /** Vorgerendertes Gebäude (Canvas) und Maße einer Stufe. */
 export function baseSprite(tierId) {
