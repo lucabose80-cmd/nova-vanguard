@@ -1,12 +1,21 @@
-export const APP_VERSION = '0.9.65';
+export const APP_VERSION = '0.9.66';
 
 export const CHANGELOG = [
   {
-    version: '0.9.65',
+    version: '0.9.66',
     date: '2026-12-10',
     changes: [
       'Purge-Abwehr: Pro Tag zählen höchstens 12 Wellen (3 voll, 3 halb, 6 zu einem Viertel), danach „Tageslimit erreicht“. Vorher holte Dauertippen alle Stufen in etwa 2 Stunden',
       'Nach dem Purge verschwinden gefallene Figuren auch aus den Basis-Wachen',
+    ],
+  },
+  {
+    version: '0.9.65',
+    date: '2026-12-10',
+    changes: [
+      '🔬 Neu: Forschung. Acht dauerhafte Projekte (Schaden, Leben, Heilung, Credits, Offline u. a.), ein Projekt gleichzeitig, läuft auch offline und bleibt nach dem Purge. Daten gibt es für Erfolge, Bosse und Tagesaufträge',
+      '🏺 Neu: Relikte. Bosse lassen 16 seltene Funde fallen (Sammelbuch, Stufen durch Doppelfunde). Alles im neuen 🔬-Knopf der Crew-Leiste, dort auch die Erfolge',
+      '🏆 Mehr Erfolge (10 Zähler, bis 40 Stufen): +0,1 % Credits und +0,05 % Schaden je Erfolg, dazu 2 Forschungsdaten',
     ],
   },
   {

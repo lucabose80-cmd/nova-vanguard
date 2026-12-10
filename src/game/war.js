@@ -11,6 +11,7 @@ import { matchupFactor, FACTION_PROFILES } from './matchup.js';
 import { squadSide, aiSide, clash } from './warCombat.js';
 import { WORLD, RARITIES } from './data.js';
 import { pvpOpen } from './season.js';
+import { metaCombat } from './meta.js';
 import { PLAYER, FACTIONS, SECTOR, WAR, COMMAND_TREE, PLANET_BONUS, LANES, JUMPS, SYSTEMS, HOME_SYSTEM } from './warData.js';
 
 export const PLAYER_ID = PLAYER;
@@ -292,6 +293,8 @@ export function prestigeBonus(state, opts) {
   const out = { ...warBonus(state) };
   delete out.discount;
   for (const [k, v] of Object.entries(commandBonus(state, opts))) out[k] = (out[k] ?? 0) + v;
+  // Ewige Kampfboni aus Forschung, Relikten und Erfolgen (klein, siehe meta.js)
+  for (const [k, v] of Object.entries(metaCombat(state))) out[k] = (out[k] ?? 0) + v;
   out.atk = Math.min(WAR.combatCap, out.atk ?? 0);
   out.hpPct = Math.min(WAR.combatCap, out.hpPct ?? 0);
   return out;

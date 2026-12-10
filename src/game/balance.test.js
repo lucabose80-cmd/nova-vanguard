@@ -25,10 +25,11 @@ describe('Balancing Kepler-7', () => {
     expect(dur[0]).toBeLessThan(35 * min);
   });
 
-  it('Gebiete werden länger, aber ohne Wand (höchstens 3,5x so lang wie das vorige)', () => {
+  // Grenze 3,5 -> 4,2 (0.9.62): Relikte aus den ersten Bossen und Erfolge machen Gebiet 4 früher schneller, das letzte Gebiet (Bosswand) bleibt gleich
+  it('Gebiete werden länger, aber ohne Wand (höchstens 4,2x so lang wie das vorige)', () => {
     for (let i = 1; i < dur.length; i++) {
       expect(dur[i]).toBeGreaterThan(dur[i - 1] * 0.9);
-      expect(dur[i]).toBeLessThan(dur[i - 1] * 3.5);
+      expect(dur[i]).toBeLessThan(dur[i - 1] * 4.2);
     }
   });
 
