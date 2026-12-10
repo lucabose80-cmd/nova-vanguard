@@ -773,3 +773,31 @@ describe('Versorgungsabwurf', () => {
     expect(G.dropAvailable(state)).toBe(false);
   });
 });
+
+describe('Auto-Upgrade (Kommando-Skill)', () => {
+  const withSkill = (s, on = true) => ({ ...s, command: { ...s.command, points: 10, skills: { autopilot: 1 } }, autoUpgrade: on, credits: 100000 });
+
+  it('ist ohne Skill und ohne Schalter aus', () => {
+    const s = { ...G.newGame(), credits: 100000 };
+    expect(G.autoUpgrade({ ...s, autoUpgrade: true }).roster[0].level).toBe(1);
+    expect(G.autoUpgrade(withSkill(s, false)).roster[0].level).toBe(1);
+  });
+
+  it('gibt Credits ins Teammitglied aus und lässt die Rücklage stehen', () => {
+    const s = withSkill(G.newGame());
+    const next = G.autoUpgrade(s);
+    expect(next.roster[0].level).toBeGreaterThan(1);
+    expect(next.credits).toBeGreaterThanOrEqual(s.credits * G.AUTO_UPGRADE.reserve);
+  });
+
+  it('läuft über tick mit und lässt Credits unter der Rücklage', () => {
+    const s = withSkill(G.newGame());
+    const after = G.tick(s, 0.1).state;
+    expect(after.roster[0].level).toBeGreaterThan(1);
+    expect(after.credits).toBeGreaterThanOrEqual(s.credits * G.AUTO_UPGRADE.reserve - 1);
+  });
+
+  it('setAutoUpgrade schaltet um', () => {
+    expect(G.setAutoUpgrade(G.newGame(), true).autoUpgrade).toBe(true);
+  });
+});

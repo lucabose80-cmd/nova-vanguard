@@ -217,6 +217,7 @@ export function mentorMult(state, classId) {
 
 export const commandLimit = (state) => WAR.baseCommandLimit + skillValue(state, 'logistics');
 export const offlineBonusHours = (state) => skillValue(state, 'standby');
+export const autopilotUnlocked = (state) => skillLevel(state, 'autopilot') > 0;
 
 // ---------- Herrschaft ----------
 

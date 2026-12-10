@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.21';
+export const APP_VERSION = '0.9.22';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.22',
+    date: '2026-12-10',
+    changes: [
+      'Kommando-Skill Auto-Upgrade (⭐ 4 Punkte): mit Schalter im Kommando-Tab gehen Credits über einer Rücklage von 20 % automatisch ins günstigste Teammitglied',
+    ],
+  },
   {
     version: '0.9.21',
     date: '2026-12-10',
