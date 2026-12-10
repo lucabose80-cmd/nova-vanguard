@@ -19,3 +19,14 @@ export const PREHISTORY = [
   { year: 289, title: 'Die Erste Verheerung', text: 'Legende: Ein Jahr lang regnete Feuer auf Kepler-7. Nur ein Gebiet blieb stehen. Dort steht heute das älteste Ehrenmal der Galaxie.' },
   { year: 0, title: 'Der Zusammenbruch', text: 'Die alte Republik zerfällt in einer Nacht. Seitdem zählt die Galaxie ihre Jahre neu: NZ, nach dem Zusammenbruch.' },
 ];
+
+/**
+ * Neue Arten des Ereignisses, vom Spielleiter erschaffen, wenn es in die Story passt. Aufbau wie in purgeKinds.js,
+ * dazu base (Art, von der Werte und Grafik kommen) und optional rotate: true (kommt dann auch zufällig vor).
+ * Werte werden auf sichere Grenzen gedeckelt (purgeKinds.js LIMITS). effects: Schnittstelle für Welt-Ereignisse.
+ * Beispiel:
+ *   rift: { base: 'hunt', eventName: 'Der Riss', enemyName: 'Die Kinder des Risses', tagline: '...', rule: '...',
+ *     focus: 'bastion', overrides: { defense: { bastionRate: 1.5 } }, leaders: ['Die Spaltung'],
+ *     story: { omens: '...', finale: '...', after: ['...', '...', '...'], chronicle: '...' } }
+ */
+export const CUSTOM_KINDS = {};
