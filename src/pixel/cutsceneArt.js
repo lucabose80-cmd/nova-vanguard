@@ -20,6 +20,11 @@ const T = {
   return: { sky: ['#14041a', '#4a1060', '#b030a0'], star: 0.4, ground: '#0a040c', portal: true, ships: true },
   'hunt-omen': { sky: ['#06080c', '#101820', '#243038'], star: 0.7, ground: '#05070a', beams: 2 },
   hunt:   { sky: ['#0a0406', '#2a0c10', '#802020'], star: 0.3, ground: '#080305', beams: 5, hunters: true },
+  // Flotte (fleet.js): Werft, Start, Station, Reparatur
+  shipyard: { sky: ['#0a0e22', '#1c2a54', '#4a5f8f'], star: 0.7, ground: '#0c1018', dock: true },
+  launch: { sky: ['#050816', '#0e1838', '#24407a'], star: 1, planet: { c: ['#d8b27f', '#8a5a35'], ring: false }, ship: true, ground: '#0a0f1e', trail: true },
+  station: { sky: ['#03050c', '#0a1430', '#1a2c5a'], star: 1, planet: { c: ['#7fb0d8', '#355c8a'], ring: true }, station: true, ground: '#03050c' },
+  repair: { sky: ['#06040a', '#1a1024', '#3a2238'], star: 0.8, station: true, sparks: 18, ground: '#05030a' },
 };
 
 const px = (ctx, x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); };
@@ -101,6 +106,21 @@ export function drawScene(ctx, W, H, t, themeId) {
     ctx.fillStyle = '#d0e8ff18';
     ctx.beginPath(); ctx.moveTo(bx - 1, 0); ctx.lineTo(bx + 1, 0); ctx.lineTo(bx + 14 + Math.sin(t + i) * 8, gy); ctx.lineTo(bx - 14 + Math.sin(t + i) * 8, gy); ctx.fill();
   }
+  if (th.dock) {
+    // Werftgerüst, darin das Schiff, das langsam angehoben wird
+    for (const x of [W * 0.22, W * 0.78]) { px(ctx, x, gy - 46, 2, 46, '#3a4660'); for (let k = 0; k < 6; k++) px(ctx, x - 6, gy - 8 - k * 7, 14, 1, '#2a3248'); }
+    const lift = Math.min(10, t * 2), sx = W * 0.5 - 22, sy = gy - 18 - lift;
+    px(ctx, sx, sy, 44, 8, '#9fb4d0'); px(ctx, sx + 6, sy - 4, 22, 4, '#cfe0f5'); px(ctx, sx + 30, sy + 2, 8, 3, '#3ee0ff'); px(ctx, sx - 4, sy + 2, 4, 4, '#ffb040');
+    if (Math.sin(t * 9) > 0.3) px(ctx, W * 0.22 + 4, gy - 20 - (t * 7) % 20, 2, 2, '#ffe27a');
+  }
+  if (th.trail && th.ship) { const x = ((t * 14) % (W + 40)) - 20, y = H * 0.25 + Math.sin(t) * 2; for (let k = 1; k < 10; k++) px(ctx, x - 3 - k * 3, y, 2, 1, mix('#ffb040', '#000000', k / 10)); }
+  if (th.station) {
+    const cx = W * 0.4, cy = H * 0.42, r = 18, rot = t * 0.4;
+    for (let a = 0; a < 64; a++) { const ang = (a / 64) * Math.PI * 2 + rot; px(ctx, cx + Math.cos(ang) * r, cy + Math.sin(ang) * r * 0.45, 2, 1, '#9fb4d0'); }
+    px(ctx, cx - 3, cy - 14, 6, 28, '#6a7894'); px(ctx, cx - 8, cy - 4, 16, 8, '#cfe0f5'); px(ctx, cx - 1, cy - 1, 2, 2, '#3ee0ff');
+    for (const d of [-1, 1]) px(ctx, cx + d * 24 - 6, cy - 2, 12, 3, '#2a4a7a');
+  }
+  if (th.sparks) for (let i = 0; i < th.sparks; i++) { const p = (t * (0.6 + hash(i) * 0.6) + hash(i * 2)) % 1; px(ctx, W * 0.4 + (hash(i * 3.3) - 0.5) * 40 + p * 6, H * 0.42 + (hash(i * 6.1) - 0.5) * 20 + p * 14, 1, 1, i % 2 ? '#ffe27a' : '#ff9a2a'); }
   if (th.hunters) for (let i = 0; i < 5; i++) { const x = ((t * 18 + i * 37) % (W + 20)) - 10; px(ctx, x, gy - 6, 3, 6, '#000'); px(ctx, x, gy - 6, 1, 1, '#ff3a3a'); }
   if (th.smoke) for (let i = 0; i < 8; i++) { const p = (t * 0.1 + i / 8) % 1; px(ctx, W * (0.1 + i * 0.11) + Math.sin(p * 6 + i) * 4, gy - p * H * 0.4, 6, 3, '#20161a88'); }
   if (th.static) for (let i = 0; i < 40; i++) if (hash(Math.floor(t * 12) * 31 + i) > 0.7) px(ctx, hash(i * 1.9 + t) * W, hash(i * 8.3 + t * 3) * H, 2, 1, '#ffffff14');
