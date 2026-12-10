@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Nova Vanguard</string>
+    <string name="title_activity_main">Nova Vanguard</string>
+    <string name="package_name">de.novavanguard.app</string>
+    <string name="custom_url_scheme">de.novavanguard.app</string>
+    <string name="widget_run_desc">Nova Vanguard: Lauf-Fortschritt</string>
+    <string name="widget_war_desc">Nova Vanguard: Stand des Galaxiekriegs</string>
+</resources>

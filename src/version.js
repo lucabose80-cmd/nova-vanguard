@@ -1,14 +1,21 @@
-export const APP_VERSION = '0.9.50';
+export const APP_VERSION = '0.9.51';
 
 export const CHANGELOG = [
   {
-    version: '0.9.50',
+    version: '0.9.51',
     date: '2026-12-10',
     changes: [
       'Planetenbasis: Auf deinem Planeten steht jetzt eine feste Basis. Feldlager zu Beginn, Außenposten nach Gebiet 1, die große Festung erst, wenn alle Gebiete des Planeten erobert sind (Chip ⛺/🏗️/🏰 in der Crew-Leiste)',
       'Missionen ersetzen die Expeditionen: Aufklärung zu Fuß, Versorgungsfahrt (Transporter, bis 3 Figuren), Vorstoß (Läufer, schwächt den nächsten Gebietsboss), Rettungseinsatz (Sanitätsgleiter, bringt eine seltene oder epische Figur) und Luftschlag (Kanonenboot, 12 Std. keine Überfälle). Fahrzeug-Level macht Missionen kürzer. Höchstens 2 Credit-Missionen gleichzeitig, die weiteren Plätze (Außenposten 3, Festung 4) sind für Sondermissionen',
       'Überfälle ab dem Außenposten: Alle 4 Std. greifen Gegner die Basis an. Wer nicht im Trupp, in einer Garnison oder auf Mission ist, verschanzt sich und verteidigt. Angreifer müssen anlaufen und stehen dabei unter Beschuss (Festung: längster Anlauf). Abgewehrt gibt Beute, verloren plündert die Hälfte der nicht abgeholten Missionsbeute',
       'Das Sheet zeigt, wie stark die Basis verteidigt bleibt, wenn eine Crew losfährt. Fährt der eingesetzte Wagen los, fehlt er dem Trupp bis zur Rückkehr',
+    ],
+  },
+  {
+    version: '0.9.50',
+    date: '2026-12-10',
+    changes: [
+      'Android-Hülle (Capacitor) mit zwei schlichten Homescreen-Widgets: Lauf (Gebiet, Zone, Kader) und Krieg (Planeten und Gebiete). Die APK entsteht per GitHub Actions, die Web-App ist unverändert',
     ],
   },
   {

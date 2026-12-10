@@ -1,0 +1,6 @@
+{
+  "appId": "de.novavanguard.app",
+  "appName": "Nova Vanguard",
+  "webDir": "dist",
+  "android": { "allowMixedContent": false }
+}
