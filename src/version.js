@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.69';
+export const APP_VERSION = '0.9.70';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.70',
+    date: '2026-12-10',
+    changes: [
+      'Systembonus: Wer in einem System alle Planeten besetzt (HQ und Gebietsmehrheit), bekommt einen eigenen Bonus je System (Heimatwerften, Handelsroute, Lebensnetz, Rüstungsring). Sichtbar auf Galaxie- und Systemkarte; ein Stern markiert gehaltene Systeme',
+      'Fairness: Kampfanteile des Systembonus zählen im Spielerkampf nicht, im Rest gilt weiter der Deckel von +50 % Schaden und Leben',
+    ],
+  },
   {
     version: '0.9.69',
     date: '2026-12-10',
