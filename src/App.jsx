@@ -17,6 +17,7 @@ import * as D from './game/dev.js';
 import { syncDaily, claimDaily } from './game/daily.js';
 import { sendExpedition, claimExpedition } from './game/expedition.js';
 import { autoTeam } from './game/balance.js';
+import { tabBadges } from './game/badges.js';
 import { onboardingHint } from './game/hints.js';
 import { fmt } from './components/format.js';
 
@@ -210,6 +211,7 @@ export default function App() {
   }), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const hint = onboardingHint(game);
+  const badges = tabBadges(game);
   return (
     <div className="app">
       <header className="topbar">
@@ -242,6 +244,7 @@ export default function App() {
               <button key={t.id} className={tab === t.id ? 'tab active' : 'tab'} onClick={() => setTab(t.id)}>
                 <span className="tab-icon">{t.icon}</span>
                 <span>{t.label}</span>
+                {badges[t.id] && tab !== t.id && <i className="tab-badge" aria-label="Neu" />}
               </button>
             ))}
           </nav>
