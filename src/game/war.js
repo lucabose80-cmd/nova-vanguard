@@ -216,6 +216,15 @@ export function mentorMult(state, classId) {
 }
 
 export const commandLimit = (state) => WAR.baseCommandLimit + skillValue(state, 'logistics');
+/** Zeitdehnung: gewählter Faktor, begrenzt auf die freigeschaltete Stufe (x2 / x4). Offline immer x1. */
+export const warpMax = (state) => 2 ** skillLevel(state, 'timewarp');
+export function warpFactor(state) {
+  if (state.offline) return 1;
+  return Math.max(1, Math.min(state.warp ?? 1, warpMax(state)));
+}
+export function setWarp(state, f) {
+  return { ...state, warp: Math.max(1, Math.min(f, warpMax(state))) };
+}
 export const offlineBonusHours = (state) => skillValue(state, 'standby');
 
 // ---------- Herrschaft ----------

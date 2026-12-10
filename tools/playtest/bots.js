@@ -11,6 +11,9 @@ import { expStatus, claimExpedition, sendExpedition, canSendExpedition } from '.
 function rally(s, ctx) {
   s = claimDailies(s, ctx);
   s = runExpeditions(s, ctx);
+  // Zeitdehnung (ab 0.9.22): aktive Bots schalten die höchste Stufe ein
+  const W = ctx.W;
+  if (W?.warpMax && W.warpMax(s) > 1 && W.warpFactor(s) < W.warpMax(s)) s = ctx.act('setWarp', W.setWarp, s, W.warpMax(s));
   if (G.claimDrop && G.dropAvailable(s)) s = ctx.act('claimDrop', G.claimDrop, s);
   if (G.startRally && G.rallyStatus(s).phase === 'ready') return ctx.act('startRally', G.startRally, s);
   return s;

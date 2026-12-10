@@ -25,7 +25,7 @@ export default function ExpeditionCard({ game, actions }) {
             {EXP_OPTIONS.map((o) => <option key={o.hours} value={o.hours}>{o.label}</option>)}
           </select>
           <span className="muted">Bank-Figur losschicken:</span>
-          {idle.slice(0, 6).map((c) => (
+          {idle.slice(0, 3).map((c) => (
             <button key={c.id} className="btn" onClick={() => actions.sendExpedition(c.id, hours)} title={`💰 ${fmt(expReward(game, c.id, hours))}`}>{c.name}</button>
           ))}
         </div>

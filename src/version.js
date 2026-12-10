@@ -1,11 +1,26 @@
-export const APP_VERSION = '0.9.22';
+export const APP_VERSION = '0.9.24';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.24',
+    date: '2026-12-10',
+    changes: [
+      'Expeditionen: Figuren auf der Bank (nicht im Trupp) schickst du für 1, 4 oder 8 Stunden los. Zwei Plätze, läuft auch offline, Belohnung in Credits (Crew-Tab)',
+    ],
+  },
+  {
+    version: '0.9.23',
+    date: '2026-12-10',
+    changes: [
+      'Zeitdehnung: neues Kommando-Upgrade (6 / 14 Skillpunkte) schaltet Kampf-Tempo x2 und x4 frei, umschaltbar im Kampf-Tab (⏩). Galaxiekrieg, Sturmbefehl, Versorgungsabwürfe und Offline-Fortschritt laufen unverändert in echter Zeit',
+    ],
+  },
   {
     version: '0.9.22',
     date: '2026-12-10',
     changes: [
-      'Expeditionen: Figuren auf der Bank (nicht im Trupp) schickst du für 1, 4 oder 8 Stunden los. Zwei Plätze, läuft auch offline, Belohnung in Credits (Crew-Tab)',
+      'Erfolge (Crew-Tab): 25 Ziele für Abschüsse, Bosse, Zonen, Level, Sturmbefehle, Abwürfe, Rekruten und Tagesaufträge',
+      'Jeder Erfolg gibt +0,1 % Credits dauerhaft (höchstens +4 %)',
     ],
   },
   {
