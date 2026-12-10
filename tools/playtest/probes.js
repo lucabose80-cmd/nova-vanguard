@@ -27,7 +27,7 @@ function stateAt(hours, seed = 1, bot = 'optimizer') {
 }
 
 /** Läuft sec Sekunden im Kampf, ohne Bot-Aktionen. */
-function advance(state, sec, dt = 0.5, seed = 5) {
+function advance(state, sec, dt = 0.25, seed = 5) {
   install(seed);
   let s = state;
   let credits = 0, kills = 0;
