@@ -1,6 +1,16 @@
-export const APP_VERSION = '0.9.53';
+export const APP_VERSION = '0.9.54';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.54',
+    date: '2026-12-10',
+    changes: [
+      'Die Weltkarte ist jetzt ein runder, drehbarer Planet: mit dem Finger wischen, Gebiet antippen dreht es in die Mitte',
+      'Auf dem Globus: Gebietsgrenzen, Befreiungsstand, 🚩 gehaltene Gebiete, Gebietsbosse und deine Basis (⛺ Feldlager, 🏗️ Außenposten, 🏰 Festung)',
+      'Kriegsplaneten zeigen ebenfalls einen Globus: Besitzer jedes Gebiets, Hauptquartier und Verheerer-Nester',
+      'Basis jetzt auch auf Gebietskarte (an der Landezone) und Sonnensystem-Karte sichtbar',
+    ],
+  },
   {
     version: '0.9.53',
     date: '2026-12-10',
