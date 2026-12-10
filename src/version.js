@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.75';
+export const APP_VERSION = '0.9.76';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.76',
+    date: '2026-12-10',
+    changes: [
+      'Sternbruch bekommt Animationen: Der Planet bebt, Risse glühen, dann zerbirst er, und aus dem Staub wächst eine neue Welt',
+      'Langes Ende jedes Purges: In den letzten 12 Stunden läuft eine Zwischensequenz mit eigener Geschichte je Art (Crew fällt, Basen gehen verloren, dann Übergang ins neue Jahr). Abschaltbar in den Optionen, überspringbar',
+    ],
+  },
   {
     version: '0.9.75',
     date: '2026-12-10',
