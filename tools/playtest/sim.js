@@ -81,6 +81,10 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
         find('recruit-blocked', 'hart', 'Nach dem Entlassen: Platz frei, Geld da, Kontingent da, aber canBuy() = false');
       }
     },
+    /** Simulierte Uhrzeit in ms (Tagesaufträge, Expeditionen). */
+    now() {
+      return t * 1000;
+    },
     incomeLast(sec) {
       const old = incomeWindow.find(([ts]) => ts >= t - sec);
       return old ? run.earned - old[1] : run.earned;

@@ -601,6 +601,10 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .daily summary { cursor: pointer; }
 .daily-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; }
 .daily-row.done { opacity: 0.5; }
+.exp-card { border: 1px solid var(--panel-border); border-radius: 10px; padding: 6px 10px; margin-bottom: 8px; font-size: 0.85rem; }
+.exp-card summary { cursor: pointer; }
+.exp-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; flex-wrap: wrap; }
+.exp-row select { background: transparent; color: inherit; border: 1px solid var(--panel-border); border-radius: 6px; padding: 2px 4px; }
 .drop-chip { animation: dropPulse 1s infinite alternate; border-color: #5dd6ff; color: #5dd6ff; }
 @keyframes dropPulse { from { box-shadow: 0 0 0 rgba(93,214,255,0); } to { box-shadow: 0 0 10px rgba(93,214,255,0.8); } }
 

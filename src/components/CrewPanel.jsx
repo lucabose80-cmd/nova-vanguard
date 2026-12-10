@@ -10,6 +10,7 @@ import HangarPanel from './HangarPanel.jsx';
 import CharacterSheet from './CharacterSheet.jsx';
 import Sheet from './Sheet.jsx';
 import DailyCard, { DailyChip } from './DailyCard.jsx';
+import ExpeditionCard from './ExpeditionCard.jsx';
 
 const AMOUNTS = [1, 10, 100, 'max'];
 
@@ -37,6 +38,7 @@ export default function CrewPanel({ game, actions }) {
 
   return (
     <div className="crew">
+      <ExpeditionCard game={game} actions={actions} />
       <div className="crew-bar">
         <button className="btn chip" onClick={() => setPanel('syn')} aria-label="Synergien">
           {activeSyn.length ? activeSyn.slice(0, 4).map((s) => <span key={s.id}>{keyIcon(s)}</span>) : '🔗'}

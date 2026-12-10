@@ -1,11 +1,25 @@
-export const APP_VERSION = '0.9.24';
+export const APP_VERSION = '0.9.26';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.26',
+    date: '2026-12-10',
+    changes: [
+      'Aufträge und Erfolge liegen jetzt hinter einem Knopf 📅 in der Crew-Leiste (Fenster), statt den Crew-Tab zu füllen. Erfolge zeigen nur das jeweils nächste Ziel',
+    ],
+  },
+  {
+    version: '0.9.25',
+    date: '2026-12-10',
+    changes: [
+      'Kommando-Skill Auto-Upgrade (⭐ 4 Punkte): ein kleiner Schalter im Kommando-Tab gibt Credits über einer Rücklage von 20 % automatisch ins günstigste Teammitglied',
+    ],
+  },
   {
     version: '0.9.24',
     date: '2026-12-10',
     changes: [
-      'Aufträge und Erfolge liegen jetzt hinter einem Knopf 📅 in der Crew-Leiste (Fenster), statt den Crew-Tab zu füllen. Erfolge zeigen nur das jeweils nächste Ziel',
+      'Expeditionen: Figuren auf der Bank (nicht im Trupp) schickst du für 1, 4 oder 8 Stunden los. Zwei Plätze, läuft auch offline, Belohnung in Credits (Crew-Tab)',
     ],
   },
   {
