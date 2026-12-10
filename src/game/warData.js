@@ -159,6 +159,9 @@ export const WAR = {
   // Tor-Kontrolle: Wer ein Tor gebaut/freigekämpft oder besetzt hat, reist frei.
   // Alle anderen zahlen pro Operation Maut (Anteil der Beute am Zielplaneten) und brauchen länger.
   toll: { lootShare: 0.5, delay: 1.5 },
+  // Reisezeit (Sekunden): KI-Flotten brauchen ai [min,max] bis zu deinem Ziel (Aufklärung verlängert die Vorwarnzeit),
+  // dein Flug in ein neues System dauert systemHop extra. Alarm gibt der Garnison im Anflug +alarmBuff.
+  travel: { ai: [240, 480], systemHop: 120, alarmBuff: 1.3 },
   // Ein fremd kontrolliertes Tor besetzen: Abwehr = Blockade x seize
   seize: 0.6,
 };

@@ -717,3 +717,16 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .archive .tile { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 6px 4px; border: 1px solid var(--panel-border); border-radius: 8px; }
 .archive .tile.locked { opacity: 0.5; }
 .archive .daily-row small { display: block; }
+.war-op-alert { border-left: 3px solid var(--danger, #e55); padding-left: 8px; }
+
+/* ---------- Zwischensequenzen ---------- */
+.cutscene { position: fixed; inset: 0; z-index: 30; background: #000; display: flex; flex-direction: column; cursor: pointer; animation: cutfade 0.4s ease; }
+.cutscene-art { width: 100%; flex: 1 1 0; min-height: 0; object-fit: cover; image-rendering: pixelated; }
+.cutscene-text { padding: 14px max(18px, calc((100% - 720px) / 2)) calc(18px + env(safe-area-inset-bottom)); background: #05060cf0; border-top: 1px solid #ffffff22; min-height: 170px; width: 100%; box-sizing: border-box; }
+.cutscene.danger .cutscene-text { border-top-color: #ff3a3a66; }
+.cutscene-text h3 { margin: 0 0 6px; color: var(--gold); font-size: 1rem; }
+.cutscene-text p { margin: 0; font-size: 1.02rem; line-height: 1.5; min-height: 4.6em; }
+.cutscene-nav { display: flex; justify-content: space-between; margin-top: 8px; font-size: 0.75rem; }
+.cutscene-skip { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 10px; background: #000a; }
+.cutscene-caret { opacity: 0.7; }
+@keyframes cutfade { from { opacity: 0; } to { opacity: 1; } }
