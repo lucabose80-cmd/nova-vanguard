@@ -288,7 +288,7 @@ export function warBonusList(state) {
  */
 export function systemProgress(state, sysId) {
   const war = getWar(state);
-  const planets = SECTOR.planets.filter((p) => p.system === sysId);
+  const planets = SECTOR.planets.filter((p) => p.system === sysId && !p.moonOf); // Monde sind optional
   const owned = planets.filter((p) => war.sector[p.id]?.claimed && holdsMajority(war.sector[p.id], PLAYER));
   const meta = SYSTEMS[sysId]?.bonus;
   return { id: sysId, total: planets.length, owned: owned.length, active: !!meta && planets.length > 0 && owned.length === planets.length, bonus: meta };
