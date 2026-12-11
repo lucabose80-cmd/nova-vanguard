@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.80';
+export const APP_VERSION = '0.9.81';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.81',
+    date: '2026-12-11',
+    changes: [
+      'Fix Saisonende: Wer über das Ende der Saison hinweg offline war, bekommt die Bastion-Punkte bis zum Schluss noch gutgeschrieben, bevor das Ereignis abgerechnet wird (vorher gingen die Stunden seit dem letzten Öffnen verloren)',
+      'Story: Namen der Ereignisse stehen jetzt grammatisch richtig im Text („Nach dem Sternbruch …“, „Die Linien gegen die Große Stille …“), Lagebericht und Chronik ebenso',
+      'Fix Spielleiter: Eine neu erschaffene Art kommt erst ab ihrer Saison in die Zufallsauswahl und ändert nie mehr laufende oder vergangene Ereignisse',
+    ],
+  },
   {
     version: '0.9.80',
     date: '2026-12-11',
