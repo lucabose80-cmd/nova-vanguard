@@ -3,7 +3,7 @@ import * as W from '../../game/war.js';
 import { PLAYER, FACTIONS, JUMPS, SYSTEMS, WAR } from '../../game/warData.js';
 import { SYSTEM_MAPS, systemOfBody, starfield } from './mapLayout.js';
 import { fmt, fmtDuration } from '../format.js';
-import { fleetsBySystem } from '../../game/flotilla.js';
+import { markersBySystem as fleetsBySystem, MARKER_ICON } from '../../game/siege.js';
 import { collapseOutlook } from '../../game/season.js';
 import { SECTOR } from '../../game/warData.js';
 
@@ -78,9 +78,9 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
                     return <circle key={o.war} cx={x + Math.cos(a) * 15} cy={y + Math.sin(a) * 15} r={3.2} fill={col} stroke="#000" strokeWidth="0.8" />;
                   })}
                   {sys.id === home.id && <path d={`M${x},${y - 24} l-6,-9 h12 Z`} className="zn-squad" />}
-                  {[fleetMap[sys.id]?.own, fleetMap[sys.id]?.incoming, fleetMap[sys.id]?.guard].filter(Boolean).slice(0, 3).map((m, k) => (
-                    <text key={m.kind} x={x + 22} y={y - 14 + k * 11} className={`sm-fleet ${m.kind}`}>
-                      {m.kind === 'own' ? '🚢' : m.kind === 'incoming' ? '🚨' : '🛸'}{m.level}
+                  {[fleetMap[sys.id]?.station ?? fleetMap[sys.id]?.wreck, ...(fleetMap[sys.id]?.rivals ?? []), fleetMap[sys.id]?.own, fleetMap[sys.id]?.incoming, fleetMap[sys.id]?.guard].filter(Boolean).slice(0, 5).map((m, k) => (
+                    <text key={m.id} x={x + 22} y={y - 14 + k * 11} className={`sm-fleet ${m.kind}`}>
+                      {MARKER_ICON[m.kind] ?? '🛸'}{m.level}
                     </text>
                   ))}
                   <text x={x} y={y + 34} textAnchor="middle" className="sm-name">{sys.name.toUpperCase()}</text>

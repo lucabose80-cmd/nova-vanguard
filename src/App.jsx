@@ -18,6 +18,7 @@ import DevPanel from './components/DevPanel.jsx';
 import * as W from './game/war.js';
 import * as F from './game/fleet.js';
 import * as FL from './game/flotilla.js';
+import * as SG from './game/siege.js';
 import * as D from './game/dev.js';
 import { syncDaily, claimDaily } from './game/daily.js';
 import { startResearch, syncResearch, seeRelics } from './game/meta.js';
@@ -276,6 +277,7 @@ export default function App() {
     trainCrew: act(F.trainCrew),
     startCruiserOp: act(F.startCruiserOp),
     cancelCruiserOp: act(F.cancelCruiserOp),
+    startSiege: act(SG.startSiege),
     buildEscort: act(FL.buildEscort),
     upgradeEscort: act(FL.upgradeEscort),
     upgradeCruiser: act(FL.upgradeCruiser),

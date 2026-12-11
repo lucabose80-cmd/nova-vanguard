@@ -162,7 +162,7 @@ function seedFor(state, salt) {
 }
 
 /** Folgen für die eigene Flotte: zerstörte Schiffe müssen in die Reparatur. */
-function damageCruiser(state, cid, res) {
+export function damageCruiser(state, cid, res) {
   const now = warTime(state);
   const lost = new Set(res.lost.a);
   const ready = escortsOf(findCruiser(state, cid))

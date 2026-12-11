@@ -227,14 +227,38 @@ describe('Raumschlacht vor der Landung (flotilla.js)', () => {
     for (const c of F.crewCandidates(s).slice(0, 3)) s = F.toggleCrew(s, k.id, c.id);
     return { s, k };
   };
-  it('verlorene Orbitschlacht bricht die Landung ab, Schiffe in Reparatur, kein neuer Start', () => {
+  it('verlorene Orbitschlacht: Landung trotzdem, aber ohne Orbit-Vorteil, Schiffe in Reparatur, kein neuer Start', () => {
     let { s, k } = crewed();
     // Orbitalwache über h2 künstlich stark machen (befestigt)
     s = { ...s, war: { ...s.war, sector: { ...s.war.sector, h2: { ...s.war.sector.h2, fort: 3 } } } };
     const t = F.startCruiserOp(s, k.id, 'h2', 0);
-    expect(F.getFleet(t).cruisers[0].op).toBeNull();
+    const op = F.getFleet(t).cruisers[0].op;
+    expect(op).toMatchObject({ contested: true, support: F.FLEET_CONTESTED });
     expect(t.war.spaceLog[0]).toMatchObject({ won: false, pid: 'h2' });
-    expect(F.canCruiserAttack(t, k.id, 'h2', 1)).toBe(false); // Kreuzer in Reparatur
+    expect(F.canCruiserAttack(t, k.id, 'h2', 1)).toBe(false); // Kreuzer unterwegs und in Reparatur
+  });
+  it('Orbit UND Boden verloren: Rückflug zur Station mit Verlusten, danach wieder frei', () => {
+    let { s, k } = crewed();
+    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, h2: { ...s.war.sector.h2, fort: 3 } } } };
+    let t = F.startCruiserOp(s, k.id, 'h2', 0);
+    let first = true;
+    const rng = () => (first ? ((first = false), 0.999999) : 0); // Landung scheitert, dann treffen alle Verlustwürfe
+    const r = W.advanceWar(t, F.getFleet(t).cruisers[0].op.left + 1, rng);
+    const c = F.getFleet(r.state).cruisers[0];
+    expect(c.op).toMatchObject({ kind: 'retreat', losses: true });
+    expect(c.op.lost).toBeGreaterThanOrEqual(0);
+    expect(r.state.war.log[0]).toMatch(/Rückzug/);
+    expect(F.canCruiserAttack(r.state, k.id, 'h2', 1)).toBe(false);
+    const home = W.advanceWar(r.state, c.op.total + 1, () => 0.5).state;
+    expect(F.getFleet(home).cruisers[0].op).toBeNull();
+  });
+  it('Landung nach gewonnenem Orbit scheitert: Rückflug ohne Zusatzverluste', () => {
+    const { s, k } = crewed();
+    const t = F.startCruiserOp(s, k.id, 'h2', 0);
+    const op = F.getFleet(t).cruisers[0].op;
+    expect(op.contested).toBe(false);
+    const r = W.advanceWar(t, op.left + 1, () => 0.999999);
+    expect(F.getFleet(r.state).cruisers[0].op).toMatchObject({ kind: 'retreat', losses: false });
   });
   it('gewonnene Orbitschlacht: Landung mit Feuerunterstützung, Orbit geräumt', () => {
     const { s, k } = crewed();

@@ -7,6 +7,7 @@
 //   werden dort aufgelöst (resolveAttack bleibt dieselbe Rechnung).
 // - state.command ist dauerhaft und persönlich: Skillpunkte, Kommando-Baum, Ausbilder.
 import { teamStats, regionCleared, zoneInfo, teamMembers, frontierReward, isAway, hasShip } from './engine.js';
+import { resolveSiege, retreatCruiser } from './siege.js';
 import { stationSystem, stationDefMult, advanceFleet, cruiserName } from './fleet.js';
 import { orbitDefMult, interceptIncoming } from './flotilla.js';
 import { FLEET as SHIPS } from './shipData.js';
@@ -917,15 +918,40 @@ export function advanceWar(state, dt, rng = Math.random) {
     }
   }
 
-  // Kreuzer-Operationen (Raumstation, fleet.js): gleiche Auflösung wie beim Flaggschiff
+  // Kreuzer-Operationen (Raumstation, fleet.js): gleiche Auflösung wie beim Flaggschiff.
+  // Dazu koordinierte Angriffe auf Rivalen-Stationen (siege.js) und der Rückzug nach verlorenen Schlachten.
+  let siege = state.siege;
   if (state.fleet?.cruisers?.some((k) => k.op)) {
-    const cruisers = state.fleet.cruisers.map((k, i) => {
+    const groups = new Set();
+    let cruisers = state.fleet.cruisers.map((k, i) => {
       if (!k.op) return k;
       const op = { ...k.op, left: k.op.left - dt };
       if (op.left > 0) return { ...k, op };
+      if (op.kind === 'retreat') {
+        addWarLog(war, `🛰️ ${cruiserName(i)} ist zurück im Dock${op.lost ? ` (${op.lost} Schiffe in Reparatur)` : ''}.`);
+        return { ...k, op: null };
+      }
+      if (op.kind === 'siege') {
+        groups.add(op.group);
+        return { ...k, op };
+      }
       credits += resolvePlanetOp(state, war, op, rng, events, cruiserName(i));
-      return { ...k, op: null };
+      if (ownerAt(war.sector[op.planet], op.idx) === PLAYER) return { ...k, op: null };
+      // Landung gescheitert: Rückflug zur Station, nach verlorener Raumschlacht zusätzlich mit Verlusten
+      const back = retreatCruiser(k, war.time, { pid: op.planet, extra: op.travel ?? 0, losses: !!op.contested, rng });
+      addWarLog(war, op.contested
+        ? `💥 ${cruiserName(i)}: Raumschlacht und Landung verloren. Rückzug zur Station mit ${back.op.lost} Verlusten (Rückflug ${Math.max(1, Math.round(back.op.total / 60))} Min.).`
+        : `↩️ ${cruiserName(i)} fliegt zur Station zurück (${Math.max(1, Math.round(back.op.total / 60))} Min.).`);
+      return back;
     });
+    for (const group of groups) {
+      const r = resolveSiege({ ...state, credits, siege }, war, cruisers, group, rng);
+      cruisers = r.fleet.cruisers;
+      war = r.war;
+      credits += r.credits;
+      siege = r.siege;
+      events.siege = group;
+    }
     fleet = { ...state.fleet, cruisers };
   }
 
@@ -974,6 +1000,6 @@ export function advanceWar(state, dt, rng = Math.random) {
     }
   }
 
-  const next = { ...state, war, credits, ...(fleet ? { fleet } : {}) };
+  const next = { ...state, war, credits, ...(fleet ? { fleet } : {}), ...(siege !== state.siege ? { siege } : {}) };
   return { state: state.fleet?.station?.moving ? advanceFleet(next, dt) : next, events };
 }

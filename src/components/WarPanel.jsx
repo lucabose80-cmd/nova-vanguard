@@ -75,7 +75,7 @@ export function WarBar({ game, actions, view, onView }) {
       <IncomingStatus war={war} onAlarm={actions.callAlarm} />
       {war.op && <OpStatus war={war} onCancel={actions.cancelOperation} />}
       {F.getFleet(game).cruisers.filter((k) => k.op).map((k) => (
-        <div key={k.id} className="muted">🛰️ {F.cruiserName(F.getFleet(game).cruisers.indexOf(k))}: {W.planetDef(k.op.planet).name} · {fmtDuration(Math.max(0, k.op.left))}</div>
+        <div key={k.id} className="muted">{k.op.kind === 'retreat' ? '↩️' : k.op.kind === 'siege' ? '🏴' : '🛰️'} {F.cruiserName(F.getFleet(game).cruisers.indexOf(k))}: {k.op.kind === 'retreat' ? 'Rückflug zur Station' : k.op.kind === 'siege' ? 'Angriff auf Rivalenstation' : W.planetDef(k.op.planet).name} · {fmtDuration(Math.max(0, k.op.left))}</div>
       ))}
       <div className="row war-switch">
         <button className={`btn btn-small ${view === 'map' ? 'btn-primary' : ''}`} onClick={() => onView('map')}>🗺️ Karte</button>
