@@ -124,7 +124,7 @@ export default function CampPanel({ game, actions }) {
         {(G.spaceUnlocked(game) || G.hasShip(game)) && (
           <button className={`btn ${fleet.ship ? '' : 'btn-primary'} camp-fleet`} onClick={() => setSheet('fleet')}>
             🚀 Werft & Flotte
-            <small className="muted"> {fleet.ship ? '✓ Schiff' : 'Schiff bauen'}{fleet.station ? ` · 🛰️ ${fleet.station.damaged ? 'beschädigt' : `${fleet.busy}/${fleet.cruisers} Kreuzer im Einsatz`}` : ''}</small>
+            <small className="muted"> {fleet.ship ? '✓ Schiff' : 'Schiff bauen'}{fleet.station ? ` · 🛰️ ${fleet.busy}/${fleet.cruisers} Kreuzer im Einsatz` : ''}</small>
           </button>
         )}
       </div>

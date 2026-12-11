@@ -44,6 +44,8 @@ export const FLEET = {
   orbitDown: 30 * 60, // so lange ist die Orbitalwache nach einer Niederlage weg
   orbitFreeDef: 0.9, // Abwehr am Boden, solange der Orbit frei ist (gilt für alle eigenen Operationen)
   intercept: 0.7, // abgefangener KI-Angriff kommt nur mit 70 % an
+  postIntercept: 0.55, // ... mit stationierter Verteidigungsflotte am Zielplaneten nur mit 55 %
+  postMax: 1, // Verteidigungsflotten je besetztem Planeten
   // KI-Orbitalwache je Planetenstufe
   guard: { baseShips: 1, shipsPerTier: 1, maxShips: 6, levelPerTier: 2, fortLevels: 3 },
   // Spielerkampf: Stufen über dem Deckel zählen nur halb (Späteinsteiger, wie der PvP-Deckel am Boden)

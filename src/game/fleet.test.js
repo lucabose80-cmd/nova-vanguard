@@ -3,6 +3,7 @@ import * as G from './engine.js';
 import * as W from './war.js';
 import * as F from './fleet.js';
 import * as S from './season.js';
+import * as FL from './flotilla.js';
 import { WORLD } from './data.js';
 import { JUMPS, HOME_SYSTEM, PLAYER } from './warData.js';
 
@@ -135,23 +136,69 @@ describe('Raumstation und Kreuzer', () => {
 });
 
 describe('Purge', () => {
-  it('Schiffe zerstört (Neubau halber Preis), Station beschädigt im Heimatsystem', () => {
+  it('Schiffe und Station zerstört: Neubau günstiger und nur bis zur alten Stufe', () => {
     let s = F.buildCruiser(F.upgradeStation(withFleet()));
-    const full = F.shipCost(s.fleet.ship ? { ...s, fleet: { ...s.fleet, ship: false, plans: {} }, war: { ...s.war, joined: false } } : s);
+    const fullStation = F.stationFullCost(s);
+    const fullShip = F.shipCost({ ...s, fleet: { ...s.fleet, ship: false, plans: {} }, war: { ...s.war, joined: false } });
     const p = S.purgeTransition(s, { toId: 2, now: Date.now() });
     expect(G.hasShip(p)).toBe(false);
     expect(p.fleet.cruisers).toEqual([]);
-    expect(p.fleet.station).toMatchObject({ system: HOME_SYSTEM, level: 2, damaged: true });
+    expect(p.fleet.station).toBeNull();
+    expect(F.hasStation(p)).toBe(false);
     expect(F.stationSystem(p)).toBeNull();
     expect(F.canBuildCruiser({ ...p, credits: 1e15 })).toBe(false);
-    // Neubau nach Bauplan
-    const back = { ...p, zones: s.zones, credits: 1e15 };
-    expect(F.shipCost(back)).toBe(Math.round(full * F.FLEET.rebuild));
-    // Reparatur erst mit Schiff
-    expect(F.canRepairStation(back)).toBe(false);
-    const fixed = F.repairStation(F.buildShip(back));
-    expect(F.stationDamaged(fixed)).toBe(false);
-    expect(F.cruiserSlots(fixed)).toBe(2);
+    // Neubau nach Bauplan: Schiff halber Preis, Station 60 %
+    let back = { ...p, zones: s.zones, credits: 1e15 };
+    expect(F.shipCost(back)).toBe(Math.round(fullShip * F.FLEET.rebuild));
+    expect(F.stationCost(back)).toBe(Math.round(fullStation * F.FLEET.rebuildStation));
+    back = claim(W.joinWar(F.buildShip(back)), 'h1');
+    expect(F.canBuildStation(back)).toBe(true);
+    back = F.buildStation(back);
+    // Ausbau auf die alte Stufe 2 zum halben Preis, Stufe 3 (über dem Bauplan) zum vollen Preis
+    expect(F.upgradeCost(back)).toBe(Math.round(F.stationFullCost(back) * F.FLEET.upgrade[0] * F.FLEET.rebuildUpgrade));
+    back = F.upgradeStation(back);
+    expect(F.cruiserSlots(back)).toBe(2);
+    expect(F.upgradeCost(back)).toBe(Math.round(F.stationFullCost(back) * F.FLEET.upgrade[1]));
+    expect(F.fleetCutscene(back, () => false)?.id).toMatch(/station-up-2|station-rebuilt-1/);
+  });
+  it('Altspielstand mit beschädigter Station zählt als zerstört (Neubau nach Bauplan)', () => {
+    const s = withFleet();
+    const old = { ...s, fleet: { ...s.fleet, station: { ...s.fleet.station, level: 2, damaged: true } } };
+    expect(F.hasStation(old)).toBe(false);
+    expect(F.stationPlan(old)).toBe(2);
+    expect(F.canBuildStation(old)).toBe(true);
+  });
+});
+
+describe('Verteidigungsflotte', () => {
+  it('Kreuzer auf besetztem Planeten stationieren: nicht mehr für Angriffe frei, Garnison +10 %', () => {
+    let s = F.buildCruiser(withFleet());
+    const k = s.fleet.cruisers[0];
+    expect(FL.canPost(s, k.id, 'w1')).toBe(false); // nicht besetzt
+    expect(FL.canPost(s, k.id, 'h1')).toBe(true);
+    const before = F.stationDefMult(s, 'h1');
+    s = FL.postCruiser(s, k.id, 'h1');
+    expect(FL.cruiserPost(s, s.fleet.cruisers[0])).toBe('h1');
+    expect(FL.defenseFleet(s, 'h1')).not.toBeNull();
+    expect(F.stationDefMult(s, 'h1')).toBeCloseTo(before * F.FLEET.postGarrison);
+    expect(F.canCruiserAttack(s, k.id, 'w1', 0)).toBe(false);
+    s = FL.recallCruiser(s, k.id);
+    expect(FL.defenseFleet(s, 'h1')).toBeNull();
+  });
+  it('Verlorener Planet: Stationierung verfällt', () => {
+    let s = F.buildCruiser(withFleet());
+    s = FL.postCruiser(s, s.fleet.cruisers[0].id, 'h1');
+    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, h1: { ...s.war.sector.h1, claimed: false } } } };
+    expect(FL.cruiserPost(s, s.fleet.cruisers[0])).toBeNull();
+    expect(FL.defenseFleet(s, 'h1')).toBeNull();
+  });
+  it('Angreifer werden im Orbit gestellt und kommen schwächer an', () => {
+    let s = F.buildCruiser(withFleet());
+    s = FL.postCruiser(s, s.fleet.cruisers[0].id, 'h1');
+    const r = FL.interceptIncoming(s, { id: 1, pid: 'h1', faction: 'rust', idx: 0 }, 'andere-system', 5);
+    expect(r.inc.intercepted).toBeDefined();
+    if (r.inc.intercepted) expect(r.inc.defended).toBe(true);
+    expect(r.state.war.spaceLog[0].kind).toBe('intercept');
   });
 });
 

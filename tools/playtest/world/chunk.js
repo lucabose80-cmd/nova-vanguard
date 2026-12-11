@@ -157,7 +157,7 @@ function onPurge(prev, next, now) {
 
 function summarizeFleet(state) {
   const f = state.fleet;
-  return { ship: !!G.hasShip?.(state), station: F.stationLevel(state), damaged: F.stationDamaged(state), cruisers: F.getFleet(state).cruisers.length };
+  return { ship: !!G.hasShip?.(state), station: F.stationLevel(state), post: F.getFleet(state).cruisers.filter((c) => c.post).length, cruisers: F.getFleet(state).cruisers.length };
 }
 
 function phaseSnapshot(state, now, label) {
