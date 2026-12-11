@@ -33,6 +33,16 @@ const T = {
   // Flotte (fleet.js): Werft, Start, Station, Reparatur
   shipyard: { sky: ['#0a0e22', '#1c2a54', '#4a5f8f'], star: 0.7, ground: '#0c1018', dock: true },
   launch: { sky: ['#050816', '#0e1838', '#24407a'], star: 1, planet: { c: ['#d8b27f', '#8a5a35'], ring: false }, ship: true, ground: '#0a0f1e', trail: true },
+  // Große Momente (game/moments.js): kurze Einzelbilder
+  captured: { sky: ['#1c1a3a', '#8a4a5a', '#f0b060'], star: 0.15, ground: '#1a1018', ridge: '#2a1620', sun: '#ffe2a0', flagRise: true, troops: 5 },
+  'planet-lost': { sky: ['#140c10', '#3a1a1c', '#7a3226'], star: 0.1, ground: '#0c0709', ridge: '#1a0f12', ruins: true, smoke: true, embers: 30, flagFall: true },
+  'station-won': { sky: ['#02030a', '#060a1c', '#12204a'], star: 1, ground: null, planet: { c: ['#c0884a', '#5a3820'], ring: false }, station: true, fight: 'win' },
+  'station-lost': { sky: ['#06040a', '#1a0c10', '#3a1418'], star: 0.8, ground: null, planet: { c: ['#c0884a', '#5a3820'], ring: false }, station: true, fight: 'lose', smoke: false, sparks: 14 },
+  'mother-down': { sky: ['#0a0406', '#200a0c', '#40100c'], star: 0.3, ground: '#0a0406', ruins: false, mother: true, embers: 24 },
+  'galaxy-grow': { sky: ['#02030a', '#060a1c', '#10204a'], star: 1, ground: null, galaxy: 'grow' },
+  'galaxy-shrink': { sky: ['#06020a', '#14061c', '#2a0c34'], star: 0.8, ground: null, galaxy: 'shrink' },
+  vehicle: { sky: ['#0a0e22', '#2a3a6a', '#d08a50'], star: 0.3, ground: '#10131c', ridge: '#1a1e2e', rover: true },
+  cruiser: { sky: ['#02030a', '#060a1c', '#12204a'], star: 1, ground: null, planet: { c: ['#7fb0d8', '#355c8a'], ring: false }, cruiserLaunch: true },
   repair: { sky: ['#06040a', '#1a1024', '#3a2238'], star: 0.8, station: true, sparks: 18, ground: null },
 };
 
@@ -157,6 +167,48 @@ export function drawScene(ctx, W, H, t, themeId) {
     const lift = Math.min(10, t * 2), sx = W * 0.5 - 22, sy = gy - 18 - lift;
     px(ctx, sx, sy, 44, 8, '#9fb4d0'); px(ctx, sx + 6, sy - 4, 22, 4, '#cfe0f5'); px(ctx, sx + 30, sy + 2, 8, 3, '#3ee0ff'); px(ctx, sx - 4, sy + 2, 4, 4, '#ffb040');
     if (Math.sin(t * 9) > 0.3) px(ctx, W * 0.22 + 4, gy - 20 - (t * 7) % 20, 2, 2, '#ffe27a');
+  }
+  if (th.flagRise || th.flagFall) {
+    const x = W * 0.5, p = Math.min(1, (t % 6) / 3.2), h = 34, fy = th.flagRise ? gy - 6 - h * p : gy - 6 - h * (1 - p) * 0.9 - 4;
+    px(ctx, x, gy - h - 4, 1, h + 4, '#c9b49a');
+    const w = Math.round(14 + Math.sin(t * 4) * 2);
+    px(ctx, x + 1, fy, w, 9, th.flagRise ? '#3a9ae0' : '#a02030'); px(ctx, x + 3, fy + 3, 3, 3, '#ffe2a0');
+  }
+  if (th.troops) for (let i = 0; i < th.troops; i++) { const tx = W * (0.22 + i * 0.14), j = Math.abs(Math.sin(t * 5 + i)) * 2; px(ctx, tx, gy - 8 - j, 3, 8, '#05060a'); px(ctx, tx - (i % 2 ? 2 : -3), gy - 11 - j - 2, 1, 4, '#05060a'); px(ctx, tx, gy - 9 - j, 3, 1, '#3ee0ff'); }
+  if (th.rover) { const x = ((t * 22) % (W + 60)) - 30; px(ctx, x, gy - 9, 26, 5, '#6a7a58'); px(ctx, x + 6, gy - 14, 12, 5, '#8a9a70'); px(ctx, x + 14, gy - 13, 3, 3, '#3ee0ff'); px(ctx, x + 19, gy - 12, 8, 1, '#ffe2a0'); for (const wx of [x + 4, x + 19]) px(ctx, wx, gy - 5, 5, 5, '#0a0c10'); px(ctx, x + 26, gy - 11, 22, 4, '#ffe2a018'); for (let k = 1; k < 8; k++) px(ctx, x - k * 3, gy - 2, 2, 1, mix('#8a7a60', th.ground, k / 8)); }
+  if (th.cruiserLaunch) { const q = (t % 6) / 6, x = W * 0.2 + q * W * 0.6, y = H * 0.7 - q * H * 0.4; px(ctx, x, y, 34, 7, '#9fb4d0'); px(ctx, x + 8, y - 4, 16, 4, '#cfe0f5'); px(ctx, x + 26, y + 2, 7, 2, '#3ee0ff'); px(ctx, x + 12, y + 7, 10, 2, '#5a687f'); for (let k = 1; k < 16; k++) px(ctx, x - k * 2, y + 3, 2, 2, mix('#ffb040', '#000000', k / 16)); for (let i = 0; i < 6; i++) { const ex = W * (0.15 + i * 0.14), ey = H * 0.62 + (i % 2) * 6; px(ctx, ex, ey, 7, 2, '#5a687f'); px(ctx, ex - 2, ey, 2, 1, Math.sin(t * 6 + i) > 0 ? '#ffb040' : '#664020'); } }
+  if (th.fight) {
+    const cx = W * 0.5, cy = H * 0.55, win = th.fight === 'win';
+    for (let i = 0; i < 4; i++) {
+      const p = (t * 0.9 + i * 0.25) % 1, ang = i * 1.7 + 0.5, ex = cx + Math.cos(ang) * (60 - p * 30 * (win ? 1 : 1.6)), ey = cy + Math.sin(ang) * 30 * (1 - p * 0.3);
+      if (win && p > 0.7) { const b = (p - 0.7) / 0.3; for (let k = 0; k < 8; k++) px(ctx, ex + Math.cos(k) * b * 9, ey + Math.sin(k) * b * 9, 2, 2, mix('#ffe27a', '#ff3a2a', b)); }
+      else { px(ctx, ex, ey, 7, 3, '#7a2a3a'); px(ctx, ex + 5, ey, 3, 1, '#ff4a4a'); }
+      px(ctx, ex + (cx - ex) * p, ey + (cy - ey) * p, 2, 1, win ? '#7fffb0' : '#ff6a4a');
+    }
+    if (!win) { for (let i = 0; i < 12; i++) { const p = (t * 0.4 + i / 12) % 1, a = i * 2.1; px(ctx, cx + Math.cos(a) * (6 + p * 40), cy + Math.sin(a) * (6 + p * 26), 3, 2, '#5a3a3a'); } for (let i = 0; i < 6; i++) px(ctx, cx - 6 + i * 2, cy - 8 - ((t * 14 + i * 5) % 26), 3, 3, '#20161a'); if (Math.sin(t * 3) > 0.5) px(ctx, cx - 8, cy - 6, 16, 12, '#ff6a2a44'); }
+    else if (Math.sin(t * 2) > 0.8) px(ctx, 0, 0, W, H, '#7fffb010');
+  }
+  if (th.mother) {
+    const cx = W * 0.5, p = Math.min(1, (t % 7) / 5), by = gy - 4, bw = W * 0.34;
+    // Schwarzer Körper sinkt zusammen, Magma erlischt
+    const hgt = Math.round(54 * (1 - p * 0.75));
+    px(ctx, cx - bw / 2, by - hgt, bw, hgt, '#0a0608'); px(ctx, cx - bw / 2 + 6, by - hgt - 6, bw - 12, 8, '#140a0c');
+    for (let i = 0; i < 9; i++) { const lx = cx - bw / 2 + 4 + (i / 8) * (bw - 8), ly = by - hgt * (0.2 + hash(i * 3) * 0.7); px(ctx, lx, ly, 2, 6, mix('#ffd27a', '#2a0c08', p)); }
+    px(ctx, cx - 8, by - hgt + 4, 5, 4, mix('#ffe27a', '#1a0808', Math.min(1, p * 1.4))); px(ctx, cx + 4, by - hgt + 4, 5, 4, mix('#ffe27a', '#1a0808', Math.min(1, p * 1.4)));
+    if (p > 0.85) for (let i = 0; i < 16; i++) px(ctx, cx + (hash(i * 4) - 0.5) * bw, by - 40 + ((t * 10 + i * 6) % 40), 1, 1, '#ffffff');
+  }
+  if (th.galaxy) {
+    const cx = W * 0.5, cy = H * 0.45, grow = th.galaxy === 'grow', q = (t % 6) / 6;
+    for (let i = 0; i < 40; i++) {
+      const ang = i * 2.4 + t * 0.05, r = 6 + (i / 40) * W * 0.34, x = cx + Math.cos(ang) * r, y = cy + Math.sin(ang) * r * 0.6;
+      const isNew = i % 5 === 0;
+      const a = isNew ? (grow ? Math.min(1, Math.max(0, q * 3 - (i / 40))) : Math.max(0, 1 - q * 2.2)) : 1;
+      if (a <= 0.02) continue;
+      px(ctx, x, y, isNew ? 3 : 2, isNew ? 3 : 2, mix('#10204a', isNew ? (grow ? '#7fffb0' : '#ff6a8a') : '#cfe0ff', a));
+      if (isNew && a > 0.5 && grow) { px(ctx, x - 3, y + 1, 9, 1, '#7fffb044'); px(ctx, x + 1, y - 3, 1, 9, '#7fffb044'); }
+    }
+    px(ctx, cx - 3, cy - 2, 6, 4, '#ffd27a');
+    if (!grow && q > 0.35 && q < 0.5) px(ctx, 0, 0, W, H, '#ff6a8a22');
   }
   if (th.trail && th.ship) { const x = ((t * 14) % (W + 40)) - 20, y = H * 0.25 + Math.sin(t) * 2; for (let k = 1; k < 10; k++) px(ctx, x - 3 - k * 3, y, 2, 1, mix('#ffb040', '#000000', k / 10)); }
   if (th.sparks) for (let i = 0; i < th.sparks; i++) { const p = (t * (0.6 + hash(i) * 0.6) + hash(i * 2)) % 1; px(ctx, W * 0.5 + (hash(i * 3.3) - 0.5) * 50 + p * 6, H * 0.55 + (hash(i * 6.1) - 0.5) * 24 + p * 14, 1, 1, i % 2 ? '#ffe27a' : '#ff9a2a'); }

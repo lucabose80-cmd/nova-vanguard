@@ -182,4 +182,4 @@ export function replayCutscene(state, now = Date.now()) {
   return build(`replay-${ch.key}`, ch.title, ch.text, themes, { danger: S.EVENT_PHASES.includes(ph.id), replay: true });
 }
 
-export const THEMES_FOR_TEST = Object.values(KIND_THEME).flatMap((k) => [k, `${k}-omen`]).concat(['intro', 'camp', 'dusk', 'dawn', 'ruins', 'victory', 'outpost', 'fortress', 'ship', 'station', 'relic', 'recruit', 'collapse', 'collapse-omen', 'lost', 'void', 'shipyard', 'launch', 'repair']);
+export const THEMES_FOR_TEST = Object.values(KIND_THEME).flatMap((k) => [k, `${k}-omen`]).concat(['intro', 'camp', 'dusk', 'dawn', 'ruins', 'victory', 'outpost', 'fortress', 'ship', 'station', 'relic', 'recruit', 'collapse', 'collapse-omen', 'lost', 'void', 'shipyard', 'launch', 'repair', 'captured', 'planet-lost', 'station-won', 'station-lost', 'mother-down', 'galaxy-grow', 'galaxy-shrink', 'vehicle', 'cruiser']);
