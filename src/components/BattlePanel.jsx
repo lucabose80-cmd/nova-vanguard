@@ -10,11 +10,22 @@ import { ATTACKS, ATTACK_KINDS } from '../game/data.js';
 import { warpMax, warpFactor } from '../game/war.js';
 import { fmt } from './format.js';
 
+/** Fasst gleiche Zeilen in Folge zusammen ("Team besiegt. Rückzug! ×6"), damit das Log am Handy nicht zugemüllt wird. */
+export function collapseLog(log) {
+  const out = [];
+  for (const l of log) {
+    const last = out[out.length - 1];
+    if (last && last.text === l) last.n += 1;
+    else out.push({ text: l, n: 1 });
+  }
+  return out;
+}
+
 function BattleLog({ log }) {
   return (
     <ul className="log">
-      {log.map((l, i) => (
-        <li key={i}>{l}</li>
+      {collapseLog(log).map((l, i) => (
+        <li key={i}>{l.text}{l.n > 1 ? ` ×${l.n}` : ''}</li>
       ))}
     </ul>
   );
