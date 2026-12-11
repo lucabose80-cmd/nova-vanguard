@@ -5,13 +5,25 @@ import * as W from '../game/war.js';
 import { CLASSES, RARITIES, WORLD, ATTACKS } from '../game/data.js';
 import { PLAYER, FACTIONS, WAR, COMMAND_TREE, JUMPS, FACTION_TACTICS } from '../game/warData.js';
 import { fmt, fmtDuration } from './format.js';
-import { teamMembers, autoUpgradeUnlocked } from '../game/engine.js';
+import { teamMembers, autoUpgradeUnlocked, hasShip } from '../game/engine.js';
+import * as F from '../game/fleet.js';
+import * as FL from '../game/flotilla.js';
+import { FLEET as SHIPS } from '../game/shipData.js';
+import { FleetMix } from './SpaceBattleView.jsx';
 import { matchup, FACTION_PROFILES } from '../game/matchup.js';
+import { typeLine, typeInfo, moonsOf, orbitOwner } from '../game/world.js';
+import { ORBIT } from '../game/planetData.js';
 
 const ownerName = (o) => (o === PLAYER ? 'Du' : FACTIONS[o]?.name ?? 'Unbekannt');
 const ownerColor2 = (o) => (o === PLAYER ? '#3ee0ff' : FACTIONS[o]?.color ?? '#888');
 const ownerColor = (o) => (o === PLAYER ? 'var(--accent)' : FACTIONS[o]?.color ?? '#888');
 const pct = (x) => `${Math.round(x * 100)} %`;
+// Grundfarbe des Globus aus dem Planetentyp, abgedunkelt, damit Besitzerfarben lesbar bleiben
+const mixDark = (hex) => {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (v) => Math.round(v * 0.45 + 0x22 * 0.55).toString(16).padStart(2, '0');
+  return `#${f((n >> 16) & 255)}${f((n >> 8) & 255)}${f(n & 255)}`;
+};
 
 /**
  * Kriegsleiste über der Karte: gesperrt, Beitritt oder Lage (Stärke, Planeten, Punkte, Operation).
@@ -41,7 +53,9 @@ export function WarBar({ game, actions, view, onView }) {
           <li>Ganz eroberte Planeten geben Boni. Garnisonen aus deinem Kader halten sie. Nur Kepler-7 ist nie angreifbar.</li>
           <li>Prestige: Planeten aufgeben oder Veteranen in den Ruhestand schicken bringt Skillpunkte.</li>
         </ul>
-        <button className="btn btn-primary" onClick={actions.joinWar}>🚀 In den Krieg ziehen</button>
+        {hasShip(game)
+          ? <button className="btn btn-primary" onClick={actions.joinWar}>🚀 In den Krieg ziehen</button>
+          : <button className="btn btn-primary" disabled={!F.canBuildShip(game)} onClick={actions.buildShip}>🛠️ Erst Raumschiff bauen <small>💰 {fmt(F.shipCost(game))}</small></button>}
       </div>
     );
   }
@@ -60,6 +74,9 @@ export function WarBar({ game, actions, view, onView }) {
       {over > 0 && <div className="war-warn">Überdehnt: Garnisonen −{pct(Math.min(1 - WAR.overextendFloor, WAR.overextendPenalty * over))}, Fraktionen greifen härter an. Gib einen Planeten auf oder skille Logistik.</div>}
       <IncomingStatus war={war} onAlarm={actions.callAlarm} />
       {war.op && <OpStatus war={war} onCancel={actions.cancelOperation} />}
+      {F.getFleet(game).cruisers.filter((k) => k.op).map((k) => (
+        <div key={k.id} className="muted">🛰️ {F.cruiserName(F.getFleet(game).cruisers.indexOf(k))}: {W.planetDef(k.op.planet).name} · {fmtDuration(Math.max(0, k.op.left))}</div>
+      ))}
       <div className="row war-switch">
         <button className={`btn btn-small ${view === 'map' ? 'btn-primary' : ''}`} onClick={() => onView('map')}>🗺️ Karte</button>
         <button className={`btn btn-small ${view === 'command' ? 'btn-primary' : ''}`} onClick={() => onView('command')}>⭐ Kommando</button>
@@ -119,6 +136,19 @@ function OpStatus({ war, onCancel }) {
   );
 }
 
+/** Kreuzer der Station schicken (nur wenn einer frei ist und das Ziel in Reichweite liegt). */
+function CruiserButton({ game, actions, pid, idx }) {
+  const k = F.cruiserFor(game, pid, idx);
+  if (!k) return null;
+  const ch = W.attackChance(game, pid, idx, k.crew);
+  const orbit = FL.guardFleet(game, pid) ? FL.assaultChance(game, k.id, pid) : null;
+  return (
+    <button className="btn btn-small" title={orbit === null ? 'Kreuzer schicken' : 'Kreuzer schicken: erst Raumschlacht um den Orbit, dann Landung'} onClick={() => actions.startCruiserOp(k.id, pid, idx)}>
+      🛰️ <small>{orbit !== null && <>🌌{pct(orbit)} · </>}{pct(ch)}</small>
+    </button>
+  );
+}
+
 /** Gefechtsvorteil des Einsatzteams gegen die Fraktionen auf diesem Planeten (Fraktionsring, Klassen-Konter). */
 function EdgeLine({ game, owners }) {
   const members = teamMembers(game);
@@ -135,6 +165,21 @@ function EdgeLine({ game, owners }) {
       </div>
     );
   });
+}
+
+/** Orbitalwache (Raumschlacht vor jeder Kreuzer-Landung) bzw. geräumter Orbit. */
+function OrbitLine({ game, pid }) {
+  if (!W.getWar(game).joined) return null;
+  const g = FL.guardFleet(game, pid);
+  if (g) {
+    const b = FL.fleetBadge(g);
+    return <div className="muted">🌌 Orbitalwache {g.name} St. {b.level} · <FleetMix fleet={g} /></div>;
+  }
+  if (FL.orbitFree(game, pid)) {
+    const left = (W.getWar(game).orbit?.[pid]?.down ?? 0) - (W.getWar(game).time ?? 0);
+    return <div className="muted">🌌 Orbit geräumt noch {fmtDuration(left)}: Abwehr am Boden nur {pct(SHIPS.orbitFreeDef)}.</div>;
+  }
+  return null;
 }
 
 export function PlanetCard({ game, pid, actions, power }) {
@@ -156,14 +201,26 @@ export function PlanetCard({ game, pid, actions, power }) {
     <div className="card planet-card">
       <h3>{p.icon} {p.name} <span className="muted">Stufe {p.tier}</span></h3>
       <div className="muted">Bonus mit HQ und allen Gebieten: <b>{W.formatBonus(p.bonus)}</b> (HQ {pct(WAR.hqShare)}, Rest anteilig pro Gebiet){sp.fort > 0 && ` · Befestigt +${pct(sp.fort)}`}</div>
+      <div className="muted">{typeLine(pid)}</div>
+      {p.moonOf && <div className="muted">🛰️ Mond von {W.planetDef(p.moonOf)?.name}: Wer ihn hält, greift den Planeten mit Orbitalhoheit an (Abwehr dort nur {pct(ORBIT.attack)}) und verteidigt ihn besser (+{pct(ORBIT.defend - 1)}). Zählt nicht zur Überdehnung.</div>}
+      {moonsOf(pid).length > 0 && (
+        <div className="muted">
+          🌑 Mond {moonsOf(pid).map((id) => W.planetDef(id)?.name).join(', ')}:{' '}
+          {orbitOwner(war, pid) === PLAYER ? <b>Orbitalhoheit bei dir, Abwehr hier nur {pct(ORBIT.attack)}.</b> : orbitOwner(war, pid) && orbitOwner(war, pid) !== PLAYER ? `Orbitalhoheit bei ${ownerName(orbitOwner(war, pid))}. Erst den Mond nehmen macht den Planeten leichter.` : 'Erst den Mond nehmen macht den Planeten leichter.'}
+        </div>
+      )}
+      {p.was && <div className="muted">{p.born ? `🌱 Junge Welt, entstanden aus ${p.was}.` : `💥 Einst ${p.was}, im Sternbruch zerbrochen.`}</div>}
       {sp.shield > 0 && <div className="muted">🛡️ Schutz nach Eroberung noch {fmtDuration(sp.shield)}</div>}
       {sp.cooldown > 0 && <div className="muted">⏳ Aufgegeben, angreifbar in {fmtDuration(sp.cooldown)}</div>}
       {!war.joined && <div className="muted">🔒 Erst dem Krieg beitreten (nach ganz Kepler-7).</div>}
       {war.joined && !W.reachable(game, pid) && <div className="muted">🔒 Außer Reichweite: Erobere erst einen Nachbarplaneten oder öffne den Sprungpunkt.</div>}
+      {route.calm && <div className="muted">📡 Funkstille: Die Sprungnetze werden wiederhergestellt. Bis zum Ende der Ruhephase verlässt niemand das Heimatsystem.</div>}
       {route.toll && <div className="muted">💸 Anreise nur durch fremdes Tor ({FACTIONS[W.gateOwner(game, route.toll)]?.name ?? 'Torherr'}): Maut 💰 {fmt(W.tollCost(pid, game))} pro Operation ({pct(WAR.toll.lootShare)} der Beute), {pct(WAR.toll.delay - 1)} länger. Besetze das Tor, um frei zu reisen.</div>}
       <EdgeLine game={game} owners={[hqO, ...sp.owners]} />
+      <OrbitLine game={game} pid={pid} />
       <PlanetGlobe
         seedId={`war-${pid}`}
+        look={typeInfo(pid).look}
         aria={`Globus ${p.name}`}
         selected={globeSel}
         onSelect={setGlobeSel}
@@ -171,7 +228,7 @@ export function PlanetCard({ game, pid, actions, power }) {
           id: `r${idx}`,
           name,
           short: name,
-          base: '#2a3446',
+          base: typeInfo(pid).look?.colors?.[1] ? mixDark(typeInfo(pid).look.colors[1]) : '#2a3446',
           lib: null,
           tint: ownerColor2(sp.owners[idx]),
           label: ownerName(sp.owners[idx]),
@@ -205,6 +262,7 @@ export function PlanetCard({ game, pid, actions, power }) {
               Angreifen <small>{pct(W.attackChance(game, pid, W.HQ))}</small>
             </button>
           )}
+          {hqO !== PLAYER && <CruiserButton game={game} actions={actions} pid={pid} idx={W.HQ} />}
         </li>
         {p.regions.map((name, idx) => {
           const owner = sp.owners[idx];
@@ -222,6 +280,7 @@ export function PlanetCard({ game, pid, actions, power }) {
                   Angreifen <small>{pct(chance)}</small>
                 </button>
               )}
+              {owner !== PLAYER && <CruiserButton game={game} actions={actions} pid={pid} idx={idx} />}
             </li>
           );
         })}

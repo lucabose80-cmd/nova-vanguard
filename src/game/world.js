@@ -1,0 +1,265 @@
+// Gestalt der Galaxie: Planetentypen, Monde, Flugrouten und der Sternbruch (Purge-Art "collapse").
+//
+// Die Karte ist für alle Spieler dieselbe. Was der Sternbruch verändert (Planeten zerbrechen, implodieren,
+// neue entstehen), folgt deterministisch aus den Saisons, in denen er kam. Deshalb wird hier nichts
+// gespeichert: applyWorld(ids) baut SECTOR.planets aus dem Grundbestand neu auf (IDs bleiben stabil),
+// season.js ruft das beim Laden und beim Purge mit der Liste der Sternbruch-Saisons auf.
+import { SECTOR, LANES, PLAYER } from './warData.js';
+import { PLANET_TYPES, BASE_TYPE, DORMANT, NEWBORN, NEWBORN_TYPES, NEWBORN_BONUS, ORBIT, QUAKE } from './planetData.js';
+
+// Grundbestand (vor jedem Sternbruch), mit Typ
+const BASE = SECTOR.planets.map((p) => ({ ...p, type: p.type ?? BASE_TYPE[p.id] ?? 'rock' }));
+const BASE_BY_ID = Object.fromEntries(BASE.map((p) => [p.id, p]));
+
+/** Herrschaftsbonus für Planeten aus Staubwolken (der Reihe nach). */
+const DORMANT_BONUS = [{ atk: 0.12 }, { credits: 0.2 }, { hpPct: 0.12 }];
+
+// ---------- Typen ----------
+
+export const typeOf = (pid) => SECTOR.planets.find((p) => p.id === pid)?.type ?? BASE_TYPE[pid] ?? 'rock';
+export const typeInfo = (pid) => PLANET_TYPES[typeOf(pid)] ?? PLANET_TYPES.rock;
+
+/** Eigenheit des Planeten im Krieg: Faktoren def, time, loot, bonus (fehlend = 1). Junge Welten bringen mehr Bonus. */
+export function typeFx(pid) {
+  const fx = typeInfo(pid).fx ?? {};
+  const born = SECTOR.planets.find((p) => p.id === pid)?.born;
+  return { def: fx.def ?? 1, time: fx.time ?? 1, loot: fx.loot ?? 1, bonus: (fx.bonus ?? 1) * (born ? NEWBORN_BONUS : 1) };
+}
+
+/** Eine Zeile für Handy und Karte: Typ und Eigenheit. */
+export function typeLine(pid) {
+  const t = typeInfo(pid);
+  const p = SECTOR.planets.find((x) => x.id === pid);
+  const born = p?.born ? ` Junge Welt: Bonus x${NEWBORN_BONUS}.` : '';
+  return `${t.icon} ${t.name}: ${t.trait}${born}`;
+}
+
+// ---------- Monde ----------
+
+export const isMoon = (pid) => !!SECTOR.planets.find((p) => p.id === pid)?.moonOf;
+export const moonsOf = (pid) => SECTOR.planets.filter((p) => p.moonOf === pid).map((p) => p.id);
+export const parentOf = (pid) => SECTOR.planets.find((p) => p.id === pid)?.moonOf ?? null;
+
+/**
+ * Orbitalhoheit über einen Planeten: wer die Mehrheit der Gebiete eines seiner Monde hält (erster Mond zählt).
+ * Gibt die Eigentümer-ID zurück oder null.
+ */
+export function orbitOwner(war, pid) {
+  for (const m of moonsOf(pid)) {
+    const owners = war?.sector?.[m]?.owners;
+    if (!owners?.length) continue;
+    const counts = {};
+    for (const o of owners) counts[o] = (counts[o] ?? 0) + 1;
+    const top = Object.entries(counts).find(([, n]) => n * 2 > owners.length);
+    if (top) return top[0];
+  }
+  return null;
+}
+
+/** Faktor auf die Abwehr des Planeten gegen einen Angreifer (Typ + Orbitalhoheit des Angreifers). */
+export function attackDefMult(war, pid, attacker = PLAYER) {
+  return typeFx(pid).def * (orbitOwner(war, pid) === attacker && !isMoon(pid) ? ORBIT.attack : 1);
+}
+/** Faktor auf die Abwehr einer Garnison des Halters (Typ + eigene Orbitalhoheit). */
+export function holdDefMult(war, pid, holder = PLAYER) {
+  return typeFx(pid).def * (orbitOwner(war, pid) === holder && !isMoon(pid) ? ORBIT.defend : 1) * quakeMult(war, pid);
+}
+
+/** Erschütterung nach einem eingebrochenen Planeten: Garnisonen im ganzen System kämpfen schwächer. */
+export function quakeMult(war, pid) {
+  const sys = SECTOR.planets.find((p) => p.id === pid)?.system;
+  return war?.quake && sys && war.quake.sys === sys ? QUAKE.def : 1;
+}
+
+/**
+ * Kettenreaktion: Planet pid bricht ein (Finale eines Sternbruchs). Gibt { war, lost } zurück:
+ * pid geht ganz an den Gegner, jeder andere Körper im System verliert QUAKE.regionsLost Gebiete des Spielers
+ * (Hauptquartiere fallen, wenn die Mehrheit weg ist), war.quake merkt sich das System bis zum Saisonende.
+ */
+export function collapseChain(war, pid, foe = 'purge') {
+  const p = SECTOR.planets.find((x) => x.id === pid);
+  if (!p || !war?.sector || war.quake) return { war, lost: 0 };
+  const sector = { ...war.sector };
+  const garrisons = { ...(war.garrisons ?? {}) };
+  let lost = 0;
+  for (const q of SECTOR.planets.filter((x) => x.system === p.system)) {
+    const sp = sector[q.id];
+    if (!sp) continue;
+    let owners = [...sp.owners];
+    if (q.id === pid) {
+      lost += owners.filter((o) => o === PLAYER).length + (sp.hq === PLAYER ? 1 : 0);
+      owners = owners.map(() => foe);
+      sector[q.id] = { ...sp, owners, hq: foe, claimed: false, lastAi: foe, shield: 0 };
+      delete garrisons[q.id];
+      continue;
+    }
+    let left = QUAKE.regionsLost;
+    for (let i = owners.length - 1; i >= 0 && left > 0; i--) if (owners[i] === PLAYER) { owners[i] = foe; left--; lost++; }
+    const mine = owners.filter((o) => o === PLAYER).length;
+    const hqFalls = sp.hq === PLAYER && mine * 2 <= owners.length;
+    if (hqFalls) lost++;
+    sector[q.id] = { ...sp, owners, ...(hqFalls ? { hq: foe, claimed: false } : {}), lastAi: owners.includes(foe) ? foe : sp.lastAi };
+    if (!owners.includes(PLAYER) && sector[q.id].hq !== PLAYER) delete garrisons[q.id];
+  }
+  return { war: { ...war, sector, garrisons, quake: { sys: p.system, pid } }, lost };
+}
+
+// ---------- Flugrouten ----------
+
+let laneCache = null;
+/**
+ * Alle Flugrouten der aktuellen Karte: feste Routen, Routen neu entstandener Planeten,
+ * und Monde (erreichbar vom Mutterplaneten und von dessen Nachbarn).
+ */
+export function lanes() {
+  if (laneCache) return laneCache;
+  const ids = new Set(SECTOR.planets.map((p) => p.id));
+  const out = [...LANES];
+  for (const d of DORMANT) if (ids.has(d.id)) for (const n of d.lanes) out.push([n, d.id]);
+  const base = [...out];
+  for (const m of SECTOR.planets.filter((p) => p.moonOf)) {
+    out.push([m.moonOf, m.id]);
+    for (const [a, b] of base) {
+      if (a === m.moonOf) out.push([b, m.id]);
+      else if (b === m.moonOf) out.push([a, m.id]);
+    }
+  }
+  laneCache = out;
+  return out;
+}
+
+// ---------- Sternbruch ----------
+
+function rng32(seed) {
+  let a = (seed * 2654435761) >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Kann dieser Körper zerbrechen? Keine Monde, keine Trümmer, nicht im Heimatsystem (Schutz für Einsteiger). */
+const canShatter = (p) => !p.moonOf && p.system !== 's1' && p.type !== 'debris' && p.type !== 'core';
+
+/**
+ * Ein Sternbruch in Saison sid auf der Liste planets (wird kopiert):
+ * 1. Das älteste Trümmerfeld/der älteste Kollapskern verdichtet sich zu einer jungen Welt.
+ * 2. Aus der nächsten Staubwolke entsteht ein neuer Planet.
+ * 3. Ein Planet zerbricht (Trümmergürtel) oder implodiert (Kollapskern).
+ * Gibt { planets, event } zurück; event beschreibt, was passiert ist (für Rückblick und Story).
+ */
+export function cataclysm(planets, sid, births = 0) {
+  const r = rng32(sid * 7919 + 13);
+  let list = planets.map((p) => ({ ...p }));
+  const event = { season: sid, condensed: null, born: null, shattered: null };
+  let n = births;
+  const fresh = (base, extra) => {
+    const nb = NEWBORN[n % NEWBORN.length];
+    const type = NEWBORN_TYPES[n % NEWBORN_TYPES.length];
+    n++;
+    return { ...base, ...extra, name: nb.name, regions: [...nb.regions], type, icon: PLANET_TYPES[type].icon, born: sid, shattered: undefined, was: base.name };
+  };
+
+  // 1. Verdichten
+  const old = list.filter((p) => (p.type === 'debris' || p.type === 'core') && (p.shattered ?? 0) < sid).sort((a, b) => a.shattered - b.shattered)[0];
+  if (old) {
+    const orig = BASE_BY_ID[old.id] ?? old;
+    const nw = fresh(old, { tier: Math.min(5, (orig.tier ?? 1) + 1), bonus: { ...orig.bonus }, owner: orig.owner });
+    list = list.map((p) => (p.id === old.id ? nw : p));
+    event.condensed = { id: old.id, from: old.name, to: nw.name, type: nw.type };
+  }
+
+  // 2. Geburt aus einer Staubwolke
+  const ids = new Set(list.map((p) => p.id));
+  const d = DORMANT.find((x) => !ids.has(x.id));
+  if (d) {
+    const k = DORMANT.indexOf(d);
+    const nw = fresh({ id: d.id, tier: d.tier, owner: d.owner, system: d.system, bonus: DORMANT_BONUS[k % DORMANT_BONUS.length] }, {});
+    nw.was = d.cloud;
+    list.push(nw);
+    event.born = { id: d.id, name: nw.name, type: nw.type, cloud: d.cloud };
+  }
+
+  // 3. Zerbrechen oder implodieren
+  const cand = list.filter((p) => canShatter(p) && p.born !== sid);
+  if (cand.length) {
+    const t = cand[Math.floor(r() * cand.length) % cand.length];
+    const implode = r() < 0.4;
+    const nb = implode
+      ? { ...t, type: 'core', name: `${t.name}-Kern`, icon: PLANET_TYPES.core.icon, regions: ['Ereignishorizont', 'Kernschacht'] }
+      : { ...t, type: 'debris', name: `Trümmer von ${t.name}`, icon: PLANET_TYPES.debris.icon, regions: ['Bruchkante', 'Splitterfeld'] };
+    nb.shattered = sid;
+    nb.born = undefined;
+    nb.was = t.name;
+    list = list.map((p) => (p.id === t.id ? nb : p));
+    event.shattered = { id: t.id, name: t.name, to: nb.name, kind: implode ? 'core' : 'debris' };
+  }
+  return { planets: list, event, births: n };
+}
+
+/** Karte nach den Sternbrüchen in den Saisons ids (aufsteigend). */
+export function worldShape(ids = []) {
+  let planets = BASE.map((p) => ({ ...p }));
+  let births = 0;
+  const events = [];
+  for (const sid of [...ids].sort((a, b) => a - b)) {
+    const res = cataclysm(planets, sid, births);
+    planets = res.planets;
+    births = res.births;
+    events.push(res.event);
+  }
+  return { planets, events };
+}
+
+let appliedKey = '';
+let appliedEvents = [];
+/** Setzt SECTOR.planets auf die Gestalt nach den Sternbrüchen ids. Gibt true zurück, wenn sich etwas geändert hat. */
+export function applyWorld(ids = []) {
+  const key = [...ids].sort((a, b) => a - b).join(',');
+  if (key === appliedKey && SECTOR.planets.every((p) => p.type)) return false;
+  const { planets, events } = worldShape(ids);
+  SECTOR.planets.length = 0;
+  SECTOR.planets.push(...planets);
+  appliedKey = key;
+  appliedEvents = events;
+  laneCache = null;
+  return true;
+}
+/** Was die bisherigen Sternbrüche verändert haben (neuester zuerst). */
+export const worldEvents = () => [...appliedEvents].reverse();
+
+/**
+ * Vorschau: Was ein Sternbruch in Saison sid treffen würde (für Vorboten und Story, ohne die Karte zu ändern).
+ * prior: frühere Sternbruch-Saisons.
+ */
+export function collapsePreview(sid, prior = []) {
+  const before = worldShape(prior.filter((x) => x < sid));
+  const births = before.planets.filter((p) => p.born).length;
+  return cataclysm(before.planets, sid, births).event;
+}
+
+/**
+ * Sektor-Einträge an die aktuelle Karte anpassen: fehlende Planeten anlegen (neue Welten, Monde in alten Spielständen),
+ * Gebietszahl angleichen. Gibt den (ggf. neuen) Kriegszustand zurück.
+ */
+export function normalizeSector(war) {
+  if (!war?.sector) return war;
+  let sector = null;
+  for (const p of SECTOR.planets) {
+    const sp = war.sector[p.id];
+    if (sp && sp.owners?.length === p.regions.length) continue;
+    sector = sector ?? { ...war.sector };
+    if (!sp) {
+      sector[p.id] = { owners: p.regions.map(() => p.owner), hq: p.owner, fort: 0, claimed: false, claimSeq: 0, held: 0, shield: 0, cooldown: 0, lastAi: p.owner };
+    } else {
+      const owners = p.regions.map((_, i) => sp.owners?.[i] ?? p.owner);
+      sector[p.id] = { ...sp, owners };
+    }
+  }
+  return sector ? { ...war, sector } : war;
+}
+
+applyWorld([]);

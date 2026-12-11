@@ -10,6 +10,16 @@ const T = {
   dawn:   { sky: ['#1c1a3a', '#8a4a5a', '#f0b060'], star: 0.15, ground: '#1a1018', ridge: '#2a1620', sun: '#ffe2a0' },
   ruins:  { sky: ['#140c10', '#2e1a1c', '#5a3226'], star: 0.1, ground: '#0c0709', ridge: '#1a0f12', ruins: true, smoke: true },
   victory:{ sky: ['#10183a', '#3a3a7a', '#ffc070'], star: 0.4, ground: '#0e0c14', ridge: '#1c1a2a', banner: true, sun: '#fff0c0' },
+  outpost: { sky: ['#0a0e22', '#2a3a6a', '#d08a50'], star: 0.3, ground: '#10131c', ridge: '#1a1e2e', walls: 1, fire: true },
+  fortress: { sky: ['#0a0e22', '#2a3050', '#c07a50'], star: 0.3, ground: '#0e1018', ridge: '#161a28', walls: 2, beams: 2 },
+  ship: { sky: ['#02030a', '#060a1c', '#0c1838'], star: 1, ground: null, planet: { c: ['#7fb0d8', '#355c8a'], ring: true }, bigShip: true },
+  station: { sky: ['#02030a', '#060a1c', '#12204a'], star: 1, ground: null, planet: { c: ['#c0884a', '#5a3820'], ring: false }, station: true },
+  relic: { sky: ['#04040a', '#0e0a1c', '#241440'], star: 0.3, ground: '#07060c', relic: true },
+  recruit: { sky: ['#0a0e22', '#1c2a54', '#2a3a70'], star: 0.5, ground: '#0a0c14', spot: true },
+  'collapse-omen': { sky: ['#0a0608', '#2a0e0e', '#5a1a10'], star: 0.5, ground: null, bigPlanet: { c: ['#c0704a', '#4a2418'] }, crack: true, embers: 25 },
+  collapse: { sky: ['#0a0406', '#200a0c', '#40100c'], star: 0.5, ground: null, bigPlanet: { c: ['#c0704a', '#4a2418'] }, shatter: true },
+  lost: { sky: ['#0a0406', '#2a0c0c', '#5a2010'], star: 0.1, ground: '#07040a', ruins: true, smoke: true, embers: 45, fallen: true },
+  void: { sky: ['#000000', '#02030a', '#04061a'], star: 0.08, ground: null, lone: true },
   'swarm-omen': { sky: ['#06060e', '#10162a', '#1c2a3a'], star: 0.9, ground: '#08080c', pods: 6, podColor: '#7dff9a' },
   swarm:  { sky: ['#12060a', '#3a0a14', '#7a1a18'], star: 0.3, ground: '#0a0406', pods: 26, podColor: '#9dff6a', red: true },
   'ash-omen': { sky: ['#1a0a0a', '#4a1a10', '#8a3014'], star: 0.2, ground: '#0e0605', sunRed: true, embers: 20 },
@@ -20,6 +30,10 @@ const T = {
   return: { sky: ['#14041a', '#4a1060', '#b030a0'], star: 0.4, ground: '#0a040c', portal: true, ships: true },
   'hunt-omen': { sky: ['#06080c', '#101820', '#243038'], star: 0.7, ground: '#05070a', beams: 2 },
   hunt:   { sky: ['#0a0406', '#2a0c10', '#802020'], star: 0.3, ground: '#080305', beams: 5, hunters: true },
+  // Flotte (fleet.js): Werft, Start, Station, Reparatur
+  shipyard: { sky: ['#0a0e22', '#1c2a54', '#4a5f8f'], star: 0.7, ground: '#0c1018', dock: true },
+  launch: { sky: ['#050816', '#0e1838', '#24407a'], star: 1, planet: { c: ['#d8b27f', '#8a5a35'], ring: false }, ship: true, ground: '#0a0f1e', trail: true },
+  repair: { sky: ['#06040a', '#1a1024', '#3a2238'], star: 0.8, station: true, sparks: 18, ground: null },
 };
 
 const px = (ctx, x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); };
@@ -27,9 +41,10 @@ const px = (ctx, x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(
 function sky(ctx, W, H, th) {
   const [a, b, c] = th.sky;
   const bands = 24;
+  const k = th.ground ? 0.8 : 1;
   for (let i = 0; i < bands; i++) {
     const f = i / (bands - 1);
-    px(ctx, 0, (i * H * 0.8) / bands, W, H * 0.8 / bands + 1, f < 0.5 ? mix(a, b, f * 2) : mix(b, c, (f - 0.5) * 2));
+    px(ctx, 0, (i * H * k) / bands, W, H * k / bands + 1, f < 0.5 ? mix(a, b, f * 2) : mix(b, c, (f - 0.5) * 2));
   }
 }
 
@@ -59,12 +74,20 @@ function planet(ctx, W, H, t, cx, cy, r, c1, c2, ring) {
 
 function ground(ctx, W, H, th, t) {
   const gy = Math.round(H * 0.8);
+  if (!th.ground) return gy;
   if (th.ridge) for (let x = 0; x < W; x++) px(ctx, x, gy - 6 - 10 * hash(Math.floor(x / 6) + 3) - 4 * Math.sin(x * 0.07), 1, 30, th.ridge);
   if (th.ruins) for (let i = 0; i < 9; i++) { const x = hash(i * 5.3) * W, h = 8 + hash(i * 2.1) * 22; px(ctx, x, gy - h, 4 + hash(i) * 5, h, '#0e0809'); }
   px(ctx, 0, gy, W, H - gy, th.ground);
   px(ctx, 0, gy, W, 1, mix(th.ground, '#ffffff', 0.12));
   if (th.tents) for (let i = 0; i < 3; i++) { const x = W * (0.18 + i * 0.3); for (let k = 0; k < 9; k++) px(ctx, x - k, gy - 9 + k, k * 2 + 1, 1, '#1c2236'); }
   if (th.fire) { const fx = W * 0.5, f = 3 + Math.round(Math.sin(t * 12) * 1.2); px(ctx, fx - 2, gy - f, 4, f, '#ff9a2a'); px(ctx, fx - 1, gy - f - 2, 2, 3, '#ffe27a'); for (let r = 3; r > 0; r--) px(ctx, fx - r * 6, gy - r * 5, r * 12, r * 5, '#ff9a2a0c'); }
+  if (th.walls) {
+    for (let i = 0; i < 6; i++) { const x = W * (0.05 + i * 0.18), h = th.walls === 2 ? 26 : 16; px(ctx, x, gy - h, 10, h, '#1b2030'); px(ctx, x, gy - h, 10, 2, '#2c3550'); if (th.walls === 2) px(ctx, x + 3, gy - h - 6, 4, 6, '#2c3550'); px(ctx, x + 4, gy - h + 4, 2, 2, Math.sin(t * 3 + i) > 0 ? '#ffd27a' : '#6a5a3a'); }
+    px(ctx, 0, gy - 6, W, 6, '#161b2a');
+  }
+  if (th.spot) { ctx.fillStyle = '#ffffff14'; ctx.beginPath(); ctx.moveTo(W * 0.5 - 4, 0); ctx.lineTo(W * 0.5 + 4, 0); ctx.lineTo(W * 0.5 + 34, gy); ctx.lineTo(W * 0.5 - 34, gy); ctx.fill(); const x = W * 0.5; px(ctx, x - 3, gy - 22, 6, 22, '#05060a'); px(ctx, x - 2, gy - 28, 4, 6, '#05060a'); px(ctx, x - 1, gy - 26, 2, 1, '#6af0ff'); }
+  if (th.relic) { const x = W * 0.5, y = gy - 12 + Math.sin(t * 2) * 2; for (let r = 18; r > 0; r -= 3) px(ctx, x - r, y - r, r * 2, r * 2, `#b36bff${r < 7 ? '40' : '10'}`); px(ctx, x - 3, y - 5, 6, 10, '#d8b0ff'); px(ctx, x - 1, y - 8, 2, 4, '#ffffff'); px(ctx, x - 8, gy - 3, 16, 3, '#1a1426'); }
+  if (th.fallen) { for (let k = 0; k < 28; k++) px(ctx, W * 0.3 + k, gy - 2 - k * 0.15, 1, 1, '#8a7a60'); px(ctx, W * 0.3 + 14, gy - 5, 12, 4, '#7a2a24'); for (let i = 0; i < 4; i++) { const f = 2 + Math.round(Math.abs(Math.sin(t * 9 + i * 2)) * 3); px(ctx, W * (0.15 + i * 0.22), gy - f - 2, 3, f, i % 2 ? '#ff7a2a' : '#ffb040'); } }
   if (th.banner) { px(ctx, W * 0.5, gy - 30, 1, 30, '#c9b49a'); const w = Math.round(14 + Math.sin(t * 4) * 2); px(ctx, W * 0.5 + 1, gy - 30, w, 9, '#d9503a'); px(ctx, W * 0.5 + 3, gy - 27, 3, 3, '#ffe2a0'); }
   return gy;
 }
@@ -79,6 +102,31 @@ export function drawScene(ctx, W, H, t, themeId) {
     px(ctx, 0, 0, 0, 0, c);
     planet(ctx, W, H, t, W * 0.5, H * 0.62 - (th.sunRed ? 0 : 6), r, c, mix(c, '#400000', 0.5), false);
   }
+  if (th.bigPlanet) {
+    const cx = W * 0.5, cy = H * 0.45, R = W * 0.3, [c1, c2] = th.bigPlanet.c;
+    if (th.crack) {
+      const sh = Math.round(Math.sin(t * 30) * 1.2);
+      planet(ctx, W, H, t, cx + sh, cy, R, c1, c2, false);
+      for (let i = 0; i < 7; i++) { let x = cx + sh + (hash(i * 3) - 0.5) * R, y = cy - R * 0.8; for (let k = 0; k < 18; k++) { x += (hash(i * 11 + k) - 0.5) * 5; y += 4.2; if (Math.hypot(x - cx, y - cy) > R) break; px(ctx, x, y, 1, 1, Math.sin(t * 4 + i) > -0.3 ? '#ffd27a' : '#ff6a2a'); px(ctx, x + 1, y, 1, 1, '#ff6a2a'); } }
+    } else if (th.shatter) {
+      const p = (t % 7) / 7;
+      if (p < 0.18) { planet(ctx, W, H, t, cx + Math.round(Math.sin(t * 40) * 2), cy, R, c1, c2, false); }
+      else {
+        const q = (p - 0.18) / 0.82;
+        const flash = Math.max(0, 1 - q * 5);
+        for (let i = 0; i < 70; i++) {
+          const ang = hash(i * 2.3) * 6.283, sp = 0.4 + hash(i * 7.1), d = R * 0.3 + q * q * R * 2.2 * sp, r = 1 + hash(i * 5) * 4;
+          const x = cx + Math.cos(ang) * d, y = cy + Math.sin(ang) * d * 0.8;
+          px(ctx, x, y, r, r, mix(i % 3 ? c1 : '#ffb040', c2, q));
+        }
+        if (flash > 0) for (let r = R; r > 0; r -= 4) px(ctx, cx - r, cy - r * 0.8, r * 2, r * 1.6, `#ffd27a${Math.floor(flash * 60).toString(16).padStart(2, '0')}`);
+        const g = Math.min(1, q * 1.6);
+        if (q > 0.35) planet(ctx, W, H, t, W * 0.82, H * 0.2, Math.round(2 + 9 * Math.min(1, (q - 0.35) * 1.6)), '#7fe0a0', '#2a6a5a', false);
+        void g;
+      }
+    }
+  }
+  if (th.lone) { const x = W * 0.5, y = H * 0.4, a = 0.5 + 0.5 * Math.sin(t * 1.5); px(ctx, x, y, 2, 2, mix('#202840', '#ffffff', a)); px(ctx, x - 3, y, 8, 1, mix('#04061a', '#6a7aa0', a)); px(ctx, x, y - 3, 1, 8, mix('#04061a', '#6a7aa0', a)); }
   if (th.planet) planet(ctx, W, H, t, W * 0.62, H * 0.38, W * 0.26, th.planet.c[0], th.planet.c[1], th.planet.ring);
   if (th.portal) {
     const cx = W * 0.5, cy = H * 0.3;
@@ -86,7 +134,9 @@ export function drawScene(ctx, W, H, t, themeId) {
   }
   if (th.eyes) for (let i = 0; i < 12; i++) { const on = Math.sin(t * 1.3 + i * 2) > 0.2; if (on) { const x = hash(i * 9.1) * W, y = H * 0.55 + hash(i * 4.2) * H * 0.2; px(ctx, x, y, 2, 1, '#ff3a3a'); px(ctx, x + 4, y, 2, 1, '#ff3a3a'); } }
   const gy = ground(ctx, W, H, th, t);
-  if (th.ship) { const x = ((t * 14) % (W + 40)) - 20, y = H * 0.25 + Math.sin(t) * 2; px(ctx, x, y, 8, 2, '#9fb4d0'); px(ctx, x + 2, y - 1, 4, 1, '#cfe0f5'); px(ctx, x - 3, y, 3, 1, '#ffb040'); }
+  if (th.bigShip) { const y = H * 0.55 + Math.sin(t) * 2; px(ctx, W * 0.2, y, W * 0.6, 9, '#7d8ca6'); px(ctx, W * 0.3, y - 5, W * 0.3, 5, '#a8b8d2'); px(ctx, W * 0.72, y + 2, W * 0.12, 5, '#5a687f'); for (let i = 0; i < 12; i++) px(ctx, W * 0.2 - ((t * 20 + i * 4) % 26), y + 3 + (i % 3), 2, 1, i % 2 ? '#ffb040' : '#ff6a2a'); for (let i = 0; i < 10; i++) px(ctx, W * 0.25 + i * 7, y + 3, 2, 2, Math.sin(t * 3 + i) > 0 ? '#ffe27a' : '#3a3a30'); }
+  if (th.station) { const cx = W * 0.5, cy = H * 0.55; for (let a = 0; a < 40; a++) { const ang = a / 40 * 6.283 + t * 0.4; px(ctx, cx + Math.cos(ang) * 26, cy + Math.sin(ang) * 26, 2, 2, '#9fb4d0'); } px(ctx, cx - 5, cy - 5, 10, 10, '#c8d4e8'); px(ctx, cx - 1, cy - 1, 2, 2, Math.sin(t * 5) > 0 ? '#ff4a4a' : '#4aff7a'); px(ctx, cx - 40, cy - 1, 80, 2, '#7d8ca6'); }
+  if (th.ship && th.ship === true) { const x = ((t * 14) % (W + 40)) - 20, y = H * 0.25 + Math.sin(t) * 2; px(ctx, x, y, 8, 2, '#9fb4d0'); px(ctx, x + 2, y - 1, 4, 1, '#cfe0f5'); px(ctx, x - 3, y, 3, 1, '#ffb040'); }
   if (th.ships) for (let i = 0; i < 6; i++) { const x = ((t * (20 + i * 4) + i * 40) % (W + 30)) - 15, y = H * (0.12 + i * 0.07); px(ctx, x, y, 6, 2, '#2a1030'); px(ctx, x - 2, y, 2, 1, '#e060ff'); }
   if (th.pods) for (let i = 0; i < th.pods; i++) {
     const p = (t * (0.3 + hash(i) * 0.5) + hash(i * 3)) % 1, x = hash(i * 5.7) * W + p * 10, y = p * gy;
@@ -101,6 +151,15 @@ export function drawScene(ctx, W, H, t, themeId) {
     ctx.fillStyle = '#d0e8ff18';
     ctx.beginPath(); ctx.moveTo(bx - 1, 0); ctx.lineTo(bx + 1, 0); ctx.lineTo(bx + 14 + Math.sin(t + i) * 8, gy); ctx.lineTo(bx - 14 + Math.sin(t + i) * 8, gy); ctx.fill();
   }
+  if (th.dock) {
+    // Werftgerüst, darin das Schiff, das langsam angehoben wird
+    for (const x of [W * 0.22, W * 0.78]) { px(ctx, x, gy - 46, 2, 46, '#3a4660'); for (let k = 0; k < 6; k++) px(ctx, x - 6, gy - 8 - k * 7, 14, 1, '#2a3248'); }
+    const lift = Math.min(10, t * 2), sx = W * 0.5 - 22, sy = gy - 18 - lift;
+    px(ctx, sx, sy, 44, 8, '#9fb4d0'); px(ctx, sx + 6, sy - 4, 22, 4, '#cfe0f5'); px(ctx, sx + 30, sy + 2, 8, 3, '#3ee0ff'); px(ctx, sx - 4, sy + 2, 4, 4, '#ffb040');
+    if (Math.sin(t * 9) > 0.3) px(ctx, W * 0.22 + 4, gy - 20 - (t * 7) % 20, 2, 2, '#ffe27a');
+  }
+  if (th.trail && th.ship) { const x = ((t * 14) % (W + 40)) - 20, y = H * 0.25 + Math.sin(t) * 2; for (let k = 1; k < 10; k++) px(ctx, x - 3 - k * 3, y, 2, 1, mix('#ffb040', '#000000', k / 10)); }
+  if (th.sparks) for (let i = 0; i < th.sparks; i++) { const p = (t * (0.6 + hash(i) * 0.6) + hash(i * 2)) % 1; px(ctx, W * 0.5 + (hash(i * 3.3) - 0.5) * 50 + p * 6, H * 0.55 + (hash(i * 6.1) - 0.5) * 24 + p * 14, 1, 1, i % 2 ? '#ffe27a' : '#ff9a2a'); }
   if (th.hunters) for (let i = 0; i < 5; i++) { const x = ((t * 18 + i * 37) % (W + 20)) - 10; px(ctx, x, gy - 6, 3, 6, '#000'); px(ctx, x, gy - 6, 1, 1, '#ff3a3a'); }
   if (th.smoke) for (let i = 0; i < 8; i++) { const p = (t * 0.1 + i / 8) % 1; px(ctx, W * (0.1 + i * 0.11) + Math.sin(p * 6 + i) * 4, gy - p * H * 0.4, 6, 3, '#20161a88'); }
   if (th.static) for (let i = 0; i < 40; i++) if (hash(Math.floor(t * 12) * 31 + i) > 0.7) px(ctx, hash(i * 1.9 + t) * W, hash(i * 8.3 + t * 3) * H, 2, 1, '#ffffff14');

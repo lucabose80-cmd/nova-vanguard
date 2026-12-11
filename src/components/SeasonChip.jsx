@@ -23,7 +23,7 @@ export default function SeasonChip({ game, actions }) {
   return (
     <>
       <button className={`season-chip ${cls} ${unread ? 'unread' : ''}`} onClick={() => { setOpen(true); actions.markStoryRead?.(); }} title={unread ? 'Neues Kapitel der Chronik' : 'Saison und Ereignis'}>
-        {report ? <><PixelIcon name="memorial" size={16} /> Rückblick</> : ph.index >= 1 ? <><PixelIcon name="emblem" size={16} /> {left(ph.id === 'purge' ? ph.seasonLeft : ph.left)}</> : <>🚩 {ST.yearOf(S.getSeason(game).id)} NZ</>}
+        {report ? <><PixelIcon name="memorial" size={16} /> Rückblick</> : S.EVENT_PHASES.includes(ph.id) ? <><PixelIcon name="emblem" size={16} /> {left(ph.id === 'purge' ? ph.seasonLeft : ph.left)}</> : <>{ph.id === 'calm' ? '📡' : '🚩'} {ST.yearOf(S.getSeason(game).id)} NZ</>}
       </button>
       {(open || report) && createPortal(
         <SeasonSheet game={game} actions={actions} onClose={() => { setOpen(false); if (report) actions.dismissReport(); }} />,
@@ -82,7 +82,7 @@ function SeasonSheet({ game, actions, onClose }) {
   const last = season.lastResult;
   const front = S.frontProgress(game);
   // Das Ereignis ist erst mit den Vorboten sichtbar (nicht von Saisonbeginn an)
-  const revealed = ph.index >= 1;
+  const revealed = S.EVENT_PHASES.includes(ph.id);
   const donations = [0.01, 0.1, 0.5].map((f) => Math.floor(game.credits * f));
   const ch = ST.chapter(game, now);
   const title = revealed ? `${ST.eventTitle(season.id, season.devKind)}: ${ph.label}` : `Jahr ${ST.yearOf(season.id)} NZ: ${ph.label}`;
@@ -113,6 +113,15 @@ function SeasonSheet({ game, actions, onClose }) {
               {report.cosmetics?.length ? ` Kosmetik: ${report.cosmetics.join(', ')}.` : ''}
               {report.commandPoints ? ` +${report.commandPoints} Kommandopunkte.` : ''}
             </p>
+            {report.collapse && (
+              <p>
+                💥 Sternbruch:{' '}
+                {report.collapse.shattered && `${report.collapse.shattered.name} ist ${report.collapse.shattered.kind === 'core' ? 'zu einem Kollapskern implodiert' : 'zu einem Trümmergürtel zerbrochen'}. `}
+                {report.collapse.condensed && `Aus ${report.collapse.condensed.from} wurde die junge Welt ${report.collapse.condensed.to}. `}
+                {report.collapse.born && `In der ${report.collapse.born.cloud} ist ${report.collapse.born.name} entstanden. `}
+                Junge Welten bringen mehr Bonus, Trümmer viel Beute.
+              </p>
+            )}
             {(report.grace || report.archive > 0) && (
               <p className="muted">
                 {report.grace ? 'Schonfrist: Du warst erst kurz dabei, deine Überlebenden behalten ihr Level. ' : ''}
@@ -130,8 +139,8 @@ function SeasonSheet({ game, actions, onClose }) {
           <div className="muted">{ST.sitrep(game, now)}</div>
         </div>
         {revealed && <><div className="phases">
-          {C.phases.map((p, i) => (
-            <span key={p.id} className={i === ph.index ? 'now' : ''}>{p.icon} {p.label}</span>
+          {C.phases.filter((p) => S.EVENT_PHASES.includes(p.id) || p.id === 'reconquest').map((p) => (
+            <span key={p.id} className={p.id === ph.id ? 'now' : ''}>{p.icon} {p.label}</span>
           ))}
         </div>
         <div className="muted">
@@ -180,9 +189,21 @@ function SeasonSheet({ game, actions, onClose }) {
           {' '}<span className="muted">({Math.round(plan.lossShare * 100)} %)</span>
         </div>
         <div className="muted">
-          Es überleben höchstens {q.total}: {q.base} Grundkontingent, +{q.contrib} Beitrag, +{q.galaxy} Galaxie-Ergebnis.
+          Es überleben höchstens {q.total}: {q.base} Grundkontingent, +{q.contrib} Beitrag, +{q.galaxy} Galaxie-Ergebnis{q.shield ? `, +${q.shield} Bollwerk` : ''}.
           Mindestens die Hälfte fällt, der Kommandant überlebt immer.
         </div>
+        {(() => {
+          const sh = S.systemShield(game);
+          const cs = C.systemShield ?? S.SEASON.systemShield;
+          return (
+            <div className="muted">
+              🛡️ Bollwerk: {sh.n > 0
+                ? `${sh.n} gehaltene${sh.n === 1 ? 's System' : ' Systeme'}: Wellen-Siegchance +${Math.round(sh.waveChance * 100)} %, Bastion +${Math.round((sh.bastion - 1) * 100)} %, +${sh.survivors} Überlebende.`
+                : `Halte ein ganzes System (Systembonus), dann hilft es gegen den Purge: je System Wellen +${Math.round(cs.waveChance * 100)} %, Bastion +${Math.round(cs.bastion * 100)} %, dazu +${cs.survivors} Überlebende.`}
+            </div>
+          );
+        })()}
+        {season.quake && <div className="muted">💥 Kettenreaktion: {season.quake.lost} deiner Stellungen im eingebrochenen System sind verloren, der Systembonus dort ist bis zum Saisonende weg.</div>}
 
         <h4><PixelIcon name="bunker" size={20} /> Bunker ({picked.length}/{slots})</h4>
         <div className="muted">Bunkerfiguren behalten bis Level {C.bunkerCap}, alle anderen höchstens {C.levelCap}. Plätze zählen zum Kontingent.</div>

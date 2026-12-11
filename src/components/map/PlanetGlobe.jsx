@@ -9,8 +9,9 @@ const TILT = 22;
 /**
  * Drehbarer Globus. regions: [{ id, name, base (Hex), lib (0..1 oder null), tint (Hex oder null), locked, label, here }]
  * markers: [{ key, region | lat+lon, icon (Emoji), nest (bool), title, big }]. Wischen dreht, Tippen wählt ein Gebiet.
+ * look (optional, Planetentyp aus planetData.js): bands = Wolkenbänder nach Breitengrad, rings = Ringfarbe, glow = Leuchten.
  */
-export default function PlanetGlobe({ seedId, regions, markers = [], selected, onSelect, aria }) {
+export default function PlanetGlobe({ seedId, regions, markers = [], selected, onSelect, aria, look }) {
   const ids = regions.map((r) => r.id);
   const geo = useMemo(() => globeCells(seedId, ids), [seedId, ids.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const byId = Object.fromEntries(regions.map((r) => [r.id, r]));
@@ -23,7 +24,7 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
   const anim = useRef(0);
   const cx = S / 2;
   const cy = S / 2;
-  const R = S * 0.43;
+  const R = S * (look?.rings ? 0.31 : 0.43); // mit Ringen kleiner, damit die Ringe ins Bild passen
 
   // Beim Wählen eines Gebiets sanft dorthin drehen
   const turnTo = (id) => {
@@ -76,6 +77,8 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
     pick(id);
   };
 
+  // Ringe neigen sich mit dem Blickwinkel: flach von der Seite, offen von oben
+  const ring = look?.rings ? { rx: R * 1.5, ry: Math.max(4, R * 1.5 * Math.abs(Math.sin((view.tilt * Math.PI) / 180))), w: R * 0.16, rot: -8 } : null;
   const P = (lat, lon) => globeProject(lat, lon, view.yaw, view.tilt, R, cx, cy);
   const polys = [];
   for (const c of geo.cells) {
@@ -84,10 +87,12 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
     const st = byId[c.region];
     if (!st) continue;
     let fill;
-    if (st.locked) fill = mix(st.base, '#05070f', 0.7);
-    else if (st.lib == null) fill = st.tint ? mix(st.base, st.tint, 0.5) : st.base;
-    else if (c.order <= st.lib) fill = mix(st.base, st.tint ?? '#3ee0ff', 0.4);
-    else fill = mix(st.base, '#7a1420', 0.45);
+    // Gasriese: Wolkenbänder nach Breitengrad statt einer Grundfarbe
+    const base = look?.bands ? mix(look.bands[Math.min(look.bands.length - 1, Math.floor(((c.latc + 90) / 180) * look.bands.length))], st.base, 0.3) : st.base;
+    if (st.locked) fill = mix(base, '#05070f', 0.7);
+    else if (st.lib == null) fill = st.tint ? mix(base, st.tint, 0.5) : base;
+    else if (c.order <= st.lib) fill = mix(base, st.tint ?? '#3ee0ff', 0.4);
+    else fill = mix(base, '#7a1420', 0.45);
     const corners = [P(c.lat0, c.lon0), P(c.lat0, c.lon1), P(c.lat1, c.lon1), P(c.lat1, c.lon0)];
     polys.push({ c, st, fill, mid, pts: corners.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '), corners });
   }
@@ -122,6 +127,13 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
       style={{ touchAction: 'pan-y' }}
     >
       <defs>
+        {ring && (
+          <>
+            {/* Hälfte hinter dem Planeten (oben, wenn man von oben schaut) und davor */}
+            <clipPath id={`gr-back-${seedId}`}><rect x="0" y={view.tilt >= 0 ? 0 : cy} width={S} height={cy} /></clipPath>
+            <clipPath id={`gr-front-${seedId}`}><rect x="0" y={view.tilt >= 0 ? cy : 0} width={S} height={cy} /></clipPath>
+          </>
+        )}
         <clipPath id={`gg-${seedId}`}><circle cx={cx} cy={cy} r={R} /></clipPath>
         <radialGradient id={`gs-${seedId}`} cx="0.36" cy="0.3" r="0.75">
           <stop offset="0" stopColor="#fff" stopOpacity="0.16" />
@@ -135,6 +147,8 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
         </radialGradient>
       </defs>
       <circle cx={cx} cy={cy} r={R * 1.12} fill={`url(#ga-${seedId})`} pointerEvents="none" />
+      {look?.glow && <circle cx={cx} cy={cy} r={R * 1.2} fill={look.glow} opacity="0.14" pointerEvents="none" />}
+      {ring && <ellipse cx={cx} cy={cy} rx={ring.rx} ry={ring.ry} fill="none" stroke={look.rings} strokeOpacity="0.4" strokeWidth={ring.w} transform={`rotate(${ring.rot} ${cx} ${cy})`} clipPath={`url(#gr-back-${seedId})`} pointerEvents="none" />}
       <circle cx={cx} cy={cy} r={R} fill="#05070f" />
       <g clipPath={`url(#gg-${seedId})`}>
         {polys.map(({ c, st, fill, pts }) => (
@@ -153,6 +167,7 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
         ))}
         <circle cx={cx} cy={cy} r={R} fill={`url(#gs-${seedId})`} pointerEvents="none" />
       </g>
+      {ring && <ellipse cx={cx} cy={cy} rx={ring.rx} ry={ring.ry} fill="none" stroke={look.rings} strokeOpacity="0.85" strokeWidth={ring.w} transform={`rotate(${ring.rot} ${cx} ${cy})`} clipPath={`url(#gr-front-${seedId})`} pointerEvents="none" />}
       {labels.map(({ g, p }) => {
         const st = byId[g.id];
         return (

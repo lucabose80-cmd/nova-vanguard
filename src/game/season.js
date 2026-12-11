@@ -8,12 +8,15 @@
 // Beim Laden/Tick prüft checkSeason(), ob die Saison gewechselt hat, und führt dann purgeTransition() aus.
 // Alle Zahlen zum Balancing stehen in SEASON.
 import * as G from './engine.js';
-import { newWar, isGarrisoned, anchorBoss } from './war.js';
+import { newWar, isGarrisoned, anchorBoss, systemBonusList } from './war.js';
 import { squadSide, aiSide, clash, sidePower } from './warCombat.js';
 import { WORLD, ZONES_PER_REGION, TEAM_SLOTS, VEHICLES } from './data.js';
 import { SECTOR } from './warData.js';
 import { inGrace, lateEventFactor, applyArchive } from './catchup.js';
-import { PURGE_KINDS, kindIdFor, FOCUS_MULT } from './purgeKinds.js';
+import { PURGE_KINDS, FOCUS_MULT, allKinds, pickKind, nameFor, leaderFor } from './purgeKinds.js';
+import { CUSTOM_KINDS } from './chronicleData.js';
+import { applyWorld, collapsePreview, normalizeSector, collapseChain } from './world.js';
+import { purgeFleet } from './fleet.js';
 
 const DAY = 24 * 3600 * 1000;
 
@@ -25,7 +28,8 @@ export const SEASON = {
   enemyName: 'Die Verheerer',
   // Phasen in Reihenfolge, zusammen etwa ein Monat; die letzte endet mit dem Finale (Purge).
   phases: [
-    { id: 'reconquest', label: 'Rückeroberung', icon: '🚩', days: 23 },
+    { id: 'calm', label: 'Funkstille', icon: '📡', days: 2 }, // Ruhephase: kein PvP, Heimatsystem gesperrt, Zeit für den Spielleiter
+    { id: 'reconquest', label: 'Rückeroberung', icon: '🚩', days: 21 },
     { id: 'omens', label: 'Vorboten', icon: '👁️', days: 4 },
     { id: 'purge', label: 'Das Finale', icon: '☠️', days: 3 },
   ],
@@ -65,6 +69,10 @@ export const SEASON = {
     donateCap: 40, // Spendenpunkte pro Tag
     scoutPoints: 8, // täglicher Funkdienst
   },
+  // Bollwerk: Jedes vollständig gehaltene System (Systembonus aktiv) stärkt die Abwehr gegen den Purge.
+  // Je System: Wellen-Siegchance +waveChance, Bastion +bastion; ab einem System +survivors Überlebende (bleibt unter "mindestens die Hälfte fällt").
+  // Höchstens max Systeme zählen. Ein eingebrochenes System (Sternbruch) zählt nicht.
+  systemShield: { waveChance: 0.05, bastion: 0.25, survivors: 1, max: 2 },
   titles: ['Überlebender', 'Bastionswächter', 'Sturmspitze', 'Eiserne Wacht'], // nach Beitragsstufe
   tierCommandPoints: 2, // Kommandopunkte je Beitragsstufe (gedeckelt, der Baum bleibt ewig)
 };
@@ -79,23 +87,53 @@ export const SEASON_PLAN = {
   1: { note: 'Pilotsaison', kind: 'swarm' },
 };
 
+/** Alle Arten: feste plus die des Spielleiters (chronicleData.js CUSTOM_KINDS, geprüft und gedeckelt). */
+export const KINDS = allKinds(CUSTOM_KINDS);
+
+const kindCache = new Map();
 /**
- * Regeln der Saison id: SEASON, darüber die Art des Ereignisses (purgeKinds.js: Name, Gegner, Twist, Wellen),
- * darüber der Plan-Eintrag. kind: Plan-Eintrag oder Rotation; devKind nur im Test-Modus.
+ * Art der Saison id und wie oft sie bis dahin kam. Plan-Eintrag (kind) gewinnt, sonst eine zufällige Art,
+ * die für alle Spieler gleich ist (fester Zufall aus der Saisonnummer) und nie die der Vorsaison wiederholt.
+ */
+export function kindPlan(id) {
+  if (kindCache.has(id)) return kindCache.get(id);
+  const prev = id > 1 ? kindPlan(id - 1) : null;
+  const planned = SEASON_PLAN[id]?.kind;
+  const kind = planned && KINDS[planned] ? planned : pickKind(id, [prev?.kind, id > 2 ? kindPlan(id - 2).kind : null], KINDS);
+  const counts = { ...(prev?.counts ?? {}) };
+  counts[kind] = (counts[kind] ?? 0) + 1;
+  const r = { kind, count: counts[kind], counts };
+  kindCache.set(id, r);
+  return r;
+}
+
+/**
+ * Regeln der Saison id: SEASON, darüber die Art des Ereignisses (Name, Gegner, Anführer, Twist, Wellen),
+ * darüber der Plan-Eintrag. devKind nur im Test-Modus.
  */
 export function seasonConfig(id, devKind) {
   const o = SEASON_PLAN[id] ?? {};
-  const kind = devKind && PURGE_KINDS[devKind] ? devKind : kindIdFor(id, o.kind);
-  const k = PURGE_KINDS[kind];
+  const kp = kindPlan(id);
+  const kind = devKind && KINDS[devKind] ? devKind : kp.kind;
+  const count = kind === kp.kind ? kp.count : 1;
+  const k = KINDS[kind];
   const ko = k.overrides ?? {};
   return {
     ...SEASON, ...ko, ...o,
-    kind, eventName: o.eventName ?? k.eventName, enemyName: o.enemyName ?? k.enemyName, focus: o.focus ?? k.focus, lineups: k.lineups,
+    kind, kindCount: count,
+    eventName: o.eventName ?? nameFor(k, count, id), enemyName: o.enemyName ?? k.enemyName, leader: o.leader ?? leaderFor(k, id),
+    focus: o.focus ?? k.focus, lineups: k.lineups, effects: [...(k.effects ?? []), ...(o.effects ?? [])],
     defense: { ...SEASON.defense, ...(ko.defense ?? {}), ...(o.defense ?? {}) },
     rebuild: { ...SEASON.rebuild, ...(ko.rebuild ?? {}), ...(o.rebuild ?? {}) },
     phases: o.phases ?? SEASON.phases,
   };
 }
+
+/**
+ * Effekte der Art auf die Welt (Schnittstelle für Planeten-Ereignisse, z. B. { type: 'planetCollapse', planet: 'w3' }).
+ * Heute wertet sie noch niemand aus; Systeme, die Effekte umsetzen, lesen sie hier.
+ */
+export const seasonEffects = (id) => seasonConfig(id).effects;
 
 /** Faktor für den Abwehrweg, auf den die Art des Ereignisses setzt (waves | bastion | donate | scout). */
 export const focusMult = (C, path) => (C.focus === path ? FOCUS_MULT : 1);
@@ -178,8 +216,16 @@ export function survivorQuota(state) {
   const galaxy = Math.min(C.galaxyMax, s.galaxyTier ?? 0);
   // Schonfrist (catchup.js): Wer erst kurz vor der Verheerung kam, bekommt das volle Kontingent
   const grace = !!state.account && inGrace(state);
-  const total = grace ? C.survivorBase + C.contribMax + C.galaxyMax : C.survivorBase + contrib + galaxy;
-  return { base: C.survivorBase, contrib, galaxy, grace, total };
+  const shield = systemShield(state).survivors;
+  const total = (grace ? C.survivorBase + C.contribMax + C.galaxyMax : C.survivorBase + contrib + galaxy) + shield;
+  return { base: C.survivorBase, contrib, galaxy, grace, shield, total };
+}
+
+/** Bollwerk: Vorteile gegen den Purge aus vollständig gehaltenen Systemen (siehe SEASON.systemShield). */
+export function systemShield(state) {
+  const C = cfg(state).systemShield ?? SEASON.systemShield;
+  const n = Math.min(C.max, state.war ? systemBonusList(state).length : 0);
+  return { n, waveChance: n * C.waveChance, bastion: 1 + n * C.bastion, survivors: n > 0 ? C.survivors : 0 };
 }
 
 /** Bunkerplätze (Teil des Kontingents, nicht zusätzlich). */
@@ -238,7 +284,19 @@ export function planPurge(state) {
 // Vier Wege (Konzept): Wellen bekämpfen (aktiv), Bastion besetzen (idle), Nachschub spenden, Funkdienst (täglich).
 // Alle Punkte sind normiert: Wellen passen sich der eigenen Stärke an, Spenden zählen mit der Wurzel, jeder Weg hat ein Tagesgewicht.
 
-export const defenseOpen = (state, now = Date.now()) => phaseAt(state, now).index >= 1;
+/** Das Ereignis läuft (Vorboten oder Finale): Abwehr offen, Gegner sichtbar. */
+export const EVENT_PHASES = ['omens', 'purge'];
+export const eventOn = (state, now = Date.now()) => EVENT_PHASES.includes(phaseAt(state, now).id);
+export const defenseOpen = eventOn;
+/** Ruhephase am Saisonstart: Systeme werden wiederhergestellt, kein PvP, niemand verlässt sein Heimatsystem. */
+export const calmOn = (state, now = Date.now()) => phaseAt(state, now).id === 'calm';
+/** Beginn der Vorboten (Saisonuhr) der Saison id. */
+export function eventStart(id) {
+  const C = seasonConfig(id);
+  let t = seasonStart(id);
+  for (const p of C.phases) { if (EVENT_PHASES.includes(p.id)) return t; t += p.days * DAY; }
+  return t;
+}
 const dayKey = (state, now) => Math.floor(seasonNow(state, now) / DAY);
 
 /** Tageszähler der Abwehr; beginnt mit dem Tageswechsel (Saisonuhr) von vorn. */
@@ -287,7 +345,7 @@ export function waveFoe(me, target) {
 
 /** Aufstellung der Welle (Grafik-Schlüssel wie enemy.sprite): wechselt reihum, jede sechste Welle bringt den Nestkönig. */
 export const waveLineup = (n, C = seasonConfig(1)) => {
-  const L = C.lineups ?? PURGE_KINDS.swarm.lineups;
+  const L = C.lineups ?? KINDS.swarm.lineups;
   return L[((n % L.length) + L.length) % L.length];
 };
 
@@ -298,7 +356,7 @@ export function fightWave(state, rng = Math.random, now = Date.now()) {
   const C = cfg(state);
   const me = squadSide(state, state.team);
   if (me.empty) return { state, win: null, points: 0 };
-  const { foe, chance } = waveFoe(me, C.defense.waveChance);
+  const { foe, chance } = waveFoe(me, Math.min(0.95, C.defense.waveChance + systemShield(state).waveChance));
   const win = rng() < chance;
   const pts = C.defense.wavePoints * st.weight * (win ? 1 : 0.25) * focusMult(C, 'waves');
   let s = addPoints(state, pts, 'waves');
@@ -352,7 +410,8 @@ export function scout(state, now = Date.now()) {
  * und die täglich sinkende Stärke der Nester. Läuft regelmäßig und beim Laden (offline).
  */
 export function settle(state, now = Date.now()) {
-  state = phaseAt(state, now).index >= 1 ? seedNests(state) : state;
+  state = eventOn(state, now) ? seedNests(state) : state;
+  state = quakeCheck(state, now);
   const s0 = getSeason(state);
   if (s0.lastSettle == null) return { ...state, season: { ...s0, lastSettle: now } };
   if (now - s0.lastSettle < 30_000) return state;
@@ -360,12 +419,12 @@ export function settle(state, now = Date.now()) {
   let s = state;
   const t1 = seasonNow(state, now);
   const t0 = t1 - (now - (s0.lastSettle ?? now));
-  const open = seasonStart(s0.id) + C.phases[0].days * DAY; // Beginn der Vorboten (Saisonuhr)
+  const open = eventStart(s0.id); // Beginn der Vorboten (Saisonuhr)
   const from = Math.max(t0, open);
   const to = Math.min(t1, seasonEnd(s0.id));
   const hours = Math.min(24, Math.max(0, (to - from) / 3600e3));
   const crew = bastionPick(state).length;
-  if (hours > 0 && crew > 0) s = addPoints(s, crew * C.defense.bastionRate * hours * focusMult(C, 'bastion'), 'bastionHours', crew * hours);
+  if (hours > 0 && crew > 0) s = addPoints(s, crew * C.defense.bastionRate * hours * focusMult(C, 'bastion') * systemShield(state).bastion, 'bastionHours', crew * hours);
   // Nester: Stärke sinkt jeden Tag
   const day = Math.max(0, Math.floor((t1 - open) / DAY));
   if (day !== s0.nestDay && s.war?.sector && s.season.nestsSeeded) {
@@ -377,13 +436,12 @@ export function settle(state, now = Date.now()) {
 }
 
 /** Spielerkämpfe (PvP um Gebiete) sind im Finale nicht möglich: alle stehen gegen den gemeinsamen Gegner. */
-export const pvpOpen = (state, now = Date.now()) => phaseAt(state, now).index < seasonConfig(getSeason(state).id).phases.length - 1;
+export const pvpOpen = (state, now = Date.now()) => !['calm', 'purge'].includes(phaseAt(state, now).id);
 
 /** Fortschritt der Front (0 bis 1) über Vorboten und Finale, für den Balken. */
 export function frontProgress(state, now = Date.now()) {
   const id = getSeason(state).id;
-  const C = seasonConfig(id);
-  const open = seasonStart(id) + C.phases[0].days * DAY;
+  const open = eventStart(id);
   const t = seasonNow(state, now);
   return Math.max(0, Math.min(1, (t - open) / (seasonEnd(id) - open)));
 }
@@ -400,6 +458,55 @@ export function rebuildBonus(state) {
 }
 
 // ---------- Neue Saison ----------
+
+// ---------- Sternbruch: Gestalt der Karte ----------
+
+/**
+ * Saisons vor uptoId, in denen ein Sternbruch kam: aus dem gemeinsamen Plan, plus eigenes Archiv
+ * (deckt den Test-Modus ab, in dem die Art umgeschaltet wurde).
+ */
+export function collapseSeasons(state, uptoId = getSeason(state).id) {
+  const ids = new Set();
+  for (let i = 1; i < uptoId; i++) if (seasonConfig(i).kind === 'collapse') ids.add(i);
+  for (const a of state?.account?.seasons ?? []) if (a.kind === 'collapse' && a.id < uptoId) ids.add(a.id);
+  return [...ids].sort((a, b) => a - b);
+}
+
+/** Karte an die Saison anpassen (Sternbrüche) und den Kriegszustand angleichen. */
+export function syncWorld(state) {
+  applyWorld(collapseSeasons(state));
+  const war = state.war ? normalizeSector(state.war) : state.war;
+  return war === state.war ? state : { ...state, war };
+}
+
+/**
+ * Was der Sternbruch der laufenden Saison treffen wird (null, wenn diese Saison keiner kommt oder er noch
+ * nicht absehbar ist: erst ab den Vorboten).
+ */
+export function collapseOutlook(state, now = Date.now()) {
+  if (cfg(state).kind !== 'collapse') return null;
+  const ph = phaseAt(state, now);
+  if (!ph || !['omens', 'purge'].includes(ph.id)) return null;
+  const id = getSeason(state).id;
+  return collapsePreview(id, collapseSeasons(state, id));
+}
+
+/**
+ * Kettenreaktion: Im Finale eines Sternbruchs bricht der bedrohte Planet ein und reißt sein System mit
+ * (world.collapseChain). Einmal pro Saison; der Planet zerbricht dann beim Purge endgültig.
+ */
+export function quakeCheck(state, now = Date.now()) {
+  const s0 = getSeason(state);
+  if (s0.quakeDone || !state.war?.sector) return state;
+  const ph = phaseAt(state, now);
+  if (ph.index !== seasonConfig(s0.id).phases.length - 1) return state;
+  const doom = collapseOutlook(state, now)?.shattered;
+  if (!doom) return state;
+  const { war, lost } = collapseChain(normalizeSector(state.war), doom.id);
+  const name = SECTOR.planets.find((p) => p.id === doom.id)?.name ?? doom.name;
+  const log = [`💥 ${name} bricht ein! Kettenreaktion im System: ${lost} deiner Stellungen verloren, Garnisonen erschüttert, Systembonus weg.`, ...(war.log ?? [])].slice(0, 12);
+  return { ...state, war: { ...war, log }, season: { ...s0, quakeDone: true, quake: { pid: doom.id, sys: war.quake?.sys, lost } } };
+}
 
 /** Karte der neuen Saison: nur KI-Fraktionen, nie neutral. Der Gegner taucht erst mit den Vorboten auf (seedNests). Kepler-7 ist nicht Teil der Karte. */
 export function newSeasonWar() {
@@ -510,6 +617,12 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
     veteran: (acc.veteran ?? 0) + (veteranSeason ? 1 : 0),
   };
 
+  // Sternbruch: Die Karte der neuen Saison entsteht nach den Sternbrüchen bis einschließlich dieser Saison
+  // (das Archiv enthält schon die endende Saison mit ihrer Art, auch wenn sie im Test-Modus umgeschaltet wurde)
+  const ids = collapseSeasons({ account }, newId);
+  applyWorld(ids);
+  if (C.kind === 'collapse') report.collapse = collapsePreview(old.id, ids.filter((x) => x < old.id));
+
   let s = {
     ...state,
     roster,
@@ -520,6 +633,8 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
     account,
     command,
     war: newSeasonWar(),
+    // Flotte: Schiffe zerstört (Baupläne bleiben), Station beschädigt im Heimatsystem (fleet.js)
+    ...(state.fleet || state.war?.joined ? { fleet: purgeFleet(state) } : {}),
     // Wachen der Basis: Gefallene austragen (sonst bleiben tote IDs im Spielstand)
     ...(state.base ? { base: { ...state.base, guards: (state.base.guards ?? []).filter((id) => plan.survivors.includes(id)) } } : {}),
     expeditions: [],
@@ -546,9 +661,9 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
  */
 export function checkSeason(state, now = Date.now()) {
   const id = seasonIdAt(seasonNow(state, now));
-  if (id > getSeason(state).id) return { state: purgeTransition(state, { toId: id, now }), purged: true };
+  if (id > getSeason(state).id) return { state: purgeTransition(syncWorld(state), { toId: id, now }), purged: true };
   // Kriegsarchiv: Sockel nachziehen (idempotent, z. B. für Spielstände von vor dieser Regel)
-  return { state: applyArchive(state), purged: false };
+  return { state: applyArchive(syncWorld(state)), purged: false };
 }
 
 /** Saisonrückblick nach dem Purge gelesen. */
@@ -562,7 +677,9 @@ export function devNextPhase(state, now = Date.now()) {
   if (ph.index >= seasonConfig(getSeason(state).id).phases.length - 1) return devPurgeNow(state, now);
   const s = getSeason(state);
   const next = { ...state, season: { ...s, skew: (s.skew ?? 0) + ph.left + 1000 } };
-  return phaseAt(next, now).index >= 1 ? seedNests(next) : next;
+  const out = eventOn(next, now) ? seedNests(next) : next;
+  // Phasenwechsel kann Boni wegnehmen (z. B. Bollwerk): Team-HP nicht über dem neuen Maximum lassen
+  return out.battle ? { ...out, battle: { ...out.battle, teamHp: Math.min(out.battle.teamHp, G.teamStats(out).hp) } } : out;
 }
 
 /** Löst den Purge sofort aus. Die Saisonuhr springt an den Anfang der nächsten Saison, damit der Plan stimmig bleibt. */
@@ -579,7 +696,7 @@ export const devSkipDay = (state, now = Date.now()) => {
 };
 /** Test: Art des Ereignisses der laufenden Saison durchschalten. */
 export function devCycleKind(state) {
-  const ids = Object.keys(PURGE_KINDS);
+  const ids = Object.keys(KINDS);
   const s = getSeason(state);
   const cur = cfg(state).kind;
   return { ...state, season: { ...s, devKind: ids[(ids.indexOf(cur) + 1) % ids.length] } };

@@ -129,10 +129,12 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
     offline(state, sec) {
       const before = state.credits;
       const r = G.simulateOffline(state, sec);
-      run.offlineEarned += r.state.credits - before;
-      run.earned += r.state.credits - before;
+      // Brutto-Einnahmen: Auto-Upgrade gibt offline gleichzeitig aus, das ist kein negatives Einkommen
+      const got = r.summary.earned ?? r.state.credits - before;
+      run.offlineEarned += got;
+      run.earned += got;
       run.income ??= {};
-      run.income['Kampf'] = (run.income['Kampf'] ?? 0) + (r.state.credits - before);
+      run.income['Kampf'] = (run.income['Kampf'] ?? 0) + got;
       t += r.summary.seconds;
       check(r.state, 'nach Offline-Fortschritt');
       return r.state;

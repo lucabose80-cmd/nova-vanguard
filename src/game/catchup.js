@@ -11,7 +11,7 @@
 //   behalten Bunker-Level. Die Owner-Regel "mindestens die Hälfte fällt" gilt weiter.
 // Dazu im Krieg gegen Spieler: Ewigkeits-Deckel (Kommando + Ausbilder zählen dort gedeckelt, siehe war.js), und die
 // Beitragsstufen der Abwehr sinken für alle, die erst während des Ereignisses einsteigen (lateEvent).
-import { SEASON, seasonStart, seasonEnd, seasonLength, getSeason, getAccount } from './season.js';
+import { SEASON, seasonStart, seasonEnd, seasonLength, getSeason, getAccount, eventStart } from './season.js';
 
 const DAY = 24 * 3600 * 1000;
 
@@ -103,7 +103,7 @@ export function inGrace(state) {
  */
 export function lateEventFactor(state, phases) {
   const s = getSeason(state);
-  const open = seasonStart(s.id) + phases[0].days * DAY;
+  const open = eventStart(s.id);
   const end = seasonEnd(s.id);
   const j = joinedAt(state);
   if (j <= open) return 1;

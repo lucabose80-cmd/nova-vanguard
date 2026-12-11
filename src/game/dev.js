@@ -140,7 +140,7 @@ export function importSave(text, now = Date.now()) {
 /** Krieg sofort freischalten und beitreten (ohne Kepler-7 zu erobern). */
 export function warUnlock(state) {
   const war = { ...W.getWar(state), forceUnlock: true };
-  return W.joinWar({ ...state, war });
+  return W.joinWar({ ...state, war, fleet: { ...(state.fleet ?? {}), ship: true } }); // Test-Modus: Raumschiff gleich dazu
 }
 
 export function addSkillPoints(state, n) {

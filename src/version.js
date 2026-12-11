@@ -1,6 +1,68 @@
-export const APP_VERSION = '0.9.73';
+export const APP_VERSION = '0.9.80';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.80',
+    date: '2026-12-11',
+    changes: [
+      'Raumschlachten: Jeder Kreuzer führt eine eigene Flotte aus Begleitschiffen (Jäger, Bomber, Zerstörer, Fregatten) mit Konterring 🛩️ › 💣 › 🚀 › 🛡️ › 🛩️, Bomber treffen auch Kreuzer. Schiffe haben Stufen und lassen sich aufrüsten, ein höherer Kreuzer hat mehr Plätze (Werft & Flotte → Kreuzer → Flotte)',
+      'Vor jeder Kreuzer-Landung kämpft die Flotte gegen die Orbitalwache des Planeten. Sieg: Feuerunterstützung bis +25 % und der Orbit bleibt 30 Min. geräumt (Abwehr am Boden 90 %, auch für das Flaggschiff). Niederlage: Landung abgebrochen, Schiffe kurz in Reparatur (oder sofort gegen Credits)',
+      'Freie Kreuzer im Stationssystem fangen anfliegende Angriffe ab, abgefangene Angriffe kommen nur mit 70 % an. Jede Schlacht lässt sich als Pixel-Szene abspielen',
+      'Karte: Flotten sind mit Stufe sichtbar (🚢 deine, 🛸 Orbitalwachen, 🚨 im Anflug), auf der Galaxie- und der Systemkarte; die Planetenkarte zeigt Zusammensetzung der Wache. Im Spielerkampf zählen Schiffsstufen über 8 nur halb',
+    ],
+  },
+  {
+    version: '0.9.79',
+    date: '2026-12-11',
+    changes: [
+      'Raumschiff: Nach ganz Kepler-7 baust du in der Werft (Lager → Werft & Flotte) dein Flaggschiff „Vorhut“. Erst damit fliegst du nach Hyperion und ziehst in den Galaxiekrieg. Der Weiter-Knopf baut es auf Wunsch direkt',
+      'Raumstation „Bastion“: deutlich teurer, baubar sobald dir im Krieg ein ganzer Planet gehört. Sie koordiniert Kreuzer mit eigener 3er-Crew, die parallel zum Flaggschiff angreifen (Knopf 🛰️ am Gebiet), im Stationssystem und hinter offenen Sprungpunkten. Garnisonen im Stationssystem +15 %, kein Anflug-Aufschlag',
+      'Station ausbauen (Stufe 2 und 3) bringt mehr Docks für Kreuzer. Jeder Kreuzer bringt Quartiere für seine Crew mit, „Crew trainieren“ bringt sie mit einem Knopf auf Einsatzniveau. Station verlegen kostet das Dreifache des Stationspreises und dauert 8 Stunden',
+      'Purge: Flaggschiff und Kreuzer werden zerstört (Neubau nach Bauplan zum halben Preis), die Station bleibt beschädigt im Heimatsystem und muss repariert werden. Neue Zwischensequenzen für Ausbau und Reparatur',
+      'Fix: Wer in Zone 1 eines Gebiets immer wieder verliert, zieht sich jetzt ins vorige Gebiet zurück statt ohne Einnahmen festzuhängen. Die Festung auf Kepler-7 bleibt beim Flug nach Hyperion erhalten',
+    ],
+  },
+  {
+    version: '0.9.78',
+    date: '2026-12-10',
+    changes: [
+      'Bollwerk: Ein ganz gehaltenes System (Systembonus aktiv) hilft jetzt auch gegen den Purge: je System +5 % Siegchance bei Wellen und +25 % Bastion-Punkte (höchstens 2 Systeme), dazu 1 Überlebender mehr (mindestens die Hälfte fällt weiterhin)',
+      'Kettenreaktion beim Sternbruch: Im Finale bricht der bedrohte Planet ein und reißt sein System mit. Der Planet fällt ganz an den Gegner, jeder andere Planet im System verliert ein Gebiet von dir (das HQ fällt ohne Mehrheit), Garnisonen dort kämpfen erschüttert (−30 %), und der Systembonus samt Bollwerk ist bis Saisonende weg. Ab den Vorboten warnt die Karte',
+    ],
+  },
+  {
+    version: '0.9.77',
+    date: '2026-12-10',
+    changes: [
+      'Funkstille: Jede Saison beginnt mit 2 Tagen Ruhe. Die Sprungnetze werden wiederhergestellt, niemand verlässt sein Heimatsystem, Spieler können sich nicht angreifen. Die Story erzählt erst danach, wie die letzte Saison ausging',
+      'Die Arten des Saison-Ereignisses kommen jetzt in zufälliger Folge (für alle gleich, nie zweimal hintereinander). Kehrt eine Art wieder, trägt sie einen eigenen Namen (z. B. „Die Brutnacht“, „Der Aschenwinter“), und jede Saison hat einen Anführer der Gegner',
+      'Spielleiter: Anleitung docs/spielleiter.md für einen KI-Lauf (von Hand, geplant oder in Antigravity), der die Weltgeschichte aus den Online-Daten fortschreibt, die nächste Art wählt und neue Arten erschaffen kann (mit Sicherheitsgrenzen)',
+    ],
+  },
+  {
+    version: '0.9.76',
+    date: '2026-12-10',
+    changes: [
+      'Sternbruch bekommt Animationen: Der Planet bebt, Risse glühen, dann zerbirst er, und aus dem Staub wächst eine neue Welt',
+      'Langes Ende jedes Purges: In den letzten 12 Stunden läuft eine Zwischensequenz mit eigener Geschichte je Art (Crew fällt, Basen gehen verloren, dann Übergang ins neue Jahr). Abschaltbar in den Optionen, überspringbar',
+    ],
+  },
+  {
+    version: '0.9.75',
+    date: '2026-12-10',
+    changes: [
+      'Mehr Zwischensequenzen, aber nur bei seltenen Momenten und je einmal: Lager-Ausbau (Außenposten, Festung, später Raumschiff und Station), erste Relikt-Funde (erster, epischer, legendärer) und der erste epische Rekrut',
+    ],
+  },
+  {
+    version: '0.9.74',
+    date: '2026-12-10',
+    changes: [
+      'Planetentypen: Jeder Planet ist jetzt eine Wüsten-, Lava-, Eis-, Dschungel-, Ozean-, Industrie- oder Kristallwelt oder ein Gasriese mit Ringen (Myrr). Jeder Typ hat eine Eigenheit im Krieg, z. B. Gasriese: längerer Anflug, aber +50 % Beute und +20 % Bonus; Eiswelt: Verteidiger +15 %',
+      'Monde: Fünf Monde mit je einem Gebiet und eigenem kleinen Bonus. Wer einen Mond hält, hat Orbitalhoheit: Der Mutterplanet wehrt sich nur mit 80 %, die eigene Garnison dort hält 15 % besser. Monde zählen nicht zur Überdehnung',
+      'Neue Purge-Art „Der Sternbruch“: Die Kernfresser zerreißen einen Planeten (Trümmergürtel oder Kollapskern mit viel Beute), aus einer Staubwolke entsteht eine junge Welt, frühere Trümmer verdichten sich zu neuen Planeten. Die Karte ändert sich für alle gleich; welcher Planet bebt, zeigt die Karte ab den Vorboten',
+    ],
+  },
   {
     version: '0.9.73',
     date: '2026-12-10',

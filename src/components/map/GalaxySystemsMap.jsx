@@ -3,12 +3,16 @@ import * as W from '../../game/war.js';
 import { PLAYER, FACTIONS, JUMPS, SYSTEMS, WAR } from '../../game/warData.js';
 import { SYSTEM_MAPS, systemOfBody, starfield } from './mapLayout.js';
 import { fmt, fmtDuration } from '../format.js';
+import { fleetsBySystem } from '../../game/flotilla.js';
+import { collapseOutlook } from '../../game/season.js';
+import { SECTOR } from '../../game/warData.js';
 
 const ownerColor = (o) => (o === PLAYER ? '#3ee0ff' : FACTIONS[o]?.color ?? '#888');
 const pct = (x) => `${Math.round(x * 100)} %`;
 
 /** Galaxiekarte: Systeme und Sprungpunkte. Hier baut man Tore oder kämpft Blockaden frei. */
 export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
+  const fleetMap = game.war?.joined ? fleetsBySystem(game) : {};
   const Wd = wide ? 640 : 360;
   const H = wide ? 340 : 400;
   const war = W.getWar(game);
@@ -19,7 +23,7 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
   const power = W.teamPower(game);
 
   const sysInfo = (sys) => {
-    const ids = sys.orbits.map((o) => o.war).filter(Boolean);
+    const ids = sys.orbits.map((o) => o.war).filter((id) => id && war.sector[id]); // Staubwolken (noch kein Planet) zählen nicht
     const mine = ids.filter((id) => W.playerRegions(war, id) > 0).length;
     return { ids, mine };
   };
@@ -66,14 +70,19 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
                   <circle cx={x} cy={y} r={18} fill={c1} opacity="0.25" />
                   <circle cx={x} cy={y} r={8} fill={c0} />
                   {sel.kind === 'system' && sel.id === sys.id && <circle cx={x} cy={y} r={22} className="zn-selring" />}
-                  {sys.orbits.filter((o) => o.war).map((o, k, arr) => {
+                  {sys.orbits.filter((o) => o.war && war.sector[o.war]).map((o, k, arr) => {
                     const a = (k / arr.length) * Math.PI * 2 - Math.PI / 2;
                     const owners = war.sector[o.war].owners;
                     const mine = owners.filter((w) => w === PLAYER).length;
-                    const col = mine >= 2 ? ownerColor(PLAYER) : ownerColor(owners.find((w) => w !== PLAYER) ?? PLAYER);
+                    const col = mine * 2 > owners.length ? ownerColor(PLAYER) : ownerColor(owners.find((w) => w !== PLAYER) ?? PLAYER);
                     return <circle key={o.war} cx={x + Math.cos(a) * 15} cy={y + Math.sin(a) * 15} r={3.2} fill={col} stroke="#000" strokeWidth="0.8" />;
                   })}
                   {sys.id === home.id && <path d={`M${x},${y - 24} l-6,-9 h12 Z`} className="zn-squad" />}
+                  {[fleetMap[sys.id]?.own, fleetMap[sys.id]?.incoming, fleetMap[sys.id]?.guard].filter(Boolean).slice(0, 3).map((m, k) => (
+                    <text key={m.kind} x={x + 22} y={y - 14 + k * 11} className={`sm-fleet ${m.kind}`}>
+                      {m.kind === 'own' ? '🚢' : m.kind === 'incoming' ? '🚨' : '🛸'}{m.level}
+                    </text>
+                  ))}
                   <text x={x} y={y + 34} textAnchor="middle" className="sm-name">{sys.name.toUpperCase()}</text>
                   <text x={x} y={y + 45} textAnchor="middle" className="sm-sub">
                     {SYSTEMS[sys.id]?.home ? 'HEIMAT · ' : ''}{info.mine}/{info.ids.length} Planeten{W.systemProgress(game, sys.id).active ? ' ★' : ''}
@@ -103,6 +112,12 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
   );
 }
 
+/** System, das beim Sternbruch einbrechen wird (ab den Vorboten bekannt). */
+function doomSys(game) {
+  const id = collapseOutlook(game)?.shattered?.id;
+  return id ? SECTOR.planets.find((p) => p.id === id)?.system ?? null : null;
+}
+
 export function SystemBonusLine({ game, sysId }) {
   const pr = W.systemProgress(game, sysId);
   if (!pr.bonus) return null;
@@ -110,7 +125,8 @@ export function SystemBonusLine({ game, sysId }) {
   return (
     <p className={pr.active ? '' : 'muted'}>
       {icon} <b>{name}</b> ({pr.owned}/{pr.total} Planeten besetzt): {W.formatBonus(b)}
-      {pr.active ? ' ✔ aktiv' : ' · alle Planeten besetzen (HQ + Gebietsmehrheit)'}
+      {pr.broken ? ' 💥 eingebrochen, bis Saisonende kein Bonus' : pr.active ? ' ✔ aktiv, hilft auch gegen den Purge (Bollwerk)' : ' · alle Planeten besetzen (HQ + Gebietsmehrheit)'}
+      {!pr.broken && doomSys(game) === sysId && <><br />⚠️ Kernbeben: Bricht im Finale ein Planet hier ein, fällt das ganze System in einer Kettenreaktion (Bonus weg, Stellungen verloren).</>}
     </p>
   );
 }
