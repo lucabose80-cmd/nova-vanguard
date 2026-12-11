@@ -46,7 +46,7 @@ export function spielleiter(world, done, results, log) {
   // Notiz: Rekorde und Auffälliges, nur Kompanie-Spitznamen
   const byWaves = [...active].sort((a, b) => (b.entry.stats?.waves ?? 0) - (a.entry.stats?.waves ?? 0))[0];
   const byBastion = [...active].sort((a, b) => (b.entry.stats?.bastionHours ?? 0) - (a.entry.stats?.bastionHours ?? 0))[0];
-  const fresh = results.filter((r) => r.joinedSeason === done).length;
+  const fresh = done > 1 ? results.filter((r) => r.joinedSeason === done).length : 0;
   const fallen = results.reduce((n, r) => n + (r.entry?.fallen ?? 0), 0);
   const parts = [];
   if (byWaves?.entry.stats?.waves) parts.push(`Die Kompanie ${byWaves.name} warf sich ${byWaves.entry.stats.waves} Wellen entgegen.`);

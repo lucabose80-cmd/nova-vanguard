@@ -88,7 +88,7 @@ export function chronicle(state, now = Date.now()) {
       outcome: o?.outcome ?? null,
       outcomeLabel: o ? OUTCOMES[o.outcome] : 'Ungewiss',
       leader: k.leader,
-      text: [k.story.chronicle, k.leader ? `Angeführt von ${decline(k.leader, 'dat')}.` : null, o ? fill(k.story.after[o.outcome], { enemy: k.enemyName }) : null, w.note].filter(Boolean).join(' '),
+      text: [k.story.chronicle, k.leader ? `Ihr Anführer: ${k.leader}.` : null, o ? fill(k.story.after[o.outcome], { enemy: k.enemyName }) : null, w.note].filter(Boolean).join(' '),
       witnessed: id >= joined,
     });
   }
@@ -118,8 +118,8 @@ export function sitrep(state, now = Date.now()) {
   const yours = w.held === 0 ? 'Deine Kompanie hält noch keinen Planeten.' : `Deine Kompanie hält ${w.held} von ${w.planets} Planeten.`;
   if (ph.id === 'calm') return 'Die Sprungnetze sind dunkel. Lageberichte kommen erst wieder, wenn die Relais laufen.';
   if (ph.id === 'reconquest') return `${yours} ${w.ai} Welten sind in der Hand anderer Fraktionen. Noch ist der Himmel ruhig.`;
-  if (w.nests === 0) return `${yours} Alle Nester von ${k.enemyName} sind gesäubert. Die Front hält.`;
-  return `${yours} ${k.enemyName} halten ${w.nests} ${w.nests === 1 ? 'Nest' : 'Nester'}. Die Front rückt vor.`;
+  if (w.nests === 0) return fill(`${yours} Alle Nester sind gesäubert, {enemy} haben keinen Fuß mehr auf den Welten. Die Front hält.`, { enemy: k.enemyName });
+  return fill(`${yours} {enemy} halten ${w.nests} ${w.nests === 1 ? 'Nest' : 'Nester'}. Die Front rückt vor.`, { enemy: k.enemyName });
 }
 
 /**
@@ -191,7 +191,10 @@ export function newcomerIntro(state, now = Date.now()) {
     const prevEnd = worldDate(S.seasonEnd(id - 1) - 1);
     const ago = Math.max(1, monthsBetween(prevEnd, date));
     const o = outcomeOf(state, id - 1);
-    parts.push(`Die letzte Verheerung, ${fill('x {e}', { e: eventTitle(id - 1) }).slice(2)}, liegt ${ago === 1 ? 'einen Monat' : `${ago} Monate`} zurück${o ? ` (${OUTCOMES[o.outcome]})` : ''}.`);
+    const prevName = eventTitle(id - 1);
+    // "Die letzte Verheerung, die Verheerung, ..." vermeiden, wenn der Name schon so heißt
+    const named = /verheerung$/i.test(prevName) ? '' : `, ${fill('x {e}', { e: prevName }).slice(2)},`;
+    parts.push(`Die letzte Verheerung${named} liegt ${ago === 1 ? 'einen Monat' : `${ago} Monate`} zurück${o ? ` (${OUTCOMES[o.outcome]})` : ''}.`);
     const n = id - 1;
     parts.push(n === 1 ? 'Es war die erste seit Menschengedenken.' : `Die Galaxie hat seit 412 NZ schon ${n} Verheerungen überstanden.`);
   }

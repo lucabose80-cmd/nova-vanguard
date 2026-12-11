@@ -155,7 +155,7 @@ describe('Namen im Satz (Mehr-Saisons-Sim)', () => {
       let g = { ...G.newGame(at), lastTick: at };
       const calm = ST.chapter(g, at).text;
       const rec = ST.chapter(g, S.seasonStart(id) + 5 * 86400e3).text;
-      for (const t of [calm, rec, ST.newcomerIntro(g, at), ...ST.chronicle(g, at).map((e) => e.text)]) {
+      for (const t of [calm, rec, ST.newcomerIntro(g, at), ST.sitrep(S.devNextPhase(S.devNextPhase(g, at), at), at), ...ST.chronicle(g, at).map((e) => e.text)]) {
         expect(t).not.toMatch(/[a-zäöüß,] (Die|Der|Das) [A-ZÄÖÜ]/);
       }
     }
