@@ -40,6 +40,12 @@ export function notifyPlan(state, now = Date.now()) {
     const lead = left > 180 ? left - 120 : left;
     out.push({ id: 300 + (i.id % 50), at: now + lead * 1000, title: '🚨 Feindliche Flotte im Anflug', body: `Ziel: ${incomingLabel(i)}. Garnison prüfen, Alarm geben!` });
   });
+  const rd = state.siege?.raid?.inc;
+  if (rd) {
+    const left = rd.arrive - (war?.time ?? 0);
+    const lead = left > 180 ? left - 120 : left;
+    out.push({ id: 390, at: now + lead * 1000, title: '🚨 Angriff auf deine Station', body: `${rd.name} greifen an. Kreuzer bereit machen, Alarm geben!` });
+  }
   if (war?.op && war.op.left > 0) out.push({ id: 2, at: now + war.op.left * 1000, title: '🚀 Operation abgeschlossen', body: 'Dein Einsatzteam hat das Ziel erreicht. Ergebnis ansehen.' });
   return out.filter((n) => n.at > now + 5000).sort((a, b) => a.at - b.at);
 }

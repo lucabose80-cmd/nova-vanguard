@@ -8,6 +8,7 @@
 // - state.command ist dauerhaft und persönlich: Skillpunkte, Kommando-Baum, Ausbilder.
 import { teamStats, regionCleared, zoneInfo, teamMembers, frontierReward, isAway, hasShip } from './engine.js';
 import { resolveSiege, retreatCruiser } from './siege.js';
+import { advanceRaids } from './stationRaid.js';
 import { stationSystem, stationDefMult, advanceFleet, cruiserName } from './fleet.js';
 import { orbitDefMult, interceptIncoming } from './flotilla.js';
 import { record } from './chronicle.js';
@@ -1014,6 +1015,8 @@ export function advanceWar(state, dt, rng = Math.random) {
     }
   }
 
-  const next = { ...state, war, credits, ...(fleet ? { fleet } : {}), ...(siege !== state.siege ? { siege } : {}) };
+  const next0 = { ...state, war, credits, ...(fleet ? { fleet } : {}), ...(siege !== state.siege ? { siege } : {}) };
+  // Angriffe auf die eigene Station (stationRaid.js)
+  const next = advanceRaids(next0, dt, rng, events);
   return { state: state.fleet?.station?.moving ? advanceFleet(next, dt) : next, events };
 }
