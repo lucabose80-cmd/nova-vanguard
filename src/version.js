@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.101';
+export const APP_VERSION = '0.9.102';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.102',
+    date: '2026-12-11',
+    changes: [
+      'Missionen zahlen höchstens einen Anteil deines tatsächlichen Kampfeinkommens (vorher konnten sie bei festsitzendem Trupp ein Mehrfaches davon bringen)',
+      'Überfälle: Besatzungen auf Kreuzern bestimmen nicht mehr die Stärke der Angreifer (die Basis war ab der Festung kaum noch zu halten). Festung ruft 1,8-fache statt 2,2-fache Angreifer, Angriffskraft 1,2 statt 1,4',
+      'Fahrzeuge: Belagerungsläufer (Mörserschuss 2 statt 3 Sekunden Teamschaden) und Prisma-Panzer (+3,5 % pro Sekunde, bis +35 %) etwas gedämpft, da sie auf hoher Stufe weit vor den anderen lagen',
+    ],
+  },
   {
     version: '0.9.101',
     date: '2026-12-11',

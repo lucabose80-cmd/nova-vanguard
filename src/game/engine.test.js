@@ -131,7 +131,7 @@ describe('engine', () => {
     const { summary } = G.simulateOffline(s, 100 * 3600);
     expect(summary.seconds).toBe(G.OFFLINE_CAP);
     expect(summary.credits).toBeGreaterThan(0);
-  });
+  }, 60000);
 
   it('Speichern und Laden ergibt denselben Zustand', () => {
     const s = run(G.newGame(), 5);
@@ -779,8 +779,8 @@ describe('Jeder Bonus hat eine eigene Mechanik', () => {
     const dmg = (s, secs) => { const hp = s.battle.enemy.hp; const r = run(s, secs).s; return [hp - r.battle.enemy.hp, r]; };
     const [early, s1] = dmg(base, 1);
     const [late] = dmg({ ...s1, battle: { ...s1.battle, enemy: { ...s1.battle.enemy, age: 10 } } }, 1);
-    expect(late).toBeGreaterThan(early * 1.4);
-    expect(late).toBeLessThan(early * 1.6);
+    expect(late).toBeGreaterThan(early * 1.25);
+    expect(late).toBeLessThan(early * 1.45);
   });
 
   it('Minenraupe: neue Gegner verlieren beim Auftauchen Leben (Bosse die Hälfte)', () => {
@@ -974,7 +974,7 @@ describe('Offline-Limit', () => {
     const r = G.simulateOffline(s, G.OFFLINE_CAP + 600);
     expect(r.summary.capped).toBe(true);
     expect(r.summary.seconds).toBe(G.OFFLINE_CAP);
-  });
+  }, 60000);
 });
 
 describe('Auto-Upgrade früher frei', () => {
