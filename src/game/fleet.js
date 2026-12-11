@@ -15,6 +15,7 @@ import { WORLD } from './data.js';
 import { SECTOR, SYSTEMS, HOME_SYSTEM, JUMPS } from './warData.js';
 import * as W from './war.js';
 import { spaceAssault, cruiserReady, defenseFleet, cruiserPost } from './flotilla.js';
+import { FLEET as FLEET_SHIPS } from './shipData.js';
 
 export const FLEET = {
   // Preise: das Größere aus (x Endboss-Belohnung von Kepler-7) und (x Kills der vordersten Zone),
@@ -36,6 +37,7 @@ export const FLEET = {
   stationGarrison: 1.15, // Garnisonen im Stationssystem
 };
 
+export const FLEET_CONTESTED = FLEET_SHIPS.contested;
 export const SHIP_NAME = 'Vorhut';
 export const STATION_NAME = 'Bastion';
 
@@ -89,19 +91,36 @@ export const stationLevel = (state) => (hasStation(state) ? state.fleet.station.
 export const stationActive = (state) => hasStation(state) && !state.fleet.station.moving;
 export const stationSystem = (state) => (stationActive(state) ? state.fleet.station.system : null);
 
+/** Wrack der zerstörten Station (Purge): bleibt sichtbar an der alten Position, bis die Station neu gebaut ist. Alte Spielstände: beschädigte Station. */
+export function stationWreck(state) {
+  const f = state.fleet;
+  if (!f || hasStation(state)) return null;
+  if (f.wreck) return f.wreck;
+  return f.station?.damaged ? { system: f.station.system ?? HOME_SYSTEM, level: f.station.level ?? 1 } : null;
+}
+
+/** Neubau am Wrack, wenn dort noch ein eigener Planet steht (oder es das Heimatsystem ist), sonst im Heimatsystem. */
+export function rebuildSystem(state) {
+  const w = stationWreck(state);
+  if (!w?.system || w.system === HOME_SYSTEM) return HOME_SYSTEM;
+  const war = W.getWar(state);
+  return SECTOR.planets.some((p) => p.system === w.system && war.sector?.[p.id]?.claimed) ? w.system : HOME_SYSTEM;
+}
+
 export const canBuildStation = (state) => stationReady(state) && !hasStation(state) && state.credits >= stationCost(state);
 
-/** Die Station wird über dem Heimatsystem gebaut. Verlegen ist die große, teure Entscheidung. */
+/** Die Station wird über dem Heimatsystem gebaut (nach dem Purge am Wrack, falls dort noch ein Planet dir gehört). Verlegen ist die große, teure Entscheidung. */
 export function buildStation(state) {
   if (!canBuildStation(state)) return state;
   const f = getFleet(state);
+  const { wreck, ...rest } = state.fleet ?? {};
   return {
     ...state,
     credits: state.credits - stationCost(state),
     fleet: {
-      ...(state.fleet ?? {}),
+      ...rest,
       plans: { ...f.plans, station: Math.max(f.plans.station ?? 0, 1) },
-      station: { system: HOME_SYSTEM, level: 1, moving: null, rebuilt: f.plans.rebuilds ?? 0 },
+      station: { system: rebuildSystem(state), level: 1, moving: null, rebuilt: f.plans.rebuilds ?? 0 },
     },
   };
 }
@@ -278,17 +297,15 @@ export function startCruiserOp(state, cid, pid, idx) {
   const total = W.opDuration(state, pid);
   const p = W.planetDef(pid);
   const name = cruiserName(f.cruisers.indexOf(k));
-  // Zuerst die Raumschlacht gegen die Orbitalwache (flotilla.js). Verloren: keine Landung, Schiffe in Reparatur.
+  // Zuerst die Raumschlacht gegen die Orbitalwache (flotilla.js). Verloren: Landung trotzdem, aber ohne Orbit-Vorteil
+  // (Bodenkraft x0,85, Schiffe in Reparatur). Scheitert dann auch die Bodenschlacht, zieht sich der Kreuzer mit Verlusten zurück (war.js).
   const sa = spaceAssault(state, cid, pid);
-  if (!sa.won) {
-    const war = { ...sa.state.war };
-    war.log = [`💥 ${name}: Raumschlacht über ${p.name} verloren, Landung abgebrochen. Schiffe in Reparatur.`, ...(war.log ?? [])].slice(0, 12);
-    return { ...sa.state, war };
-  }
+  const contested = !sa.won;
+  if (contested) sa.support = FLEET_SHIPS.contested;
   const after = getFleet(sa.state);
-  const op = { planet: pid, idx, left: total, total, travel: W.opTravel(state, pid), power: W.groupPower(state, k.crew), team: [...k.crew], toll, support: sa.support };
+  const op = { planet: pid, idx, left: total, total, travel: W.opTravel(state, pid), power: W.groupPower(state, k.crew), team: [...k.crew], toll, support: sa.support, contested, from: stationSystem(state) };
   const war = { ...sa.state.war };
-  const orbit = sa.support > 1 ? ` Orbit gesichert, Landung +${Math.round((sa.support - 1) * 100)} %.` : '';
+  const orbit = contested ? ` ⚠️ Raumschlacht verloren: Landung ohne Orbit-Vorteil (${Math.round((sa.support - 1) * 100)} %), bei Niederlage Rückzug mit Verlusten.` : sa.support > 1 ? ` Orbit gesichert, Landung +${Math.round((sa.support - 1) * 100)} %.` : '';
   war.log = [`🚀 ${name}: Operation gegen ${idx === W.HQ ? 'das Hauptquartier' : p.regions[idx]} (${p.name}).${orbit}`, ...(war.log ?? [])].slice(0, 12);
   return {
     ...sa.state,
@@ -340,6 +357,7 @@ export function purgeFleet(state) {
     },
     ship: false,
     station: null,
+    wreck: st ? { system: st.system, level: st.level ?? 1 } : f.wreck ?? null,
     cruisers: [],
     seq: state.fleet?.seq ?? 0,
   };

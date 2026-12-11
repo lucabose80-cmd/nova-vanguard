@@ -46,6 +46,8 @@ export const FLEET = {
   intercept: 0.7, // abgefangener KI-Angriff kommt nur mit 70 % an
   postIntercept: 0.55, // ... mit stationierter Verteidigungsflotte am Zielplaneten nur mit 55 %
   postMax: 1, // Verteidigungsflotten je besetztem Planeten
+  contested: 0.85, // Landung ohne gewonnenen Orbit (Raumschlacht verloren): Bodenkraft x0,85
+  retreat: { time: 5 * 60, lossChance: 0.5, capitalChance: 0.3, repairMult: 1.5 }, // Rückflug nach verlorener Boden- UND Raumschlacht
   // KI-Orbitalwache je Planetenstufe
   guard: { baseShips: 1, shipsPerTier: 1, maxShips: 6, levelPerTier: 2, fortLevels: 3 },
   // Spielerkampf: Stufen über dem Deckel zählen nur halb (Späteinsteiger, wie der PvP-Deckel am Boden)

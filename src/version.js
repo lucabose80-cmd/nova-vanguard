@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.85';
+export const APP_VERSION = '0.9.86';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.86',
+    date: '2026-12-11',
+    changes: [
+      'Koordinierte Flottenangriffe: In „Werft & Flotte“ stehen jetzt Rivalen-Stationen (stellvertretend für andere Spieler). Wähle mindestens zwei Kreuzer und greife gemeinsam an. Vorher siehst du Boni (Koordinierter Schlag, Mischverband, Nachschub, Siegesmoral) und Mali (Stationsabwehr, Alarmbereitschaft, Fernflug, gedrückte Moral), die Siegchance und die Beute. Fairness: 70-%-Regel, Underdog-Schutz, PvP-Deckel. Besiegte Stationen liegen 12 h als Wrack',
+      'Stationen, Wracks und Rivalen-Flotten sind auf der Galaxie- und Systemkarte sichtbar (🛰️ Station, 🏴 Rivale, 🔩 Wrack, 🛡️ stationierte Kreuzer). Die zerstörte eigene Station bleibt als Wrack an ihrer Position, bis du sie neu baust (am Wrack, wenn dir dort noch ein Planet gehört)',
+      'Verlorene Raumschlacht: Der Kreuzer landet trotzdem (Bodenkraft −15 %). Scheitert auch die Landung, zieht er sich mit Verlusten zur Station zurück (Rückflug 5 Min. plus Anreise, Begleitschiffe in Reparatur). Auch ein gescheiterter Stationsangriff endet im Rückflug',
+    ],
+  },
   {
     version: '0.9.85',
     date: '2026-12-11',

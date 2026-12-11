@@ -25,7 +25,7 @@ export default function SpaceBattleView({ report }) {
   const [run, setRun] = useState(0);
   const [fast, setFast] = useState(false);
   const [over, setOver] = useState(false);
-  const result = useMemo(() => simulateBattle(report.a, report.b, report.seed), [report]);
+  const result = useMemo(() => simulateBattle(report.a, report.b, report.seed, report.opts ?? {}), [report]);
   const palB = report.b.faction ?? 'rust';
 
   useEffect(() => {

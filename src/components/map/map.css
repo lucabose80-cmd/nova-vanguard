@@ -176,3 +176,10 @@
 .sm-fleet.own { fill: #8fe8ff; }
 .sm-fleet.guard { fill: #ffb070; }
 .sm-fleet.incoming { fill: #ff7a6a; }
+.sm-fleet.station { fill: #8fe8ff; }
+.sm-fleet.wreck, .sm-fleet.rivalwreck { fill: #9a8f80; }
+.sm-fleet.rival { fill: #ffd060; }
+.siege { display: grid; gap: 6px; }
+.siege-mods { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 0.8rem; }
+.siege-mods li.bad b { color: #ffb070; }
+.siege-mods li.good b { color: #8fe8a0; }

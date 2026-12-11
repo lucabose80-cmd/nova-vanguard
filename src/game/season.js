@@ -644,6 +644,8 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
     war: newSeasonWar(),
     // Flotte: Schiffe zerstört (Baupläne bleiben), Station beschädigt im Heimatsystem (fleet.js)
     ...(state.fleet || state.war?.joined ? { fleet: purgeFleet(state) } : {}),
+    // Rivalen-Stationen (siege.js): Belagerungsstand gehört zur Saison
+    ...(state.siege ? { siege: null } : {}),
     // Wachen der Basis: Gefallene austragen (sonst bleiben tote IDs im Spielstand)
     ...(state.base ? { base: { ...state.base, guards: (state.base.guards ?? []).filter((id) => plan.survivors.includes(id)) } } : {}),
     expeditions: [],

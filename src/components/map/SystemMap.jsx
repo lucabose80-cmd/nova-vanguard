@@ -12,7 +12,7 @@ import { lanes as worldLanes, typeInfo, typeLine, isMoon, moonsOf, orbitOwner } 
 import { PLANET_TYPES, BASE_TYPE, DORMANT, ORBIT } from '../../game/planetData.js';
 import { collapseOutlook } from '../../game/season.js';
 import { SystemBonusLine } from './GalaxySystemsMap.jsx';
-import { fleetsByPlanet, fleetsBySystem } from '../../game/flotilla.js';
+import { markersByPlanet as fleetsByPlanet, markersBySystem as fleetsBySystem, MARKER_ICON } from '../../game/siege.js';
 import { SYSTEM_MAPS, systemOfBody, orbitPoint, rnd, starfield } from './mapLayout.js';
 
 const ownerColor = (o) => (o === PLAYER ? '#3ee0ff' : FACTIONS[o]?.color ?? '#888');
@@ -36,6 +36,9 @@ function SystemFleetLine({ game, sysId }) {
   const f = fleetsBySystem(game)[sysId];
   if (!f) return null;
   const parts = [];
+  if (f.station) parts.push(`🛰️ Deine Station St. ${f.station.level}`);
+  if (f.wreck) parts.push(`🔩 Wrack deiner Station`);
+  for (const r of f.rivals) parts.push(r.kind === 'rival' ? `🏴 ${r.name} St. ${r.level}` : `🔩 Wrack: ${r.name}`);
   if (f.own) parts.push(`🚢 Deine Flotte St. ${f.own.level}`);
   if (f.guard) parts.push(`🛸 Wachen bis St. ${f.guard.level}`);
   if (f.incoming) parts.push(`🚨 Anflug St. ${f.incoming.level}`);
@@ -267,9 +270,9 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                   )}
                   {b.sp.claimed && !b.moon && <text x={b.x} y={b.y + 4} textAnchor="middle" className="sm-lock">👑</text>}
                   {!b.moon && <text x={b.x} y={b.y + r + 14} textAnchor="middle" className="sm-name">{b.wp.name.toUpperCase()}</text>}
-                  {(fleets[b.key] ?? []).slice(0, 3).map((m, k) => (
+                  {(fleets[b.key] ?? []).slice(0, 4).map((m, k) => (
                     <text key={m.id} x={b.x + r + 3} y={b.y - r + 2 + k * 11} className={`sm-fleet ${m.kind}`}>
-                      {m.kind === 'own' ? '🚢' : m.kind === 'incoming' ? '🚨' : '🛸'}{m.level}
+                      {m.posted ? '🛡️' : MARKER_ICON[m.kind] ?? '🛸'}{m.level}
                     </text>
                   ))}
                   {!b.moon && (

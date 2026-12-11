@@ -10,6 +10,8 @@ import { fmt, fmtDuration } from './format.js';
 import * as FL from '../game/flotilla.js';
 import { fleetLevel } from '../game/spaceBattle.js';
 import FleetSheet from './FleetSheet.jsx';
+import SiegePanel from './SiegePanel.jsx';
+import * as SG from '../game/siege.js';
 import { FleetMix } from './SpaceBattleView.jsx';
 
 const pct = (x) => `${Math.round(x * 100)} %`;
@@ -55,6 +57,7 @@ function StationCard({ game, actions }) {
     return (
       <div className="fleet-card">
         <b>🛰️ Raumstation {F.STATION_NAME}</b>
+        {F.stationWreck(game) && <div className="war-warn">🔩 Wrack von {F.STATION_NAME} treibt über dem {sysName(F.stationWreck(game).system)} (sichtbar auf der Karte). Der Neubau entsteht {F.rebuildSystem(game) === F.stationWreck(game).system ? 'dort am Wrack' : `im ${sysName(F.rebuildSystem(game))}, bis du am Wrack wieder einen Planeten hältst`}.</div>}
         <div className="muted">Koordiniert mehrere Schiffe: Kreuzer mit eigener Crew fliegen parallel zum Flaggschiff Angriffe. Garnisonen im Stationssystem +{Math.round((F.FLEET.stationGarrison - 1) * 100)} %.</div>
         {ready
           ? <>
@@ -144,11 +147,11 @@ function CruiserCard({ game, actions, k, i }) {
       {k.op ? (
         <div className="war-op">
           <div className="row" style={{ justifyContent: 'space-between' }}>
-            <span>🚀 {k.op.idx === W.HQ ? 'Hauptquartier' : p.regions[k.op.idx]} ({p.name})</span>
+            <span>{k.op.kind === 'retreat' ? `↩️ Rückflug zur Station${k.op.lost ? ` · ${k.op.lost} Verluste` : ''}` : k.op.kind === 'siege' ? `🏴 Angriff auf ${SG.rivalDef(k.op.rid)?.name}` : `🚀 ${k.op.idx === W.HQ ? 'Hauptquartier' : p.regions[k.op.idx]} (${p.name})${k.op.contested ? ' · ohne Orbit-Vorteil' : ''}`}</span>
             <span className="muted">{fmtDuration(Math.max(0, k.op.left))}</span>
           </div>
-          <div className="bar bar-wave"><div className="bar-fill" style={{ width: pct(1 - k.op.left / k.op.total), background: 'var(--accent)' }} /></div>
-          <button className="btn btn-small btn-ghost" onClick={() => actions.cancelCruiserOp(k.id)}>Abbrechen</button>
+          <div className="bar bar-wave"><div className="bar-fill" style={{ width: pct(1 - k.op.left / k.op.total), background: k.op.kind === 'retreat' ? 'var(--danger, #e0605a)' : 'var(--accent)' }} /></div>
+          {k.op.kind !== 'retreat' && k.op.kind !== 'siege' && <button className="btn btn-small btn-ghost" onClick={() => actions.cancelCruiserOp(k.id)}>Abbrechen</button>}
         </div>
       ) : (
         <div className="muted">{FL.cruiserPost(game, k) ? 'Als Verteidigungsflotte stationiert.' : crew.length ? 'Bereit. Ziele wählst du auf der Kriegskarte (Knopf 🛰️ am Gebiet).' : 'Ohne Crew bleibt der Kreuzer im Dock.'}</div>
@@ -191,6 +194,7 @@ export default function FleetPanel({ game, actions }) {
               🛠️ {F.cruiserName(f.cruisers.length)} bauen <Cost game={game} cost={F.cruiserCost(game)} />
             </button>
           )}
+          <SiegePanel game={game} actions={actions} />
           {f.cruisers.length >= slots && F.stationLevel(game) < F.FLEET.docks.length && <div className="muted">Alle Docks belegt. Ausbau der Station bringt Platz für mehr Kreuzer.</div>}
         </>
       )}
