@@ -6,7 +6,7 @@ import * as D from './dev.js';
 import { WORLD } from './data.js';
 import { PLAYER, SECTOR, JUMPS } from './warData.js';
 import { PLANET_TYPES, MOONS, DORMANT, ORBIT } from './planetData.js';
-import { applyWorld, worldShape, typeOf, typeFx, lanes, orbitOwner, normalizeSector, collapsePreview, isMoon } from './world.js';
+import { applyWorld, worldShape, typeOf, typeFx, lanes, orbitOwner, normalizeSector, collapsePreview, isMoon, collapseChain, quakeMult } from './world.js';
 import { PURGE_KINDS, KIND_ROTATION } from './purgeKinds.js';
 
 const NOW = Date.UTC(2026, 11, 10);
@@ -155,5 +155,67 @@ describe('Sternbruch (Purge-Art collapse)', () => {
     const again = S.syncWorld(s);
     expect(W.planetDef(ev.born.id)).toBeTruthy();
     expect(again.war.sector[ev.shattered.id].owners.length).toBe(W.planetDef(ev.shattered.id).regions.length);
+  });
+});
+
+describe('Systeme gegen den Purge, Kettenreaktion', () => {
+  /** Ganzes System halten: alle Planeten (ohne Monde) mit HQ und allen Gebieten. */
+  function holdSystem(s, sys) {
+    const sector = { ...s.war.sector };
+    for (const p of SECTOR.planets.filter((x) => x.system === sys && !x.moonOf)) {
+      sector[p.id] = { ...sector[p.id], owners: p.regions.map(() => PLAYER), hq: PLAYER, claimed: true };
+    }
+    return { ...s, war: { ...s.war, sector } };
+  }
+
+  it('Bollwerk: gehaltenes System stärkt Wellen, Bastion und Überlebende', () => {
+    let s = joinOpen();
+    const q0 = S.survivorQuota(s).total;
+    expect(S.systemShield(s).n).toBe(0);
+    s = holdSystem(s, 's2');
+    const sh = S.systemShield(s);
+    expect(sh.n).toBe(1);
+    expect(sh.waveChance).toBeGreaterThan(0);
+    expect(sh.bastion).toBeGreaterThan(1);
+    expect(S.survivorQuota(s).total).toBe(q0 + S.SEASON.systemShield.survivors);
+    // gedeckelt
+    s = holdSystem(holdSystem(s, 's3'), 's4');
+    expect(S.systemShield(s).n).toBe(S.SEASON.systemShield.max);
+  });
+
+  it('collapseChain: Planet fällt ganz, Nachbarn verlieren Gebiete, Systembonus bricht weg', () => {
+    let s = holdSystem(joinOpen(), 's2');
+    expect(W.systemProgress(s, 's2').active).toBe(true);
+    const { war, lost } = collapseChain(s.war, 'w1');
+    s = { ...s, war };
+    expect(war.sector.w1.owners.every((o) => o === 'purge')).toBe(true);
+    expect(war.sector.w1.hq).toBe('purge');
+    expect(war.sector.w2.owners.filter((o) => o === PLAYER).length).toBe(2);
+    expect(lost).toBeGreaterThanOrEqual(4);
+    expect(W.systemProgress(s, 's2').active).toBe(false);
+    expect(W.systemProgress(s, 's2').broken).toBe(true);
+    expect(S.systemShield(s).n).toBe(0);
+    // Garnisonen im System erschüttert, anderswo nicht
+    expect(quakeMult(war, 'w2')).toBeLessThan(1);
+    expect(quakeMult(war, 'w3')).toBe(1);
+    // nur einmal
+    expect(collapseChain(war, 'w2').lost).toBe(0);
+  });
+
+  it('Finale eines Sternbruchs löst die Kettenreaktion einmal aus', () => {
+    let s = joinOpen();
+    s = { ...s, season: { ...s.season, devKind: 'collapse' } };
+    const doom = collapsePreview(s.season.id, []).shattered;
+    const sys = W.planetDef(doom.id).system;
+    s = holdSystem(s, sys);
+    // ins Finale springen (Vorboten, dann Finale)
+    s = S.devNextPhase(s);
+    while (S.phaseAt(s).index < S.cfg(s).phases.length - 1) s = S.devNextPhase(s);
+    s = S.settle(s);
+    expect(s.season.quakeDone).toBe(true);
+    expect(s.war.quake.sys).toBe(sys);
+    expect(s.war.sector[doom.id].owners.every((o) => o === 'purge')).toBe(true);
+    const again = S.quakeCheck(s);
+    expect(again).toBe(s);
   });
 });

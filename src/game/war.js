@@ -296,7 +296,9 @@ export function systemProgress(state, sysId) {
   const planets = SECTOR.planets.filter((p) => p.system === sysId && !p.moonOf); // Monde sind optional
   const owned = planets.filter((p) => war.sector[p.id]?.claimed && holdsMajority(war.sector[p.id], PLAYER));
   const meta = SYSTEMS[sysId]?.bonus;
-  return { id: sysId, total: planets.length, owned: owned.length, active: !!meta && planets.length > 0 && owned.length === planets.length, bonus: meta };
+  // Kettenreaktion (Sternbruch): Ein eingebrochenes System bringt bis zum Saisonende keinen Bonus
+  const broken = war.quake?.sys === sysId;
+  return { id: sysId, total: planets.length, owned: owned.length, broken, active: !broken && !!meta && planets.length > 0 && owned.length === planets.length, bonus: meta };
 }
 
 export function systemBonusList(state) {

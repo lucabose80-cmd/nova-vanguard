@@ -3,6 +3,8 @@ import * as W from '../../game/war.js';
 import { PLAYER, FACTIONS, JUMPS, SYSTEMS, WAR } from '../../game/warData.js';
 import { SYSTEM_MAPS, systemOfBody, starfield } from './mapLayout.js';
 import { fmt, fmtDuration } from '../format.js';
+import { collapseOutlook } from '../../game/season.js';
+import { SECTOR } from '../../game/warData.js';
 
 const ownerColor = (o) => (o === PLAYER ? '#3ee0ff' : FACTIONS[o]?.color ?? '#888');
 const pct = (x) => `${Math.round(x * 100)} %`;
@@ -103,6 +105,12 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
   );
 }
 
+/** System, das beim Sternbruch einbrechen wird (ab den Vorboten bekannt). */
+function doomSys(game) {
+  const id = collapseOutlook(game)?.shattered?.id;
+  return id ? SECTOR.planets.find((p) => p.id === id)?.system ?? null : null;
+}
+
 export function SystemBonusLine({ game, sysId }) {
   const pr = W.systemProgress(game, sysId);
   if (!pr.bonus) return null;
@@ -110,7 +118,8 @@ export function SystemBonusLine({ game, sysId }) {
   return (
     <p className={pr.active ? '' : 'muted'}>
       {icon} <b>{name}</b> ({pr.owned}/{pr.total} Planeten besetzt): {W.formatBonus(b)}
-      {pr.active ? ' ✔ aktiv' : ' · alle Planeten besetzen (HQ + Gebietsmehrheit)'}
+      {pr.broken ? ' 💥 eingebrochen, bis Saisonende kein Bonus' : pr.active ? ' ✔ aktiv, hilft auch gegen den Purge (Bollwerk)' : ' · alle Planeten besetzen (HQ + Gebietsmehrheit)'}
+      {!pr.broken && doomSys(game) === sysId && <><br />⚠️ Kernbeben: Bricht im Finale ein Planet hier ein, fällt das ganze System in einer Kettenreaktion (Bonus weg, Stellungen verloren).</>}
     </p>
   );
 }
