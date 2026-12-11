@@ -215,7 +215,9 @@ function escortStep(s, ctx, cid) {
 function fleetStep(s, ctx) {
   const W = ctx.W;
   if (F.canBuildStation(s)) s = ctx.act('buildStation', F.buildStation, s);
-  if (F.canBuildCruiser(s)) s = ctx.act('buildCruiser', F.buildCruiser, s);
+  // Typen reihum: Schlacht, Belagerung, Wache, Träger (testet alle Kreuzertypen im Lauf)
+  if (F.canBuildCruiser(s)) s = ctx.act('buildCruiser', F.buildCruiser, s, ['battle', 'siege', 'guard', 'carrier'][F.getFleet(s).cruisers.length % 4]);
+  if (F.stationActive(s) && F.stationFocusId(s) === 'standard' && F.canRefocus(s, 'fort') && F.refocusCost(s) < s.credits * 0.2) s = ctx.act('refocusStation', F.refocusStation, s, 'fort');
   if (F.canUpgradeStation(s) && F.getFleet(s).cruisers.length >= F.cruiserSlots(s) ) s = ctx.act('upgradeStation', F.upgradeStation, s);
   let idle = false;
   for (let k of F.getFleet(s).cruisers) {

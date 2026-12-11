@@ -15,3 +15,13 @@ describe('Schiffsdesigns', () => {
     expect(shipGrid('capital', 'lance', 3, 1)).toEqual(shipGrid('capital', 'iron', 3, 1));
   });
 });
+
+describe('Kreuzertypen sehen verschieden aus', () => {
+  it('jeder Typ hat eine eigene Silhouette', async () => {
+    const { shipGrid } = await import('./spaceScene.js');
+    const g = (t) => shipGrid('capital', 'player', 3, 0, t).join('|');
+    const all = ['line', 'carrier', 'battle', 'siege', 'guard'].map(g);
+    expect(new Set(all).size).toBe(5);
+    expect(g(null)).toBe(g('line'));
+  });
+});

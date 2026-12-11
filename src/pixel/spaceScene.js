@@ -2,6 +2,7 @@
 // Schiffe sind Raster mit Palette (wie die übrigen Sprites), je Seite eigene Farben (Spieler / Fraktion).
 // Gezeichnet wird in kleiner Auflösung (W x H) und per CSS hochskaliert (pixelated).
 import { hash, mix } from './biomes.js';
+import { TEAM_COLORS } from '../game/shipData.js';
 
 export const SPACE_W = 220;
 export const SPACE_H = 124;
@@ -94,7 +95,7 @@ const HULL = 'abc';
  * Baut das Raster eines Schiffs: Grundrumpf der Klasse plus Anbauten der Fraktion (Silhouette) und der Stufe
  * (Geschütztürme, Seitenpods). v = Variante 0-2 aus der Schiffs-ID, damit gleiche Schiffe nicht gleich aussehen.
  */
-function buildGrid(cls, design, level, v) {
+function buildGrid(cls, design, level, v, ctype = null) {
   const base = GRIDS[cls] ?? GRIDS.fighter;
   const PY = 5, PX = 5, w0 = base[0].length, h0 = base.length, W = w0 + PX, H = h0 + PY * 2, mid = PY + (h0 - 1) / 2;
   const g = Array.from({ length: H }, () => Array(W).fill('.'));
@@ -152,15 +153,42 @@ function buildGrid(cls, design, level, v) {
   for (let i = 0; i < turrets; i++) { const x = Math.floor(w0 * (0.25 + i * 0.17)); (i % 2 ? (a) => block(a, 2, 1, 'd', false) : (a) => block(a, 2, 1, 'd', true))(x); }
   if (level >= 4 && big) { block(2, 4, 2, 'b', true); block(2, 4, 2, 'b', false); }
   if (level >= 7) for (let x = 4; x < w0 - 2; x += 2) paint(x, Math.round(mid), 'w');
+  // Kreuzertyp: eigene Silhouette, auch bei gleicher Fraktion und Stufe sofort erkennbar
+  if (cls === 'capital' && ctype && ctype !== 'line') {
+    const m = Math.round(mid);
+    if (ctype === 'carrier') {
+      // breite Hangardecks oben und unten mit Startbahn-Lichtern
+      block(Math.floor(w0 * 0.2), 12, 3, 'b', true);
+      block(Math.floor(w0 * 0.2), 12, 3, 'b', false);
+      for (let x = Math.floor(w0 * 0.2); x < Math.floor(w0 * 0.2) + 12; x += 3) { set(x, topOf(x) + 1, 'w'); set(x, botOf(x) - 1, 'w'); }
+    } else if (ctype === 'battle') {
+      // zwei lange Geschützrohre am Bug
+      for (let k = 0; k < 5; k++) { set(w0 + k, m - 2, k === 4 ? 'o' : 'c'); set(w0 + k, m + 2, k === 4 ? 'o' : 'c'); }
+      block(Math.floor(w0 * 0.55), 5, 2, 'd', true);
+      block(Math.floor(w0 * 0.55), 5, 2, 'd', false);
+    } else if (ctype === 'siege') {
+      // schwere Rückenkanone und Rammbug
+      block(Math.floor(w0 * 0.3), 9, 3, 'b', true);
+      for (let k = 0; k < 6; k++) { set(Math.floor(w0 * 0.3) + 9 + k, topOf(Math.floor(w0 * 0.3) + 4) + 2, k === 5 ? 'o' : 'c'); }
+      nose(5, 'c');
+      for (let k = -1; k <= 1; k++) set(w0 + 1, m + k, 'd');
+    } else if (ctype === 'guard') {
+      // Panzerplatten und Schildprojektoren
+      for (let x = 4; x < w0 - 3; x += 3) for (let y = 0; y < H; y++) paint(x, y, 'c');
+      for (const x of [Math.floor(w0 * 0.3), Math.floor(w0 * 0.55)]) { block(x, 3, 2, 'w', true); block(x, 3, 2, 'w', false); }
+    }
+  }
   return g.map((r) => r.join(''));
 }
 
 /** Fertiges Bild eines Schiffs (Offscreen-Canvas), gespiegelt für die rechte Seite. */
-function shipImage(spec, palKey, flip) {
-  const key = `${spec.cls}:${spec.design}:${Math.min(spec.level, 8)}:${spec.v}:${palKey}:${flip}`;
+function shipImage(spec, palKey, flip, team = null) {
+  const key = `${spec.cls}:${spec.design}:${spec.type ?? ''}:${Math.min(spec.level, 8)}:${spec.v}:${palKey}:${flip}:${team ?? ''}`;
   if (spriteCache.has(key)) return spriteCache.get(key);
-  const grid = buildGrid(spec.cls, spec.design, spec.level, spec.v);
-  const pal = palKey === 'flash' ? FLASH : palKey === 'burn' ? BURN : SIDE_PALETTES[palKey] ?? SIDE_PALETTES.rust;
+  const grid = buildGrid(spec.cls, spec.design, spec.level, spec.v, spec.type);
+  let pal = palKey === 'flash' ? FLASH : palKey === 'burn' ? BURN : SIDE_PALETTES[palKey] ?? SIDE_PALETTES.rust;
+  // Teamfarbe: heller Rand um jedes Schiff (Du = blau, Gegner = rot), damit gleiche Typen und Fraktionen nie verwechselt werden
+  if (team && TEAM_COLORS[team] && palKey !== 'flash' && palKey !== 'burn') pal = { ...pal, o: TEAM_COLORS[team].rim };
   const w = grid[0].length, h = grid.length;
   let img = null;
   if (typeof document !== 'undefined') {
@@ -182,7 +210,7 @@ function shipImage(spec, palKey, flip) {
 }
 
 /** Rasterzeilen eines Schiffs (für Tests und Vorschau). */
-export const shipGrid = (cls, palKey, level = 1, v = 0) => buildGrid(cls, DESIGN[palKey] ?? 'rust', level, v);
+export const shipGrid = (cls, palKey, level = 1, v = 0, ctype = null) => buildGrid(cls, DESIGN[palKey] ?? 'rust', level, v, ctype);
 export const shipSize = (cls) => { const g = buildGrid(cls, 'player', 1, 0); return { w: g[0].length, h: g.length }; };
 export const SPACE_LOOKS = Object.keys(SIDE_PALETTES);
 
@@ -207,15 +235,15 @@ function layout(list, side, shift = 0) {
  * Szene vorbereiten. result = simulateBattle(...), opts: { palA, palB, speed, station: 'a'|'b'|null, stationDown }.
  * station = auf welcher Seite eine Station als Kulisse steht (Stationsangriff / Belagerung).
  */
-export function startSpace(result, { palA = 'player', palB = 'rust', speed = 1.6, station = null, stationFalls = false } = {}) {
+export function startSpace(result, { palA = 'player', palB = 'rust', speed = 1.6, station = null, stationFalls = false, focus = null } = {}) {
   const pos = { ...layout(result.a, 'a', station === 'a' ? 22 : 0), ...layout(result.b, 'b', station === 'b' ? 22 : 0) };
   const ships = [...result.a, ...result.b].map((u, n) => {
     const side = u.id[0], pal = side === 'a' ? palA : palB;
-    return { ...u, x: pos[u.id].x, y: pos[u.id].y, hp: u.maxHp, dead: 0, hit: 0, fire: 0, pal, flip: side === 'b', spec: { cls: u.cls, design: DESIGN[pal] ?? 'rust', level: u.level, v: Math.floor(hash(n * 3.7) * 3) }, ph: hash(n * 5.1) * 6.28, trail: [] };
+    return { ...u, x: pos[u.id].x, y: pos[u.id].y, hp: u.maxHp, dead: 0, hit: 0, fire: 0, pal, flip: side === 'b', team: side, spec: { cls: u.cls, type: u.type ?? null, design: DESIGN[pal] ?? 'rust', level: u.level, v: Math.floor(hash(n * 3.7) * 3) }, ph: hash(n * 5.1) * 6.28, trail: [] };
   });
   return {
     result, ships, byId: Object.fromEntries(ships.map((s) => [s.id, s])), t: -1.2, // kurzer Anflug
-    shotIdx: 0, bolts: [], booms: [], puffs: [], chunks: [], rings: [], shake: 0, flash: 0, speed, palA, palB, station, stationFalls, stationHp: 1, done: false, endT: result.time + 1.8,
+    shotIdx: 0, bolts: [], booms: [], puffs: [], chunks: [], rings: [], shake: 0, flash: 0, speed, palA, palB, station, stationFalls, focus, stationHp: 1, done: false, endT: result.time + 1.8,
   };
 }
 
@@ -330,6 +358,14 @@ function drawStation(ctx, sc, t) {
   f(-4, -34, 8, 68, pal.b); f(-3, -34, 2, 68, pal.a); f(2, -34, 1, 68, pal.o);
   for (const dy of [-26, -9, 9, 26]) { f(3, dy - 3, 9, 6, pal.a); f(3, dy - 3, 9, 1, pal.c); f(9, dy - 1, 6, 2, pal.b); f(12, dy, 4, 1, pal.o); }
   f(-9, -4, 6, 8, pal.o); f(-8, -3, 4, 6, pal.d);
+  // Teamfarbe der Station: Randleiste und Flagge
+  const tc = TEAM_COLORS[left ? 'a' : 'b'];
+  f(-5, -35, 10, 1, tc.rim); f(-5, 34, 10, 1, tc.rim); f(-5, -34, 1, 68, tc.rim); f(4, -34, 1, 68, tc.rim);
+  f(-1, -42, 1, 8, pal.o); f(0, -42, 6, 3, tc.tag);
+  // Ausrichtung (Werft / Festung / Kommandoposten) sieht man an der Station
+  if (sc.focus === 'yard') { f(5, -38, 14, 2, pal.b); f(17, -38, 2, 8, pal.c); f(5, 36, 14, 2, pal.b); f(17, 30, 2, 8, pal.c); for (let i = 0; i < 3; i++) f(8 + i * 4, -40, 2, 2, Math.sin(t * 6 + i) > 0 ? '#ffd24a' : pal.o); }
+  else if (sc.focus === 'fort') { for (const dy of [-17, 0, 17]) { f(3, dy - 2, 11, 4, pal.a); f(3, dy - 2, 11, 1, pal.c); f(11, dy - 1, 8, 2, pal.b); f(17, dy, 3, 1, pal.o); } f(-6, -34, 3, 68, pal.a); }
+  else if (sc.focus === 'command') { f(-1, -52, 2, 18, pal.c); f(-6, -52, 12, 2, pal.a); f(-5, -54, 10, 2, pal.c); f(-1, -56, 2, 3, Math.sin(t * 4) > 0 ? tc.glow : pal.o); f(-1, 34, 2, 14, pal.c); f(-6, 46, 12, 2, pal.a); }
   for (let i = 0; i < 6; i++) f(-3, -30 + i * 12, 2, 2, Math.sin(t * 3 + i * 2) > 0 ? pal.w : pal.o);
   // Stationsgeschütze feuern ab und zu ins Feld
   for (let i = 0; i < 4; i++) {
@@ -353,7 +389,7 @@ export function drawSpace(ctx, sc, dt) {
   const order = [...sc.ships].sort((p, q) => (p.cls === 'capital' ? 0 : 1) - (q.cls === 'capital' ? 0 : 1));
   for (const s of order) {
     if (s.dead > 1.9) continue;
-    const { img, w, h } = shipImage(s.spec, s.pal, s.flip);
+    const { img, w, h } = shipImage(s.spec, s.pal, s.flip, s.team);
     const slide = intro * 70 * (s.flip ? 1 : -1);
     const [ax, ay] = sway[s.cls] ?? [1, 1];
     const bob = Math.sin(t * 2 + s.ph) * ay;
@@ -367,10 +403,16 @@ export function drawSpace(ctx, sc, dt) {
       for (let i = 0; i < len; i++) { ctx.globalAlpha = 0.9 - i / (len + 1); ctx.fillStyle = i < 2 ? pal.w : pal.e; ctx.fillRect(s.flip ? x + w + i : x - 1 - i, y + Math.floor(h / 2) + (s.cls === 'capital' ? (i % 2) - 1 : 0), 1, s.cls === 'capital' ? 3 : 1); }
       ctx.globalAlpha = 1;
       if (img) ctx.drawImage(img, x, y);
-      const over = s.hit > 0 ? shipImage(s.spec, 'flash', s.flip).img : null;
+      const over = s.hit > 0 ? shipImage(s.spec, 'flash', s.flip, s.team).img : null;
       if (over) { ctx.globalAlpha = 0.7; ctx.drawImage(over, x, y); ctx.globalAlpha = 1; }
       if (s.fire > 0) { ctx.fillStyle = pal.w; ctx.fillRect(s.flip ? x - 2 : x + w, y + Math.floor(h / 2) - 1, 2, 3); }
       if (s.shield > 0) { ctx.strokeStyle = pal.d; ctx.globalAlpha = Math.min(1, s.shield * 5) * 0.8; ctx.strokeRect(x - 2.5, y - 2.5, w + 5, h + 5); ctx.globalAlpha = 1; }
+      // Teammarke: kleines Dreieck in Teamfarbe über jedem Schiff (Kreuzer größer)
+      const tc = TEAM_COLORS[s.team];
+      const tw = s.cls === 'capital' ? 3 : 2;
+      const tx = Math.round(x + w / 2), ty = y - (s.cls === 'capital' ? 8 : 6);
+      ctx.fillStyle = tc.tag;
+      for (let r = 0; r <= tw; r++) ctx.fillRect(tx - (tw - r), ty + r, 1 + (tw - r) * 2, 1);
       // Lebensbalken
       if (s.hp < s.maxHp) {
         const f = s.hp / s.maxHp;
@@ -387,7 +429,7 @@ export function drawSpace(ctx, sc, dt) {
       if (img) {
         ctx.drawImage(img, 0, 0, w, half, x - Math.round(d * 4 * (s.flip ? -1 : 1)), Math.round(y - d * 9), w, half);
         ctx.drawImage(img, 0, half, w, h - half, x + Math.round(d * 3 * (s.flip ? -1 : 1)), Math.round(y + half + d * 8), w, h - half);
-        const burn = shipImage(s.spec, 'burn', s.flip).img;
+        const burn = shipImage(s.spec, 'burn', s.flip, s.team).img;
         ctx.globalAlpha = fade * Math.max(0, 1 - d * 1.2);
         ctx.drawImage(burn, 0, 0, w, half, x - Math.round(d * 4 * (s.flip ? -1 : 1)), Math.round(y - d * 9), w, half);
         ctx.drawImage(burn, 0, half, w, h - half, x + Math.round(d * 3 * (s.flip ? -1 : 1)), Math.round(y + half + d * 8), w, h - half);

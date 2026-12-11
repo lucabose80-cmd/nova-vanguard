@@ -14,8 +14,8 @@ import { zoneInfo, frontierReward, hasShip, spaceUnlocked, isAway, upgradeCost a
 import { WORLD } from './data.js';
 import { SECTOR, SYSTEMS, HOME_SYSTEM, JUMPS } from './warData.js';
 import * as W from './war.js';
-import { spaceAssault, cruiserReady, defenseFleet, cruiserPost } from './flotilla.js';
-import { FLEET as FLEET_SHIPS } from './shipData.js';
+import { spaceAssault, cruiserReady, defenseFleet, cruiserPost, cruiserType, escortsOf, escortSlots } from './flotilla.js';
+import { FLEET as FLEET_SHIPS, CRUISER_TYPES, STATION_FOCI, focusDef } from './shipData.js';
 
 export const FLEET = {
   // Preise: das Größere aus (x Endboss-Belohnung von Kepler-7) und (x Kills der vordersten Zone),
@@ -23,7 +23,7 @@ export const FLEET = {
   ship: { boss: 1.2, kills: 80 },
   station: { boss: 12, kills: 800 },
   // Kreuzer: Preis des n-ten Kreuzers
-  cruiser: [{ boss: 3, kills: 200 }, { boss: 5, kills: 330 }, { boss: 8, kills: 530 }],
+  cruiser: [{ boss: 3, kills: 200 }, { boss: 5, kills: 330 }, { boss: 8, kills: 530 }, { boss: 12, kills: 800 }], // der 4. Kreuzer geht nur mit Kommandoposten
   // Station: Stufe = Dockplätze für Kreuzer. Ausbau auf Stufe 2/3 kostet x Stationspreis.
   docks: [1, 2, 3],
   upgrade: [0.8, 1.6],
@@ -169,28 +169,36 @@ export function moveStation(state, sys) {
   };
 }
 
+export const stationFocusDef = (state) => focusDef(hasStation(state) ? state.fleet.station.focus : null);
+const focusRange = (state) => stationFocusDef(state).range;
+
 /** Stationsreichweite: Stationssystem und die Systeme direkt hinter einem offenen Sprungpunkt. */
 export function stationRange(state) {
   const sys = stationSystem(state);
   if (!sys) return [];
   const out = new Set([sys]);
-  for (const [jid, j] of Object.entries(JUMPS)) {
-    if (!W.jumpOpen(state, jid)) continue;
-    const a = W.systemOf(j.from);
-    const b = W.systemOf(j.to);
-    if (a === sys) out.add(b);
-    if (b === sys) out.add(a);
+  let edge = [sys];
+  for (let hop = 0; hop <= focusRange(state); hop++) {
+    const next = [];
+    for (const [jid, j] of Object.entries(JUMPS)) {
+      if (!W.jumpOpen(state, jid)) continue;
+      const a = W.systemOf(j.from);
+      const b = W.systemOf(j.to);
+      if (edge.includes(a) && !out.has(b)) { out.add(b); next.push(b); }
+      if (edge.includes(b) && !out.has(a)) { out.add(a); next.push(a); }
+    }
+    edge = next;
   }
   return [...out];
 }
 
 /** Garnisonen im Stationssystem halten besser (Versorgung aus dem Orbit). */
 export const stationDefMult = (state, pid) =>
-  (stationSystem(state) && stationSystem(state) === W.systemOf(pid) ? FLEET.stationGarrison : 1) * (defenseFleet(state, pid) ? FLEET.postGarrison : 1);
+  (stationSystem(state) && stationSystem(state) === W.systemOf(pid) ? stationFocusDef(state).garrison : 1) * (defenseFleet(state, pid) ? FLEET.postGarrison : 1);
 
 // ---------- Kreuzer ----------
 
-export const cruiserSlots = (state) => (hasStation(state) ? FLEET.docks[stationLevel(state) - 1] ?? FLEET.docks.at(-1) : 0);
+export const cruiserSlots = (state) => (hasStation(state) ? (FLEET.docks[stationLevel(state) - 1] ?? FLEET.docks.at(-1)) + stationFocusDef(state).docks : 0);
 
 export function cruiserCost(state) {
   const f = getFleet(state);
@@ -201,16 +209,66 @@ export function cruiserCost(state) {
 
 export const canBuildCruiser = (state) => stationActive(state) && getFleet(state).cruisers.length < cruiserSlots(state) && state.credits >= cruiserCost(state);
 
-export function buildCruiser(state) {
+export function buildCruiser(state, type = 'line') {
   if (!canBuildCruiser(state)) return state;
   const f = getFleet(state);
   const seq = (state.fleet.seq ?? 0) + 1;
-  const cruisers = [...f.cruisers, { id: `k${seq}`, crew: [], op: null }];
+  const cruisers = [...f.cruisers, { id: `k${seq}`, crew: [], op: null, ...(CRUISER_TYPES[type] && type !== 'line' ? { type } : {}) }];
   return {
     ...state,
     credits: state.credits - cruiserCost(state),
     fleet: { ...state.fleet, seq, cruisers, plans: { ...f.plans, cruiser: Math.max(f.plans.cruiser ?? 0, cruisers.length) } },
   };
+}
+
+// ---------- Umrüsten: Kreuzertyp und Stations-Ausrichtung ----------
+
+/** Warum der Kreuzer nicht auf diesen Typ umgerüstet werden kann (null = geht). */
+export function retypeBlock(state, cid, type) {
+  const c = getFleet(state).cruisers.find((x) => x.id === cid);
+  if (!c || !CRUISER_TYPES[type]) return 'Unbekannt';
+  if (cruiserType(c) === type) return 'Schon dieser Typ';
+  if (c.op) return 'Kreuzer ist unterwegs';
+  if (cruiserPost(state, c)) return 'Erst ins Dock zurückholen';
+  if (!stationActive(state)) return 'Station nicht einsatzbereit';
+  const slots = escortSlots({ ...c, type });
+  if (escortsOf(c).length > slots) return `Zu viele Begleitschiffe (${slots} Plätze): erst abwracken`;
+  return null;
+}
+/** Umrüsten kostet einen Teil des Kreuzerpreises (Platz im Dock), nicht billig. */
+export function retypeCost(state, cid) {
+  const i = Math.max(0, getFleet(state).cruisers.findIndex((x) => x.id === cid));
+  return Math.round(price(state, FLEET.cruiser[Math.min(i, FLEET.cruiser.length - 1)]) * FLEET_SHIPS.retype);
+}
+export const canRetype = (state, cid, type) => !retypeBlock(state, cid, type) && state.credits >= retypeCost(state, cid);
+export function retypeCruiser(state, cid, type) {
+  if (!canRetype(state, cid, type)) return state;
+  const cost = retypeCost(state, cid);
+  const cruisers = getFleet(state).cruisers.map((c) => {
+    if (c.id !== cid) return c;
+    const { type: _t, ...rest } = c;
+    return type === 'line' ? rest : { ...rest, type };
+  });
+  return { ...state, credits: state.credits - cost, fleet: { ...state.fleet, cruisers } };
+}
+
+export const stationFocusId = (state) => (hasStation(state) ? state.fleet.station.focus ?? 'standard' : 'standard');
+/** Warum die Station nicht umgerüstet werden kann (null = geht). */
+export function refocusBlock(state, focus) {
+  if (!STATION_FOCI[focus]) return 'Unbekannt';
+  if (!stationActive(state)) return 'Station nicht einsatzbereit';
+  if (stationFocusId(state) === focus) return 'Schon diese Ausrichtung';
+  if (getFleet(state).cruisers.some((c) => c.op)) return 'Kreuzer müssen im Dock sein';
+  if (getFleet(state).cruisers.length > FLEET.docks[stationLevel(state) - 1] + focusDef(focus).docks) return 'Mehr Kreuzer als Docks in dieser Ausrichtung';
+  return null;
+}
+/** Umrüsten der Station: halber Stationspreis, in beide Richtungen (auch zurück zum Standard). */
+export const refocusCost = (state) => Math.round(stationFullCost(state) * FLEET_SHIPS.refocus);
+export const canRefocus = (state, focus) => !refocusBlock(state, focus) && state.credits >= refocusCost(state);
+export function refocusStation(state, focus) {
+  if (!canRefocus(state, focus)) return state;
+  const { focus: _f, ...st } = state.fleet.station;
+  return { ...state, credits: state.credits - refocusCost(state), fleet: { ...state.fleet, station: focus === 'standard' ? st : { ...st, focus } } };
 }
 
 export const cruiserName = (i) => ['Kreuzer Speerspitze', 'Kreuzer Wachhund'][i] ?? `Kreuzer ${i + 1}`;

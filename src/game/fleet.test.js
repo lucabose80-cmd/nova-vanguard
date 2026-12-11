@@ -269,3 +269,35 @@ describe('Raumschlacht vor der Landung (flotilla.js)', () => {
     expect(W.attackChance(t, 'h2', 1, op.team)).toBeGreaterThanOrEqual(W.attackChance(s, 'h2', 1, op.team));
   });
 });
+
+describe('Umrüsten', () => {
+  const mkState = (extra = {}) => ({ credits: 1e12, roster: [], team: [], zones: {}, war: { ...W.newWar(), joined: true, time: 5 }, fleet: { ship: true, station: { system: 's2', level: 3 }, cruisers: [{ id: 'c1', crew: [], op: null, escorts: [{ cls: 'fighter', level: 1 }, { cls: 'frigate', level: 1 }, { cls: 'bomber', level: 1 }] }] }, ...extra });
+  it('Kreuzer umrüsten prüft Begleitplätze, kostet Credits und setzt den Typ', () => {
+    const s = mkState();
+    expect(F.retypeBlock(s, 'c1', 'battle')).toMatch(/Begleitschiffe/); // 3 Begleiter, nur 2 Plätze
+    expect(F.retypeBlock(s, 'c1', 'line')).toMatch(/Schon/);
+    expect(F.retypeBlock(s, 'c1', 'carrier')).toBeNull();
+    const t = F.retypeCruiser(s, 'c1', 'carrier');
+    expect(t.fleet.cruisers[0].type).toBe('carrier');
+    expect(t.credits).toBe(s.credits - F.retypeCost(s, 'c1'));
+    expect(F.retypeCost(s, 'c1')).toBeGreaterThan(0);
+    expect(F.retypeCruiser(t, 'c1', 'line').fleet.cruisers[0].type).toBeUndefined();
+  });
+  it('Station umrüsten: Kommandoposten bringt ein Dock und Reichweite, Rückbau nur ohne Überbelegung', () => {
+    const s = mkState();
+    const base = F.cruiserSlots(s);
+    const c = F.refocusStation(s, 'command');
+    expect(F.cruiserSlots(c)).toBe(base + 1);
+    expect(F.stationRange(c).length).toBeGreaterThanOrEqual(F.stationRange(s).length);
+    expect(c.credits).toBe(s.credits - F.refocusCost(s));
+    const full = { ...c, fleet: { ...c.fleet, cruisers: Array.from({ length: base + 1 }, (_, i) => ({ id: `k${i}`, crew: [], op: null })) } };
+    expect(F.refocusBlock(full, 'standard')).toMatch(/Docks/);
+    expect(F.refocusBlock(c, 'command')).toMatch(/Schon/);
+    expect(F.refocusStation(c, 'standard').fleet.station.focus).toBeUndefined();
+  });
+  it('Alte Spielstände ohne Typ und Ausrichtung laufen als Standard', () => {
+    const s = mkState();
+    expect(F.stationFocusId(s)).toBe('standard');
+    expect(F.stationFocusDef(s).docks).toBe(0);
+  });
+});

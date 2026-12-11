@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.102';
+export const APP_VERSION = '0.9.103';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.103',
+    date: '2026-12-11',
+    changes: [
+      'Kreuzer-Typen: Beim Bauen und beim (teuren) Umrüsten wählst du Träger (+2 Begleitplätze), Schlachtkreuzer (+40 % Feuerkraft, 1 Platz weniger), Belagerungskreuzer (stark gegen Orbitalwachen und Stationen) oder Wachkreuzer (stark in der Verteidigung). Jeder Typ hat Stärke und Schwäche und eine eigene Silhouette. Der Linienkreuzer bleibt der ausgewogene Standard, alte Kreuzer sind Linienkreuzer',
+      'Stations-Ausrichtungen: Werft (Reparaturen in halber Zeit, günstigere Begleitschiffe), Festung (stärkere Türme und Garnisonen) oder Kommandoposten (+1 Dock, +1 Sprung Reichweite). Umrüsten kostet den halben Stationspreis; die Station sieht in der Schlacht entsprechend anders aus. Die Rivalen haben jetzt auch Ausrichtungen',
+      'Raumschlachten: Eigene Schiffe und Stationen haben einen blauen Rand und eine blaue Marke, Gegner einen roten, dazu die Kennzeichen DU und GEGNER. So erkennst du auch bei gleichem Typ und gleicher Fraktion, wer wer ist',
+    ],
+  },
   {
     version: '0.9.102',
     date: '2026-12-11',
