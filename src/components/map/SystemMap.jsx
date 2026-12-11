@@ -331,8 +331,11 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                   {st?.here && <path d={`M${b.x},${b.y - r - 7} l-6,-9 h12 Z`} className="zn-squad" />}
                   {st?.here && (
                     <g pointerEvents="none">
-                      <circle cx={b.x + r * 0.8} cy={b.y - r * 0.8} r="12" fill="#05070fdd" stroke="#3ee0ff" strokeWidth="1.2" />
-                      <image href={iconUrl(baseIconName(baseLevel(game, b.planet)))} x={b.x + r * 0.8 - 11} y={b.y - r * 0.8 - 11} width="22" height="22" style={{ imageRendering: 'pixelated' }} />
+                      <clipPath id={`sm-bc-${b.key}`}><circle cx={b.x} cy={b.y} r={r} /></clipPath>
+                      <g clipPath={`url(#sm-bc-${b.key})`}>
+                        <ellipse cx={b.x} cy={b.y + r * 0.45} rx={r * 0.8} ry={r * 0.28} fill="#10131a" opacity="0.6" stroke="#3ee0ff" strokeOpacity="0.7" strokeWidth="0.8" />
+                        <image href={iconUrl(baseIconName(baseLevel(game, b.planet)))} x={b.x - r * 0.75} y={b.y - r * 0.95} width={r * 1.5} height={r * 1.5} style={{ imageRendering: 'pixelated' }} />
+                      </g>
                     </g>
                   )}
                   {lab(b.key, 'name') && <text x={lab(b.key, 'name').x} y={lab(b.key, 'name').y} textAnchor="middle" className={b.planet ? 'sm-name' : 'sm-sub'}>{nameText(b)}</text>}
