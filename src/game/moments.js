@@ -12,6 +12,8 @@ const WAR_MOMENTS = {
   'gate-lost': { sound: 'defeat', hold: 4200 },
   'station-held': { sound: 'claim' },
   'station-hit': { sound: 'defeat', hold: 4200 },
+  'siege-won': { sound: 'victory', hold: 4200 },
+  'siege-lost': { sound: 'defeat' },
   intercept: { sound: null },
   assault: { sound: null },
 };
@@ -23,6 +25,7 @@ const SCENES = {
   captured: { theme: 'captured', title: 'Gebiet erobert', text: 'Die Fahne steigt über dem eroberten Gebiet.' },
   'ground-lost': { theme: 'planet-lost', title: 'Gebiet verloren', text: 'Der Feind hisst seine Fahne. Die Kompanie muss zurückschlagen.', danger: true },
   'station-held': { theme: 'station-won', title: 'Station verteidigt', text: 'Die Angreifer drehen brennend ab. Die Station hält.' },
+  'siege-won': { theme: 'station-won', title: 'Station zerschlagen', text: 'Die Rivalen-Station bricht auseinander. Deine Kreuzer halten das Feld.' },
   'station-hit': { theme: 'station-lost', title: 'Station getroffen', text: 'Die Angreifer reißen Löcher in den Ring. Reparatur ist nötig.', danger: true },
 };
 const mkScene = (id, sc) => ({ key: sc.theme, id, title: sc.title, frames: [{ theme: sc.theme, text: sc.text }], danger: !!sc.danger });

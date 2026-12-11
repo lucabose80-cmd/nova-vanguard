@@ -34,6 +34,8 @@ export const EVENT_KINDS = {
   assault: { icon: '🚀', title: 'Orbitalangriff', tone: 'neutral', line: (e) => `Kreuzerangriff auf die Orbitalwache von ${placeOf(e)}: ${e.replay?.won ? 'Sieg' : 'Rückzug'}.`, tonePick: (e) => (e.replay?.won ? 'good' : 'bad') },
   'station-held': { icon: '🛰️', title: 'Station verteidigt', tone: 'good', line: (e) => `${e.name ?? 'Angreifer'} an der Station abgewehrt.` },
   'station-hit': { icon: '💥', title: 'Station getroffen', tone: 'bad', important: true, line: (e) => `${e.name ?? 'Angreifer'} haben die Station getroffen: geplündert, Schaden.` },
+  'siege-won': { icon: '🏴', title: 'Station zerschlagen', tone: 'good', line: (e) => `${e.name ?? 'Rivale'}: Station gestürmt, sie liegt als Wrack.` },
+  'siege-lost': { icon: '↩️', title: 'Stationsangriff gescheitert', tone: 'bad', line: (e) => `${e.name ?? 'Rivale'}: Die Station hielt, die Kreuzer fliegen zurück.` },
   captured: { icon: '✅', title: 'Gebiet erobert', tone: 'good', line: (e) => `${placeOf(e)} erobert.` },
   'op-failed': { icon: '❌', title: 'Angriff gescheitert', tone: 'bad', line: (e) => `Angriff auf ${placeOf(e)} abgewehrt.` },
 };

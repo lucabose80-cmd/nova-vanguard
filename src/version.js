@@ -1,6 +1,17 @@
-export const APP_VERSION = '0.9.98';
+export const APP_VERSION = '0.9.99';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.99',
+    date: '2026-12-11',
+    changes: [
+      'Raumschlachten sehen jetzt nach Fraktion aus: Piraten, Brut, Konzern, Verheerer und Spieler haben eigene Silhouetten (Anbauten, Stacheln, Panzerplatten) und Farben. Die Rivalen (Nachtfalken, Graue Lanzen, Orion-Syndikat) haben eigene Farbschemata',
+      'Die Stufe sieht man am Schiff: mehr Geschütztürme und Seitenpods, hohe Stufen mit Leuchtlinie. Gleiche Schiffe haben kleine Varianten',
+      'Mehr Gefecht: Mündungsfeuer, Schildflackern, Einschlagfunken, Rauch und Feuer an beschädigten Schiffen, zerbrechende Wracks mit Trümmern, Druckwelle und Wackeln beim Kreuzer-Abschuss',
+      'Stationsangriffe und Belagerungen zeigen die Station als Kulisse mit feuernden Geschützen, bei Verlust brennt sie. Belagerungen erscheinen jetzt mit Replay in der Kriegschronik',
+      'Die Kernmutter-Szene nutzt die echten Figuren: dein Trupp feuert, die Kernmutter wankt, ihr Magma erlischt, die Brut kippt mit ihr um',
+    ],
+  },
   {
     version: '0.9.98',
     date: '2026-12-11',

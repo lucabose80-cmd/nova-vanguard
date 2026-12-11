@@ -26,13 +26,14 @@ export default function SpaceBattleView({ report }) {
   const [fast, setFast] = useState(false);
   const [over, setOver] = useState(false);
   const result = useMemo(() => simulateBattle(report.a, report.b, report.seed, report.opts ?? {}), [report]);
-  const palB = report.b.faction ?? 'rust';
+  const palA = report.a.look ?? 'player';
+  const palB = report.b.look ?? report.b.faction ?? 'rust';
 
   useEffect(() => {
     const c = cvs.current;
     if (!c) return undefined;
     const ctx = c.getContext('2d');
-    const sc = startSpace(result, { palB, speed: fast ? 3.2 : 1.6 });
+    const sc = startSpace(result, { palA, palB, speed: fast ? 3.2 : 1.6, station: report.station ?? null, stationFalls: !!report.station && report.station === 'a' ? !report.won : report.station === 'b' ? !!report.won : false });
     setOver(false);
     let raf;
     let last = performance.now();
@@ -44,7 +45,7 @@ export default function SpaceBattleView({ report }) {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [result, run, fast, palB]);
+  }, [result, run, fast, palA, palB, report]);
 
   const won = result.winner === 'a';
   return (

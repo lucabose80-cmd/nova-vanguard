@@ -2,6 +2,61 @@
 // alles im Code gezeichnet (kein Asset). Jede Szene ist ein Thema aus THEME; gezeichnet wird bei
 // niedriger Auflösung und per CSS hochskaliert (pixelated).
 import { hash, mix } from './biomes.js';
+import { getRig, frameAt } from './rig/rig.js';
+import './rig/devourer.js'; // registriert die Kernfresser-Figuren
+
+function blit(ctx, f, x, y, { flip = false, scale = 1, white = false, alpha = 1 } = {}) {
+  const img = white ? f.white : f.img, w = f.w * scale, h = f.h * scale, dy = Math.round(y - f.ay * scale);
+  ctx.save(); ctx.globalAlpha = alpha;
+  if (flip) { ctx.translate(Math.round(x + f.ax * scale), dy); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, w, h); } else ctx.drawImage(img, Math.round(x - f.ax * scale), dy, w, h);
+  ctx.restore();
+}
+
+/**
+ * Kernmutter-Szene mit den echten Figuren: Trupp feuert, die Kernmutter wankt, sinkt zusammen, ihr Magma erlischt,
+ * die Brut kippt mit ihr um. Ablauf 10 s, dann von vorn.
+ */
+function drawMotherDown(ctx, W, H, t, gy) {
+  if (typeof document === 'undefined') return; // Figuren brauchen Canvas (Tests ohne Browser)
+  const T = t % 10;
+  const mother = getRig('coreMother'), husk = getRig('coreHusk'), larva = getRig('coreLarva'), spew = getRig('coreSpewer');
+  const squad = ['soldier', 'guardian', 'sniper'].map((id) => getRig(id));
+  const dieAt = 4.6; // ab hier stirbt die Kernmutter
+  const hurtPhase = T > 2 && T < dieAt, dead = T >= dieAt;
+  const q = Math.min(1, Math.max(0, (T - dieAt) / 2.2));
+  const mx = W * 0.68, shake = hurtPhase ? Math.round(Math.sin(T * 40) * 1.5) : 0;
+  const ms = 2;
+  // Glut im Hintergrund, erlischt mit der Kernmutter
+  const glow = dead ? 1 - q : 0.6 + 0.4 * Math.sin(T * 5);
+  for (let r = 46; r > 0; r -= 6) px(ctx, mx - r, gy - r * 1.3, r * 2, r * 1.3, `#ff5a1f${Math.floor(glow * (r < 20 ? 40 : 14)).toString(16).padStart(2, '0')}`);
+  // Brut
+  const minions = [[husk, W * 0.84, 'coreHusk'], [larva, W * 0.52, 'l'], [spew, W * 0.9, 's']];
+  minions.forEach(([rig, x, k], i) => {
+    const mDie = Math.max(0, T - (dieAt + 0.4 + i * 0.5));
+    const f = mDie > 0 ? frameAt(rig, 'death', mDie, 2.2, false) : frameAt(rig, T > 5.5 ? 'idle' : 'walk', T + i, 6);
+    blit(ctx, f, x + (mDie > 0 ? 0 : -Math.sin(T * 2 + i) * 2), gy + 1, { flip: true, scale: 1.3, alpha: mDie > 1.5 ? Math.max(0.4, 1 - (mDie - 1.5) * 0.3) : 1 });
+  });
+  // Kernmutter
+  const mf = dead ? frameAt(mother, 'death', Math.min(0.99, q) * 2.4, 1, false) : hurtPhase && Math.sin(T * 14) > 0 ? frameAt(mother, 'hurt', 0.1, 10, false) : frameAt(mother, T < 2 ? 'idle' : 'attack', T, 6);
+  blit(ctx, mf, mx + shake, gy + 2, { flip: true, scale: ms, white: hurtPhase && Math.sin(T * 25) > 0.6 });
+  if (!dead && T > 3.2 && Math.sin(T * 9) > 0.7) px(ctx, mx - 20, gy - 70, 40, 60, '#ffb06018');
+  // Trupp links
+  squad.forEach((rig, i) => {
+    const sx = W * (0.12 + i * 0.14), firing = !dead && T > 0.8 && Math.sin(T * 7 + i * 2) > 0;
+    const f = dead ? frameAt(rig, 'idle', T + i, 4) : firing ? frameAt(rig, 'attack', T * 1.2 + i, 10) : frameAt(rig, 'idle', T + i, 4);
+    blit(ctx, f, sx, gy + 4 - (i % 2) * 3, { scale: 1.3 });
+    if (firing) { const mz = f.muzzle ?? [8, -16], bx = sx + mz[0] * 1.3, by = gy + 4 - (i % 2) * 3 + mz[1] * 1.3, p = (T * 4 + i * 0.3) % 1; px(ctx, bx, by, 2, 1, '#ffe27a'); px(ctx, bx + (mx - 24 - bx) * p, by + (gy - 36 - by) * p, 3, 1, '#7fe8ff'); }
+  });
+  // Treffer-Funken und Magmaspritzer
+  if (hurtPhase) for (let i = 0; i < 10; i++) { const p = (T * 3 + i / 10) % 1; px(ctx, mx - 14 + (hash(i * 3) - 0.5) * 20 - p * 14, gy - 40 - p * 22 + p * p * 30, 2, 2, i % 2 ? '#ffe27a' : '#ff6a2a'); }
+  if (dead) {
+    const bang = Math.max(0, 1 - q * 4);
+    if (bang > 0) { px(ctx, 0, 0, W, H, `#ffd27a${Math.floor(bang * 70).toString(16).padStart(2, '0')}`); for (let r = 8; r < 8 + (1 - bang) * 60; r += 6) for (let k = 0; k < 14; k++) px(ctx, mx + Math.cos(k * 0.45) * r, gy - 30 + Math.sin(k * 0.45) * r * 0.7, 3, 3, k % 2 ? '#ffb040' : '#ff4a1a'); }
+    for (let i = 0; i < 24; i++) { const p = Math.min(1, (T - dieAt) / 3 + hash(i) * 0.1); px(ctx, mx + (hash(i * 4) - 0.5) * 70 * p, gy - 20 - p * 60 * hash(i * 2) + p * p * 70, 2, 2, mix('#ffd27a', '#2a0c08', p)); }
+    if (T > dieAt + 3) { const f = Math.min(1, (T - dieAt - 3) / 2); px(ctx, 0, 0, W, 4, '#000'); ctx.fillStyle = `rgba(127,255,176,${0.12 * f})`; ctx.fillRect(0, 0, W, H); }
+  }
+}
+
 
 const T = {
   intro:  { sky: ['#050816', '#0e1838', '#24407a'], star: 1, planet: { c: ['#7fb0d8', '#355c8a'], ring: false }, ship: true, ground: '#0a0f1e' },
@@ -188,15 +243,7 @@ export function drawScene(ctx, W, H, t, themeId) {
     if (!win) { for (let i = 0; i < 12; i++) { const p = (t * 0.4 + i / 12) % 1, a = i * 2.1; px(ctx, cx + Math.cos(a) * (6 + p * 40), cy + Math.sin(a) * (6 + p * 26), 3, 2, '#5a3a3a'); } for (let i = 0; i < 6; i++) px(ctx, cx - 6 + i * 2, cy - 8 - ((t * 14 + i * 5) % 26), 3, 3, '#20161a'); if (Math.sin(t * 3) > 0.5) px(ctx, cx - 8, cy - 6, 16, 12, '#ff6a2a44'); }
     else if (Math.sin(t * 2) > 0.8) px(ctx, 0, 0, W, H, '#7fffb010');
   }
-  if (th.mother) {
-    const cx = W * 0.5, p = Math.min(1, (t % 7) / 5), by = gy - 4, bw = W * 0.34;
-    // Schwarzer Körper sinkt zusammen, Magma erlischt
-    const hgt = Math.round(54 * (1 - p * 0.75));
-    px(ctx, cx - bw / 2, by - hgt, bw, hgt, '#0a0608'); px(ctx, cx - bw / 2 + 6, by - hgt - 6, bw - 12, 8, '#140a0c');
-    for (let i = 0; i < 9; i++) { const lx = cx - bw / 2 + 4 + (i / 8) * (bw - 8), ly = by - hgt * (0.2 + hash(i * 3) * 0.7); px(ctx, lx, ly, 2, 6, mix('#ffd27a', '#2a0c08', p)); }
-    px(ctx, cx - 8, by - hgt + 4, 5, 4, mix('#ffe27a', '#1a0808', Math.min(1, p * 1.4))); px(ctx, cx + 4, by - hgt + 4, 5, 4, mix('#ffe27a', '#1a0808', Math.min(1, p * 1.4)));
-    if (p > 0.85) for (let i = 0; i < 16; i++) px(ctx, cx + (hash(i * 4) - 0.5) * bw, by - 40 + ((t * 10 + i * 6) % 40), 1, 1, '#ffffff');
-  }
+  if (th.mother) drawMotherDown(ctx, W, H, t, gy);
   if (th.galaxy) {
     const cx = W * 0.5, cy = H * 0.45, grow = th.galaxy === 'grow', q = (t % 6) / 6;
     for (let i = 0; i < 40; i++) {
