@@ -3,6 +3,7 @@ import { drawText, shortNum } from './sprites.js';
 import { getRig, rigFor, frameAt, hasCharacter, CHARACTERS } from './rig/rig.js';
 import './rig/enemies.js';
 import './rig/purge.js';
+import './rig/devourer.js';
 import { attackInfo, LEAD } from './enemyAttacks.js';
 import { sceneFor, drawBiome, enemyRigId, spawnWeather, stepWeather } from './biomes.js';
 import { getVehicle } from './rig/vehicles.js';
@@ -568,7 +569,7 @@ export default function PixelBattle({ game }) {
           vb.t = vs.t;
         }
         const lr = g.base?.lastRaid ?? null;
-        const key = lr ? `${lr.won}|${lr.loot}|${lr.lost}|${lr.faction}|${lr.defenders}|${lr.chance}` : '';
+        const key = lr ? `${lr.won}|${lr.loot}|${lr.lost}|${lr.faction}|${lr.defenders}|${lr.chance}|${lr.n ?? ''}` : '';
         if (vb.seen === undefined) vb.seen = key;
         else if (key !== vb.seen) {
           vb.seen = key;

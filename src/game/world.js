@@ -4,12 +4,36 @@
 // neue entstehen), folgt deterministisch aus den Saisons, in denen er kam. Deshalb wird hier nichts
 // gespeichert: applyWorld(ids) baut SECTOR.planets aus dem Grundbestand neu auf (IDs bleiben stabil),
 // season.js ruft das beim Laden und beim Purge mit der Liste der Sternbruch-Saisons auf.
-import { SECTOR, LANES, PLAYER } from './warData.js';
+import { SECTOR, LANES, PLAYER, SYSTEMS, JUMPS, ALL_SYSTEMS, ALL_JUMPS, ALL_LANES } from './warData.js';
+import { EDGE_ORDER, activeEdgeAt } from './galaxySize.js';
+import { WORLD_CHRONICLE } from './chronicleData.js';
 import { PLANET_TYPES, BASE_TYPE, DORMANT, NEWBORN, NEWBORN_TYPES, NEWBORN_BONUS, ORBIT, QUAKE } from './planetData.js';
 
 // Grundbestand (vor jedem Sternbruch), mit Typ
 const BASE = SECTOR.planets.map((p) => ({ ...p, type: p.type ?? BASE_TYPE[p.id] ?? 'rock' }));
 const BASE_BY_ID = Object.fromEntries(BASE.map((p) => [p.id, p]));
+
+// ---------- Größe der Galaxie (Randsysteme kommen und gehen, galaxySize.js) ----------
+
+const EDGE = new Set(EDGE_ORDER);
+let galaxyPlan = null; // account.galaxy
+const galaxyHooks = [];
+/** Karten-Module melden sich an, damit ihre Systemlisten der Galaxiegröße folgen (wie startWorld.onStartApplied). */
+export const onGalaxyApplied = (fn) => { galaxyHooks.push(fn); fn(systemActive); };
+/** Setzt den Galaxieplan des Kontos (account.galaxy); applyWorld baut danach die Karte neu. */
+export const setGalaxyPlan = (galaxy) => { galaxyPlan = galaxy ?? null; };
+/** Ist das System in der aktuellen Karte vorhanden? */
+export function systemActive(sid) {
+  return !EDGE.has(sid) || activeEdgeAt(galaxyPlan).includes(sid);
+}
+
+/** Planetenliste an die Randsysteme anpassen, die ab Saison sid gelten: fehlende Systeme erscheinen frisch, überzählige verschwinden. */
+function reconcile(planets, sid) {
+  const active = new Set(activeEdgeAt(galaxyPlan, sid));
+  const out = planets.filter((p) => !EDGE.has(p.system) || active.has(p.system));
+  for (const e of active) if (!out.some((p) => p.system === e)) out.push(...BASE.filter((p) => p.system === e).map((p) => ({ ...p })));
+  return out;
+}
 
 /** Herrschaftsbonus für Planeten aus Staubwolken (der Reihe nach). */
 const DORMANT_BONUS = [{ atk: 0.12 }, { credits: 0.2 }, { hpPct: 0.12 }];
@@ -24,6 +48,29 @@ export function typeFx(pid) {
   const fx = typeInfo(pid).fx ?? {};
   const born = SECTOR.planets.find((p) => p.id === pid)?.born;
   return { def: fx.def ?? 1, time: fx.time ?? 1, loot: fx.loot ?? 1, bonus: (fx.bonus ?? 1) * (born ? NEWBORN_BONUS : 1) };
+}
+
+/** Farbton um deg Grad drehen (Hex in, Hex aus). Gleiche Typen sehen so je Planet etwas anders aus (erzeugte Welten). */
+export function shiftHue(hex, deg) {
+  if (!deg || !/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => v / 255);
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, l = (mx + mn) / 2;
+  let h = 0;
+  if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h = (h * 60 + deg + 360) % 360;
+  const sat = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+  const c = (1 - Math.abs(2 * l - 1)) * sat, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+  const [r1, g1, b1] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return '#' + [r1, g1, b1].map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
+}
+
+/** Aussehen eines Planeten: Typ-Look mit dem Farbton des Planeten (p.hue, nur erzeugte Welten). */
+export function lookOf(pid) {
+  const look = typeInfo(pid).look;
+  const hue = SECTOR.planets.find((p) => p.id === pid)?.hue;
+  if (!hue || !look) return look;
+  return { ...look, colors: look.colors.map((c) => shiftHue(c, hue)), bands: look.bands?.map((c) => shiftHue(c, hue)), glow: look.glow && shiftHue(look.glow, hue) };
 }
 
 /** Eine Zeile für Handy und Karte: Typ und Eigenheit. */
@@ -145,6 +192,17 @@ function rng32(seed) {
 const canShatter = (p) => !p.moonOf && p.system !== 's1' && p.type !== 'debris' && p.type !== 'core';
 
 /**
+ * Wie viele Planeten der Sternbruch in Saison sid trifft: Die Galaxie-Bilanz der Vorsaison (gemeinsames Ergebnis
+ * aus WORLD_CHRONICLE, vom Spielleiter eingetragen) entscheidet. Überrannt (0): 3 Brüche, Gehalten (1): 2,
+ * Zurückgeschlagen (2): 1. Ohne Eintrag: 1 (wie bisher). So bleibt die Karte für alle gleich und deterministisch.
+ */
+export const BREAKS_BY_OUTCOME = [3, 2, 1];
+export function breaksFor(sid) {
+  const o = WORLD_CHRONICLE[sid - 1]?.outcome;
+  return BREAKS_BY_OUTCOME[o] ?? 1;
+}
+
+/**
  * Ein Sternbruch in Saison sid auf der Liste planets (wird kopiert):
  * 1. Das älteste Trümmerfeld/der älteste Kollapskern verdichtet sich zu einer jungen Welt.
  * 2. Aus der nächsten Staubwolke entsteht ein neuer Planet.
@@ -154,7 +212,7 @@ const canShatter = (p) => !p.moonOf && p.system !== 's1' && p.type !== 'debris' 
 export function cataclysm(planets, sid, births = 0) {
   const r = rng32(sid * 7919 + 13);
   let list = planets.map((p) => ({ ...p }));
-  const event = { season: sid, condensed: null, born: null, shattered: null };
+  const event = { season: sid, condensed: null, born: null, shattered: null, more: [] };
   let n = births;
   const fresh = (base, extra) => {
     const nb = NEWBORN[n % NEWBORN.length];
@@ -196,29 +254,56 @@ export function cataclysm(planets, sid, births = 0) {
     nb.was = t.name;
     list = list.map((p) => (p.id === t.id ? nb : p));
     event.shattered = { id: t.id, name: t.name, to: nb.name, kind: implode ? 'core' : 'debris' };
+    // Weitere Brüche (Bilanz der Vorsaison): ohne Kettenreaktion, nur die Karte ändert sich
+    for (let k = 1; k < breaksFor(sid); k++) {
+      const more = list.filter((p) => canShatter(p) && p.born !== sid && p.shattered !== sid);
+      if (!more.length) break;
+      const m = more[Math.floor(r() * more.length) % more.length];
+      const imp = r() < 0.4;
+      const mb = imp
+        ? { ...m, type: 'core', name: `${m.name}-Kern`, icon: PLANET_TYPES.core.icon, regions: ['Ereignishorizont', 'Kernschacht'] }
+        : { ...m, type: 'debris', name: `Trümmer von ${m.name}`, icon: PLANET_TYPES.debris.icon, regions: ['Bruchkante', 'Splitterfeld'] };
+      mb.shattered = sid; mb.born = undefined; mb.was = m.name;
+      list = list.map((p) => (p.id === m.id ? mb : p));
+      event.more.push({ id: m.id, name: m.name, to: mb.name, kind: imp ? 'core' : 'debris' });
+    }
   }
   return { planets: list, event, births: n };
 }
 
 /** Karte nach den Sternbrüchen in den Saisons ids (aufsteigend). */
-export function worldShape(ids = []) {
-  let planets = BASE.map((p) => ({ ...p }));
+export function worldShape(ids = [], upto = Infinity) {
+  let planets = reconcile(BASE.map((p) => ({ ...p })), 0);
   let births = 0;
   const events = [];
   for (const sid of [...ids].sort((a, b) => a - b)) {
+    planets = reconcile(planets, sid);
     const res = cataclysm(planets, sid, births);
     planets = res.planets;
     births = res.births;
     events.push(res.event);
   }
-  return { planets, events };
+  return { planets: reconcile(planets, upto), events };
+}
+
+/** SYSTEMS, JUMPS und LANES (warData) auf die vorhandenen Systeme kürzen, Karten-Module benachrichtigen. */
+function applyRegistries() {
+  const sysOfPlanet = Object.fromEntries(BASE.map((p) => [p.id, p.system]));
+  const ok = (pid) => !sysOfPlanet[pid] || systemActive(sysOfPlanet[pid]);
+  for (const k of Object.keys(SYSTEMS)) delete SYSTEMS[k];
+  for (const [k, v] of Object.entries(ALL_SYSTEMS)) if (systemActive(k)) SYSTEMS[k] = v;
+  for (const k of Object.keys(JUMPS)) delete JUMPS[k];
+  for (const [k, j] of Object.entries(ALL_JUMPS)) if (ok(j.from) && ok(j.to)) JUMPS[k] = j;
+  LANES.length = 0;
+  LANES.push(...ALL_LANES.filter(([a, b]) => ok(a) && ok(b)));
+  galaxyHooks.forEach((fn) => fn(systemActive));
 }
 
 let appliedKey = '';
 let appliedEvents = [];
 /** Setzt SECTOR.planets auf die Gestalt nach den Sternbrüchen ids. Gibt true zurück, wenn sich etwas geändert hat. */
 export function applyWorld(ids = []) {
-  const key = [...ids].sort((a, b) => a - b).join(',');
+  const key = [...ids].sort((a, b) => a - b).join(',') + '|' + JSON.stringify(galaxyPlan?.hist ?? null);
   if (key === appliedKey && SECTOR.planets.every((p) => p.type)) return false;
   const { planets, events } = worldShape(ids);
   SECTOR.planets.length = 0;
@@ -226,6 +311,7 @@ export function applyWorld(ids = []) {
   appliedKey = key;
   appliedEvents = events;
   laneCache = null;
+  applyRegistries();
   return true;
 }
 /** Was die bisherigen Sternbrüche verändert haben (neuester zuerst). */
@@ -236,7 +322,7 @@ export const worldEvents = () => [...appliedEvents].reverse();
  * prior: frühere Sternbruch-Saisons.
  */
 export function collapsePreview(sid, prior = []) {
-  const before = worldShape(prior.filter((x) => x < sid));
+  const before = worldShape(prior.filter((x) => x < sid), sid);
   const births = before.planets.filter((p) => p.born).length;
   return cataclysm(before.planets, sid, births).event;
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { homeName } from '../../game/startWorld.js';
 import * as W from '../../game/war.js';
 import { PLAYER, FACTIONS, JUMPS, SYSTEMS, WAR } from '../../game/warData.js';
@@ -14,8 +14,9 @@ const pct = (x) => `${Math.round(x * 100)} %`;
 /** Galaxiekarte: Systeme und Sprungpunkte. Hier baut man Tore oder kämpft Blockaden frei. */
 export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
   const fleetMap = game.war?.joined ? fleetsBySystem(game) : {};
-  const Wd = wide ? 640 : 360;
-  const H = wide ? 340 : 400;
+  // Viele Systeme: Handy bekommt eine größere, verschiebbare Karte (Tippflächen bleiben groß), PC eine breitere
+  const Wd = wide ? 820 : 640;
+  const H = wide ? 480 : 640;
   const war = W.getWar(game);
   const home = systemOfBody(game.location.planet);
   const [sel, setSel] = useState({ kind: 'system', id: home.id });
@@ -29,6 +30,16 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
     return { ids, mine };
   };
 
+  const wrapRef = useRef(null);
+  useEffect(() => {
+    const el = wrapRef.current;
+    const h = SYSTEM_MAPS.find((s) => s.id === home.id);
+    if (!el || !h) return;
+    const pt = { x: (0.08 + h.pos.x * 0.84) / 1, y: (0.1 + h.pos.y * 0.8) / 1 };
+    el.scrollLeft = Math.max(0, pt.x * el.scrollWidth - el.clientWidth / 2);
+    el.scrollTop = Math.max(0, pt.y * el.scrollHeight - el.clientHeight / 2);
+  }, [home.id]);
+
   const curSys = sel.kind === 'system' ? SYSTEM_MAPS.find((s) => s.id === sel.id) : null;
   const curJump = sel.kind === 'jump' ? { id: sel.id, ...JUMPS[sel.id] } : null;
 
@@ -41,8 +52,8 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
         </div>
       </div>
       <div className="rm-layout">
-        <div className="rm-svgwrap">
-          <svg viewBox={`0 0 ${Wd} ${H}`} className="sm-svg" role="img" aria-label="Galaxiekarte mit Systemen">
+        <div className="rm-svgwrap gal-scroll" ref={wrapRef}>
+          <svg viewBox={`0 0 ${Wd} ${H}`} width={Wd} height={H} className="sm-svg" role="img" aria-label="Galaxiekarte mit Systemen">
             <rect width={Wd} height={H} fill="#020309" />
             {stars.map((s, i) => <circle key={i} cx={s.x} cy={s.y} r={s.r * 0.8} fill="#fff" opacity={s.o * 0.6} />)}
             {Object.entries(JUMPS).map(([jid, j]) => {

@@ -9,6 +9,7 @@ import { expStatus, claimExpedition, sendExpedition, canSendExpedition } from '.
 import { RESEARCH, startResearch, syncResearch, dataFree, nodeInfo } from '../../src/game/meta.js';
 import * as F from '../../src/game/fleet.js';
 import * as FL from '../../src/game/flotilla.js';
+import * as SGM from '../../src/game/siege.js';
 import { SHIP_CLASSES } from '../../src/game/shipData.js';
 import { MISSIONS, sendMission, suggestCrew, missionBlock, toggleGuard, guardIds, baseTier, baseLevel, atBase } from '../../src/game/base.js';
 
@@ -214,7 +215,9 @@ function escortStep(s, ctx, cid) {
 function fleetStep(s, ctx) {
   const W = ctx.W;
   if (F.canBuildStation(s)) s = ctx.act('buildStation', F.buildStation, s);
-  if (F.canBuildCruiser(s)) s = ctx.act('buildCruiser', F.buildCruiser, s);
+  // Typen reihum: Schlacht, Belagerung, Wache, Träger (testet alle Kreuzertypen im Lauf)
+  if (F.canBuildCruiser(s)) s = ctx.act('buildCruiser', F.buildCruiser, s, ['battle', 'siege', 'guard', 'carrier'][F.getFleet(s).cruisers.length % 4]);
+  if (F.stationActive(s) && F.stationFocusId(s) === 'standard' && F.canRefocus(s, 'fort') && F.refocusCost(s) < s.credits * 0.2) s = ctx.act('refocusStation', F.refocusStation, s, 'fort');
   if (F.canUpgradeStation(s) && F.getFleet(s).cruisers.length >= F.cruiserSlots(s) ) s = ctx.act('upgradeStation', F.upgradeStation, s);
   let idle = false;
   for (let k of F.getFleet(s).cruisers) {
@@ -244,6 +247,26 @@ function fleetStep(s, ctx) {
       idle = true;
       const home = posted ? null : ctx.SECTOR.planets.find((p) => FL.canPost(s, k.id, p.id));
       if (home) s = ctx.act('postCruiser', FL.postCruiser, s, k.id, home.id); // Verteidigungsflotte statt im Dock zu stehen
+    }
+  }
+  // Flaggschiff: eigene Begleitflotte ausbauen (nur wenn kein Bodeneinsatz läuft), dann koordinierte Stationsangriffe
+  if (FL.hasFlagship?.(s) && F.hasStation(s)) {
+    if (!s.war.op && !s.fleet?.flag?.op) s = escortStep(s, ctx, FL.FLAG_ID);
+    const SG = SGM;
+    if (SG && !s.war.op) {
+      const ready = SG.readyCruisers(s).map((c) => c.id);
+      if (ready.length >= 2) {
+        let best = null;
+        for (const r of SG.RIVALS) {
+          for (const n of [ready.length, Math.max(2, ready.length - 1)]) {
+            const ids = ready.slice(0, n);
+            const pv = SG.siegePreview(s, r.id, ids);
+            if (pv.reason) continue;
+            if (pv.chance >= 0.7 && (!best || r.mult > best.mult)) best = { rid: r.id, ids, mult: r.mult };
+          }
+        }
+        if (best) s = ctx.act('startSiege', SG.startSiege, s, best.rid, best.ids);
+      }
     }
   }
   // Keine Ziele in Reichweite: Station Richtung Front verlegen (teuer), wenn reichlich Geld da ist
@@ -329,14 +352,19 @@ function makeOptimizer({ id, label, tactics, schedule, auto, season, warmup, sea
 
     // Fahrzeuge: Bodenfahrzeug mit Bonus, später Luft; aktives Fahrzeug aufrüsten
     if (G.hangarUnlocked(s)) {
-      for (const id of ['transport', 'bunker', 'walker', 'striker', 'bike', 'miner', 'prism', 'titan', 'artillery', 'stomper', 'medevac', 'gunship', 'dropship', 'carrier']) {
+      for (const id of ['transport', 'scout', 'bunker', 'walker', 'striker', 'bike', 'miner', 'prism', 'titan', 'artillery', 'stomper', 'medevac', 'gunship', 'dropship', 'carrier']) {
         if (!G.garage(s).owned[id] && G.vehicleUnlocked(s, id) && s.credits > G.vehicleCost(id) * 2) s = ctx.act('buyVehicle', G.buyVehicle, s, id);
       }
       const av = G.activeVehicle(s);
       // Aktives Fahrzeug: das mit der höchsten Team-Stärke (Leben × Schaden); alle 5 Min. neu bewertet
       if (ctx.t - (mem.lastVeh ?? -1e9) > 300) {
         mem.lastVeh = ctx.t;
-        const score = (x) => { const ts = G.teamStats(x); return ts.atk * ts.hp * (1 + (ts.pierce ?? 0) * 0.2); };
+        // Bonuswert der Sondereffekte grob in Prozent Kampfkraft (sonst gewinnen immer nur reine Wertfahrzeuge)
+        const score = (x) => {
+          const ts = G.teamStats(x);
+          const fx = 1 + (ts.pierce ?? 0) * 0.2 + (ts.spawnCut ?? 0) * 0.5 + (ts.ambush ?? 0) * 0.05 + (ts.mines ?? 0) * 1.5 + (ts.focus ?? 0) * 3 + (ts.shell ?? 0) * 0.08 + (ts.stomp ?? 0) * 0.08 + (ts.hunt ?? 0) * 0.1 + (ts.cover ?? 0) * 0.4;
+          return ts.atk * ts.hp * fx;
+        };
         let best = null;
         for (const vid of Object.keys(G.garage(s).owned)) {
           const x = G.setVehicle(s, vid);
@@ -384,7 +412,7 @@ function makeOptimizer({ id, label, tactics, schedule, auto, season, warmup, sea
     if (auto && G.autoUpgradeUnlocked?.(s) && !s.autoUpgrade) s = ctx.act('setAutoUpgrade', G.setAutoUpgrade, s, true);
     // Flotte (ab 0.9.75): auf Station/Kreuzer sparen, dann weniger ins Team
     const goal = fleetGoal(s);
-    if (!(auto && s.autoUpgrade)) s = spendOnUpgrades(s, ctx, goal ? Math.max(0, s.credits - goal) * 0.8 : s.credits * 0.8);
+    if (!(auto && s.autoUpgrade)) s = spendOnUpgrades(s, ctx, goal ? Math.max(Math.max(0, s.credits - goal) * 0.8, s.credits * 0.3) : s.credits * 0.8); // Sparziel bindet höchstens 70 % (sonst stand der Bot stundenlang mit Milliarden still)
 
     s = rally(s, ctx);
 

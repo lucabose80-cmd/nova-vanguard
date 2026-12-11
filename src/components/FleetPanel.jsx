@@ -14,6 +14,8 @@ import SiegePanel from './SiegePanel.jsx';
 import RaidCard from './RaidCard.jsx';
 import * as SG from '../game/siege.js';
 import { FleetMix } from './SpaceBattleView.jsx';
+import { TypeTiles, RetypeRow, FocusPicker } from './FleetTypes.jsx';
+import { CRUISER_TYPES } from '../game/shipData.js';
 
 const pct = (x) => `${Math.round(x * 100)} %`;
 const sysName = (id) => SYSTEMS[id]?.name ?? id;
@@ -24,11 +26,28 @@ function Cost({ game, cost }) {
 
 function ShipCard({ game, actions }) {
   const f = F.getFleet(game);
+  const [open, setOpen] = useState(false);
   if (hasShip(game)) {
+    const fl = FL.getFlagship(game);
+    const ships = FL.cruiserFleet(game, fl);
+    const broken = FL.repairAllCost(game, FL.FLAG_ID) > 0;
     return (
       <div className="fleet-card">
         <b>🚀 Flaggschiff {F.SHIP_NAME}</b>
-        <div className="muted">Trägt dein Einsatzteam: Flüge zu anderen Planeten und Operationen im Galaxiekrieg.</div>
+        <div className="muted">Trägt dein Einsatzteam: Flüge zu anderen Planeten und Operationen im Galaxiekrieg. Mit eigener Begleitflotte nimmt es an koordinierten Stationsangriffen teil.</div>
+        <button className="btn btn-small" onClick={() => setOpen((o) => !o)}>
+          🚢 Flotte St. {fleetLevel(ships)} · <FleetMix fleet={ships} />{broken ? ' · 🔧' : ''} {open ? '▴' : '▾'}
+        </button>
+        {open && <FleetSheet game={game} actions={actions} cruiserId={FL.FLAG_ID} />}
+        {fl.op && (
+          <div className="war-op">
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <span>{fl.op.kind === 'retreat' ? `↩️ Rückflug zur Station${fl.op.lost ? ` · ${fl.op.lost} Verluste` : ''}` : `🏴 Angriff auf ${SG.rivalDef(fl.op.rid)?.name}`}</span>
+              <span className="muted">{fmtDuration(Math.max(0, fl.op.left))}</span>
+            </div>
+            <div className="bar bar-wave"><div className="bar-fill" style={{ width: `${Math.round((1 - fl.op.left / fl.op.total) * 100)} %`, background: fl.op.kind === 'retreat' ? 'var(--danger, #e0605a)' : 'var(--accent)' }} /></div>
+          </div>
+        )}
       </div>
     );
   }
@@ -73,7 +92,7 @@ function StationCard({ game, actions }) {
   const targets = F.moveTargets(game);
   return (
     <div className="fleet-card">
-      <b>🛰️ {F.STATION_NAME} <span className="muted">Stufe {lvl} · {F.cruiserSlots(game)} Docks</span></b>
+      <b>{F.stationFocusDef(game).icon} {F.STATION_NAME} <span className="muted">Stufe {lvl} · {F.cruiserSlots(game)} Docks · {F.stationFocusDef(game).name}</span></b>
       {st.moving ? (
         <div className="war-op">
           <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -85,6 +104,7 @@ function StationCard({ game, actions }) {
       ) : (
         <>
           <div className="muted">📍 {sysName(st.system)} · Reichweite: {F.stationRange(game).map(sysName).join(', ')}</div>
+          <FocusPicker game={game} actions={actions} />
           {Number.isFinite(F.upgradeCost(game)) && (
             <button className="btn" data-guide="station-up" disabled={!F.canUpgradeStation(game)} onClick={actions.upgradeStation}>
               ⬆️ Ausbau auf Stufe {lvl + 1} (+1 Dock) <Cost game={game} cost={F.upgradeCost(game)} />
@@ -139,11 +159,12 @@ function CruiserCard({ game, actions, k, i }) {
   const broken = FL.repairAllCost(game, k.id) > 0;
   return (
     <div className="fleet-card">
-      <b>⚔️ {F.cruiserName(i)} <span className="muted">Stärke {fmt(W.groupPower(game, k.crew))}</span></b>
+      <b>{CRUISER_TYPES[FL.cruiserType(k)].icon} {F.cruiserName(i)} <span className="muted">{CRUISER_TYPES[FL.cruiserType(k)].name} · Stärke {fmt(W.groupPower(game, k.crew))}</span></b>
       <button className="btn btn-small" onClick={() => setOpen((o) => !o)}>
         🚢 Flotte St. {fleetLevel(ships)} · <FleetMix fleet={ships} />{broken ? ' · 🔧' : ''} {open ? '▴' : '▾'}
       </button>
       {open && <FleetSheet game={game} actions={actions} cruiserId={k.id} />}
+      {!k.op && <RetypeRow game={game} actions={actions} k={k} />}
       <PostRow game={game} actions={actions} k={k} />
       {k.op ? (
         <div className="war-op">
@@ -179,6 +200,7 @@ function CruiserCard({ game, actions, k, i }) {
 }
 
 export default function FleetPanel({ game, actions }) {
+  const [newType, setNewType] = useState('line');
   const f = F.getFleet(game);
   const slots = F.cruiserSlots(game);
   const hasSt = F.hasStation(game);
@@ -196,9 +218,15 @@ export default function FleetPanel({ game, actions }) {
           <h4 id="fleet-cruisers" data-guide="cruisers">⚔️ Kreuzer <span className="muted">{f.cruisers.length}/{slots} Docks · Crew je {F.FLEET.crew}</span></h4>
           {f.cruisers.map((k, i) => <CruiserCard key={k.id} game={game} actions={actions} k={k} i={i} />)}
           {f.cruisers.length < slots && (
-            <button className="btn" disabled={!F.canBuildCruiser(game)} onClick={actions.buildCruiser}>
-              🛠️ {F.cruiserName(f.cruisers.length)} bauen <Cost game={game} cost={F.cruiserCost(game)} />
-            </button>
+            <>
+              <details className="fleet-move">
+                <summary>{CRUISER_TYPES[newType].icon} Typ für den Neubau: {CRUISER_TYPES[newType].name}</summary>
+                <TypeTiles selected={newType} onPick={setNewType} />
+              </details>
+              <button className="btn" disabled={!F.canBuildCruiser(game)} onClick={() => actions.buildCruiser(newType)}>
+                🛠️ {CRUISER_TYPES[newType].name} bauen <Cost game={game} cost={F.cruiserCost(game)} />
+              </button>
+            </>
           )}
           <SiegePanel game={game} actions={actions} />
           {f.cruisers.length >= slots && F.stationLevel(game) < F.FLEET.docks.length && <div className="muted">Alle Docks belegt. Ausbau der Station bringt Platz für mehr Kreuzer.</div>}

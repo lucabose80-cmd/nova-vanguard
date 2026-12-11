@@ -67,7 +67,7 @@ describe('Karte zeigt Stationen und Flotten vorab', () => {
     const m = X.markersBySystem(s);
     expect(m.s1.station).toMatchObject({ kind: 'station', level: 3 });
     expect(m.s1.own).toBeTruthy();
-    expect(m.s2.rivals.length + m.s3.rivals.length + m.s4.rivals.length).toBe(3);
+    expect(Object.values(m).reduce((n, x) => n + x.rivals.length, 0)).toBe(X.RIVALS.length);
     expect(X.markersByPlanet(s).h1.some((x) => x.posted)).toBe(true);
     expect(X.markersByPlanet(s).w2.find((m) => m.kind === 'rival')).toMatchObject({ kind: 'rival', icon: '🦅' });
   });
@@ -158,5 +158,53 @@ describe('Koordinierte Flottenangriffe auf Rivalen-Stationen', () => {
     const s = fleet3();
     const t = { ...s, siege: { rivals: { r1: { alert: 1e9 } }, morale: { v: 0, until: 0 } } };
     expect(X.siegeMods(t, 'r1', ids(s)).list.some((m) => m.id === 'alert')).toBe(true);
+  });
+});
+
+describe('Flaggschiff mit Begleitflotte', () => {
+  it('hat eine eigene Flotte, rüstet auf und verträgt Kauf/Reparatur wie ein Kreuzer', () => {
+    let s = fleet3();
+    const fl = FL.getFlagship(s);
+    expect(fl).toBeTruthy();
+    expect(FL.cruiserLevel(fl)).toBe(FL.FLAG.baseLevel);
+    expect(FL.escortsOf(fl).length).toBe(2);
+    s = FL.buildEscort(s, FL.FLAG_ID, 'bomber');
+    expect(FL.escortsOf(FL.findCruiser(s, FL.FLAG_ID)).length).toBe(3);
+    s = FL.upgradeEscort(s, FL.FLAG_ID, 0);
+    expect(FL.escortsOf(FL.findCruiser(s, FL.FLAG_ID))[0].level).toBe(2);
+    s = FL.upgradeCruiser(s, FL.FLAG_ID);
+    expect(FL.cruiserLevel(FL.findCruiser(s, FL.FLAG_ID))).toBe(FL.FLAG.baseLevel + 1);
+    expect(F.getFleet(s).cruisers.length).toBe(3); // Kreuzerliste unberührt
+  });
+  it('nimmt an einem koordinierten Angriff teil und kehrt danach frei zurück', () => {
+    const s = fleet3();
+    const cids = [FL.FLAG_ID, ids(s)[0]];
+    expect(X.readyCruisers(s).some((c) => c.id === FL.FLAG_ID)).toBe(true);
+    expect(X.canSiege(s, 'r1', cids)).toBe(true);
+    const t = X.startSiege(s, 'r1', cids);
+    expect(t.fleet.flag.op.kind).toBe('siege');
+    expect(W.canAttack(t, 'h1', 0)).toBe(false); // Flaggschiff gebunden
+    const r = W.advanceWar(t, X.siegeTravel(s, 'r1') + 1, () => 0.5);
+    expect(r.state.war.spaceLog[0].kind).toBe('siege');
+    const op = r.state.fleet.flag.op;
+    if (op) expect(op.kind).toBe('retreat');
+    const back = W.advanceWar(r.state, 3600, () => 0.5).state;
+    expect(back.fleet.flag.op ?? null).toBeNull();
+  });
+  it('Purge zerstört das Flaggschiff samt Begleitflotte', () => {
+    const s = fleet3();
+    const t = { ...s, fleet: F.purgeFleet(s) };
+    expect(FL.hasFlagship({ ...t, war: { ...t.war, joined: false } })).toBe(false);
+    expect(t.fleet.flag).toBeUndefined();
+  });
+});
+
+describe('Rivalen in den neuen Systemen', () => {
+  it('stehen auf erzeugten Planeten und decken eine Kurve von schwach bis stark ab', () => {
+    const s = fleet3();
+    const ms = X.RIVALS.map((r) => r.mult);
+    expect(ms.filter((m) => m < 1).length).toBeGreaterThanOrEqual(2);
+    for (const r of X.RIVALS) expect(X.rivalSystem(r)).toBeTruthy();
+    expect(X.rivalFleet(s, 'r4').ships.length).toBe(3);
   });
 });

@@ -10,6 +10,7 @@ import { metaBonus, offlineBonus, rollRelic, relicRng } from './meta.js';
 import { advanceBase, breachOf } from './base.js';
 import { rebuildBonus, newSeasonState, newAccount, seasonIdAt, SEASON } from './season.js';
 import { applyStart } from './startWorld.js';
+import { initialGalaxy } from './galaxySize.js';
 import { frontBonus, joinStamp, applyArchive } from './catchup.js';
 import { warpFactor, prestigeBonus, mentorMult, advanceWar, marketDiscount, offlineBonusHours, isGarrisoned, newWar, newCommand, autopilotUnlocked } from './war.js';
 
@@ -618,7 +619,7 @@ export function newGame(now = Date.now(), start = 'k7') {
     war: newWar(),
     command: newCommand(),
     season: newSeasonState(seasonIdAt(now)),
-    account: { ...newAccount(), ...joinStamp(seasonIdAt(now), now), start },
+    account: { ...newAccount(), ...joinStamp(seasonIdAt(now), now), start, galaxy: initialGalaxy() },
     lastTick: now,
   };
   // Kriegsarchiv: Späteinsteiger starten mit dem Kommandopunkte-Sockel der laufenden Saison
@@ -689,14 +690,20 @@ export const dailyBonus = (state) => Math.min(0.2, 0.005 * (state.daily?.done ??
 export function tick(state, dt, rng = Math.random) {
   state = autoUpgrade(state);
   const wf = warpFactor(state);
-  if (wf <= 1) return tickCore(state, dt, dt, rng);
   let r = tickCore(state, dt, dt, rng);
   for (let i = 1; i < wf; i++) {
     const n = tickCore(r.state, dt, 0, rng);
     r = { state: n.state, events: mergeEvents(r.events, n.events) };
   }
+  // Gleitender Mittelwert der Kampfeinnahmen (Credits/s, ~15 Min.): Missionen zahlen höchstens einen Anteil davon.
+  if (dt > 0) {
+    const rate = (r.events.credits ?? 0) / (dt * wf);
+    const prev = r.state.incomeAvg ?? rate;
+    r.state.incomeAvg = prev + (rate - prev) * Math.min(1, dt / INCOME_AVG_SECONDS);
+  }
   return r;
 }
+export const INCOME_AVG_SECONDS = 900;
 
 /**
  * Wie tick, aber lange Zeitschritte (Ruckler, Tab im Hintergrund, schwacher Akku) werden in kleine

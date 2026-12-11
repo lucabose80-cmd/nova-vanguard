@@ -5,7 +5,10 @@ import * as S from './season.js';
 import * as D from './dev.js';
 import { WORLD } from './data.js';
 import { PLAYER, SECTOR, JUMPS } from './warData.js';
-import { PLANET_TYPES, MOONS, DORMANT, ORBIT } from './planetData.js';
+import { PLANET_TYPES, MOONS as ALL_MOONS, DORMANT, ORBIT } from './planetData.js';
+import { SECTOR as SEC } from './warData.js';
+// Monde der aktuellen Karte (Randsysteme kommen und gehen mit der Spielerzahl)
+const MOONS = ALL_MOONS.filter((m) => SEC.planets.some((p) => p.id === m.id));
 import { applyWorld, worldShape, typeOf, typeFx, lanes, orbitOwner, normalizeSector, collapsePreview, isMoon, collapseChain, quakeMult } from './world.js';
 import { PURGE_KINDS, KIND_ROTATION } from './purgeKinds.js';
 

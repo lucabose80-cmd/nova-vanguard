@@ -1,5 +1,6 @@
 // Daten für Galaxiekrieg und Kommando (Prestige). Alle Zahlen zum Balancing hier.
-import { MOONS } from './planetData.js';
+import { MOONS, PLANET_TYPES } from './planetData.js';
+import { GEN_PLANETS, GEN_SYSTEMS, GEN_LANES, GEN_JUMPS } from './galaxyGen.js';
 
 /** Eigentümer-ID des lokalen Spielers. Online später die Firebase-UID. */
 export const PLAYER = 'me';
@@ -53,6 +54,8 @@ export const SYSTEMS = {
   s2: { name: 'Vesta-Grenzsystem', desc: 'Erstes umkämpftes System hinter deinem Sprungpunkt', bonus: { name: 'Handelsroute', icon: '🛤️', credits: 0.12, discount: 0.05 } },
   s3: { name: 'Thal-System', desc: 'Xeno-Brutwelten', bonus: { name: 'Lebensnetz', icon: '🧬', heal: 0.2, hpPct: 0.05 } },
   s4: { name: 'Ferron-Kern', desc: 'Festung des Eisenkonzerns', bonus: { name: 'Rüstungsring', icon: '⚙️', atk: 0.06, armor: 0.05, boss: 0.15 } },
+  // Erzeugte Rand- und Kernsysteme (galaxyGen.js)
+  ...GEN_SYSTEMS,
 };
 
 /** Systembonus: gilt, wenn du in einem System ALLE Planeten besetzt (HQ) und auf jedem die Mehrheit der Gebiete hältst. */
@@ -72,6 +75,8 @@ export const SECTOR = {
     wp('w6', 'Ferron', '⚙️', 3, 'iron', { armor: 0.05 }, ['Gießerei', 'Panzerwerk', 'Prüfstand'], 's4'),
     wp('w7', 'Kobaltkrone', '🔷', 4, 'iron', { boss: 0.15 }, ['Kristallminen', 'Labore', 'Orbitalring'], 's4'),
     wp('w8', 'Nexus Ultima', '👁️', 5, 'iron', { credits: 0.25 }, ['Archiv', 'Kernreaktor', 'Konzernzentrale'], 's4'),
+    // Erzeugte Planeten der Rand- und Kernsysteme (galaxyGen.js), halbe Stufen
+    ...GEN_PLANETS.map((g) => ({ ...g, icon: PLANET_TYPES[g.type].icon, regions: [...g.regions] })),
     // Monde (planetData.js): ein Gebiet, Orbitalhoheit über den Mutterplaneten
     ...MOONS.map((m) => ({ ...m, regions: [...m.regions] })),
   ],
@@ -83,6 +88,7 @@ export const LANES = [
   ['w1', 'w2'], ['w1', 'w4'], ['w2', 'w4'],
   ['w3', 'w5'],
   ['w6', 'w7'], ['w7', 'w8'],
+  ...GEN_LANES,
 ];
 
 /**
@@ -95,6 +101,7 @@ export const JUMPS = {
   j2: { name: 'Sprungpunkt Vesta–Thal', from: 'w4', to: 'w3', tier: 2, faction: 'swarm' },
   j3: { name: 'Sprungpunkt Vesta–Ferron', from: 'w2', to: 'w6', tier: 3, faction: 'iron' },
   j4: { name: 'Sprungpunkt Thal–Ferron', from: 'w5', to: 'w7', tier: 4, faction: 'iron' },
+  ...GEN_JUMPS,
 };
 
 export const WAR = {
@@ -180,3 +187,9 @@ export const COMMAND_TREE = {
   // Schaltbar im Kommando-Tab: überschüssige Credits verbessern automatisch das günstigste Teammitglied
   autopilot: { name: 'Auto-Upgrade', icon: '🤖', max: 1, per: 1, desc: () => 'Schalter: Credits über der Rücklage gehen automatisch ins günstigste Teammitglied', cost: () => 4 },
 };
+
+// Gesamtbestand der Galaxie. SYSTEMS, JUMPS und LANES zeigen nur die aktuell vorhandenen Systeme: Randsysteme
+// kommen und gehen mit der Spielerzahl (galaxySize.js, world.applyWorld). Die ALL_-Tabellen behalten alles.
+export const ALL_SYSTEMS = { ...SYSTEMS };
+export const ALL_JUMPS = { ...JUMPS };
+export const ALL_LANES = [...LANES];

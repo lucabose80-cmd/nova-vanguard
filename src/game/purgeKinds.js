@@ -160,12 +160,13 @@ export const PURGE_KINDS = {
     // Für den Story-Umbau (Namen späterer Auftritte, Anführer je Saison); die Kartenwirkung hängt an kind === 'collapse' (world.js)
     names: ['Der Kernbruch', 'Das Zerbersten', 'Die Weltenschmiede'],
     leaders: ['Kernmutter Ysh', 'Der Zermalmer', 'Brutfürst Oronn'],
+    // Kernfresser (pixel/rig/devourer.js): Schwerkraft und Magma statt Gift, daher eigener Kampfstil
     lineups: [
-      ['purgeCarapace', 'purgeBrood'],
-      ['purgeBrood', 'purgeBrood', 'purgeSpitter'],
-      ['purgeCarapace', 'purgeCarapace'],
-      ['purgeRavager', 'purgeSpitter', 'purgeBrood'],
-      ['purgeOverlord', 'purgeCarapace'],
+      ['coreHusk', 'coreLarva'],
+      ['coreLarva', 'coreLarva', 'coreSpewer'],
+      ['coreHusk', 'coreHusk'],
+      ['coreBurrower', 'coreSpewer', 'coreLarva'],
+      ['coreMother', 'coreHusk'],
     ],
     story: {
       omens: 'Beben erschüttern {nests} Welten. Tief unten fressen sich {enemy} durch Gestein und Magma. Die Geologen von Kepler-7 sind sich einig: {doomed} wird das nicht überstehen.',

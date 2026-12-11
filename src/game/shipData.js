@@ -53,6 +53,8 @@ export const FLEET = {
   // Spielerkampf: Stufen über dem Deckel zählen nur halb (Späteinsteiger, wie der PvP-Deckel am Boden)
   pvpLevelCap: 8,
   chanceSims: 24,
+  retype: 0.6, // Umrüsten des Kreuzertyps: x Preis des Kreuzerplatzes
+  refocus: 0.5, // Umrüsten der Station: x Stationspreis
 };
 
 /** Bevorzugte Schiffsklassen der Fraktionen: daran erkennt man auf der Karte den passenden Konter. */
@@ -61,4 +63,58 @@ export const FACTION_FLEETS = {
   swarm: { name: 'Brutschwarm', mix: ['fighter', 'fighter', 'bomber', 'fighter', 'frigate', 'fighter'] },
   iron: { name: 'Konzernverband', mix: ['destroyer', 'frigate', 'destroyer', 'bomber', 'frigate', 'destroyer'] },
   purge: { name: 'Verheerer-Schwarm', mix: ['bomber', 'destroyer', 'bomber', 'fighter', 'destroyer', 'bomber'] },
+};
+
+// ---------- Kreuzer-Typen und Stations-Ausrichtungen ----------
+// Jeder Typ hat eine klare Stärke und eine klare Schwäche. Kontexte: 'assault' = Angriff auf Orbitalwachen und
+// Stationen, 'defend' = Verteidigung (Station, Abfangen, Stationierung). base gilt immer, ctx zusätzlich.
+export const CRUISER_TYPES = {
+  line: {
+    name: 'Linienkreuzer', icon: '🚢', short: 'Linie', slots: 0, base: { hp: 1, dps: 1 }, ctx: {},
+    pro: 'Ausgewogen, in jeder Lage brauchbar', con: 'Kein Spezialist',
+  },
+  carrier: {
+    name: 'Träger', icon: '🛫', short: 'Träger', slots: 2, base: { hp: 0.85, dps: 0.8 }, ctx: {},
+    pro: '+2 Begleitplätze (größere Flotte)', con: 'Der Träger selbst ist schwächer (-15 % Rumpf, -20 % Feuer)',
+  },
+  battle: {
+    name: 'Schlachtkreuzer', icon: '💥', short: 'Schlacht', slots: -1, base: { hp: 0.95, dps: 1.4 }, ctx: {},
+    pro: '+40 % Feuerkraft', con: '1 Begleitplatz weniger, etwas dünnerer Rumpf',
+  },
+  siege: {
+    name: 'Belagerungskreuzer', icon: '🎯', short: 'Belagerung', slots: 0, base: { hp: 1, dps: 0.9 }, ctx: { assault: { hp: 1.1, dps: 1.7 }, defend: { dps: 0.8 } },
+    pro: 'Stark gegen Orbitalwachen und Stationen (+70 % Feuer)', con: 'Schwächer in der Verteidigung und im freien Kampf',
+  },
+  guard: {
+    name: 'Wachkreuzer', icon: '🛡️', short: 'Wache', slots: 0, base: { hp: 1.1, dps: 0.9 }, ctx: { defend: { hp: 1.35, dps: 1.25 }, assault: { dps: 0.85 } },
+    pro: 'Stark in der Verteidigung (+35 % Rumpf, +25 % Feuer)', con: 'Schwach im Angriff',
+  },
+};
+export const CRUISER_TYPE_IDS = Object.keys(CRUISER_TYPES);
+export const cruiserTypeDef = (id) => CRUISER_TYPES[id] ?? CRUISER_TYPES.line;
+/** Rumpf- und Feuerfaktor eines Typs im Kontext (null = nur base). */
+export function typeMods(typeId, ctx = null) {
+  const t = cruiserTypeDef(typeId);
+  const c = (ctx && t.ctx[ctx]) || {};
+  return { hp: t.base.hp * (c.hp ?? 1), dps: t.base.dps * (c.dps ?? 1) };
+}
+
+/**
+ * Stations-Ausrichtung (eine pro Station, Umrüsten kostet viel). repair = Faktor auf Reparaturzeiten,
+ * repairCost = Faktor auf Sofortreparatur, ship = Faktor auf Preise für Begleitschiffe, towers = Stufen für die Stationsabwehr,
+ * garrison = Garnisonsfaktor im Stationssystem, docks = zusätzliche Docks, range = zusätzliche Sprünge Reichweite.
+ */
+export const STATION_FOCI = {
+  standard: { name: 'Standardstation', icon: '🛰️', short: 'Standard', repair: 1, repairCost: 1, ship: 1, towers: 0, garrison: 1.15, docks: 0, range: 0, pro: 'Ausgewogen', con: 'Kein Schwerpunkt' },
+  yard: { name: 'Werft', icon: '🛠️', short: 'Werft', repair: 0.5, repairCost: 0.6, ship: 0.85, towers: -1, garrison: 1.15, docks: 0, range: 0, pro: 'Reparaturen in halber Zeit, Sofortreparatur -40 %, Begleitschiffe -15 %', con: 'Schwächere Geschütztürme (-1 Stufe)' },
+  fort: { name: 'Festung', icon: '🏰', short: 'Festung', repair: 1.25, repairCost: 1, ship: 1, towers: 1, garrison: 1.3, docks: 0, range: 0, pro: 'Türme +1 Stufe, Garnisonen im System +30 %', con: 'Reparaturen dauern 25 % länger' },
+  command: { name: 'Kommandoposten', icon: '📡', short: 'Kommando', repair: 1, repairCost: 1, ship: 1, towers: -1, garrison: 1.15, docks: 1, range: 1, pro: '+1 Dock (auch auf Stufe 3 ein 4. Kreuzer), Reichweite +1 Sprung', con: 'Schwächere Geschütztürme (-1 Stufe)' },
+};
+export const STATION_FOCUS_IDS = Object.keys(STATION_FOCI);
+export const focusDef = (id) => STATION_FOCI[id] ?? STATION_FOCI.standard;
+
+/** Teamfarben für Raumschlachten: sie machen eigene und gegnerische Schiffe auch bei gleichem Typ und gleicher Fraktion unterscheidbar. */
+export const TEAM_COLORS = {
+  a: { name: 'Du', rim: '#2f8bff', glow: '#7fc4ff', tag: '#4fa8ff' },
+  b: { name: 'Gegner', rim: '#ff3b3b', glow: '#ff8a7a', tag: '#ff5a4a' },
 };

@@ -9,7 +9,7 @@
 //   alert  Kriegszeit, bis die Station nach einem Angriff in Alarmbereitschaft ist
 // Kreuzer: c.op = { kind: 'siege', rid, group, planet, left, total } beim Anflug,
 //          c.op = { kind: 'retreat', planet, left, total, losses } beim Rückflug zur Station.
-import { FLEET as SHIPS, SHIP_CLASSES } from './shipData.js';
+import { FLEET as SHIPS, SHIP_CLASSES, focusDef } from './shipData.js';
 import { simulateBattle, fleetPower, fleetLevel, composition, pvpFleet } from './spaceBattle.js';
 import * as FL from './flotilla.js';
 import * as F from './fleet.js';
@@ -17,6 +17,7 @@ import * as W from './war.js';
 import { frontierReward } from './engine.js';
 import { SECTOR } from './warData.js';
 import { pvpOpen } from './season.js';
+import { record } from './chronicle.js';
 
 export const SIEGE = {
   minCruisers: 2, // koordinierter Angriff braucht mindestens zwei Kreuzer
@@ -39,9 +40,15 @@ export const SIEGE = {
 };
 
 export const RIVALS = [
-  { id: 'r1', name: 'Nachtfalken', icon: '🦅', pid: 'w2', level: 1, mult: 1.0, ships: ['fighter', 'frigate', 'destroyer', 'fighter'] },
-  { id: 'r2', name: 'Graue Lanzen', icon: '🔱', pid: 'w5', level: 2, mult: 1.4, ships: ['destroyer', 'bomber', 'frigate', 'fighter', 'destroyer'] },
-  { id: 'r3', name: 'Orion-Syndikat', icon: '🌠', pid: 'w6', level: 3, mult: 1.9, ships: ['bomber', 'destroyer', 'fighter', 'frigate', 'bomber', 'destroyer'] },
+  { id: 'r1', name: 'Nachtfalken', icon: '🦅', pid: 'w2', level: 1, mult: 1.0, ships: ['fighter', 'frigate', 'destroyer', 'fighter'], look: 'falcon', focus: 'yard' },
+  { id: 'r2', name: 'Graue Lanzen', icon: '🔱', pid: 'w5', level: 2, mult: 1.7, ships: ['destroyer', 'bomber', 'frigate', 'fighter', 'destroyer'], look: 'lance', focus: 'fort' },
+  { id: 'r3', name: 'Orion-Syndikat', icon: '🌠', pid: 'w6', level: 3, mult: 2.6, ships: ['bomber', 'destroyer', 'fighter', 'frigate', 'bomber', 'destroyer'], look: 'orion', focus: 'command' },
+  // Neue Systeme (galaxyGen.js): Zwischenstufen, damit kleine und mittlere Flotten passende Ziele finden
+  { id: 'r4', name: 'Rostkorsaren', icon: '☠️', pid: 's5a', level: 1, mult: 0.6, ships: ['fighter', 'frigate', 'fighter'], look: 'falcon', focus: 'yard' },
+  { id: 'r5', name: 'Sporenklan', icon: '🍄', pid: 's6b', level: 1, mult: 0.8, ships: ['fighter', 'fighter', 'bomber', 'frigate'], look: 'orion', focus: 'command' },
+  { id: 'r6', name: 'Eisenfaust', icon: '✊', pid: 's7a', level: 2, mult: 1.2, ships: ['destroyer', 'frigate', 'bomber', 'destroyer'], look: 'lance', focus: 'fort' },
+  { id: 'r8', name: 'Corvane-Garde', icon: '🦾', pid: 's8b', level: 3, mult: 4.5, ships: ['destroyer', 'bomber', 'frigate', 'fighter', 'destroyer', 'bomber'], look: 'lance', focus: 'command' },
+  { id: 'r7', name: 'Kobalt-Kartell', icon: '💠', pid: 's9a', level: 2, mult: 2.1, ships: ['bomber', 'fighter', 'destroyer', 'frigate', 'bomber'], look: 'orion', focus: 'yard' },
 ];
 export const rivalDef = (rid) => RIVALS.find((r) => r.id === rid);
 const planetDef = (pid) => SECTOR.planets.find((p) => p.id === pid);
@@ -68,7 +75,7 @@ export function rivalFleet(state, rid, scale = 1) {
   const target = r.mult * scale * refPower(state);
   let best = null;
   for (let L = 1; L <= SHIPS.maxLevel; L++) {
-    const f = { name: r.name, capital: { level: L }, ships: r.ships.map((cls) => ({ cls, level: L })) };
+    const f = { name: r.name, look: r.look, capital: { level: L }, ships: r.ships.map((cls) => ({ cls, level: L })) };
     const d = Math.abs(fleetPower(f) - target);
     if (!best || d < best.d) best = { f, d };
   }
@@ -94,6 +101,7 @@ const farAway = (state, rid) => rivalSystem(rivalDef(rid)) !== F.stationSystem(s
 export function cruiserBlock(state, c) {
   if (!c) return 'unbekannt';
   if (c.op) return 'unterwegs';
+  if (FL.isFlagship(c) && FL.flagshipBusy(state)) return 'am Boden im Einsatz';
   if (FL.cruiserPost(state, c)) return 'stationiert';
   if (!c.crew?.length) return 'ohne Crew';
   if (!FL.cruiserReady(state, c)) return 'in Reparatur';
@@ -101,7 +109,7 @@ export function cruiserBlock(state, c) {
 }
 
 /** Kreuzer, die für einen koordinierten Angriff bereitstehen. */
-export const readyCruisers = (state) => FL.getCruisers(state).filter((c) => !cruiserBlock(state, c));
+export const readyCruisers = (state) => [FL.getFlagship(state), ...FL.getCruisers(state)].filter((c) => c && !cruiserBlock(state, c));
 
 /** Boni und Mali eines Angriffs: Stufen für Angreifer (atk) und Verteidiger (def), Lebensfaktor des Verteidigers, Liste für die Anzeige. */
 export function siegeMods(state, rid, cids) {
@@ -130,15 +138,16 @@ export function siegeMods(state, rid, cids) {
     atk -= SIEGE.far;
     list.push({ id: 'far', good: false, icon: '⛽', name: 'Fernflug', text: `Rivale im Nachbarsystem: -${SIEGE.far} Stufe, ${Math.round(SIEGE.farTime / 60)} Min. länger unterwegs`, levels: -SIEGE.far });
   }
-  const t = SIEGE.towers[r.level] ?? 1;
+  const rfoc = focusDef(r.focus);
+  const t = Math.max(0, (SIEGE.towers[r.level] ?? 1) + rfoc.towers);
   def += t;
-  list.push({ id: 'towers', good: false, icon: '🗼', name: 'Stationsabwehr', text: `Geschütztürme der Station: +${t} Stufen für den Verteidiger`, levels: -t });
+  list.push({ id: 'towers', good: false, icon: '🗼', name: 'Stationsabwehr', text: `Geschütztürme der Station: +${t} Stufen für den Verteidiger${rfoc.towers ? ` (${rfoc.icon} ${rfoc.name})` : ''}`, levels: -t });
   if (rivalAlert(state, rid)) {
     def += SIEGE.alertLevels;
     list.push({ id: 'alert', good: false, icon: '🚨', name: 'Alarmbereitschaft', text: `Kürzlich angegriffen: +${SIEGE.alertLevels} Stufe für den Verteidiger`, levels: -SIEGE.alertLevels });
   }
   // Fairness: Underdog-Schutz (mehr Rumpf für den Schwächeren) und PvP-Deckel (hohe Stufen zählen halb)
-  const atkPower = cs.reduce((n, c) => n + fleetPower(FL.cruiserFleet(state, c)), 0);
+  const atkPower = cs.reduce((n, c) => n + fleetPower(FL.cruiserFleet(state, c, 'assault')), 0);
   const defPower = fleetPower(rivalFleet(state, rid));
   const hp = W.underdogFactor(atkPower, defPower);
   if (hp > 1) list.push({ id: 'underdog', good: false, icon: '🛡️', name: 'Underdog-Schutz', text: `Du bist deutlich stärker: Rumpf des Rivalen +${Math.round((hp - 1) * 100)} %, weniger Beute`, levels: 0 });
@@ -157,13 +166,13 @@ function seedOf(state, rid, salt) {
  * Großkampfschiffe an der Seite. owners[i] sagt, wem Schiff i der Kampfflotte gehört (für Schäden): { cid, escort } mit
  * escort = Platz im Kreuzer oder 'capital'.
  */
-export function wing(state, cids) {
-  const cs = attackerCruisers(state, cids).sort((a, b) => fleetPower(FL.cruiserFleet(state, b)) - fleetPower(FL.cruiserFleet(state, a)));
+export function wing(state, cids, ctx = 'assault') {
+  const cs = attackerCruisers(state, cids).sort((a, b) => fleetPower(FL.cruiserFleet(state, b, ctx)) - fleetPower(FL.cruiserFleet(state, a, ctx)));
   const now = warTime(state);
   const ships = [];
   const owners = [];
   cs.forEach((c, k) => {
-    if (k > 0) { ships.push({ cls: 'capital', level: FL.cruiserLevel(c) }); owners.push({ cid: c.id, escort: 'capital' }); }
+    if (k > 0) { ships.push({ cls: 'capital', ...FL.cruiserFleet(state, c, ctx).capital }); owners.push({ cid: c.id, escort: 'capital' }); }
   });
   for (const c of cs) {
     FL.escortsOf(c).forEach((e, i) => {
@@ -173,7 +182,7 @@ export function wing(state, cids) {
     });
   }
   const lead = cs[0];
-  return { fleet: { name: 'Koordinierter Verband', capital: { level: lead ? FL.cruiserLevel(lead) : 1 }, ships }, owners, lead: lead?.id };
+  return { fleet: { name: 'Koordinierter Verband', capital: lead ? FL.cruiserFleet(state, lead, ctx).capital : { level: 1 }, ships }, owners, lead: lead?.id };
 }
 
 /** Eine Schlacht des ganzen Verbands gegen die Station. Gibt { won, res, mine, foe, owners, mods } zurück. `salt` verändert nur den Zufall. */
@@ -233,9 +242,11 @@ export function startSiege(state, rid, cids) {
   const total = siegeTravel(state, rid);
   const group = `${rid}-${Math.floor(warTime(state))}`;
   const ids = new Set(cids);
-  const cruisers = FL.getCruisers(state).map((c) => (ids.has(c.id) ? { ...c, op: { kind: 'siege', rid, group, planet: r.pid, left: total, total } } : c));
-  const war = { ...state.war, log: [`🚀 Koordinierter Angriff: ${ids.size} Kreuzer fliegen zur Station der ${r.name} (${planetDef(r.pid)?.name}).`, ...(state.war.log ?? [])].slice(0, 12) };
-  return { ...state, war, fleet: { ...state.fleet, cruisers } };
+  const op = { kind: 'siege', rid, group, planet: r.pid, left: total, total };
+  const cruisers = FL.getCruisers(state).map((c) => (ids.has(c.id) ? { ...c, op } : c));
+  const flag = ids.has(FL.FLAG_ID) ? { ...(state.fleet.flag ?? {}), op } : state.fleet.flag;
+  const war = { ...state.war, log: [`🚀 Koordinierter Angriff: ${ids.size} ${ids.has(FL.FLAG_ID) ? 'Schiffe (mit Flaggschiff)' : 'Kreuzer'} fliegen zur Station der ${r.name} (${planetDef(r.pid)?.name}).`, ...(state.war.log ?? [])].slice(0, 12) };
+  return { ...state, war, fleet: { ...state.fleet, cruisers, ...(flag ? { flag } : {}) } };
 }
 
 // ---------- Rückzug ----------
@@ -273,26 +284,37 @@ function pushSpace(war, rep) {
  * gibt { fleet, war, credits, siege } zurück. Nur aufrufen, wenn die ganze Gruppe angekommen ist.
  */
 export function resolveSiege(state, war, cruisers, group, rng = Math.random) {
-  const members = cruisers.filter((c) => c.op?.kind === 'siege' && c.op.group === group);
+  // Flaggschiff (state.fleet.flag) und Kreuzer werden gleich behandelt: mapUnits wendet fn auf beide an.
+  const withFlag = FL.hasFlagship(state);
+  const mapUnits = (fleet, fn) => {
+    const out = { ...fleet, cruisers: fleet.cruisers.map(fn) };
+    if (withFlag) {
+      const u = fn({ id: FL.FLAG_ID, flag: true, ...(fleet.flag ?? {}) });
+      const { id, flag, name, crew, ...rest } = u;
+      out.flag = rest;
+    }
+    return out;
+  };
+  const s0 = { ...state, war, fleet: { ...state.fleet, cruisers } };
+  const flagUnit = FL.getFlagship(s0);
+  const members = [...cruisers, ...(flagUnit ? [flagUnit] : [])].filter((c) => c.op?.kind === 'siege' && c.op.group === group);
   const rid = members[0]?.op.rid;
   const r = rivalDef(rid);
-  const s0 = { ...state, war, fleet: { ...state.fleet, cruisers } };
-  // Waffen frei: die Kreuzer lösen sich aus ihrer Operation, Boni/Mali werden vom Stand beim Eintreffen bestimmt
+  // Waffen frei: die Schiffe lösen sich aus ihrer Operation, Boni/Mali werden vom Stand beim Eintreffen bestimmt
   const cids = members.map((c) => c.id);
-  const free = { ...s0, fleet: { ...s0.fleet, cruisers: cruisers.map((c) => (cids.includes(c.id) ? { ...c, op: null } : c)) } };
+  const free = { ...s0, fleet: mapUnits(s0.fleet, (c) => (cids.includes(c.id) ? { ...c, op: null } : c)) };
   if (!r || rivalDown(free, rid)) {
     return { fleet: free.fleet, war: { ...war, log: [`🛰️ Angriff abgebrochen: Station der ${r?.name ?? 'Rivalen'} ist nicht mehr angreifbar.`, ...(war.log ?? [])].slice(0, 12) }, credits: 0, siege: state.siege };
   }
   const sim = simulateSiege(free, rid, cids, 0);
   const now = war.time ?? 0;
   const supply = F.stationLevel(free) >= SIEGE.supplyLevel;
-  const rep = (t) => (supply ? t * SIEGE.supplyRepair : t);
+  const rep = (t) => (supply ? t * SIEGE.supplyRepair : t) * FL.repairMult(state);
   // Schäden: jedes verlorene Schiff des Verbands geht in die Reparatur seines Kreuzers (mit Nachschub in der halben Zeit)
   const hit = new Set(sim.res.lost.a);
-  const ready = (c) => FL.escortsOf(c);
-  const damaged = cruisers.map((c) => {
+  const damaged = mapUnits(free.fleet, (c) => {
     if (!cids.includes(c.id)) return c;
-    const escorts = ready(c).map((e) => ({ ...e }));
+    const escorts = FL.escortsOf(c).map((e) => ({ ...e }));
     let cap = c.repair;
     sim.owners.forEach((o, i) => {
       if (o.cid !== c.id || !hit.has(i)) return;
@@ -302,23 +324,24 @@ export function resolveSiege(state, war, cruisers, group, rng = Math.random) {
     if (hit.has('capital') && c.id === sim.lead) cap = now + rep(SHIPS.repair.capital);
     return { ...c, op: null, repair: cap, escorts };
   });
-  let cur = { ...free, fleet: { ...free.fleet, cruisers: damaged }, war };
-  let w = pushSpace(war, { id: `${Math.floor(now)}-${rid}-siege`, t: now, kind: 'siege', cid: sim.lead, pid: r.pid, seed: seedOf(free, rid, 0), a: pvpFleet(sim.mine), b: pvpFleet(sim.foe), opts: { hpB: sim.mods.hp }, won: sim.won, aName: sim.mine.name, bName: r.name });
+  let cur = { ...free, fleet: damaged, war };
+  let w = pushSpace(war, { id: `${Math.floor(now)}-${rid}-siege`, t: now, kind: 'siege', station: 'b', cid: sim.lead, pid: r.pid, seed: seedOf(free, rid, 0), a: pvpFleet(sim.mine), b: pvpFleet(sim.foe), opts: { hpB: sim.mods.hp }, won: sim.won, aName: sim.mine.name, bName: r.name, focus: r.focus ?? 'standard' });
+  record(w, { kind: sim.won ? 'siege-won' : 'siege-lost', name: r.name, replay: { type: 'space', a: pvpFleet(sim.mine), b: pvpFleet(sim.foe), seed: seedOf(free, rid, 0), won: sim.won, aName: sim.mine.name, bName: r.name, opts: { hpB: sim.mods.hp }, station: 'b', focus: r.focus ?? 'standard' } });
   const siege0 = getSiege(state);
   const mor = morale(state);
   const m2 = Math.max(-SIEGE.moraleMax, Math.min(SIEGE.moraleMax, mor + (sim.won ? 1 : -1)));
   const rivals = { ...siege0.rivals, [rid]: { ...(siege0.rivals?.[rid] ?? {}), alert: now + SIEGE.alert, ...(sim.won ? { down: now + SIEGE.down } : {}) } };
-  const siege = { ...siege0, rivals, morale: { v: m2, until: now + SIEGE.moraleTime }, wins: (siege0.wins ?? 0) + (sim.won ? 1 : 0) };
+  const siege = { ...siege0, rivals, morale: { v: m2, until: now + SIEGE.moraleTime }, wins: (siege0.wins ?? 0) + (sim.won ? 1 : 0), raids: (siege0.raids ?? 0) + 1 };
   let credits = 0;
   const names = cids.length;
   if (sim.won) {
     credits = siegeLoot(free, rid, sim.mods.atkPower, sim.mods.defPower);
     w = { ...w, log: [`✅ Station der ${r.name} bei ${planetDef(r.pid)?.name} zerschlagen! +${credits} Credits. Sie liegt ${Math.round(SIEGE.down / 3600)} h als Wrack.`, ...(w.log ?? [])].slice(0, 12) };
   } else {
-    // Niederlage: alle Kreuzer fliegen mit ihren Verlusten zurück zur Station
-    const back = cur.fleet.cruisers.map((c) => (cids.includes(c.id) ? retreatCruiser(c, now, { pid: r.pid, extra: siegeTravel(free, rid) - SIEGE.time, rng }) : c));
-    cur = { ...cur, fleet: { ...cur.fleet, cruisers: back } };
-    w = { ...w, log: [`💥 Angriff auf die Station der ${r.name} gescheitert: ${names} Kreuzer ziehen sich mit Verlusten zur Station zurück.`, ...(w.log ?? [])].slice(0, 12) };
+    // Niederlage: alle Schiffe fliegen mit ihren Verlusten zurück zur Station
+    const back = mapUnits(cur.fleet, (c) => (cids.includes(c.id) ? retreatCruiser(c, now, { pid: r.pid, extra: siegeTravel(free, rid) - SIEGE.time, rng }) : c));
+    cur = { ...cur, fleet: back };
+    w = { ...w, log: [`💥 Angriff auf die Station der ${r.name} gescheitert: ${names} Schiffe ziehen sich mit Verlusten zur Station zurück.`, ...(w.log ?? [])].slice(0, 12) };
   }
   return { fleet: cur.fleet, war: w, credits, siege };
 }

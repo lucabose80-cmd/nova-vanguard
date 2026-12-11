@@ -61,6 +61,8 @@ export function nextTierHint(state) {
 export const atBase = (state, charId) => !state.team.includes(charId) && !isGarrisoned(state, charId) && !isAway(state, charId);
 
 const power = (c) => charStats(c).atk * charStats(c).hp;
+/** Kreuzer-Besatzung ist dauerhaft abkommandiert: sie verteidigt die Basis nicht und bestimmt auch die Stärke der Angreifer nicht. */
+export const onCruiser = (state, charId) => (state.fleet?.cruisers ?? []).some((k) => k.crew?.includes(charId));
 
 /** Fest eingeteilte Wachen (nur freie Figuren zählen). */
 export const guardIds = (state) => (getBase(state).guards ?? []).filter((id) => state.roster.some((c) => c.id === id) && atBase(state, id));
@@ -117,6 +119,7 @@ export const EXP_OPTIONS = [
 ];
 const BASE_PER_HOUR = 45;
 export const EXP_LEVEL_CAP = 100;
+export const EXP_INCOME_SHARE = 0.055; // je Figur und Stunde, vom Kampfeinkommen (Credits/s) des Trupps
 export const SUPPLY_CARGO = 1.1; // Ladefläche: +10 % auf die Credits der Fahrt
 export const SUPPLY_EXTRA = 0.4; // Mitfahrer 2 und 3 bringen je 40 % (Balancing: Missionen bleiben Zusatz)
 export const CREDIT_SLOTS = 2; // höchstens 2 Credit-Missionen gleichzeitig, weitere Plätze für Sondermissionen
@@ -145,7 +148,11 @@ export function expReward(state, charId, hours) {
   const c = state.roster.find((x) => x.id === charId);
   const opt = EXP_OPTIONS.find((o) => o.hours === hours);
   if (!c || !opt) return 0;
-  return Math.ceil(BASE_PER_HOUR * hours * opt.mult * (1 + Math.min(c.level, EXP_LEVEL_CAP) / 100) * frontierReward(state));
+  const formula = BASE_PER_HOUR * hours * opt.mult * (1 + Math.min(c.level, EXP_LEVEL_CAP) / 100) * frontierReward(state);
+  // Deckel: höchstens ein Anteil des tatsächlichen Kampfeinkommens (gleitender Mittelwert). Die Formel allein
+  // hing nur an der vordersten Zone und überholte das Einkommen eines festsitzenden Trupps um das Mehrfache.
+  const cap = state.incomeAvg === undefined ? Infinity : EXP_INCOME_SHARE * state.incomeAvg * H * hours * opt.mult;
+  return Math.ceil(Math.min(formula, cap));
 }
 
 const vehicleLevel = (state, id) => (id ? garage(state).owned[id] ?? 0 : 0);
@@ -273,7 +280,7 @@ export function claimExpedition(state, index, now = state.lastTick ?? Date.now()
  * als Anteil der voll besetzten Basis (empty: Anteil des Trupps, wenn niemand außerhalb des Trupps ist). loot: Beute bei Abwehr in Kills der vordersten Zone.
  * plunder: Anteil der Credits aus zurückgekehrten, nicht abgeholten Missionen, den Plünderer mitnehmen. tierMult: Festung ruft stärkere Angreifer (die volle Besetzung wächst sonst davon). steal: Anteil der Credits auf der Hand, den sie bei einer Niederlage zusätzlich erbeuten.
  */
-export const RAID = { interval: 4 * H, relative: 1.4, empty: 0.15, roll: [0.85, 1.15], steep: 1.2, loot: 25, plunder: 0.7, steal: 0.02, tierMult: [1, 1, 2.2], logSize: 5 };
+export const RAID = { interval: 4 * H, relative: 1.2, empty: 0.15, roll: [0.85, 1.15], steep: 1.2, loot: 25, plunder: 0.7, steal: 0.02, tierMult: [1, 1, 1.8], logSize: 5 };
 const RAID_FACTIONS = ['rust', 'swarm', 'iron'];
 export const raidsActive = (state) => baseLevel(state) >= 1;
 
@@ -292,7 +299,7 @@ export function raidFaction(state) {
 export function raidPower(state) {
   const n = baseTier(state).defenders;
   const pool = state.roster
-    .filter((c) => !state.team.includes(c.id) && !isGarrisoned(state, c.id))
+    .filter((c) => !state.team.includes(c.id) && !isGarrisoned(state, c.id) && !onCruiser(state, c.id))
     .sort((a, b) => charStats(b).atk * charStats(b).hp - charStats(a).atk * charStats(a).hp)
     .slice(0, n)
     .map((c) => c.id);
@@ -370,7 +377,7 @@ export function resolveRaid(state, rng = Math.random) {
     s.credits -= stolen;
     lost += stolen;
   }
-  const result = { won, loot, lost, faction, defenders: n, chance };
+  const result = { won, loot, lost, faction, defenders: n, chance, n: (state.stats?.raidsWon ?? 0) + (state.stats?.raidsLost ?? 0) + 1 };
   const text = won
     ? `🛡️ Überfall abgewehrt (${n} Verteidiger): +${loot} Credits Beute`
     : n === 0

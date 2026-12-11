@@ -15,8 +15,9 @@ import * as FL from '../game/flotilla.js';
 import { FLEET as SHIPS } from '../game/shipData.js';
 import { FleetMix } from './SpaceBattleView.jsx';
 import { matchup, FACTION_PROFILES } from '../game/matchup.js';
-import { typeLine, typeInfo, moonsOf, orbitOwner } from '../game/world.js';
+import { typeLine, typeInfo, lookOf, moonsOf, orbitOwner } from '../game/world.js';
 import { ORBIT } from '../game/planetData.js';
+import CoreBrood from './CoreBrood.jsx';
 
 const ownerName = (o) => (o === PLAYER ? 'Du' : FACTIONS[o]?.name ?? 'Unbekannt');
 const ownerColor2 = (o) => (o === PLAYER ? '#3ee0ff' : FACTIONS[o]?.color ?? '#888');
@@ -224,6 +225,7 @@ export function PlanetCard({ game, pid, actions, power }) {
           {orbitOwner(war, pid) === PLAYER ? <b>Orbitalhoheit bei dir, Abwehr hier nur {pct(ORBIT.attack)}.</b> : orbitOwner(war, pid) && orbitOwner(war, pid) !== PLAYER ? `Orbitalhoheit bei ${ownerName(orbitOwner(war, pid))}. Erst den Mond nehmen macht den Planeten leichter.` : 'Erst den Mond nehmen macht den Planeten leichter.'}
         </div>
       )}
+      {p.type === 'core' && <CoreBrood />}
       {p.was && <div className="muted">{p.born ? `🌱 Junge Welt, entstanden aus ${p.was}.` : `💥 Einst ${p.was}, im Sternbruch zerbrochen.`}</div>}
       {sp.shield > 0 && <div className="muted">🛡️ Schutz nach Eroberung noch {fmtDuration(sp.shield)}</div>}
       {sp.cooldown > 0 && <div className="muted">⏳ Aufgegeben, angreifbar in {fmtDuration(sp.cooldown)}</div>}
@@ -235,7 +237,7 @@ export function PlanetCard({ game, pid, actions, power }) {
       <OrbitLine game={game} pid={pid} />
       <PlanetGlobe
         seedId={`war-${pid}`}
-        look={typeInfo(pid).look}
+        look={lookOf(pid)}
         aria={`Globus ${p.name}`}
         selected={globeSel}
         onSelect={setGlobeSel}
@@ -243,13 +245,13 @@ export function PlanetCard({ game, pid, actions, power }) {
           id: `r${idx}`,
           name,
           short: name,
-          base: typeInfo(pid).look?.colors?.[1] ? mixDark(typeInfo(pid).look.colors[1]) : '#2a3446',
+          base: lookOf(pid)?.colors?.[1] ? mixDark(lookOf(pid).colors[1]) : '#2a3446',
           lib: null,
           tint: ownerColor2(sp.owners[idx]),
           label: ownerName(sp.owners[idx]),
         }))}
         markers={[
-          { key: 'hq', lat: 62, lon: 0, icon: '🏛️', big: true, title: `Hauptquartier: ${ownerName(hqO)}`, color: ownerColor2(hqO) },
+          { key: 'hq', lat: 62, lon: 0, icon: '🏛️', sprite: hqO === PLAYER ? 'hq_own' : 'hq_foe', tag: hqO === PLAYER ? 'DEIN HQ' : 'HQ', big: true, title: `Hauptquartier: ${ownerName(hqO)}`, color: ownerColor2(hqO) },
           ...p.regions.flatMap((name, idx) =>
             sp.owners[idx] === 'purge'
               ? [{ key: `nest${idx}`, region: `r${idx}`, dlat: 6, dlon: 6, nest: true, title: `Nest der Verheerer in ${name}`, color: ownerColor2('purge') }]

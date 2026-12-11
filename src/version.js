@@ -1,6 +1,128 @@
-export const APP_VERSION = '0.9.91';
+export const APP_VERSION = '0.9.105';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.105',
+    date: '2026-12-11',
+    changes: [
+      'Basis und Hauptquartier sitzen jetzt auf der Planetenoberfläche statt darüber: Bodenplatte mit Schatten, folgt der Krümmung des Globus, verschwindet am Rand hinter dem Horizont und bekommt Licht und Schatten des Planeten. Das Namensschild ist dezenter. Gleiches in Gebiets- und Systemkarte',
+    ],
+  },
+  {
+    version: '0.9.104',
+    date: '2026-12-11',
+    changes: [
+      'Karten lesbarer: Die Basis (Feldlager, Außenposten, Festung) und das Hauptquartier sind jetzt echte Pixel-Grafiken mit Namensschild statt Emojis, das eigene HQ ist klar vom fremden zu unterscheiden',
+      'Systemkarte: Planeten überlappen sich nicht mehr, Namen und Sprungpunkt-Beschriftungen werden ohne Überlappung gesetzt (nur der gewählte Planet zeigt die Zusatzzeile am Handy). Größere Tippflächen und Schrift auf Karten',
+    ],
+  },
+  {
+    version: '0.9.103',
+    date: '2026-12-11',
+    changes: [
+      'Kreuzer-Typen: Beim Bauen und beim (teuren) Umrüsten wählst du Träger (+2 Begleitplätze), Schlachtkreuzer (+40 % Feuerkraft, 1 Platz weniger), Belagerungskreuzer (stark gegen Orbitalwachen und Stationen) oder Wachkreuzer (stark in der Verteidigung). Jeder Typ hat Stärke und Schwäche und eine eigene Silhouette. Der Linienkreuzer bleibt der ausgewogene Standard, alte Kreuzer sind Linienkreuzer',
+      'Stations-Ausrichtungen: Werft (Reparaturen in halber Zeit, günstigere Begleitschiffe), Festung (stärkere Türme und Garnisonen) oder Kommandoposten (+1 Dock, +1 Sprung Reichweite). Umrüsten kostet den halben Stationspreis; die Station sieht in der Schlacht entsprechend anders aus. Die Rivalen haben jetzt auch Ausrichtungen',
+      'Raumschlachten: Eigene Schiffe und Stationen haben einen blauen Rand und eine blaue Marke, Gegner einen roten, dazu die Kennzeichen DU und GEGNER. So erkennst du auch bei gleichem Typ und gleicher Fraktion, wer wer ist',
+    ],
+  },
+  {
+    version: '0.9.102',
+    date: '2026-12-11',
+    changes: [
+      'Missionen zahlen höchstens einen Anteil deines tatsächlichen Kampfeinkommens (vorher konnten sie bei festsitzendem Trupp ein Mehrfaches davon bringen)',
+      'Überfälle: Besatzungen auf Kreuzern bestimmen nicht mehr die Stärke der Angreifer (die Basis war ab der Festung kaum noch zu halten). Festung ruft 1,8-fache statt 2,2-fache Angreifer, Angriffskraft 1,2 statt 1,4',
+      'Fahrzeuge: Belagerungsläufer (Mörserschuss 2 statt 3 Sekunden Teamschaden) und Prisma-Panzer (+3,5 % pro Sekunde, bis +35 %) etwas gedämpft, da sie auf hoher Stufe weit vor den anderen lagen',
+    ],
+  },
+  {
+    version: '0.9.101',
+    date: '2026-12-11',
+    changes: [
+      'Rivalen-Stationen sind stärker abgestuft: Starke Rivalen brauchen deutlich höhere Schiffsstufen und mehr Schiffe, schwache bleiben leicht. Vier Schiffe auf Stufe 2 schlagen nicht mehr fast alles',
+      'Das Flaggschiff verteidigt die eigene Station mit, wenn es im Dock liegt (kein Raum- oder Bodeneinsatz) und heil ist. Erlittene Schäden gehen in seine Reparatur',
+    ],
+  },
+  {
+    version: '0.9.100',
+    date: '2026-12-11',
+    changes: [
+      'Flaggschiff mit eigener Begleitflotte: Wie ein Kreuzer bekommt das Flaggschiff Begleitschiffe (Jäger, Bomber, Zerstörer, Fregatten, Konterring), Stufen (bis 7) und Reparatur, im Lager unter „Flaggschiff“',
+      'Das Flaggschiff fliegt bei koordinierten Stationsangriffen mit (zählt als Schiff, braucht keine Crew). Solange es im Raumeinsatz ist, kann das Einsatzteam keine Bodenoperation starten und umgekehrt. Purge zerstört die Flotte mit dem Schiff',
+      'Fünf neue Rivalen-Stationen in den Kernsystemen: leichte (0,6 bis 0,8) bis sehr starke Ziele. Rivalen außerhalb der Stationsreichweite sind am Handy eingeklappt, Tippflächen mindestens 40 px',
+    ],
+  },
+  {
+    version: '0.9.99',
+    date: '2026-12-11',
+    changes: [
+      'Raumschlachten sehen jetzt nach Fraktion aus: Piraten, Brut, Konzern, Verheerer und Spieler haben eigene Silhouetten (Anbauten, Stacheln, Panzerplatten) und Farben. Die Rivalen (Nachtfalken, Graue Lanzen, Orion-Syndikat) haben eigene Farbschemata',
+      'Die Stufe sieht man am Schiff: mehr Geschütztürme und Seitenpods, hohe Stufen mit Leuchtlinie. Gleiche Schiffe haben kleine Varianten',
+      'Mehr Gefecht: Mündungsfeuer, Schildflackern, Einschlagfunken, Rauch und Feuer an beschädigten Schiffen, zerbrechende Wracks mit Trümmern, Druckwelle und Wackeln beim Kreuzer-Abschuss',
+      'Stationsangriffe und Belagerungen zeigen die Station als Kulisse mit feuernden Geschützen, bei Verlust brennt sie. Belagerungen erscheinen jetzt mit Replay in der Kriegschronik',
+      'Die Kernmutter-Szene nutzt die echten Figuren: dein Trupp feuert, die Kernmutter wankt, ihr Magma erlischt, die Brut kippt mit ihr um',
+    ],
+  },
+  {
+    version: '0.9.98',
+    date: '2026-12-11',
+    changes: [
+      'Kurze Pixelszenen für große Momente: Gebiet erobert (Fahne steigt), Gebiet verloren, Stationsangriff abgewehrt oder Station getroffen, Kernmutter besiegt, Galaxie wächst oder schrumpft, neues Fahrzeug, Kreuzer in Dienst',
+      'Jede Szene läuft beim ersten Mal immer, danach höchstens alle 20 Minuten (sonst nur das Banner). Tippen oder Überspringen schließt sie, der Cutscene-Schalter in den Optionen gilt auch hier',
+    ],
+  },
+  {
+    version: '0.9.97',
+    date: '2026-12-11',
+    changes: [
+      'Neue Erfolgs-Banner: Kurze Meldung mit Symbol und Klang bei Erfolgen, neuem Gebiet/Planet, Fahrzeug, Forschung, Relikt, Basis-Überfall, Eroberung/Verlust im Krieg, Stationsangriff, neuem Kreuzer und Galaxie-Wachstum',
+      'Ein Banner zugleich, Tippen schließt es, nichts blockiert das Spiel. Während Szenen, Berichten und nach Offline-Zeit erscheinen keine',
+    ],
+  },
+  {
+    version: '0.9.96',
+    date: '2026-12-11',
+    changes: [
+      'Die Galaxie wächst mit den Spielern: Pro Spieler gibt es ungefähr ein Randsystem (mindestens 3, höchstens 12), dazu bis zu 12 Startwelten. Neue Systeme erscheinen beim Saisonwechsel, im Saisonrückblick steht, welche',
+      'Schrumpfen nur über die Story: Gehen über eine ganze Saison weniger Spieler mit, reißt der nächste Sternbruch die überzähligen, verwaisten Randsysteme aus der Karte. Kern, Heimatsysteme und Systeme mit Stationen anderer Piloten bleiben',
+      'Alte Spielstände behalten ihre Karte; verschwundene Systeme werden sauber aufgelöst (Station und Standort zurück in die Heimat). Die Spielerzahl kommt aus einer austauschbaren Quelle, später aus Firebase',
+    ],
+  },
+  {
+    version: '0.9.95',
+    date: '2026-12-11',
+    changes: [
+      'Die Kernfresser haben eigene Gegner: Kernlarve, Kernbohrer, Glutspeier, Schwerkraftpanzer und der Boss Kernmutter Ysh. Schwarzer Panzer mit Magmarissen, eigene Köpfe, Waffen und Palette im Figurensystem',
+      'Neuer Kampfstil: Bohrbisse, Magmaspeier, Schwerkraftsog (Panzerung, Durchschlag hilft) und die Singularität der Kernmutter, die man unterbrechen muss',
+      'Sternbruch-Wellen bestehen jetzt aus Kernfressern; auf Kollapskern-Welten siehst du, wer dort haust (zugeklappt, Handy bleibt übersichtlich)',
+      'Die Bilanz der Vorsaison bestimmt, wie viele Planeten ein Sternbruch zerreißt: überrannt 3, gehalten 2, zurückgeschlagen 1. Der Rückblick nennt die weiteren Brüche',
+    ],
+  },
+  {
+    version: '0.9.94',
+    date: '2026-12-11',
+    changes: [
+      'Das Lager lebt bei Überfällen: Angreifer laufen durch das Tor an, deine Wachen schießen von ihren Posten, bei Niederlage glüht das Lager rot. Die Animation läuft direkt in der Lager-Szene (Feldlager, Außenposten, Festung)',
+      'Raumstation im Lager: Anflug-Warnung mit blinkendem Rand und näherkommenden Schiffen, dann eine kurze Raumschlacht an der Station. Beschädigte Station raucht und funkt; ist die Station zerstört, treibt ihr Wrack im Orbit (Neubau in der Werft)',
+      'Am Lager-Tab gibt es bei Anflug oder Schaden einen Knopf direkt zur Abwehr/Reparatur',
+    ],
+  },
+  {
+    version: '0.9.93',
+    date: '2026-12-11',
+    changes: [
+      'Die Galaxie ist viel größer: 13 neue Systeme (5 im Kern, 8 am Rand zwischen den Startwelten) mit 39 Planeten und 8 Monden, alle auf der einen gemeinsamen Karte. Namen, Planetentypen, Boni und Gebiete werden fest aus Seeds erzeugt, für alle Spieler gleich; Farbton je Planet leicht verschieden',
+      'Neue Zwischenstufen (1,5 bis 4,5): Für kleine Flotten und Kreuzer gibt es jetzt viele mittlere Ziele statt nur leicht oder sehr schwer. 22 neue Sprungpunkte, jedes System hat eigene Boni',
+      'Galaxiekarte am Handy ist jetzt verschiebbar und startet bei deinem Heimatsystem. Alte Spielstände bekommen die neuen Welten automatisch',
+    ],
+  },
+  {
+    version: '0.9.92',
+    date: '2026-12-11',
+    changes: [
+      'Neu: die Annalen der Galaxie, das Story-Archiv. Alle Jahre der Galaxie an einem Ort (Saison-Fenster oder Optionen): je Verheerung Anführer, Ausgang, deine Gefallenen und Ehrentitel. Jeder Eintrag ist als Zwischensequenz erneut abspielbar',
+      'Ehrentitel statt Ranglisten: Wer bei einer Verheerung deutlich herausragt, steht mit einem Namen in der Chronik, zum Beispiel Schildmarschall (Anführer der Verteidigung), Hüter der Bastion, Zahlmeister der Front, Auge der Galaxie oder Wolf der Sektoren (überproportional viele Kompanien angegriffen). Ohne klaren Vorsprung wird kein Titel vergeben. Heute mit Stellvertreter-Kompanien, später mit echten Spielern',
+    ],
+  },
   {
     version: '0.9.91',
     date: '2026-12-11',

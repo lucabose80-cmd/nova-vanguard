@@ -174,8 +174,8 @@ export const VEHICLES = {
   },
   titan: {
     name: 'Belagerungsläufer', icon: '🦾', cost: 12000, kind: 'ground',
-    desc: 'Schwerer Läufer: Mörserschuss alle 9 s (3 Sekunden Teamschaden, bei Bossen mit Boss-Schaden)',
-    slots: {}, bonus: { shell: 3 },
+    desc: 'Schwerer Läufer: Mörserschuss alle 9 s (2 Sekunden Teamschaden, bei Bossen mit Boss-Schaden)',
+    slots: {}, bonus: { shell: 2 },
   },
   bike: {
     name: 'Jagdbike', icon: '🏍️', cost: 1200, kind: 'ground',
@@ -194,8 +194,8 @@ export const VEHICLES = {
   },
   prism: {
     name: 'Prisma-Panzer', icon: '🔆', cost: 8000, kind: 'ground',
-    desc: 'Schwebepanzer mit Strahlkanone: Dauerstrahl, +5 % Schaden pro Sekunde auf demselben Gegner (bis +50 %)',
-    slots: {}, bonus: { focus: 0.05 },
+    desc: 'Schwebepanzer mit Strahlkanone: Dauerstrahl, +3,5 % Schaden pro Sekunde auf demselben Gegner (bis +35 %)',
+    slots: {}, bonus: { focus: 0.035 },
   },
   miner: {
     name: 'Minenraupe', icon: '🧨', cost: 5000, kind: 'ground',
@@ -283,6 +283,11 @@ export const ATTACKS = {
   rocketVolley: atk('Raketensalve', 'volley', 2, 2.6, { hits: 8, fx: { color: '#ffd24d' } }),
   forgePlate: atk('Schmiedepanzer', 'plating', 1.2, 0, { dur: 6, fx: { color: '#d0d6e8' } }),
   quake: atk('Hammerbeben', 'blast', 2.2, 2.6, { fx: { color: '#c9a27a' } }),
+  // Kernfresser
+  drillBite: atk('Bohrbiss', 'melee', 1.4, 2, { fx: { color: '#ff8a3d' } }),
+  magmaSpit: atk('Magmaspeier', 'blast', 1.8, 2.2, { dot: { power: 1, dur: 3 }, fx: { color: '#ff5a1f' } }),
+  gravityPull: atk('Schwerkraftsog', 'plating', 1.2, 0, { dur: 5, fx: { color: '#b63cff' } }),
+  singularity: atk('Singularität', 'charge', 3.5, 11, { interrupt: 2, fx: { color: '#e0b8ff' } }),
   orbitalStrike: atk('Orbitalschlag', 'charge', 3.5, 11, { interrupt: 2.5, fx: { color: '#3ee0ff' } }),
 };
 
@@ -315,7 +320,16 @@ export const ENEMY_TYPES = {
   purgeRavager: { name: 'Wüter', icon: '👹', hp: 1.6, atk: 1.2, attacks: ['bash', 'stomp'] },
   purgeCarapace: { name: 'Panzerträger', icon: '🛡️', hp: 1.8, atk: 0.9, attacks: ['bash', 'shards'] },
   purgeOverlord: { name: 'Nestkönig', icon: '👑', hp: 3, atk: 1.4, attacks: ['broodSwarm', 'toxicCloud'] },
+  // Kernfresser (Sternbruch, Kollapskern-Welten); Grafik: pixel/rig/devourer.js. Kampfstil: Schwerkraft und Magma,
+  // wenige schwere Treffer statt Schwärme, Ladeangriffe, die man unterbrechen muss.
+  coreLarva: { name: 'Kernlarve', icon: '🐛', hp: 0.7, atk: 1.2, attacks: ['claw', 'drillBite'] },
+  coreBurrower: { name: 'Kernbohrer', icon: '🕳️', hp: 1.5, atk: 1.2, attacks: ['drillBite', 'stomp'] },
+  coreSpewer: { name: 'Glutspeier', icon: '🌋', hp: 0.8, atk: 1.5, attacks: ['magmaSpit', 'gravityPull'] },
+  coreHusk: { name: 'Schwerkraftpanzer', icon: '🧲', hp: 2, atk: 0.9, attacks: ['bash', 'gravityPull'] },
 };
+
+/** Die Kernmutter: Boss der Kollapskern-Welten und Anführerin der Kernfresser im Sternbruch. */
+export const CORE_BOSS = { name: 'Kernmutter Ysh', icon: '☄️', sprite: 'coreMother', attacks: ['magmaSpit', 'gravityPull', 'drillBite', 'singularity'] };
 
 // Angriffsfolgen der Gebietsbosse (werden reihum gespielt)
 export const BOSS_ATTACKS = {

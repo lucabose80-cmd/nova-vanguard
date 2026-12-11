@@ -118,3 +118,35 @@ describe('Orbit und Abfangen', () => {
     expect(fleetsBySystem(s).s2.own).toBeTruthy();
   });
 });
+
+describe('Kreuzertypen und Stations-Ausrichtungen', () => {
+  const mk = (type) => ({ ...base(), fleet: { station: { system: 's2', level: 3 }, cruisers: [{ id: 'c1', crew: ['x'], op: null, ...(type ? { type } : {}) }] } });
+  it('Typ ändert Begleitplätze und Werte, Linienkreuzer bleibt Standard', async () => {
+    const { cruiserType, escortSlots, cruiserFleet } = await import('./flotilla.js');
+    const line = mk(null).fleet.cruisers[0];
+    expect(cruiserType(line)).toBe('line');
+    expect(escortSlots(mk('carrier').fleet.cruisers[0])).toBe(escortSlots(line) + 2);
+    expect(escortSlots(mk('battle').fleet.cruisers[0])).toBe(escortSlots(line) - 1);
+    expect(cruiserFleet(mk(null), line).capital.hpMult).toBeUndefined();
+    expect(cruiserFleet(mk('battle'), mk('battle').fleet.cruisers[0]).capital.dpsMult).toBeGreaterThan(1.3);
+  });
+  it('Belagerer stark im Angriff, Wache stark in der Verteidigung', async () => {
+    const { cruiserFleet } = await import('./flotilla.js');
+    const g = (t, ctx) => cruiserFleet(mk(t), mk(t).fleet.cruisers[0], ctx).capital;
+    expect(g('siege', 'assault').dpsMult).toBeGreaterThan(g('line', 'assault').dpsMult ?? 1);
+    expect(g('siege', 'defend').dpsMult).toBeLessThan(1);
+    expect(g('guard', 'defend').hpMult).toBeGreaterThan(1.3);
+    expect(g('guard', 'assault').dpsMult).toBeLessThan(1);
+  });
+  it('Typen verändern den Schlachtausgang in der Erwartung', async () => {
+    const { cruiserFleet, factionFleet } = await import('./flotilla.js');
+    const foe = factionFleet('rust', 3);
+    const ch = (t) => battleChance(cruiserFleet(mk(t), mk(t).fleet.cruisers[0], 'assault'), foe);
+    expect(ch('siege')).toBeGreaterThanOrEqual(ch('guard'));
+  });
+  it('Teamfarben unterscheiden gleiche Flotten in der Szene-Aufstellung', () => {
+    const a = factionFleet('rust', 2);
+    const r = simulateBattle(a, a, 5);
+    expect(r.a[0].id).not.toBe(r.b[0].id);
+  });
+});

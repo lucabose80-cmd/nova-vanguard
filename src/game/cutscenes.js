@@ -6,6 +6,7 @@ import * as ST from './story.js';
 import { campStage, CAMP_STAGES } from './camp.js';
 import { getRelics, RELICS } from './meta.js';
 import { fleetCutscene } from './fleet.js';
+import { homeName } from './startWorld.js';
 
 const LS_KEY = 'nova-vanguard-cutscenes';
 const listeners = new Set();
@@ -33,7 +34,7 @@ export function splitText(text) {
 const hasSeen = (state, id) => (S.getAccount(state).cutsSeen ?? []).includes(id);
 
 /** Baut die Sequenz: Titel plus Text in Bildschirmen, Bildthemen wechseln in der Reihenfolge von themes. */
-function build(id, title, text, themes, extra = {}) {
+export function build(id, title, text, themes, extra = {}) {
   const parts = splitText(text);
   const frames = parts.map((p, i) => ({ theme: themes[Math.min(themes.length - 1, Math.floor((i * themes.length) / parts.length))], text: p }));
   return { id, title, frames, ...extra };
@@ -92,7 +93,7 @@ const END_SCENES = {
     ['dawn', 'Wer sich versteckt hat, kriecht hervor. Ein neues Jahr beginnt, und die Jäger ziehen weiter.'],
   ],
   collapse: [
-    ['collapse-omen', 'Die Beben werden zu einem einzigen Dröhnen. Risse laufen über die Welt, und aus ihnen quillt Licht.'],
+    ['collapse-omen', 'Die Beben werden zu einem einzigen Dröhnen. Risse laufen über die Welt, und aus ihnen quillt Glut. Etwas Schwarzes kriecht hinaus: die Kernfresser.'],
     ['collapse', 'Der Planet zerbricht. Trümmer fliegen in den Orbit, und die Druckwelle fegt über alle Lager.'],
     ['lost', 'Wer nicht rechtzeitig evakuiert wurde, ist verloren. Die Basen liegen in Trümmern, die Crew ist verstreut.'],
     ['void', 'Staub legt sich über das Sternensystem. Für einen Moment ist nichts mehr da.'],
@@ -114,7 +115,7 @@ export function pendingCutscene(state, now = Date.now()) {
   const kills = state.stats?.kills ?? 0;
 
   if (!hasSeen(state, 'intro') && kills < 50) {
-    return build('intro', 'Kepler-7', ST.newcomerIntro(state, now), ['intro', 'camp']);
+    return build('intro', homeName(), ST.newcomerIntro(state, now), ['intro', 'camp']);
   }
   if (ph.id === 'purge' && ph.left <= END_WINDOW_MS && !hasSeen(state, `end-${id}`)) {
     const sc = END_SCENES[kindId] ?? END_SCENES.swarm;
@@ -181,4 +182,4 @@ export function replayCutscene(state, now = Date.now()) {
   return build(`replay-${ch.key}`, ch.title, ch.text, themes, { danger: S.EVENT_PHASES.includes(ph.id), replay: true });
 }
 
-export const THEMES_FOR_TEST = Object.values(KIND_THEME).flatMap((k) => [k, `${k}-omen`]).concat(['intro', 'camp', 'dusk', 'dawn', 'ruins', 'victory', 'outpost', 'fortress', 'ship', 'station', 'relic', 'recruit', 'collapse', 'collapse-omen', 'lost', 'void', 'shipyard', 'launch', 'repair']);
+export const THEMES_FOR_TEST = Object.values(KIND_THEME).flatMap((k) => [k, `${k}-omen`]).concat(['intro', 'camp', 'dusk', 'dawn', 'ruins', 'victory', 'outpost', 'fortress', 'ship', 'station', 'relic', 'recruit', 'collapse', 'collapse-omen', 'lost', 'void', 'shipyard', 'launch', 'repair', 'captured', 'planet-lost', 'station-won', 'station-lost', 'mother-down', 'galaxy-grow', 'galaxy-shrink', 'vehicle', 'cruiser']);

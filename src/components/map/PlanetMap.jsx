@@ -5,6 +5,7 @@ import { getBiome } from '../../pixel/biomes.js';
 import { liberation } from './mapLayout.js';
 import PlanetGlobe from './PlanetGlobe.jsx';
 import { BASE_TIERS, baseLevel, nextTierHint } from '../../game/base.js';
+import { baseIconName } from '../../pixel/icons.js';
 
 /** Befreiung aller Gebiete eines Planeten (0..1 je Gebiet). */
 export function regionLiberation(game, planetId, regionId) {
@@ -34,7 +35,7 @@ export default function PlanetMap({ game, planetId, wide, onOpen }) {
   const tier = BASE_TIERS[tierIdx];
   const hasBase = loc.planet === planetId;
   const markers = [];
-  if (hasBase) markers.push({ key: 'base', region: planet.regions[0].id, dlat: -15, dlon: 0, icon: tier.icon, big: true, title: `${tier.name}`, color: '#3ee0ff' });
+  if (hasBase) markers.push({ key: 'base', region: planet.regions[0].id, dlat: -15, dlon: 0, icon: tier.icon, sprite: baseIconName(tierIdx), tag: tier.name.toUpperCase(), big: true, title: `${tier.name}`, color: '#3ee0ff' });
   status.forEach((s) => {
     if (s.done) markers.push({ key: `held-${s.r.id}`, region: s.r.id, dlat: 14, dlon: -12, icon: '🚩', title: `${s.r.name} gehalten` });
     else if (!s.lock) markers.push({ key: `boss-${s.r.id}`, region: s.r.id, dlat: 14, dlon: 12, icon: s.r.boss.icon, title: `Gebietsboss ${s.r.boss.name}` });

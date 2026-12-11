@@ -756,7 +756,8 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 /* Raumschlacht */
 .space-view { display: flex; flex-direction: column; gap: 6px; }
 .space-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; }
-.space-side { flex: 1; line-height: 1.3; }
+.space-side { flex: 1; line-height: 1.3; border-top: 3px solid transparent; padding-top: 3px; }
+.space-tag { color: #fff; font-size: 10px; padding: 1px 5px; border-radius: 6px; letter-spacing: .04em; }
 .space-side.foe { text-align: right; }
 .space-canvas-wrap { position: relative; }
 .space-canvas { width: 100%; aspect-ratio: 220 / 124; image-rendering: pixelated; border-radius: 6px; display: block; background: #02030a; }
@@ -858,3 +859,43 @@ body[data-guide-target="war-report"] [data-guide="war-report"],
 body[data-guide-target="station-up"] [data-guide="station-up"],
 body[data-guide-target="cruisers"] [data-guide="cruisers"],
 body[data-guide-target="rivals"] [data-guide="rivals"] { outline: 2px solid #ffd24d; outline-offset: 2px; border-radius: 8px; animation: guide-pulse 1.2s infinite; }
+
+/* Annalen (Story-Archiv) */
+.annals { display: flex; flex-direction: column; gap: 8px; }
+.annals-entry { border-top: 1px solid #ffffff12; }
+.annals-head { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: 6px 2px; cursor: pointer; }
+.annals-head .outcome { font-size: 0.75rem; }
+.annals-head .outcome.o0 { color: #ff6a6a; }
+.annals-head .outcome.o1 { color: #ffcf4a; }
+.annals-head .outcome.o2 { color: #6aff9a; }
+.annals-caret { margin-left: auto; opacity: 0.6; }
+.annals-body p { margin: 6px 0; }
+.annals-honor { border-left: 3px solid var(--gold); padding-left: 8px; }
+.annals-honor.you { border-left-color: #6aff9a; }
+
+/* Handy: Tippflächen im Stationsangriff und in der Flottenansicht mind. 40 px */
+.siege .chip, .fleet-sheet .btn-small, .fleet .garrison-chips .chip { min-height: 40px; }
+/* Erfolgsmomente (MomentToasts): schmales Banner oben, tippen = weg, blockiert nichts außer sich selbst */
+.moment {
+  position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 8px); transform: translateX(-50%); z-index: 40;
+  display: flex; align-items: center; gap: 10px; max-width: min(92vw, 420px); padding: 8px 14px 8px 10px; border-radius: 12px;
+  background: rgba(10, 14, 28, 0.94); border: 1px solid #ffd24d; color: inherit; text-align: left; cursor: pointer;
+  box-shadow: 0 0 18px rgba(255, 210, 77, 0.35); animation: moment-in 3.4s ease-out forwards;
+}
+.moment-bad { border-color: #ff4d6d; box-shadow: 0 0 18px rgba(255, 61, 110, 0.4); }
+.moment-neutral { border-color: #6aa8ff; box-shadow: 0 0 14px rgba(106, 168, 255, 0.35); }
+.moment-ico { font-size: 1.7rem; line-height: 1; animation: moment-pop 0.5s ease-out; }
+.moment-txt { display: flex; flex-direction: column; font-size: 0.85rem; line-height: 1.25; }
+.moment-txt small { color: var(--muted); font-size: 0.72rem; }
+@keyframes moment-in { 0% { opacity: 0; transform: translate(-50%, -16px); } 8% { opacity: 1; transform: translate(-50%, 0); } 90% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes moment-pop { 0% { transform: scale(0.3) rotate(-20deg); } 60% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .moment, .moment-ico { animation-duration: 0.01s; } }
+
+/* Kreuzer-Typen und Stations-Ausrichtungen */
+.type-tiles { display: grid; grid-template-columns: 1fr; gap: 6px; margin: 6px 0; }
+@media (min-width: 700px) { .type-tiles { grid-template-columns: 1fr 1fr; } }
+.type-tile { display: flex; flex-direction: column; gap: 2px; text-align: left; min-height: 44px; padding: 8px 10px; font: inherit; font-size: 0.8rem; color: inherit; background: #ffffff0a; border: 1px solid var(--panel-border); border-radius: 10px; cursor: pointer; }
+.type-tile.on { border-color: var(--accent); background: #ffffff14; }
+.type-tile:disabled { opacity: 0.55; cursor: default; }
+.type-pro { color: #7fe39a; }
+.type-con { color: #ff9a8a; }

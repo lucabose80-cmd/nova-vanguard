@@ -5,6 +5,8 @@
 import { ZONES_PER_REGION, ZONES_PER_SECTION } from '../../game/data.js';
 import { hash } from '../../pixel/biomes.js';
 import { MOONS } from '../../game/planetData.js';
+import { GEN_MAPS } from '../../game/galaxyGen.js';
+import { onGalaxyApplied } from '../../game/world.js';
 import { onStartApplied } from '../../game/startWorld.js';
 
 const MOON_PARENT = Object.fromEntries(MOONS.map((m) => [m.id, m.moonOf]));
@@ -291,10 +293,19 @@ export const SYSTEM_MAPS = [
       { war: 'n3', angle: 3.8, size: 18, dormant: true },
     ],
   },
+  // Erzeugte Rand- und Kernsysteme (galaxyGen.js)
+  ...GEN_MAPS,
 ];
 
 // Das Heimatsystem folgt dem Startplaneten des Spielers (startWorld.js)
 onStartApplied((w) => { Object.assign(SYSTEM_MAPS[0], { name: w.system, pos: w.pos }); SYSTEM_MAPS[0].star.name = w.star; });
+
+// Randsysteme kommen und gehen mit der Spielerzahl (galaxySize.js): SYSTEM_MAPS zeigt nur die vorhandenen
+const ALL_SYSTEM_MAPS = [...SYSTEM_MAPS];
+onGalaxyApplied((active) => {
+  SYSTEM_MAPS.length = 0;
+  SYSTEM_MAPS.push(...ALL_SYSTEM_MAPS.filter((s) => active(s.id)));
+});
 
 export const GALAXIES = [
   { id: 'g1', name: 'Nova-Galaxie', color: '#9fb8ff', core: '#ffe6b0', systems: SYSTEM_MAPS, system: SYSTEM_MAPS[0] },

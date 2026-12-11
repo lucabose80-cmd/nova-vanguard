@@ -18,10 +18,10 @@ export function mulberry(seed) {
 const lvlMult = (level) => Math.pow(FLEET.levelStep, Math.max(1, level) - 1);
 
 /** Kampfwerte eines Schiffs (Klasse 'capital' = Kreuzer/Kommandoschiff). */
-export function shipStats(cls, level) {
+export function shipStats(cls, level, mods = null) {
   const base = cls === 'capital' ? CAPITAL : SHIP_CLASSES[cls];
   const m = lvlMult(level);
-  return { hp: base.hp * m, dps: base.dps * m };
+  return { hp: base.hp * m * (mods?.hpMult ?? 1), dps: base.dps * m * (mods?.dpsMult ?? 1) };
 }
 
 /** Kontert `a` die Klasse `b`? */
@@ -37,11 +37,11 @@ export function fleetLevel(fleet) {
 /** Grobe Kampfkraft (zum Vergleichen und Sortieren, nicht für den Ausgang). */
 export function fleetPower(fleet) {
   if (!fleet) return 0;
-  const all = [{ cls: 'capital', level: fleet.capital?.level ?? 1 }, ...(fleet.ships ?? [])];
+  const all = [{ cls: 'capital', level: fleet.capital?.level ?? 1, ...fleet.capital }, ...(fleet.ships ?? [])];
   let hp = 0;
   let dps = 0;
   for (const s of all) {
-    const st = shipStats(s.cls, s.level);
+    const st = shipStats(s.cls, s.level, s);
     hp += st.hp;
     dps += st.dps;
   }
@@ -62,10 +62,10 @@ export function pvpFleet(fleet) {
 }
 
 function units(fleet, side, hpMult = 1) {
-  const list = [{ cls: 'capital', level: fleet.capital?.level ?? 1, ref: 'capital' }, ...(fleet.ships ?? []).map((s, i) => ({ ...s, ref: i }))];
+  const list = [{ ...fleet.capital, cls: 'capital', level: fleet.capital?.level ?? 1, ref: 'capital' }, ...(fleet.ships ?? []).map((s, i) => ({ ...s, ref: i }))];
   return list.map((s, i) => {
-    const st = shipStats(s.cls, s.level);
-    return { id: `${side}${i}`, side, slot: i, ref: s.ref, cls: s.cls, level: s.level, hp: st.hp * hpMult, maxHp: st.hp * hpMult, dps: st.dps, cd: 0, target: null };
+    const st = shipStats(s.cls, s.level, s);
+    return { id: `${side}${i}`, side, slot: i, ref: s.ref, cls: s.cls, type: s.type, level: s.level, hp: st.hp * hpMult, maxHp: st.hp * hpMult, dps: st.dps, cd: 0, target: null };
   });
 }
 
@@ -131,8 +131,8 @@ export function simulateBattle(fleetA, fleetB, seed = 1, opts = {}) {
     winner,
     time: t,
     shots,
-    a: a.map(({ id, cls, level, maxHp, ref }) => ({ id, cls, level, maxHp, ref })),
-    b: b.map(({ id, cls, level, maxHp, ref }) => ({ id, cls, level, maxHp, ref })),
+    a: a.map(({ id, cls, type, level, maxHp, ref }) => ({ id, cls, type, level, maxHp, ref })),
+    b: b.map(({ id, cls, type, level, maxHp, ref }) => ({ id, cls, type, level, maxHp, ref })),
     lost: { a: lost(a), b: lost(b) },
     survive: { a: survive(a), b: survive(b) },
   };
