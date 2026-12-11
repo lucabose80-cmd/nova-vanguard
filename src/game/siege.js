@@ -41,14 +41,14 @@ export const SIEGE = {
 
 export const RIVALS = [
   { id: 'r1', name: 'Nachtfalken', icon: '🦅', pid: 'w2', level: 1, mult: 1.0, ships: ['fighter', 'frigate', 'destroyer', 'fighter'], look: 'falcon' },
-  { id: 'r2', name: 'Graue Lanzen', icon: '🔱', pid: 'w5', level: 2, mult: 1.4, ships: ['destroyer', 'bomber', 'frigate', 'fighter', 'destroyer'], look: 'lance' },
-  { id: 'r3', name: 'Orion-Syndikat', icon: '🌠', pid: 'w6', level: 3, mult: 1.9, ships: ['bomber', 'destroyer', 'fighter', 'frigate', 'bomber', 'destroyer'], look: 'orion' },
+  { id: 'r2', name: 'Graue Lanzen', icon: '🔱', pid: 'w5', level: 2, mult: 1.7, ships: ['destroyer', 'bomber', 'frigate', 'fighter', 'destroyer'], look: 'lance' },
+  { id: 'r3', name: 'Orion-Syndikat', icon: '🌠', pid: 'w6', level: 3, mult: 2.6, ships: ['bomber', 'destroyer', 'fighter', 'frigate', 'bomber', 'destroyer'], look: 'orion' },
   // Neue Systeme (galaxyGen.js): Zwischenstufen, damit kleine und mittlere Flotten passende Ziele finden
   { id: 'r4', name: 'Rostkorsaren', icon: '☠️', pid: 's5a', level: 1, mult: 0.6, ships: ['fighter', 'frigate', 'fighter'], look: 'falcon' },
   { id: 'r5', name: 'Sporenklan', icon: '🍄', pid: 's6b', level: 1, mult: 0.8, ships: ['fighter', 'fighter', 'bomber', 'frigate'], look: 'orion' },
-  { id: 'r6', name: 'Eisenfaust', icon: '✊', pid: 's7a', level: 2, mult: 1.15, ships: ['destroyer', 'frigate', 'bomber', 'destroyer'], look: 'lance' },
-  { id: 'r8', name: 'Corvane-Garde', icon: '🦾', pid: 's8b', level: 3, mult: 3.2, ships: ['destroyer', 'bomber', 'frigate', 'fighter', 'destroyer', 'bomber'], look: 'lance' },
-  { id: 'r7', name: 'Kobalt-Kartell', icon: '💠', pid: 's9a', level: 2, mult: 1.6, ships: ['bomber', 'fighter', 'destroyer', 'frigate', 'bomber'], look: 'orion' },
+  { id: 'r6', name: 'Eisenfaust', icon: '✊', pid: 's7a', level: 2, mult: 1.2, ships: ['destroyer', 'frigate', 'bomber', 'destroyer'], look: 'lance' },
+  { id: 'r8', name: 'Corvane-Garde', icon: '🦾', pid: 's8b', level: 3, mult: 4.5, ships: ['destroyer', 'bomber', 'frigate', 'fighter', 'destroyer', 'bomber'], look: 'lance' },
+  { id: 'r7', name: 'Kobalt-Kartell', icon: '💠', pid: 's9a', level: 2, mult: 2.1, ships: ['bomber', 'fighter', 'destroyer', 'frigate', 'bomber'], look: 'orion' },
 ];
 export const rivalDef = (rid) => RIVALS.find((r) => r.id === rid);
 const planetDef = (pid) => SECTOR.planets.find((p) => p.id === pid);
