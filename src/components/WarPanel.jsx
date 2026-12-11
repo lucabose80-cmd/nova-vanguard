@@ -1,4 +1,5 @@
 import PlanetGlobe from './map/PlanetGlobe.jsx';
+import RaidCard from './RaidCard.jsx';
 import { homeName } from '../game/startWorld.js';
 import { useState } from 'react';
 import WarReport from './WarReport.jsx';
@@ -77,6 +78,7 @@ export function WarBar({ game, actions, view, onView }) {
       </div>
       {over > 0 && <div className="war-warn">Überdehnt: Garnisonen −{pct(Math.min(1 - WAR.overextendFloor, WAR.overextendPenalty * over))}<span className="war-warn-more">, Fraktionen greifen härter an. Gib einen Planeten auf oder skille Logistik.</span></div>}
       <IncomingStatus war={war} onAlarm={actions.callAlarm} />
+      <RaidCard game={game} actions={actions} compact />
       {war.op && <OpStatus war={war} onCancel={actions.cancelOperation} />}
       {F.getFleet(game).cruisers.filter((k) => k.op).map((k) => (
         <div key={k.id} className="muted">{k.op.kind === 'retreat' ? '↩️' : k.op.kind === 'siege' ? '🏴' : '🛰️'} {F.cruiserName(F.getFleet(game).cruisers.indexOf(k))}: {k.op.kind === 'retreat' ? 'Rückflug zur Station' : k.op.kind === 'siege' ? 'Angriff auf Rivalenstation' : W.planetDef(k.op.planet).name} · {fmtDuration(Math.max(0, k.op.left))}</div>

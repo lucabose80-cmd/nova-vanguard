@@ -19,6 +19,7 @@ import * as W from './game/war.js';
 import * as F from './game/fleet.js';
 import * as FL from './game/flotilla.js';
 import * as SG from './game/siege.js';
+import * as RD from './game/stationRaid.js';
 import * as D from './game/dev.js';
 import { syncDaily, claimDaily } from './game/daily.js';
 import { startResearch, syncResearch, seeRelics } from './game/meta.js';
@@ -283,6 +284,8 @@ export default function App() {
     startCruiserOp: act(F.startCruiserOp),
     cancelCruiserOp: act(F.cancelCruiserOp),
     startSiege: act(SG.startSiege),
+    raidAlarm: act(RD.raidAlarm),
+    repairStation: act(RD.repairStation),
     buildEscort: act(FL.buildEscort),
     upgradeEscort: act(FL.upgradeEscort),
     upgradeCruiser: act(FL.upgradeCruiser),

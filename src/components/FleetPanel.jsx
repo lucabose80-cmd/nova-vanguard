@@ -11,6 +11,7 @@ import * as FL from '../game/flotilla.js';
 import { fleetLevel } from '../game/spaceBattle.js';
 import FleetSheet from './FleetSheet.jsx';
 import SiegePanel from './SiegePanel.jsx';
+import RaidCard from './RaidCard.jsx';
 import * as SG from '../game/siege.js';
 import { FleetMix } from './SpaceBattleView.jsx';
 
@@ -191,6 +192,7 @@ export default function FleetPanel({ game, actions }) {
             <button className="chip" onClick={() => document.getElementById('fleet-cruisers')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>⚔️ Kreuzer</button>
             {game.war?.joined && <button className="chip" onClick={() => document.getElementById('fleet-rivals')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>🏴 Rivalen</button>}
           </div>
+          <RaidCard game={game} actions={actions} />
           <h4 id="fleet-cruisers">⚔️ Kreuzer <span className="muted">{f.cruisers.length}/{slots} Docks · Crew je {F.FLEET.crew}</span></h4>
           {f.cruisers.map((k, i) => <CruiserCard key={k.id} game={game} actions={actions} k={k} i={i} />)}
           {f.cruisers.length < slots && (

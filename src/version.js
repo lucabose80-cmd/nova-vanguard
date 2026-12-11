@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.89';
+export const APP_VERSION = '0.9.90';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.90',
+    date: '2026-12-11',
+    changes: [
+      'Angriffe auf deine eigene Station: Vor allem Spieler (heute noch Stellvertreter), gelegentlich Raubflotten und in den Vorboten die Purge greifen an. Du bekommst eine Anflugwarnung (auch als Benachrichtigung in der APK) und kannst Alarm geben. Freie Kreuzer im Dock verteidigen mit Stationswache und Türmen. Fair: nur wenn deine Abwehr mindestens 70 % ihrer Kraft hat, höchstens zwei Angriffe am Tag, Schonfrist danach. Bei Niederlage wird geplündert und die Station ist 4 h beschädigt (Sofort-Reparatur im Lager), nichts geht endgültig verloren. Replays in der Kriegschronik',
+    ],
+  },
   {
     version: '0.9.89',
     date: '2026-12-11',

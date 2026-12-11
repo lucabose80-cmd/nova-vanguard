@@ -32,6 +32,8 @@ export const EVENT_KINDS = {
   'turned-away': { icon: '💨', title: 'Flotte abgedreht', tone: 'neutral', line: (e) => `Die Flotte von ${factionName(e.faction)} vor ${placeOf(e)} drehte ab (Ziel nicht mehr in deiner Hand).` },
   intercept: { icon: '🛰️', title: 'Orbitalschlacht', tone: 'neutral', line: (e) => `${e.replay?.won ? 'Deine Flotte fing' : 'Abfangversuch gegen'} ${factionName(e.faction)} vor ${placeOf(e)}${e.replay?.won ? ' ab.' : ' scheiterte.'}`, tonePick: (e) => (e.replay?.won ? 'good' : 'bad') },
   assault: { icon: '🚀', title: 'Orbitalangriff', tone: 'neutral', line: (e) => `Kreuzerangriff auf die Orbitalwache von ${placeOf(e)}: ${e.replay?.won ? 'Sieg' : 'Rückzug'}.`, tonePick: (e) => (e.replay?.won ? 'good' : 'bad') },
+  'station-held': { icon: '🛰️', title: 'Station verteidigt', tone: 'good', line: (e) => `${e.name ?? 'Angreifer'} an der Station abgewehrt.` },
+  'station-hit': { icon: '💥', title: 'Station getroffen', tone: 'bad', important: true, line: (e) => `${e.name ?? 'Angreifer'} haben die Station getroffen: geplündert, Schaden.` },
   captured: { icon: '✅', title: 'Gebiet erobert', tone: 'good', line: (e) => `${placeOf(e)} erobert.` },
   'op-failed': { icon: '❌', title: 'Angriff gescheitert', tone: 'bad', line: (e) => `Angriff auf ${placeOf(e)} abgewehrt.` },
 };
@@ -85,11 +87,12 @@ export function awayReport(state) {
   const pids = [...new Set(events.filter((e) => e.pid).map((e) => e.pid))];
   const planets = pids.map((pid) => holdingOf(state, pid)).filter(Boolean);
   const claimLost = [...new Set(lost.filter((e) => e.lostClaim).map((e) => e.pid))].map((pid) => ({ pid, name: planetOf(pid)?.name, bonus: planetOf(pid)?.bonus }));
-  const threats = (state.war?.incoming ?? []).map((i) => ({ id: i.id, faction: i.faction, where: placeOf(i), eta: Math.max(0, i.arrive - (state.war?.time ?? 0)) }));
+  const rd = state.siege?.raid?.inc;
+  const threats = [...(rd ? [{ id: `raid-${rd.id}`, faction: null, where: `Station (${rd.name})`, eta: Math.max(0, rd.arrive - (state.war?.time ?? 0)) }] : []), ...(state.war?.incoming ?? []).map((i) => ({ id: i.id, faction: i.faction, where: placeOf(i), eta: Math.max(0, i.arrive - (state.war?.time ?? 0)) }))];
   return {
     events,
     lost: lost.length,
-    held: count((e) => e.kind === 'ground-held' || e.kind === 'gate-held' || (e.kind === 'intercept' && e.replay?.won)),
+    held: count((e) => e.kind === 'ground-held' || e.kind === 'gate-held' || e.kind === 'station-held' || (e.kind === 'intercept' && e.replay?.won)),
     captured: count((e) => e.kind === 'captured'),
     spaceBattles: count((e) => e.replay?.type === 'space'),
     planets,
