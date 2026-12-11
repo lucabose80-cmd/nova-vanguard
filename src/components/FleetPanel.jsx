@@ -1,4 +1,5 @@
 // Werft & Flotte: Raumschiff, Raumstation, Kreuzer (Logik in game/fleet.js). Am Handy als Sheet aus dem Lager.
+import { homeName } from '../game/startWorld.js';
 import * as F from '../game/fleet.js';
 import * as W from '../game/war.js';
 import { hasShip, spaceUnlocked } from '../game/engine.js';
@@ -37,7 +38,7 @@ function ShipCard({ game, actions }) {
       <div className="muted">
         {spaceUnlocked(game)
           ? `Ohne Raumschiff kein Flug zu anderen Planeten (Hyperion, Galaxiekrieg).${f.plans.ship ? ' Bauplan vorhanden: Neubau zum halben Preis.' : ''}`
-          : '🔒 Erst ganz Kepler-7 erobern, dann kann die Werft ein Schiff bauen.'}
+          : `🔒 Erst ganz ${homeName()} erobern, dann kann die Werft ein Schiff bauen.`}
       </div>
       {spaceUnlocked(game) && (
         <button className="btn btn-primary" disabled={!F.canBuildShip(game)} onClick={actions.buildShip}>

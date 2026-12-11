@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { homeName } from '../../game/startWorld.js';
 import * as G from '../../game/engine.js';
 import { WORLD } from '../../game/data.js';
 import { regionLiberation } from './PlanetMap.jsx';
@@ -344,7 +345,7 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
               {!cur.moon && moonsOf(cur.key).length > 0 && (
                 <p className="muted">🌑 {moonsOf(cur.key).map((id) => War.planetDef(id)?.name).join(', ')}{orbitOwner(war, cur.key) === PLAYER ? ': Du hast die Orbitalhoheit.' : ': Mond zuerst einnehmen macht den Planeten leichter.'}</p>
               )}
-              {!war.joined && <p className="muted">🔒 Erst nach ganz Kepler-7 und dem Beitritt zum Krieg.</p>}
+              {!war.joined && <p className="muted">🔒 Erst nach ganz {homeName()} und dem Beitritt zum Krieg.</p>}
               {war.joined && !cur.reach && !cur.mine && <p className="muted">🔒 Nur von Nachbarplaneten aus erreichbar{meta.home ? '' : ' oder über einen offenen Sprungpunkt'}.</p>}
               <button className="btn btn-primary rm-go" onClick={() => onOpen(cur.key)}>
                 🌐 Planet öffnen

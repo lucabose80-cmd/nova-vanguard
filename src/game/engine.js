@@ -9,6 +9,7 @@ import { achievementBonus } from './achievements.js';
 import { metaBonus, offlineBonus, rollRelic, relicRng } from './meta.js';
 import { advanceBase, breachOf } from './base.js';
 import { rebuildBonus, newSeasonState, newAccount, seasonIdAt, SEASON } from './season.js';
+import { applyStart } from './startWorld.js';
 import { frontBonus, joinStamp, applyArchive } from './catchup.js';
 import { warpFactor, prestigeBonus, mentorMult, advanceWar, marketDiscount, offlineBonusHours, isGarrisoned, newWar, newCommand, autopilotUnlocked } from './war.js';
 
@@ -599,8 +600,9 @@ export function autoUpgrade(state) {
   return s;
 }
 
-export function newGame(now = Date.now()) {
+export function newGame(now = Date.now(), start = 'k7') {
   const starter = { ...makeCharacter('soldier', 'common', 'Kael', { origin: 'terran', traits: ['leader'] }), commander: true };
+  applyStart(start);
   let state = {
     version: SAVE_VERSION,
     credits: 0,
@@ -616,7 +618,7 @@ export function newGame(now = Date.now()) {
     war: newWar(),
     command: newCommand(),
     season: newSeasonState(seasonIdAt(now)),
-    account: { ...newAccount(), ...joinStamp(seasonIdAt(now), now) },
+    account: { ...newAccount(), ...joinStamp(seasonIdAt(now), now), start },
     lastTick: now,
   };
   // Kriegsarchiv: Späteinsteiger starten mit dem Kommandopunkte-Sockel der laufenden Saison

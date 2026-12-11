@@ -9,6 +9,7 @@ import { SHIP_CLASSES, FLEET, FACTION_FLEETS } from './shipData.js';
 import { simulateBattle, battleChance, fleetLevel, fleetPower, composition } from './spaceBattle.js';
 import { frontierReward } from './engine.js';
 import { SECTOR, FACTIONS, PLAYER } from './warData.js';
+import { record } from './chronicle.js';
 
 export const SHIPS_POST = FLEET.postIntercept;
 const LOG_MAX = 6;
@@ -207,6 +208,8 @@ export function spaceAssault(state, cid, pid, seed = seedFor(state, `${cid}:${pi
   if (won) war = { ...war, orbit: { ...(war.orbit ?? {}), [pid]: { down: warTime(state) + FLEET.orbitDown } } };
   const p = planet(pid);
   war = pushReport(war, { id: `${Math.floor(warTime(state))}-${cid}`, t: warTime(state), kind: 'assault', cid, pid, seed, a: mine, b: g, won, aName: mine.name, bName: g.name });
+  war = { ...war };
+  record(war, { kind: 'assault', pid, faction: g.faction, replay: { type: 'space', a: mine, b: g, seed, won, aName: mine.name, bName: g.name } });
   next = { ...next, war };
   const support = won ? 1 + FLEET.support * res.survive.a : 1;
   return { state: next, won, support, report: { won, pid, planet: p?.name } };
