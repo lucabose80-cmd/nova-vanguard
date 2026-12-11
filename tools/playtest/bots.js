@@ -68,8 +68,11 @@ export function seasonStep(s, ctx, mem, { donate = true, waves = 12 } = {}) {
   for (const id of want) if (!SE.bunkerPick(s).includes(id) && SE.bunkerPick(s).length < SE.bunkerSlots(s)) s = ctx.act('toggleBunker', SE.toggleBunker, s, id);
   if (!open) return s;
   // Bastion: Figuren von der Bank
-  const bench = s.roster.filter((c) => !s.team.includes(c.id) && !isGarrisoned(s, c.id) && !G.isAway(s, c.id) && !SE.bastionPick(s).includes(c.id)).sort((a, b) => b.level - a.level);
-  while (SE.bastionPick(s).length < SE.SEASON.defense.bastionSlots && bench.length) s = ctx.act('toggleBastion', SE.toggleBastion, s, bench.shift().id);
+  // Bastion: zuerst Figuren von der Bank, sonst auch Trupp/Garnison (die Bastion schließt nichts aus, wie im Spiel-Sheet;
+  // vorher blieb sie bei Idle-Spielern mit voll besetzten Garnisonen leer, Mehr-Saisons-Sim Saison 1: 56 statt ~500 Punkte)
+  const free = (c) => !s.team.includes(c.id) && !isGarrisoned(s, c.id) && !G.isAway(s, c.id);
+  const bench = s.roster.filter((c) => !SE.bastionPick(s).includes(c.id)).sort((a, b) => Number(free(b)) - Number(free(a)) || b.level - a.level);
+  while (SE.bastionPick(s).length < SE.cfg(s).defense.bastionSlots && bench.length) s = ctx.act('toggleBastion', SE.toggleBastion, s, bench.shift().id);
   s = ctx.act('scout', SE.scout, s, now);
   if (donate && s.credits > 0) s = ctx.act('donate', SE.donate, s, Math.floor(s.credits * 0.05), now);
   for (let i = 0; i < 12; i++) {

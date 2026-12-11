@@ -194,6 +194,20 @@ describe('Saisonwechsel beim Laden', () => {
     expect(b.purged).toBe(false);
     expect(b.state).toBe(a.state);
   });
+  it('Bastion zählt bis zum Saisonende, auch wenn man über das Ende hinweg offline war (Mehr-Saisons-Sim)', () => {
+    let g = bigGame(10, 50);
+    const id = g.season.id;
+    const bench = g.roster.filter((c) => !g.team.includes(c.id)).slice(0, 3);
+    for (const c of bench) g = S.toggleBastion(g, c.id);
+    // Zuletzt 10 Std. vor Saisonende geöffnet und verbucht, dann erst nach dem Ende wieder
+    const last = S.seasonEnd(id) - 10 * 3600e3;
+    g = { ...g, season: { ...g.season, points: 0, lastSettle: last, nestDay: -1 }, lastTick: last };
+    const a = S.checkSeason(g, S.seasonEnd(id) + 3600e3);
+    expect(a.purged).toBe(true);
+    const C = S.seasonConfig(id);
+    const want = 3 * C.defense.bastionRate * 10 * S.focusMult(C, 'bastion');
+    expect(a.state.account.seasons[0].points).toBeGreaterThan(want * 0.99);
+  });
   it('mehrere verpasste Saisonen ergeben genau einen Purge', () => {
     const g = bigGame(10, 50);
     const far = S.seasonEnd(g.season.id) + 3 * (S.SEASON_MS);

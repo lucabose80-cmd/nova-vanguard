@@ -661,7 +661,12 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
  */
 export function checkSeason(state, now = Date.now()) {
   const id = seasonIdAt(seasonNow(state, now));
-  if (id > getSeason(state).id) return { state: purgeTransition(syncWorld(state), { toId: id, now }), purged: true };
+  if (id > getSeason(state).id) {
+    // Bastion bis zum Saisonende noch gutschreiben: Wer über das Ende hinweg offline war (Nacht, App zu),
+    // verlor sonst die Stunden seit dem letzten Öffnen, und damit womöglich eine Beitragsstufe (Mehr-Saisons-Sim)
+    const settled = settle(state, now);
+    return { state: purgeTransition(syncWorld(settled), { toId: id, now }), purged: true };
+  }
   // Kriegsarchiv: Sockel nachziehen (idempotent, z. B. für Spielstände von vor dieser Regel)
   return { state: applyArchive(syncWorld(state)), purged: false };
 }
