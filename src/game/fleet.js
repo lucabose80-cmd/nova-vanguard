@@ -7,12 +7,15 @@
 // state.fleet = { ship: true|false, plans: { ship, cruiser }, station: { system, moving: { to, left, total } } | null,
 //                 cruisers: [{ id, crew: [charId], op: null | { planet, idx, left, total, travel, power, team } }] }
 // Kreuzer-Operationen laufen in war.js (advanceWar) mit, Auflösung wie beim Flaggschiff.
-// Purge: Schiffe werden zerstört (Bauplan bleibt, Neubau günstiger), die Station überlebt und springt heim.
+// Purge: Schiffe UND Station werden zerstört (Baupläne bleiben). Neubau wie normal, aber günstiger und begrenzt:
+// Station 60 %, Ausbau bis zur alten Stufe 50 % (darüber voller Preis), Schiffe/Kreuzer 50 %.
+// Kreuzer können als Verteidigungsflotte auf einem besetzten Planeten stationiert werden (cruiser.post, flotilla.js).
 import { zoneInfo, frontierReward, hasShip, spaceUnlocked, isAway, upgradeCost as levelUpCost, upgrade, teamMembers } from './engine.js';
 import { WORLD } from './data.js';
 import { SECTOR, SYSTEMS, HOME_SYSTEM, JUMPS } from './warData.js';
 import * as W from './war.js';
-import { spaceAssault, cruiserReady } from './flotilla.js';
+import { spaceAssault, cruiserReady, defenseFleet, cruiserPost } from './flotilla.js';
+import { FLEET as FLEET_SHIPS } from './shipData.js';
 
 export const FLEET = {
   // Preise: das Größere aus (x Endboss-Belohnung von Kepler-7) und (x Kills der vordersten Zone),
@@ -24,14 +27,17 @@ export const FLEET = {
   // Station: Stufe = Dockplätze für Kreuzer. Ausbau auf Stufe 2/3 kostet x Stationspreis.
   docks: [1, 2, 3],
   upgrade: [0.8, 1.6],
-  repair: 0.4, // Reparatur nach dem Purge: x Stationspreis (vorher keine Kreuzer, keine Reichweite)
   rebuild: 0.5, // Neubau eines Schiffs nach Bauplan (nach dem Purge): halber Preis
+  rebuildStation: 0.6, // Neubau der Station nach dem Purge: x Stationspreis (Stufe 1)
+  rebuildUpgrade: 0.5, // Ausbau bis zur früheren Stufe: halber Ausbaupreis, darüber voller Preis
+  postGarrison: 1.1, // Garnison eines Planeten mit stationierter Verteidigungsflotte
   move: { mult: 3, time: 8 * 3600 }, // Station verlegen: x Stationspreis, Flugzeit
   crew: 3, // Crew je Kreuzer
   trainTo: 0.9, // Crew-Training: auf diesen Anteil des Einsatzteam-Durchschnittslevels
   stationGarrison: 1.15, // Garnisonen im Stationssystem
 };
 
+export const FLEET_CONTESTED = FLEET_SHIPS.contested;
 export const SHIP_NAME = 'Vorhut';
 export const STATION_NAME = 'Bastion';
 
@@ -73,23 +79,49 @@ export function stationReady(state) {
   return hasShip(state) && !!war.joined && SECTOR.planets.some((p) => war.sector[p.id]?.claimed);
 }
 
-export const stationCost = (state) => price(state, FLEET.station);
-export const hasStation = (state) => !!state.fleet?.station;
-export const stationDamaged = (state) => !!state.fleet?.station?.damaged;
+/** Voller Stationspreis (Basis für Ausbau und Verlegen). */
+export const stationFullCost = (state) => price(state, FLEET.station);
+/** Früheste Station gab es schon (Bauplan, höchste erreichte Stufe) → Neubau günstiger. Alte Spielstände: beschädigte Station zählt als Bauplan. */
+export const stationPlan = (state) => Math.max(state.fleet?.plans?.station ?? 0, state.fleet?.station?.damaged ? state.fleet.station.level ?? 1 : 0);
+export const stationCost = (state) => Math.round(stationFullCost(state) * (stationPlan(state) ? FLEET.rebuildStation : 1));
+// Beschädigte Stationen (Altspielstände vor 0.9.82) zählen als zerstört: Neubau nach Bauplan.
+export const hasStation = (state) => !!state.fleet?.station && !state.fleet.station.damaged;
 export const stationLevel = (state) => (hasStation(state) ? state.fleet.station.level ?? 1 : 0);
 /** Einsatzbereit: gebaut, nicht beschädigt, nicht unterwegs. */
-export const stationActive = (state) => hasStation(state) && !stationDamaged(state) && !state.fleet.station.moving;
+export const stationActive = (state) => hasStation(state) && !state.fleet.station.moving;
 export const stationSystem = (state) => (stationActive(state) ? state.fleet.station.system : null);
+
+/** Wrack der zerstörten Station (Purge): bleibt sichtbar an der alten Position, bis die Station neu gebaut ist. Alte Spielstände: beschädigte Station. */
+export function stationWreck(state) {
+  const f = state.fleet;
+  if (!f || hasStation(state)) return null;
+  if (f.wreck) return f.wreck;
+  return f.station?.damaged ? { system: f.station.system ?? HOME_SYSTEM, level: f.station.level ?? 1 } : null;
+}
+
+/** Neubau am Wrack, wenn dort noch ein eigener Planet steht (oder es das Heimatsystem ist), sonst im Heimatsystem. */
+export function rebuildSystem(state) {
+  const w = stationWreck(state);
+  if (!w?.system || w.system === HOME_SYSTEM) return HOME_SYSTEM;
+  const war = W.getWar(state);
+  return SECTOR.planets.some((p) => p.system === w.system && war.sector?.[p.id]?.claimed) ? w.system : HOME_SYSTEM;
+}
 
 export const canBuildStation = (state) => stationReady(state) && !hasStation(state) && state.credits >= stationCost(state);
 
-/** Die Station wird über dem Heimatsystem gebaut. Verlegen ist die große, teure Entscheidung. */
+/** Die Station wird über dem Heimatsystem gebaut (nach dem Purge am Wrack, falls dort noch ein Planet dir gehört). Verlegen ist die große, teure Entscheidung. */
 export function buildStation(state) {
   if (!canBuildStation(state)) return state;
+  const f = getFleet(state);
+  const { wreck, ...rest } = state.fleet ?? {};
   return {
     ...state,
     credits: state.credits - stationCost(state),
-    fleet: { ...(state.fleet ?? {}), station: { system: HOME_SYSTEM, level: 1, damaged: false, moving: null } },
+    fleet: {
+      ...rest,
+      plans: { ...f.plans, station: Math.max(f.plans.station ?? 0, 1) },
+      station: { system: rebuildSystem(state), level: 1, moving: null, rebuilt: f.plans.rebuilds ?? 0 },
+    },
   };
 }
 
@@ -97,22 +129,17 @@ export function buildStation(state) {
 export function upgradeCost(state) {
   const lvl = stationLevel(state);
   const m = FLEET.upgrade[lvl - 1];
-  return m == null ? Infinity : Math.round(stationCost(state) * m);
+  if (m == null) return Infinity;
+  const planned = lvl + 1 <= stationPlan(state); // Ausbau bis zur früheren Stufe: halber Preis
+  return Math.round(stationFullCost(state) * m * (planned ? FLEET.rebuildUpgrade : 1));
 }
 export const canUpgradeStation = (state) => stationActive(state) && Number.isFinite(upgradeCost(state)) && state.credits >= upgradeCost(state);
 export function upgradeStation(state) {
   if (!canUpgradeStation(state)) return state;
   const st = state.fleet.station;
-  return { ...state, credits: state.credits - upgradeCost(state), fleet: { ...state.fleet, station: { ...st, level: (st.level ?? 1) + 1 } } };
-}
-
-/** Reparatur nach dem Purge. Braucht das Flaggschiff (die Techniker müssen hinkommen). */
-export const repairCost = (state) => Math.round(stationCost(state) * FLEET.repair);
-export const canRepairStation = (state) => stationDamaged(state) && hasShip(state) && state.credits >= repairCost(state);
-export function repairStation(state) {
-  if (!canRepairStation(state)) return state;
-  const repairs = (state.fleet.station.repairs ?? 0) + 1;
-  return { ...state, credits: state.credits - repairCost(state), fleet: { ...state.fleet, station: { ...state.fleet.station, damaged: false, repairs } } };
+  const level = (st.level ?? 1) + 1;
+  const plans = { ...state.fleet.plans, station: Math.max(state.fleet.plans?.station ?? 0, level) };
+  return { ...state, credits: state.credits - upgradeCost(state), fleet: { ...state.fleet, plans, station: { ...st, level } } };
 }
 
 /** Systeme, in die die Station verlegt werden kann: dort muss dir ein ganzer Planet gehören. */
@@ -125,7 +152,7 @@ export function moveTargets(state) {
   return [...out];
 }
 
-export const moveCost = (state) => Math.round(stationCost(state) * FLEET.move.mult);
+export const moveCost = (state) => Math.round(stationFullCost(state) * FLEET.move.mult);
 
 export function canMoveStation(state, sys) {
   const st = state.fleet?.station;
@@ -158,7 +185,8 @@ export function stationRange(state) {
 }
 
 /** Garnisonen im Stationssystem halten besser (Versorgung aus dem Orbit). */
-export const stationDefMult = (state, pid) => (stationSystem(state) && stationSystem(state) === W.systemOf(pid) ? FLEET.stationGarrison : 1);
+export const stationDefMult = (state, pid) =>
+  (stationSystem(state) && stationSystem(state) === W.systemOf(pid) ? FLEET.stationGarrison : 1) * (defenseFleet(state, pid) ? FLEET.postGarrison : 1);
 
 // ---------- Kreuzer ----------
 
@@ -253,7 +281,7 @@ const targetBusy = (state, pid, idx) => {
 /** Darf der Kreuzer dieses Gebiet angreifen? */
 export function canCruiserAttack(state, cid, pid, idx) {
   const k = getFleet(state).cruisers.find((c) => c.id === cid);
-  if (!k || k.op || !k.crew.length || !stationSystem(state) || !cruiserReady(state, k)) return false;
+  if (!k || k.op || cruiserPost(state, k) || !k.crew.length || !stationSystem(state) || !cruiserReady(state, k)) return false;
   if (!stationRange(state).includes(W.systemOf(pid))) return false;
   if (targetBusy(state, pid, idx)) return false;
   return W.canAttack({ ...state, war: { ...W.getWar(state), op: null } }, pid, idx);
@@ -269,17 +297,15 @@ export function startCruiserOp(state, cid, pid, idx) {
   const total = W.opDuration(state, pid);
   const p = W.planetDef(pid);
   const name = cruiserName(f.cruisers.indexOf(k));
-  // Zuerst die Raumschlacht gegen die Orbitalwache (flotilla.js). Verloren: keine Landung, Schiffe in Reparatur.
+  // Zuerst die Raumschlacht gegen die Orbitalwache (flotilla.js). Verloren: Landung trotzdem, aber ohne Orbit-Vorteil
+  // (Bodenkraft x0,85, Schiffe in Reparatur). Scheitert dann auch die Bodenschlacht, zieht sich der Kreuzer mit Verlusten zurück (war.js).
   const sa = spaceAssault(state, cid, pid);
-  if (!sa.won) {
-    const war = { ...sa.state.war };
-    war.log = [`💥 ${name}: Raumschlacht über ${p.name} verloren, Landung abgebrochen. Schiffe in Reparatur.`, ...(war.log ?? [])].slice(0, 12);
-    return { ...sa.state, war };
-  }
+  const contested = !sa.won;
+  if (contested) sa.support = FLEET_SHIPS.contested;
   const after = getFleet(sa.state);
-  const op = { planet: pid, idx, left: total, total, travel: W.opTravel(state, pid), power: W.groupPower(state, k.crew), team: [...k.crew], toll, support: sa.support };
+  const op = { planet: pid, idx, left: total, total, travel: W.opTravel(state, pid), power: W.groupPower(state, k.crew), team: [...k.crew], toll, support: sa.support, contested, from: stationSystem(state) };
   const war = { ...sa.state.war };
-  const orbit = sa.support > 1 ? ` Orbit gesichert, Landung +${Math.round((sa.support - 1) * 100)} %.` : '';
+  const orbit = contested ? ` ⚠️ Raumschlacht verloren: Landung ohne Orbit-Vorteil (${Math.round((sa.support - 1) * 100)} %), bei Niederlage Rückzug mit Verlusten.` : sa.support > 1 ? ` Orbit gesichert, Landung +${Math.round((sa.support - 1) * 100)} %.` : '';
   war.log = [`🚀 ${name}: Operation gegen ${idx === W.HQ ? 'das Hauptquartier' : p.regions[idx]} (${p.name}).${orbit}`, ...(war.log ?? [])].slice(0, 12);
   return {
     ...sa.state,
@@ -316,14 +342,22 @@ export function advanceFleet(state, dt) {
 
 // ---------- Purge ----------
 
-/** Schiffe zerstört (Baupläne bleiben), Station überlebt beschädigt im Heimatsystem (Reparatur nötig, Stufe bleibt). */
+/** Schiffe, Kreuzer und Station zerstört (Baupläne bleiben, Neubau günstiger und nur bis zur alten Stufe). */
 export function purgeFleet(state) {
   if (!state.fleet && !state.war?.joined) return state.fleet;
   const f = getFleet(state);
+  const st = f.station && !f.station.damaged ? f.station : null;
   return {
-    plans: { ...f.plans, ship: f.plans.ship || f.ship, cruiser: Math.max(f.plans.cruiser ?? 0, f.cruisers.length) },
+    plans: {
+      ...f.plans,
+      ship: f.plans.ship || f.ship,
+      cruiser: Math.max(f.plans.cruiser ?? 0, f.cruisers.length),
+      station: Math.max(stationPlan(state), st?.level ?? 0),
+      rebuilds: (f.plans.rebuilds ?? 0) + (stationPlan(state) > 0 ? 1 : 0),
+    },
     ship: false,
-    station: f.station ? { system: HOME_SYSTEM, level: f.station.level ?? 1, damaged: true, moving: null } : null,
+    station: null,
+    wreck: st ? { system: st.system, level: st.level ?? 1 } : f.wreck ?? null,
     cruisers: [],
     seq: state.fleet?.seq ?? 0,
   };
@@ -334,7 +368,7 @@ export function fleetSummary(state) {
   const f = getFleet(state);
   return {
     ship: f.ship,
-    station: f.station,
+    station: hasStation(state) ? f.station : null,
     cruisers: f.cruisers.length,
     busy: f.cruisers.filter((c) => c.op).length,
     stationSystemName: f.station ? SYSTEMS[f.station.system]?.name : null,
@@ -351,7 +385,7 @@ export function fleetCutscene(state, seen) {
   const list = [
     st && (st.level ?? 1) >= 2 && { id: 'station-up-2', title: 'Neue Docks', text: `Schweißer arbeiten im Dreischichtbetrieb. ${STATION_NAME} bekommt einen zweiten Dockring, Platz für einen weiteren Kreuzer.`, themes: ['repair', 'station'] },
     st && (st.level ?? 1) >= 3 && { id: 'station-up-3', title: 'Flottenbasis', text: `Der dritte Ring schließt sich. ${STATION_NAME} ist jetzt eine echte Flottenbasis, und drei Kreuzer können gleichzeitig ausrücken.`, themes: ['repair', 'station'] },
-    st && (st.repairs ?? 0) > 0 && { id: `station-repair-${st.repairs}`, title: `${STATION_NAME} lebt wieder`, text: `Die Verheerer haben die Station aufgerissen, aber nicht zerstört. Die Techniker flicken Hüllen und zünden die Reaktoren neu. ${STATION_NAME} ist zurück im Dienst.`, themes: ['repair', 'station'] },
+    st && (st.rebuilt ?? 0) > 0 && { id: `station-rebuilt-${st.rebuilt}`, title: `${STATION_NAME} steht wieder`, text: `Die Verheerer haben die Station zerrissen. Aus den Trümmern und den alten Bauplänen wächst ${STATION_NAME} neu: Rumpf an Rumpf, Ring an Ring. Die Flotte hat wieder ein Zuhause.`, themes: ['repair', 'station'] },
   ].filter(Boolean);
   return list.find((c) => !seen(c.id)) ?? null;
 }

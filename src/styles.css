@@ -786,3 +786,75 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .fleet-move summary { cursor: pointer; padding: 4px 0; }
 .fleet-move .btn { margin: 4px 6px 0 0; }
 .camp-fleet { width: 100%; margin-top: 8px; }
+
+/* Kriegsbericht und Replays */
+.wr-sum { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; font-weight: 600; }
+.wr-sum span { padding: 3px 8px; border-radius: 10px; background: rgba(255,255,255,.08); }
+.wr-sum .bad, .wr-conseq.bad, .wr-planets .bad { color: #ff7b72; }
+.wr-sum .good { color: #7ee787; }
+.wr-conseq { margin: 6px 0; font-size: .92em; }
+.wr-planets, .wr-list { list-style: none; padding: 0; margin: 8px 0; }
+.wr-planets li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,.08); font-size: .88em; }
+.wr-ev { display: flex; align-items: center; gap: 8px; padding: 8px 6px; border-left: 3px solid #666; margin-bottom: 6px; background: rgba(255,255,255,.04); border-radius: 4px; }
+.wr-ev.bad { border-left-color: #ff7b72; }
+.wr-ev.good { border-left-color: #7ee787; }
+.wr-ic { font-size: 1.4em; }
+.wr-tx { flex: 1; font-size: .9em; }
+.ground-replay { display: grid; gap: 10px; margin-bottom: 10px; }
+.gr-side { display: grid; gap: 3px; }
+.gr-bar { height: 16px; background: rgba(255,255,255,.1); border-radius: 8px; overflow: hidden; }
+.gr-bar i { display: block; height: 100%; transition: width .6s ease; }
+.gr-bar i.me { background: var(--accent, #3ee0ff); }
+.gr-bar i.foe { background: #ff7b72; }
+.gr-result { text-align: center; font-weight: 700; min-height: 1.4em; }
+.gr-result.win { color: #7ee787; }
+.gr-result.loss { color: #ff7b72; }
+
+/* ---------- Handy: Tippflächen (Daumen, mind. ~40 px) ---------- */
+@media (max-width: 859px), (orientation: portrait) {
+  .btn-small { min-height: 40px; padding: 8px 12px; }
+  .btn.tile-up { min-height: 42px; }
+  .chip { min-height: 38px; padding: 8px 12px; }
+  .seg button { min-height: 40px; min-width: 40px; padding: 8px 10px; }
+  .season-chip { min-height: 36px; }
+  .bsheet-head .btn, .modal .btn-ghost[aria-label], .sheet-close { min-width: 44px; min-height: 44px; }
+  .camp-stage { min-height: 42px; min-width: 52px; }
+  .camp-hot { min-width: 44px; min-height: 40px; }
+  .bonus-chip { position: relative; }
+  .bonus-chip::after { content: ''; position: absolute; inset: -8px; }
+  .warmap-icon { min-width: 44px; min-height: 44px; }
+  .strip-body, .btn.strip-action { min-height: 44px; }
+  .warmap-crumbs button { min-height: 38px; padding: 6px 10px; }
+  .rm-go, .stats-open { min-height: 44px; }
+  .btn { min-height: 40px; }
+  .btn.btn-main, .btn.btn-primary { min-height: 44px; }
+}
+
+/* Karte am Handy: Kopfkarte kompakt, damit die Karte höher steht */
+@media (max-width: 859px), (orientation: portrait) {
+  .war-warn-more { display: none; }
+  .war-bar { padding: 8px 10px; gap: 6px; }
+  .war-switch { flex-wrap: nowrap; gap: 6px; }
+  .war-switch .btn { flex: 1; flex-direction: row; justify-content: center; white-space: nowrap; padding: 6px 4px; min-width: 0; }
+}
+
+.fleet-jump { display: flex; gap: 8px; position: sticky; top: 0; z-index: 2; padding: 4px 0; background: #12183a; }
+@media (max-width: 859px), (orientation: portrait) {
+  .wr-footer, .bsheet-body > .row:last-child { position: sticky; bottom: 0; background: #12183a; padding-top: 6px; }
+  .bsheet-body > .row:last-child .btn-primary { flex: 1; min-height: 48px; }
+}
+
+/* Einführungen (Flotte & Krieg) */
+.guide-card { position: fixed; left: 8px; right: 8px; top: calc(52px + env(safe-area-inset-top, 0px)); z-index: 40; max-width: 520px; margin: 0 auto; padding: 10px 12px; border: 1px solid #ffd24d; border-radius: 12px; background: #12183a; box-shadow: 0 4px 18px #000c; }
+.guide-head { display: flex; justify-content: space-between; margin-bottom: 4px; }
+.guide-text { font-size: 0.9rem; line-height: 1.35; margin-bottom: 8px; }
+.guide-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.guide-actions .btn { min-height: 40px; min-width: 96px; }
+.guide-off { display: block; margin: 4px 0 0 auto; background: none; border: 0; color: var(--muted, #9aa); font-size: 0.72rem; min-height: 40px; padding: 0 6px; cursor: pointer; }
+@keyframes guide-pulse { 0%, 100% { box-shadow: 0 0 0 0 #ffd24d00; } 50% { box-shadow: 0 0 0 4px #ffd24daa; } }
+body[data-guide-target="fleet"] [data-guide="fleet"],
+body[data-guide-target="join-war"] [data-guide="join-war"],
+body[data-guide-target="war-report"] [data-guide="war-report"],
+body[data-guide-target="station-up"] [data-guide="station-up"],
+body[data-guide-target="cruisers"] [data-guide="cruisers"],
+body[data-guide-target="rivals"] [data-guide="rivals"] { outline: 2px solid #ffd24d; outline-offset: 2px; border-radius: 8px; animation: guide-pulse 1.2s infinite; }

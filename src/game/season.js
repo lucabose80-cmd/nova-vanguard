@@ -15,6 +15,8 @@ import { SECTOR } from './warData.js';
 import { inGrace, lateEventFactor, applyArchive } from './catchup.js';
 import { PURGE_KINDS, FOCUS_MULT, allKinds, pickKind, nameFor, leaderFor } from './purgeKinds.js';
 import { CUSTOM_KINDS } from './chronicleData.js';
+import { rebuildMeta } from './meta.js';
+import { applyStart } from './startWorld.js';
 import { applyWorld, collapsePreview, normalizeSector, collapseChain } from './world.js';
 import { purgeFleet } from './fleet.js';
 
@@ -38,10 +40,12 @@ export const SEASON = {
   contribMax: 3, // zusätzliche Überlebende für den eigenen Beitrag
   galaxyMax: 2, // zusätzliche Überlebende für das Galaxie-Ergebnis
   contribSteps: [300, 600, 950], // Beitragspunkte für Stufe 1, 2, 3
-  galaxySteps: [500, 950], // lokal: eigene Punkte stehen stellvertretend für die Galaxie, online die Summe aller
+  // lokal: eigene Punkte stehen stellvertretend für die Galaxie, online die Summe aller. Über der höchsten Beitragsstufe,
+  // damit "Zurückgeschlagen" eine starke Saison braucht (Mehr-Saisons-Sim: mit 500/950 endete jede Saison so)
+  galaxySteps: [900, 1500],
   bunkerBase: 1, // Bunkerplätze für alle (Teil des Kontingents), dazu je Beitragsstufe einer
-  levelCap: 40, // Überlebende fallen höchstens auf dieses Level (etwa Gebiet 2 der Zielkurve)
-  bunkerCap: 100, // Bunkerfiguren behalten bis zu diesem Level (etwa Gebiet 4)
+  levelCap: 15, // Überlebende fallen höchstens auf dieses Level (etwa Gebiet 2 der Zielkurve)
+  bunkerCap: 50, // Bunkerfiguren behalten bis zu diesem Level (etwa Gebiet 4)
   commanderSurvives: true,
   legendLevel: 25, // Gefallene ab diesem Level werden Ausbilder
   creditKeep: 20000, // fester Höchstbetrag, der für alle gleich bleibt
@@ -49,7 +53,9 @@ export const SEASON = {
   hangarTier: 1, // ab dieser Beitragsstufe bleibt ein Fahrzeug im Hangar
   memorialMax: 200,
   // Wiederaufbau: Credit-Tempo, das über rebuild.days linear ausläuft
-  rebuild: { days: 4, base: 0.5, perTier: 0.25, creditsPerTier: 2000 },
+  // Das Credit-Tempo kommt vor allem aus Dauerfortschritt (Veteranen-Saisons, Forschung), nur wenig aus dem Beitrag der Saison.
+  // Der Startplanet selbst wird nicht einfacher: Gegner und Kosten bleiben gleich.
+  rebuild: { days: 4, base: 0.05, perTier: 0.05, perVeteran: 0.04, veteranCap: 0.2, creditsPerTier: 2000 },
   // Nester: Planeten, die der Gegner erst mit den Vorboten besetzt (nicht von Saisonbeginn an); Anfangsstärke sinkt über nestDecayDays auf 0
   nests: ['h2', 'w2', 'w3', 'w6', 'w8'],
   nestFort: 0.3,
@@ -179,6 +185,7 @@ export function newSeasonState(id, skew = 0, now = Date.now()) {
 export function newAccount() {
   // seasons: Archiv, memorial: Ehrenmal der Gefallenen, blueprints: Fahrzeug-Baupläne, veteran: gezählte Saisons,
   // titles/cosmetics: Belohnungen (nur Schmuck)
+  // start: eigener Startplanet (startWorld.js), fehlt bei alten Ständen = Kepler-7
   return { seasons: [], memorial: [], blueprints: [], veteran: 0, titles: [], cosmetics: [] };
 }
 
@@ -474,6 +481,7 @@ export function collapseSeasons(state, uptoId = getSeason(state).id) {
 
 /** Karte an die Saison anpassen (Sternbrüche) und den Kriegszustand angleichen. */
 export function syncWorld(state) {
+  applyStart(state.account?.start);
   applyWorld(collapseSeasons(state));
   const war = state.war ? normalizeSector(state.war) : state.war;
   return war === state.war ? state : { ...state, war };
@@ -585,7 +593,8 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
 
   // Wiederaufbau
   const r = Cn.rebuild;
-  const rebuild = { start: now, end: now + r.days * DAY, bonus: r.base + r.perTier * tier };
+  const permanent = Math.min(r.veteranCap, r.perVeteran * (acc.veteran ?? 0)) + rebuildMeta(state);
+  const rebuild = { start: now, end: now + r.days * DAY, bonus: r.base + r.perTier * tier + permanent };
   const credits = Math.min(state.credits ?? 0, C.creditKeep) + r.creditsPerTier * tier;
 
   const report = {
@@ -635,6 +644,8 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
     war: newSeasonWar(),
     // Flotte: Schiffe zerstört (Baupläne bleiben), Station beschädigt im Heimatsystem (fleet.js)
     ...(state.fleet || state.war?.joined ? { fleet: purgeFleet(state) } : {}),
+    // Rivalen-Stationen (siege.js): Belagerungsstand gehört zur Saison
+    ...(state.siege ? { siege: null } : {}),
     // Wachen der Basis: Gefallene austragen (sonst bleiben tote IDs im Spielstand)
     ...(state.base ? { base: { ...state.base, guards: (state.base.guards ?? []).filter((id) => plan.survivors.includes(id)) } } : {}),
     expeditions: [],
@@ -661,7 +672,12 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
  */
 export function checkSeason(state, now = Date.now()) {
   const id = seasonIdAt(seasonNow(state, now));
-  if (id > getSeason(state).id) return { state: purgeTransition(syncWorld(state), { toId: id, now }), purged: true };
+  if (id > getSeason(state).id) {
+    // Bastion bis zum Saisonende noch gutschreiben: Wer über das Ende hinweg offline war (Nacht, App zu),
+    // verlor sonst die Stunden seit dem letzten Öffnen, und damit womöglich eine Beitragsstufe (Mehr-Saisons-Sim)
+    const settled = settle(state, now);
+    return { state: purgeTransition(syncWorld(settled), { toId: id, now }), purged: true };
+  }
   // Kriegsarchiv: Sockel nachziehen (idempotent, z. B. für Spielstände von vor dieser Regel)
   return { state: applyArchive(syncWorld(state)), purged: false };
 }

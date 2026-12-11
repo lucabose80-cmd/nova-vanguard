@@ -1,5 +1,8 @@
 import PlanetGlobe from './map/PlanetGlobe.jsx';
+import { homeName } from '../game/startWorld.js';
 import { useState } from 'react';
+import WarReport from './WarReport.jsx';
+import { unseenEvents, chronicleOf } from '../game/chronicle.js';
 // Bausteine des Galaxiekriegs. Sie erscheinen in der Einsatzkarte (MapPanel).
 import * as W from '../game/war.js';
 import { CLASSES, RARITIES, WORLD, ATTACKS } from '../game/data.js';
@@ -30,6 +33,7 @@ const mixDark = (hex) => {
  * view/onView schalten zwischen Karte, Kommando und Meldungen.
  */
 export function WarBar({ game, actions, view, onView }) {
+  const [report, setReport] = useState(false);
   const war = W.getWar(game);
   const cmd = W.getCommand(game);
 
@@ -48,13 +52,13 @@ export function WarBar({ game, actions, view, onView }) {
       <div className="card war-bar">
         <b>⚔️ Galaxiekrieg</b>
         <ul className="war-howto muted">
-          <li>Von Kepler-7 aus erreichst du nur die Nachbarplaneten. Erobere Gebiete mit Operationen deines Einsatzteams.</li>
+          <li>Von {homeName()} aus erreichst du nur die Nachbarplaneten. Erobere Gebiete mit Operationen deines Einsatzteams.</li>
           <li>Ins nächste System kommst du über einen Sprungpunkt: Tor bauen oder Blockade freikämpfen. Dein Heimatsystem ist bis dahin abgegrenzt.</li>
-          <li>Ganz eroberte Planeten geben Boni. Garnisonen aus deinem Kader halten sie. Nur Kepler-7 ist nie angreifbar.</li>
+          <li>Ganz eroberte Planeten geben Boni. Garnisonen aus deinem Kader halten sie. Nur {homeName()} ist nie angreifbar.</li>
           <li>Prestige: Planeten aufgeben oder Veteranen in den Ruhestand schicken bringt Skillpunkte.</li>
         </ul>
         {hasShip(game)
-          ? <button className="btn btn-primary" onClick={actions.joinWar}>🚀 In den Krieg ziehen</button>
+          ? <button className="btn btn-primary" data-guide="join-war" onClick={actions.joinWar}>🚀 In den Krieg ziehen</button>
           : <button className="btn btn-primary" disabled={!F.canBuildShip(game)} onClick={actions.buildShip}>🛠️ Erst Raumschiff bauen <small>💰 {fmt(F.shipCost(game))}</small></button>}
       </div>
     );
@@ -71,17 +75,19 @@ export function WarBar({ game, actions, view, onView }) {
         <span title="Skillpunkte">⭐ {cmd.points}</span>
         <span title="Feindliche Angriffe auf dich heute">⚠️ {war.window.count}/{WAR.aiDailyCap}</span>
       </div>
-      {over > 0 && <div className="war-warn">Überdehnt: Garnisonen −{pct(Math.min(1 - WAR.overextendFloor, WAR.overextendPenalty * over))}, Fraktionen greifen härter an. Gib einen Planeten auf oder skille Logistik.</div>}
+      {over > 0 && <div className="war-warn">Überdehnt: Garnisonen −{pct(Math.min(1 - WAR.overextendFloor, WAR.overextendPenalty * over))}<span className="war-warn-more">, Fraktionen greifen härter an. Gib einen Planeten auf oder skille Logistik.</span></div>}
       <IncomingStatus war={war} onAlarm={actions.callAlarm} />
       {war.op && <OpStatus war={war} onCancel={actions.cancelOperation} />}
       {F.getFleet(game).cruisers.filter((k) => k.op).map((k) => (
-        <div key={k.id} className="muted">🛰️ {F.cruiserName(F.getFleet(game).cruisers.indexOf(k))}: {W.planetDef(k.op.planet).name} · {fmtDuration(Math.max(0, k.op.left))}</div>
+        <div key={k.id} className="muted">{k.op.kind === 'retreat' ? '↩️' : k.op.kind === 'siege' ? '🏴' : '🛰️'} {F.cruiserName(F.getFleet(game).cruisers.indexOf(k))}: {k.op.kind === 'retreat' ? 'Rückflug zur Station' : k.op.kind === 'siege' ? 'Angriff auf Rivalenstation' : W.planetDef(k.op.planet).name} · {fmtDuration(Math.max(0, k.op.left))}</div>
       ))}
       <div className="row war-switch">
         <button className={`btn btn-small ${view === 'map' ? 'btn-primary' : ''}`} onClick={() => onView('map')}>🗺️ Karte</button>
         <button className={`btn btn-small ${view === 'command' ? 'btn-primary' : ''}`} onClick={() => onView('command')}>⭐ Kommando</button>
         <button className={`btn btn-small ${view === 'log' ? 'btn-primary' : ''}`} onClick={() => onView('log')}>📜 Meldungen</button>
+        {chronicleOf(game).length > 0 && <button className="btn btn-small" data-guide="war-report" onClick={() => setReport(true)}>🧾 Bericht{unseenEvents(game).length > 0 ? ` (${unseenEvents(game).length})` : ''}</button>}
       </div>
+      {report && <WarReport game={game} away={unseenEvents(game).length > 0} onClose={() => { setReport(false); actions.markWarSeen?.(); }} />}
     </div>
   );
 }
@@ -175,6 +181,13 @@ function OrbitLine({ game, pid }) {
     const b = FL.fleetBadge(g);
     return <div className="muted">🌌 Orbitalwache {g.name} St. {b.level} · <FleetMix fleet={g} /></div>;
   }
+  const mine = W.getWar(game).sector[pid]?.claimed;
+  if (mine) {
+    const d = FL.defenseFleet(game, pid);
+    const posted = FL.postedAt(game, pid);
+    if (d) return <div className="muted">🛡️ Verteidigungsflotte St. {FL.fleetBadge(d).level} · <FleetMix fleet={d} /> · stellt Angreifer im Orbit</div>;
+    if (posted.length) return <div className="muted">🛡️ Verteidigungsflotte in Reparatur</div>;
+  }
   if (FL.orbitFree(game, pid)) {
     const left = (W.getWar(game).orbit?.[pid]?.down ?? 0) - (W.getWar(game).time ?? 0);
     return <div className="muted">🌌 Orbit geräumt noch {fmtDuration(left)}: Abwehr am Boden nur {pct(SHIPS.orbitFreeDef)}.</div>;
@@ -212,7 +225,7 @@ export function PlanetCard({ game, pid, actions, power }) {
       {p.was && <div className="muted">{p.born ? `🌱 Junge Welt, entstanden aus ${p.was}.` : `💥 Einst ${p.was}, im Sternbruch zerbrochen.`}</div>}
       {sp.shield > 0 && <div className="muted">🛡️ Schutz nach Eroberung noch {fmtDuration(sp.shield)}</div>}
       {sp.cooldown > 0 && <div className="muted">⏳ Aufgegeben, angreifbar in {fmtDuration(sp.cooldown)}</div>}
-      {!war.joined && <div className="muted">🔒 Erst dem Krieg beitreten (nach ganz Kepler-7).</div>}
+      {!war.joined && <div className="muted">🔒 Erst dem Krieg beitreten (nach ganz {homeName()}).</div>}
       {war.joined && !W.reachable(game, pid) && <div className="muted">🔒 Außer Reichweite: Erobere erst einen Nachbarplaneten oder öffne den Sprungpunkt.</div>}
       {route.calm && <div className="muted">📡 Funkstille: Die Sprungnetze werden wiederhergestellt. Bis zum Ende der Ruhephase verlässt niemand das Heimatsystem.</div>}
       {route.toll && <div className="muted">💸 Anreise nur durch fremdes Tor ({FACTIONS[W.gateOwner(game, route.toll)]?.name ?? 'Torherr'}): Maut 💰 {fmt(W.tollCost(pid, game))} pro Operation ({pct(WAR.toll.lootShare)} der Beute), {pct(WAR.toll.delay - 1)} länger. Besetze das Tor, um frei zu reisen.</div>}

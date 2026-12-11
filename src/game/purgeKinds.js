@@ -97,7 +97,7 @@ export const PURGE_KINDS = {
     },
   },
   return: {
-    names: ['Die Nacht der Gräber', 'Der Marsch der Gefallenen', 'Die Asche ruft', 'Das Falsche Leben', 'Die Ehrlose Rückkehr'],
+    names: ['Die Nacht der Gräber', 'Der Marsch der Gefallenen', 'Der Ruf der Asche', 'Das Falsche Leben', 'Die Ehrlose Rückkehr'],
     leaders: ['Der Bleiche Zenturio', 'Witwe Corvin', 'Der Grabkönig', 'Hauptmann Niemand'],
     eventName: 'Die Wiederkehr',
     enemyName: 'Die Wiedergänger',
@@ -192,7 +192,7 @@ export const LIMITS = {
   nestDecayDays: [2, 6],
   defense: {
     waveChance: [0.5, 0.8], wavePoints: [6, 16], waveFull: [1, 5], waveCooldown: [10, 60],
-    bastionSlots: [2, 4], bastionRate: [0.8, 2], donateCap: [15, 60], scoutPoints: [4, 24],
+    bastionSlots: [2, 4], bastionRate: [0.3, 0.8], // Grundwert 0,6 (season.js); mit Schwerpunkt Bastion (x1,5) höchstens das Doppelte. Mehr-Saisons-Sim: 0,9 machte eine "harte" Art zur leichtesten donateCap: [15, 60], scoutPoints: [4, 24],
   },
 };
 const clamp = (v, [lo, hi]) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : undefined);
@@ -225,7 +225,7 @@ export function sanitizeKind(raw, kinds = PURGE_KINDS) {
   };
 }
 
-/** Alle Arten: feste plus die gültigen des Spielleiters. rotate: true nimmt eine neue Art in die Zufallsauswahl auf. */
+/** Alle Arten: feste plus die gültigen des Spielleiters. rotate: true mit since: <Saison> nimmt eine neue Art ab dieser Saison in die Zufallsauswahl auf. */
 export function allKinds(custom = {}) {
   const out = { ...PURGE_KINDS };
   for (const [id, raw] of Object.entries(custom)) {
@@ -235,7 +235,13 @@ export function allKinds(custom = {}) {
   }
   return out;
 }
-export const rotationOf = (kinds) => [...KIND_ROTATION, ...Object.keys(kinds).filter((id) => kinds[id].custom && kinds[id].rotate)];
+/**
+ * Arten in der Zufallsauswahl für Saison id. Eine Art des Spielleiters kommt erst ab ihrer Saison `since` dazu:
+ * Sonst würde ihr Eintrag die schon gewürfelten Arten früherer und der laufenden Saison umwürfeln
+ * (Chronik, Sternbrüche und angekündigte Ereignisse würden sich ändern; Mehr-Saisons-Sim Saison 2).
+ * Ohne id: alle, die überhaupt rotieren dürfen.
+ */
+export const rotationOf = (kinds, id = Infinity) => [...KIND_ROTATION, ...Object.keys(kinds).filter((k) => kinds[k].custom && kinds[k].rotate && Number.isInteger(kinds[k].since) && kinds[k].since <= id)];
 
 // ---------- Zufall, für alle Spieler gleich ----------
 
@@ -253,7 +259,7 @@ export function seeded(n, salt = 0) {
  */
 export function pickKind(id, recent = [], kinds = PURGE_KINDS) {
   const last = [].concat(recent ?? []).filter(Boolean);
-  const all = rotationOf(kinds).filter((k) => kinds[k] && !(id <= 1 && k === 'return'));
+  const all = rotationOf(kinds, id).filter((k) => kinds[k] && !(id <= 1 && k === 'return'));
   const fresh = all.filter((k) => !last.slice(0, 2).includes(k));
   const pool = fresh.length >= 2 ? fresh : all.filter((k) => k !== last[0]);
   return pool[Math.floor(seeded(id, 1) * pool.length)] ?? 'swarm';

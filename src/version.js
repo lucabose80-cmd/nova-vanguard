@@ -1,6 +1,85 @@
-export const APP_VERSION = '0.9.80';
+export const APP_VERSION = '0.9.90';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.90',
+    date: '2026-12-11',
+    changes: [
+      'Einführung für Flotte und Krieg: Beim Freischalten von Raumschiff, Galaxiekrieg, Station, Kreuzer und Stationsangriffen erscheint eine kurze Karte mit 2–3 Schritten. Der passende Knopf leuchtet, alles ist überspringbar und in den Optionen (🎓) erneut aufrufbar',
+    ],
+  },
+  {
+    version: '0.9.89',
+    date: '2026-12-11',
+    changes: [
+      'Purge-Neustart: Überlebende fallen auf Level 15 (Bunkerplätze 50), und der Wiederaufbau-Bonus aus dem Saisonbeitrag ist kleiner. Das Tempo nach dem Purge kommt noch stärker aus Dauerfortschritt (Kommando, Forschung, gespielte Saisons). Aktive Veteranen sind danach etwa 1 bis 1,5 Std. durch den Startplaneten, wer selten spielt deutlich länger',
+    ],
+  },
+  {
+    version: '0.9.88',
+    date: '2026-12-11',
+    changes: [
+      'Handy, zweite Runde: In „Werft & Flotte“ springen die Chips ⚔️ Kreuzer und 🏴 Rivalen direkt zum Abschnitt (bleiben beim Scrollen oben). Der Kriegsbericht hat unten eine feste Leiste mit großem „Verstanden“. Die Kopfkarte auf der Karte ist kompakter (Überdehnungs-Warnung kurz, Umschalter in einer Zeile)',
+    ],
+  },
+  {
+    version: '0.9.87',
+    date: '2026-12-11',
+    changes: [
+      'Handy-Feinschliff: Alle Tippflächen im Hochformat sind jetzt mindestens ~40 px hoch (Aufwerten-Knöpfe, Chips, ×1/×10/Max, Sheet-Schließen, Lager-Stufen, Karten-Breadcrumbs, Optionen). Die winzigen Boni-Symbole im Kampf haben eine größere Tippzone. Gleiche Kampfmeldungen werden zusammengefasst („Team besiegt. Rückzug! ×6“)',
+    ],
+  },
+  {
+    version: '0.9.86',
+    date: '2026-12-11',
+    changes: [
+      'Koordinierte Flottenangriffe: In „Werft & Flotte“ stehen jetzt Rivalen-Stationen (stellvertretend für andere Spieler). Wähle mindestens zwei Kreuzer und greife gemeinsam an. Vorher siehst du Boni (Koordinierter Schlag, Mischverband, Nachschub, Siegesmoral) und Mali (Stationsabwehr, Alarmbereitschaft, Fernflug, gedrückte Moral), die Siegchance und die Beute. Fairness: 70-%-Regel, Underdog-Schutz, PvP-Deckel. Besiegte Stationen liegen 12 h als Wrack',
+      'Stationen, Wracks und Rivalen-Flotten sind auf der Galaxie- und Systemkarte sichtbar (🛰️ Station, 🏴 Rivale, 🔩 Wrack, 🛡️ stationierte Kreuzer). Die zerstörte eigene Station bleibt als Wrack an ihrer Position, bis du sie neu baust (am Wrack, wenn dir dort noch ein Planet gehört)',
+      'Verlorene Raumschlacht: Der Kreuzer landet trotzdem (Bodenkraft −15 %). Scheitert auch die Landung, zieht er sich mit Verlusten zur Station zurück (Rückflug 5 Min. plus Anreise, Begleitschiffe in Reparatur). Auch ein gescheiterter Stationsangriff endet im Rückflug',
+    ],
+  },
+  {
+    version: '0.9.85',
+    date: '2026-12-11',
+    changes: [
+      'Kriegsbericht „Während du weg warst“: Kommst du zurück, zeigt dir ein Bericht, welche Gebiete oder Tore verloren gingen, was abgewehrt wurde, welche Orbitalschlachten liefen, wie die betroffenen Planeten jetzt besetzt sind, welche Herrschaftsboni fehlen und welche Flotten noch im Anflug sind',
+      'Replays: Jeder Kampf im Bericht hat einen ▶ Replay. Raumschlachten spielen die echte Szene mit den beteiligten Schiffen ab, Bodengefechte zeigen den Verlauf der Garnison gegen den Angreifer. Auch später in der Kriegschronik (Karte → Krieg → 🧾 Bericht) abrufbar. Neue Kampfarten tragen sich über eine Liste in chronicle.js ein',
+    ],
+  },
+  {
+    version: '0.9.84',
+    date: '2026-12-11',
+    changes: [
+      'Eigene Startplaneten: Jeder neue Spieler landet auf einem eigenen Heimatplaneten mit eigenem Heimatsystem an einer anderen Stelle am Rand der Galaxiekarte (8 Startwelten, zufällig gezogen, bleibt über Purges). Kampagne und Gegner sind für alle gleich. Bestehende Spielstände bleiben auf Kepler-7',
+      'Purge-Neustart: Das Wiederaufbau-Tempo (Credits nach dem Purge) kommt jetzt hauptsächlich aus Dauerfortschritt: gespielte Saisons und die neue Forschung „Wiederaufbaukorps“. Der Beitrag der Saison zählt nur noch wenig, der Startplanet selbst wird nicht einfacher',
+    ],
+  },
+  {
+    version: '0.9.83',
+    date: '2026-12-11',
+    changes: [
+      'Verteidigungsflotten: Auf jedem besetzten Planeten kannst du einen Kreuzer stationieren (Werft & Flotte → Kreuzer → „Auf … stationieren“). Greift eine KI-Flotte den Planeten an, kämpft deine Verteidigungsflotte vor der Landung im Orbit: Siegt sie, kommen die Angreifer nur mit 55 % an, die Garnison am Boden bekommt +10 %. Stationierte Kreuzer fliegen keine Angriffe, bis du sie zurück ins Dock holst. Verliert du den Planeten, endet die Stellung',
+      'Nach dem Purge: Die Station wird nicht mehr nur beschädigt, sondern ganz zerstört und muss neu gebaut werden wie vorher, aber günstiger und begrenzt: Neubau zu 60 % des Preises, Ausbau bis zur früheren Stufe zum halben Preis, darüber voller Preis. Schiffe und Kreuzer wie bisher zum halben Preis. Neue Zwischensequenz für den Neubau',
+    ],
+  },
+  {
+    version: '0.9.82',
+    date: '2026-12-11',
+    changes: [
+      'Galaxie-Ergebnis: „Zurückgeschlagen“ braucht jetzt eine starke Saison (900 Punkte für Gehalten, 1500 für Zurückgeschlagen statt 500/950). Der Reset kommt immer, das Ergebnis bestimmt Überlebende und Belohnungen, und die Story erzählt künftig auch knappe Saisons',
+      'Story: Der Sieg-Text erwähnt die Verluste trotz Sieg, der Einstiegstext für neue Kompanien nennt den aktuellen Gegner, der Lagebericht sagt, wenn deine Garnisonen die Landung verhindert haben',
+      'Spielleiter: Neue Arten dürfen die Bastion höchstens bis 0,8 Punkte/Std. ändern (mit Schwerpunkt das Doppelte des Grundwerts)',
+    ],
+  },
+  {
+    version: '0.9.81',
+    date: '2026-12-11',
+    changes: [
+      'Fix Saisonende: Wer über das Ende der Saison hinweg offline war, bekommt die Bastion-Punkte bis zum Schluss noch gutgeschrieben, bevor das Ereignis abgerechnet wird (vorher gingen die Stunden seit dem letzten Öffnen verloren)',
+      'Story: Namen der Ereignisse stehen jetzt grammatisch richtig im Text („Nach dem Sternbruch …“, „Die Linien gegen die Große Stille …“), Lagebericht und Chronik ebenso',
+      'Fix Spielleiter: Eine neu erschaffene Art kommt erst ab ihrer Saison in die Zufallsauswahl und ändert nie mehr laufende oder vergangene Ereignisse',
+    ],
+  },
   {
     version: '0.9.80',
     date: '2026-12-11',

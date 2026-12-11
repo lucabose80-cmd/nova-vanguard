@@ -61,6 +61,12 @@ export default function CampPanel({ game, actions }) {
   const stage = CAMP_STAGES[idx];
   const open = idx <= cur;
   const [sheet, setSheet] = useState(null);
+  // Einführung (GuideCard) öffnet die Werft
+  useEffect(() => {
+    const on = (e) => setSheet(e.detail?.sheet ?? null);
+    window.addEventListener('nv-guide-sheet', on);
+    return () => window.removeEventListener('nv-guide-sheet', on);
+  }, []);
   const sum = B.baseSummary(game);
   const raid = B.raidClash(game);
   const hot = campHotspots(stage.id);
@@ -124,7 +130,7 @@ export default function CampPanel({ game, actions }) {
         {(G.spaceUnlocked(game) || G.hasShip(game)) && (
           <button className={`btn ${fleet.ship ? '' : 'btn-primary'} camp-fleet`} onClick={() => setSheet('fleet')}>
             🚀 Werft & Flotte
-            <small className="muted"> {fleet.ship ? '✓ Schiff' : 'Schiff bauen'}{fleet.station ? ` · 🛰️ ${fleet.station.damaged ? 'beschädigt' : `${fleet.busy}/${fleet.cruisers} Kreuzer im Einsatz`}` : ''}</small>
+            <small className="muted"> {fleet.ship ? '✓ Schiff' : 'Schiff bauen'}{fleet.station ? ` · 🛰️ ${fleet.busy}/${fleet.cruisers} Kreuzer im Einsatz` : ''}</small>
           </button>
         )}
       </div>

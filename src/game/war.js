@@ -7,8 +7,10 @@
 //   werden dort aufgelöst (resolveAttack bleibt dieselbe Rechnung).
 // - state.command ist dauerhaft und persönlich: Skillpunkte, Kommando-Baum, Ausbilder.
 import { teamStats, regionCleared, zoneInfo, teamMembers, frontierReward, isAway, hasShip } from './engine.js';
+import { resolveSiege, retreatCruiser } from './siege.js';
 import { stationSystem, stationDefMult, advanceFleet, cruiserName } from './fleet.js';
 import { orbitDefMult, interceptIncoming } from './flotilla.js';
+import { record } from './chronicle.js';
 import { FLEET as SHIPS } from './shipData.js';
 import { matchupFactor, FACTION_PROFILES } from './matchup.js';
 import { squadSide, aiSide, clash } from './warCombat.js';
@@ -768,14 +770,17 @@ function incomingValid(state, war, inc) {
   return total > 1;
 }
 
+const garrisonNames = (state, pid) => membersOf(state, pid ? garrisonOf(state, pid) : []).slice(0, 5).map((c) => c.name);
+
 /** Ein angekommener KI-Angriff wird ausgetragen (Alarm gibt den Verteidigern einen Bonus). */
 function resolveIncoming(state, war, t, rng, events) {
   if (!incomingValid(state, war, t)) {
     addWarLog(war, `💨 Die Flotte vor ${incomingLabel(t)} dreht ab (Ziel nicht mehr in deiner Hand).`);
+    record(war, { kind: 'turned-away', pid: t.pid, idx: t.idx, jump: t.jump, faction: t.faction });
     return;
   }
   const alarm = t.alarm ? WAR.travel.alarmBuff : 1;
-  const icpt = t.intercepted ? SHIPS.intercept : 1; // von deinen Kreuzern abgefangen: kommt geschwächt an
+  const icpt = t.intercepted ? (t.defended ? SHIPS.postIntercept : SHIPS.intercept) : 1; // von deinen Kreuzern abgefangen: kommt geschwächt an
   if (t.jump) {
     const j = JUMPS[t.jump];
     const s2 = { ...state, war };
@@ -789,9 +794,11 @@ function resolveIncoming(state, war, t, rng, events) {
     if (rng() < ch) {
       war.jumps = { ...war.jumps, [t.jump]: { kind: gateKind(s2, t.jump), owner: t.faction } };
       events.gateLost = t.jump;
+      record(war, { kind: 'gate-lost', jump: t.jump, faction: t.faction, replay: { type: 'ground', atk, def: base, chance: ch, attackerWon: true, seed: t.id * 7919 + 13, names: garrisonNames(s2, best), faction: t.faction } });
       addWarLog(war, `⚠️ ${FACTIONS[t.faction].name} besetzen das Tor am ${j.name}! Durchreise kostet jetzt Maut.`);
     } else {
       events.defended = { jump: t.jump };
+      record(war, { kind: 'gate-held', jump: t.jump, faction: t.faction, replay: { type: 'ground', atk, def: base, chance: ch, attackerWon: false, seed: t.id * 7919 + 13, names: garrisonNames(s2, best), faction: t.faction } });
       addWarLog(war, `🛡️ Angriff von ${FACTIONS[t.faction].name} auf das Tor am ${j.name} abgewehrt.`);
     }
     return;
@@ -811,7 +818,9 @@ function resolveIncoming(state, war, t, rng, events) {
   const ch = defendClash(s2, t.pid, atk, faction, { hq: t.idx === HQ, buff }).chance;
   const where = t.idx === HQ ? 'das Hauptquartier' : p.regions[t.idx];
   if (buff > 1) addWarLog(war, `🛡️ Underdog-Bonus: Garnison auf ${p.name} kämpft mit +${Math.round((buff - 1) * 100)} %.`);
+  const replay = { type: 'ground', atk, def: base, chance: ch, seed: t.id * 7919 + 13, names: garrisonNames(s2, t.pid), faction };
   if (rng() < ch) {
+    const wasClaimed = !!war.sector[t.pid].claimed;
     setOwner(war, t.pid, t.idx, faction);
     war.sector[t.pid] = { ...war.sector[t.pid], lastAi: faction };
     if (!war.sector[t.pid].owners.includes(PLAYER) && hqOwner(war.sector[t.pid]) !== PLAYER) {
@@ -819,9 +828,11 @@ function resolveIncoming(state, war, t, rng, events) {
       war.garrisons = g;
     }
     events.lost = { planet: t.pid, idx: t.idx };
+    record(war, { kind: 'ground-lost', pid: t.pid, idx: t.idx, faction, lostClaim: wasClaimed && !war.sector[t.pid].claimed, replay: { ...replay, attackerWon: true } });
     addWarLog(war, `⚠️ ${FACTIONS[faction].name} erobern ${where} (${p.name})!`);
   } else {
     events.defended = { planet: t.pid, idx: t.idx };
+    record(war, { kind: 'ground-held', pid: t.pid, idx: t.idx, faction, replay: { ...replay, attackerWon: false } });
     addWarLog(war, `🛡️ Angriff von ${FACTIONS[faction].name} auf ${where} (${p.name}) abgewehrt.`);
   }
 }
@@ -847,6 +858,7 @@ function resolvePlanetOp(state, war, op, rng, events, by = null) {
     loot = Math.round(captureLoot(op.planet, s2) * lootFactor(op.power, def));
     events.captured = { planet: op.planet, idx: op.idx };
     addWarLog(war, `✅ ${label} (${p.name}) erobert! +${loot} Credits`);
+    record(war, { kind: 'captured', pid: op.planet, idx: op.idx, faction: isFaction(prev) ? prev : undefined });
     if (op.idx === HQ) {
       addWarLog(war, `👑 ${p.name} gehört dir: ${formatBonus(p.bonus)}`);
       events.claimed = op.planet;
@@ -854,6 +866,7 @@ function resolvePlanetOp(state, war, op, rng, events, by = null) {
   } else {
     events.failed = { planet: op.planet, idx: op.idx };
     addWarLog(war, `❌ Angriff auf ${label} (${p.name}) abgewehrt (Siegchance war ${Math.round(ch * 100)} %).`);
+    record(war, { kind: 'op-failed', pid: op.planet, idx: op.idx });
   }
   return loot;
 }
@@ -917,15 +930,40 @@ export function advanceWar(state, dt, rng = Math.random) {
     }
   }
 
-  // Kreuzer-Operationen (Raumstation, fleet.js): gleiche Auflösung wie beim Flaggschiff
+  // Kreuzer-Operationen (Raumstation, fleet.js): gleiche Auflösung wie beim Flaggschiff.
+  // Dazu koordinierte Angriffe auf Rivalen-Stationen (siege.js) und der Rückzug nach verlorenen Schlachten.
+  let siege = state.siege;
   if (state.fleet?.cruisers?.some((k) => k.op)) {
-    const cruisers = state.fleet.cruisers.map((k, i) => {
+    const groups = new Set();
+    let cruisers = state.fleet.cruisers.map((k, i) => {
       if (!k.op) return k;
       const op = { ...k.op, left: k.op.left - dt };
       if (op.left > 0) return { ...k, op };
+      if (op.kind === 'retreat') {
+        addWarLog(war, `🛰️ ${cruiserName(i)} ist zurück im Dock${op.lost ? ` (${op.lost} Schiffe in Reparatur)` : ''}.`);
+        return { ...k, op: null };
+      }
+      if (op.kind === 'siege') {
+        groups.add(op.group);
+        return { ...k, op };
+      }
       credits += resolvePlanetOp(state, war, op, rng, events, cruiserName(i));
-      return { ...k, op: null };
+      if (ownerAt(war.sector[op.planet], op.idx) === PLAYER) return { ...k, op: null };
+      // Landung gescheitert: Rückflug zur Station, nach verlorener Raumschlacht zusätzlich mit Verlusten
+      const back = retreatCruiser(k, war.time, { pid: op.planet, extra: op.travel ?? 0, losses: !!op.contested, rng });
+      addWarLog(war, op.contested
+        ? `💥 ${cruiserName(i)}: Raumschlacht und Landung verloren. Rückzug zur Station mit ${back.op.lost} Verlusten (Rückflug ${Math.max(1, Math.round(back.op.total / 60))} Min.).`
+        : `↩️ ${cruiserName(i)} fliegt zur Station zurück (${Math.max(1, Math.round(back.op.total / 60))} Min.).`);
+      return back;
     });
+    for (const group of groups) {
+      const r = resolveSiege({ ...state, credits, siege }, war, cruisers, group, rng);
+      cruisers = r.fleet.cruisers;
+      war = r.war;
+      credits += r.credits;
+      siege = r.siege;
+      events.siege = group;
+    }
     fleet = { ...state.fleet, cruisers };
   }
 
@@ -954,8 +992,10 @@ export function advanceWar(state, dt, rng = Math.random) {
         war = r.state.war;
         fleet = r.state.fleet;
         inc = r.inc;
-        addWarLog(war, inc.intercepted ? `🛰️ Deine Kreuzer fangen die Flotte vor ${incomingLabel(inc)} ab: Sie kommt nur mit ${Math.round(SHIPS.intercept * 100)} % an.` : `💥 Abfangversuch vor ${incomingLabel(inc)} gescheitert, Schiffe in Reparatur.`);
+        addWarLog(war, inc.intercepted ? (inc.defended ? `🛰️ Deine Verteidigungsflotte stellt die Angreifer im Orbit vor ${incomingLabel(inc)}: Sie kommen nur mit ${Math.round(SHIPS.postIntercept * 100)} % an.` : `🛰️ Deine Kreuzer fangen die Flotte vor ${incomingLabel(inc)} ab: Sie kommt nur mit ${Math.round(SHIPS.intercept * 100)} % an.`) : `💥 Abfangversuch vor ${incomingLabel(inc)} gescheitert, Schiffe in Reparatur.`);
         events.spaceBattle = war.spaceLog?.[0]?.id;
+        const sb = war.spaceLog?.[0];
+        if (sb) record(war, { kind: 'intercept', pid: inc.pid, jump: inc.jump, faction: inc.faction, replay: { type: 'space', a: sb.a, b: sb.b, seed: sb.seed, won: sb.won, aName: sb.aName, bName: sb.bName } });
       }
     }
     war.incoming = [...(war.incoming ?? []), inc];
@@ -974,6 +1014,6 @@ export function advanceWar(state, dt, rng = Math.random) {
     }
   }
 
-  const next = { ...state, war, credits, ...(fleet ? { fleet } : {}) };
+  const next = { ...state, war, credits, ...(fleet ? { fleet } : {}), ...(siege !== state.siege ? { siege } : {}) };
   return { state: state.fleet?.station?.moving ? advanceFleet(next, dt) : next, events };
 }

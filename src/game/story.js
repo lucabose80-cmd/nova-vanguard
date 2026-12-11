@@ -10,6 +10,7 @@
 import * as S from './season.js';
 import { WORLD_CHRONICLE, PREHISTORY, STORY_EXTRA } from './chronicleData.js';
 import { SECTOR } from './warData.js';
+import { withHome } from './startWorld.js';
 import { PLAYER_ID, hqOwner } from './war.js';
 
 export const YEAR_ZERO = 411; // Jahr vor Saison 1
@@ -31,7 +32,26 @@ export function worldDate(ms) {
 /** Monate zwischen zwei Weltdaten (für "liegt 7 Monate zurück"). */
 const monthsBetween = (a, b) => (b.year - a.year) * 12 + (b.month - a.month);
 
-const fill = (t, v) => String(t ?? '').replace(/\{(\w+)\}/g, (_, k) => (v[k] ?? ''));
+// Namen mit Artikel ("Der Sternbruch", "Die Große Stille") im Satz richtig beugen (Mehr-Saisons-Sim: "Nach Der Sternbruch").
+const ARTICLES = { Die: { dat: 'der', acc: 'die' }, Der: { dat: 'dem', acc: 'den' }, Das: { dat: 'dem', acc: 'das' } };
+/** Name im Dativ ("nach der Großen Stille") oder Akkusativ ("gegen den Tauben Himmel"); andere Namen bleiben. */
+export function decline(name, kase) {
+  const words = String(name ?? '').split(' ');
+  const art = ARTICLES[words[0]];
+  if (!art || words.length < 2) return name;
+  // Adjektive vor dem Hauptwort ("Große", "Schwarze") bekommen ein n (Dativ immer, Akkusativ nur bei "der")
+  const bend = kase === 'dat' || words[0] === 'Der';
+  const rest = words.slice(1);
+  for (let i = 0; i < rest.length - 1 && bend && /e$/.test(rest[i]) && /^[A-ZÄÖÜ]/.test(rest[i + 1]); i++) rest[i] += 'n';
+  return [art[kase], ...rest].join(' ');
+}
+/** Platzhalter füllen; ein Name mit Artikel mitten im Satz beginnt klein ("trieben die Verheerer zurück"). */
+const fill = (t, v) => withHome(String(t ?? '')).replace(/\{(\w+)\}/g, (_, k, at, str) => {
+  const x = String(v[k] ?? '');
+  const head = str.slice(0, at).trimEnd();
+  const midSentence = head.length > 0 && !/[.!?:]$/.test(head);
+  return midSentence && /^(Die|Der|Das) /.test(x) ? x[0].toLowerCase() + x.slice(1) : x;
+});
 
 /** Art des Ereignisses der Saison id: Texte, Name dieses Auftritts, Anführer, wievielter Auftritt. */
 export function kindOf(id, devKind) {
@@ -69,7 +89,7 @@ export function chronicle(state, now = Date.now()) {
       outcome: o?.outcome ?? null,
       outcomeLabel: o ? OUTCOMES[o.outcome] : 'Ungewiss',
       leader: k.leader,
-      text: [k.story.chronicle, k.leader ? `Angeführt von ${k.leader}.` : null, o ? fill(k.story.after[o.outcome], { enemy: k.enemyName }) : null, w.note].filter(Boolean).join(' '),
+      text: [k.story.chronicle, k.leader ? `Ihr Anführer: ${k.leader}.` : null, o ? fill(k.story.after[o.outcome], { enemy: k.enemyName }) : null, w.note].filter(Boolean).join(' '),
       witnessed: id >= joined,
     });
   }
@@ -98,9 +118,10 @@ export function sitrep(state, now = Date.now()) {
   const k = kindOf(S.getSeason(state).id, S.getSeason(state).devKind);
   const yours = w.held === 0 ? 'Deine Kompanie hält noch keinen Planeten.' : `Deine Kompanie hält ${w.held} von ${w.planets} Planeten.`;
   if (ph.id === 'calm') return 'Die Sprungnetze sind dunkel. Lageberichte kommen erst wieder, wenn die Relais laufen.';
-  if (ph.id === 'reconquest') return `${yours} ${w.ai} Welten sind in der Hand anderer Fraktionen. Noch ist der Himmel ruhig.`;
-  if (w.nests === 0) return `${yours} Alle Nester von ${k.enemyName} sind gesäubert. Die Front hält.`;
-  return `${yours} ${k.enemyName} halten ${w.nests} ${w.nests === 1 ? 'Nest' : 'Nester'}. Die Front rückt vor.`;
+  if (ph.id === 'reconquest') return `${yours} ${w.ai === 0 ? 'Keine Welt ist mehr in fremder Hand.' : w.ai === 1 ? 'Eine Welt ist in der Hand einer anderen Fraktion.' : `${w.ai} Welten sind in der Hand anderer Fraktionen.`} Noch ist der Himmel ruhig.`;
+  // Keine Nester: Entweder gesäubert oder nie gelandet, weil deine Garnisonen die Nest-Welten halten (seedNests)
+  if (w.nests === 0) return fill(w.held > 0 ? `${yours} {enemy} finden keinen Landeplatz: Deine Garnisonen halten die Welten, auf die sie zielen. Die Front hält.` : `${yours} Alle Nester sind gesäubert, die Front hält.`, { enemy: k.enemyName });
+  return fill(`${yours} {enemy} halten ${w.nests} ${w.nests === 1 ? 'Nest' : 'Nester'}. Die Front rückt vor.`, { enemy: k.enemyName });
 }
 
 /**
@@ -120,7 +141,7 @@ export function chapter(state, now = Date.now()) {
   const v = { year: date.year, enemy: k.enemyName, leader: k.leader, event: eventTitle(id, dk), nests: Math.max(w.nests, S.cfg(state).nests.length), held: w.held, doomed: doom?.name ?? 'eine der Welten' };
   const extra = STORY_EXTRA[id]?.[ph.id];
   if (ph.id === 'calm') {
-    const text = id === 1 ? CALM_FIRST : fill(CALM, { ...v, prev: eventTitle(id - 1) });
+    const text = id === 1 ? CALM_FIRST : fill(CALM, { ...v, prevDat: decline(eventTitle(id - 1), 'dat') });
     return { key: `${id}-${ph.index}`, title: `Jahr ${date.year} NZ: Funkstille`, date: date.label, text: [text, extra].filter(Boolean).join(' '), calm: true };
   }
   if (ph.id === 'reconquest') {
@@ -128,8 +149,8 @@ export function chapter(state, now = Date.now()) {
     const pk = id > 1 ? kindOf(id - 1) : null;
     let text;
     if (id === 1) text = RECONQUEST_FIRST;
-    else if (!prev) text = fill(RECONQUEST_UNKNOWN, { ...v, prev: eventTitle(id - 1) });
-    else text = fill(RECONQUEST[prev.outcome], { ...v, prev: eventTitle(id - 1), prevEnemy: pk.enemyName });
+    else if (!prev) text = fill(RECONQUEST_UNKNOWN, { ...v, prevDat: decline(eventTitle(id - 1), 'dat') });
+    else text = fill(RECONQUEST[prev.outcome], { ...v, prev: eventTitle(id - 1), prevAcc: decline(eventTitle(id - 1), 'acc'), prevEnemy: pk.enemyName });
     return { key: `${id}-${ph.index}`, title: `Jahr ${date.year} NZ: Rückeroberung`, date: date.label, text: [text, extra].filter(Boolean).join(' ') };
   }
   const base = ph.id === 'purge' ? k.story.finale : k.story.omens;
@@ -144,18 +165,18 @@ export function chapter(state, now = Date.now()) {
 
 // Funkstille (Ruhephase am Saisonstart): Niemand weiß noch, wie die letzte Saison ausging.
 const CALM_FIRST = 'Die Landefähren setzen die Kompanien auf Kepler-7 ab. Die Sprungnetze werden noch kalibriert, kein Schiff verlässt das Heimatsystem. Zwei Tage, dann sind die Routen offen. Nutze sie: Crew sammeln, Ausrüstung prüfen, Kepler-7 sichern.';
-const CALM = 'Funkstille. Nach {prev} fahren die Systeme von Kepler-7 neu hoch. Die Sprungtore sind dunkel, die Relais schweigen. Niemand weiß, wie es den anderen Kompanien ergangen ist, oder ob es sie noch gibt. In zwei Tagen sind die Netze wiederhergestellt. Bis dahin verlässt niemand das Heimatsystem: Wunden versorgen, Crew sammeln, die Heimat sichern.';
+const CALM = 'Funkstille. Nach {prevDat} fahren die Systeme von Kepler-7 neu hoch. Die Sprungtore sind dunkel, die Relais schweigen. Niemand weiß, wie es den anderen Kompanien ergangen ist, oder ob es sie noch gibt. In zwei Tagen sind die Netze wiederhergestellt. Bis dahin verlässt niemand das Heimatsystem: Wunden versorgen, Crew sammeln, die Heimat sichern.';
 
 // Rückeroberung: hängt vom Ausgang der letzten Saison ab ({prev} = Name, {prevEnemy} = Gegner)
 const RECONQUEST_FIRST = 'Kepler-7, Jahr 412 NZ. Seit dem Zusammenbruch der Republik gehört die Galaxie dem, der sie halten kann. Legion, Konzerne, Piraten und Schlimmeres teilen die Welten unter sich auf. Deine Kompanie ist klein, aber sie hat einen Kommandanten. Sammle Söldner, erobere Planeten. Und hör auf die Alten, wenn sie vom Himmel sprechen.';
-const RECONQUEST_UNKNOWN = 'Jahr {year} NZ. Von {prev} erzählt man sich Verschiedenes, aber alle sind sich einig: Es war nicht das letzte Mal. Die Fraktionen sammeln sich, die Karte ist offen.';
+const RECONQUEST_UNKNOWN = 'Jahr {year} NZ. Von {prevDat} erzählt man sich Verschiedenes, aber alle sind sich einig: Es war nicht das letzte Mal. Die Fraktionen sammeln sich, die Karte ist offen.';
 const RECONQUEST = [
   // 0 Überrannt
   'Jahr {year} NZ. {prev} hat die Galaxie überrannt. {prevEnemy} hausen noch in den Ruinen, die Fraktionen sind zersplittert, und auf Kepler-7 steht nur noch ein Gebiet. Wer jetzt Planeten zurückholt, holt sie aus Asche. Aber jede Welt, die wieder eine Fahne trägt, zählt doppelt in den Liedern.',
   // 1 Gehalten
-  'Jahr {year} NZ. Die Linien gegen {prev} haben gehalten, aber der Preis war hoch. Die Kompanien sind dünn, die Ehrenmale voll. Die Fraktionen nutzen die Ruhe und greifen nach freien Welten. Wer schnell ist, steckt sich die besten Planeten ab.',
+  'Jahr {year} NZ. Die Linien gegen {prevAcc} haben gehalten, aber der Preis war hoch. Die Kompanien sind dünn, die Ehrenmale voll. Die Fraktionen nutzen die Ruhe und greifen nach freien Welten. Wer schnell ist, steckt sich die besten Planeten ab.',
   // 2 Zurückgeschlagen
-  'Jahr {year} NZ. Die Galaxie hat {prev} zurückgeschlagen, und die Söldner feiern noch. Doch auf Kepler-7 warnen die Alten: Ein Gegner, der verliert, kommt anders wieder. Die Fraktionen rüsten auf, die Karte gehört den Mutigen.',
+  'Jahr {year} NZ. Die Galaxie hat {prevAcc} zurückgeschlagen. Billig war der Sieg nicht: Die halbe Kompanie steht auf den Ehrenmalen, die eroberten Welten sind verloren, und doch feiern die Überlebenden. Auf Kepler-7 warnen die Alten: Ein Gegner, der verliert, kommt anders wieder. Die Karte ist offen, sie gehört den Mutigen.',
 ];
 
 /**
@@ -172,13 +193,16 @@ export function newcomerIntro(state, now = Date.now()) {
     const prevEnd = worldDate(S.seasonEnd(id - 1) - 1);
     const ago = Math.max(1, monthsBetween(prevEnd, date));
     const o = outcomeOf(state, id - 1);
-    parts.push(`Die letzte Verheerung, ${eventTitle(id - 1)}, liegt ${ago === 1 ? 'einen Monat' : `${ago} Monate`} zurück${o ? ` (${OUTCOMES[o.outcome]})` : ''}.`);
+    const prevName = eventTitle(id - 1);
+    // "Die letzte Verheerung, die Verheerung, ..." vermeiden, wenn der Name schon so heißt
+    const named = /verheerung$/i.test(prevName) ? '' : `, ${fill('x {e}', { e: prevName }).slice(2)},`;
+    parts.push(`Die letzte Verheerung${named} liegt ${ago === 1 ? 'einen Monat' : `${ago} Monate`} zurück${o ? ` (${OUTCOMES[o.outcome]})` : ''}.`);
     const n = id - 1;
     parts.push(n === 1 ? 'Es war die erste seit Menschengedenken.' : `Die Galaxie hat seit 412 NZ schon ${n} Verheerungen überstanden.`);
   }
   const acc = S.getAccount(state);
   const joined = acc.joinedSeason ?? 1;
-  if (joined === id && id > 1) parts.push('Du kommst spät, aber nicht zu spät: Das Kriegsarchiv der Gefallenen steht dir offen, die Frontzulage hilft beim Aufbau, und die Verheerer haben dich noch auf keiner Liste.');
+  if (joined === id && id > 1) parts.push(fill('Du kommst spät, aber nicht zu spät: Das Kriegsarchiv der Gefallenen steht dir offen, die Frontzulage hilft beim Aufbau, und {enemy} haben dich noch auf keiner Liste.', { enemy: kindOf(id).enemyName }));
   else if (joined < id) parts.push(`Deine Kompanie kämpft seit ${yearOf(joined)} NZ.`);
   return parts.join(' ');
 }

@@ -82,7 +82,7 @@ describe('Schonfrist bei der Verheerung', () => {
     expect(plan.quota.total).toBe(9);
     expect(plan.survivors.length).toBe(8); // mindestens die Hälfte fällt weiterhin
     const after = S.checkSeason(g, start(3) + 1000).state;
-    expect(after.roster.every((c) => c.level === 90)).toBe(true);
+    expect(after.roster.every((c) => c.level === Math.min(90, S.SEASON.bunkerCap))).toBe(true);
     expect(after.season.report.grace).toBe(true);
   });
   it('gilt nicht für Spieler, die lange vorher kamen', () => {
