@@ -39,7 +39,7 @@ function measure() {
     if (d < (a.width + b.width) / 2 - 1) planetOverlap.push(Math.round(d));
   }
   const touch = matchMedia('(pointer: coarse)').matches;
-  const small = !touch ? [] : [...document.querySelectorAll('.warmap button, nav.tabs button, .rm-info button, svg g.sm-planet > circle[fill="transparent"], svg .pm-label rect, svg .pg-mark circle.pg-mark-bg')].filter(vis).map((el) => { const r = el.getBoundingClientRect(); return { n: (el.textContent || el.className.baseVal || el.tagName).trim().slice(0, 24), w: Math.round(r.width), h: Math.round(r.height) }; }).filter((x) => Math.min(x.w, x.h) < 36);
+  const small = !touch ? [] : [...document.querySelectorAll('.warmap button, nav.tabs button, .rm-info button, svg g.sm-planet > circle[fill="transparent"], svg .pm-label rect, svg g.pg-mark')].filter(vis).map((el) => { const r = el.getBoundingClientRect(); return { n: (el.textContent || el.className.baseVal || el.tagName).trim().slice(0, 24), w: Math.round(r.width), h: Math.round(r.height) }; }).filter((x) => Math.min(x.w, x.h) < 36);
   const tiny = rects.filter((r) => r.fs < 8).map((r) => `${r.t} (${r.fs.toFixed(1)}px)`);
   return { labels: rects.length, overlaps, onBody, planetOverlap, small, tiny, scrollX: document.documentElement.scrollWidth > innerWidth + 2 };
 }

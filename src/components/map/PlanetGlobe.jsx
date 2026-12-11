@@ -199,6 +199,7 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
             </>
           ) : (
             <>
+              <circle cx={m.p.x} cy={m.p.y} r={19} fill="transparent" className="pg-mark-bg" style={{ fill: 'transparent', stroke: 'none' }} />
               <circle cx={m.p.x} cy={m.p.y} r={m.big ? 12 : 9} className="pg-mark-bg" style={m.color ? { stroke: m.color } : undefined} />
               {m.nest && iconUrl('nest') ? (
                 <image href={iconUrl('nest')} x={m.p.x - 8} y={m.p.y - 8} width="16" height="16" style={{ imageRendering: 'pixelated' }} />
