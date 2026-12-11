@@ -117,8 +117,9 @@ export function sitrep(state, now = Date.now()) {
   const k = kindOf(S.getSeason(state).id, S.getSeason(state).devKind);
   const yours = w.held === 0 ? 'Deine Kompanie hält noch keinen Planeten.' : `Deine Kompanie hält ${w.held} von ${w.planets} Planeten.`;
   if (ph.id === 'calm') return 'Die Sprungnetze sind dunkel. Lageberichte kommen erst wieder, wenn die Relais laufen.';
-  if (ph.id === 'reconquest') return `${yours} ${w.ai} Welten sind in der Hand anderer Fraktionen. Noch ist der Himmel ruhig.`;
-  if (w.nests === 0) return fill(`${yours} Alle Nester sind gesäubert, {enemy} haben keinen Fuß mehr auf den Welten. Die Front hält.`, { enemy: k.enemyName });
+  if (ph.id === 'reconquest') return `${yours} ${w.ai === 0 ? 'Keine Welt ist mehr in fremder Hand.' : w.ai === 1 ? 'Eine Welt ist in der Hand einer anderen Fraktion.' : `${w.ai} Welten sind in der Hand anderer Fraktionen.`} Noch ist der Himmel ruhig.`;
+  // Keine Nester: Entweder gesäubert oder nie gelandet, weil deine Garnisonen die Nest-Welten halten (seedNests)
+  if (w.nests === 0) return fill(w.held > 0 ? `${yours} {enemy} finden keinen Landeplatz: Deine Garnisonen halten die Welten, auf die sie zielen. Die Front hält.` : `${yours} Alle Nester sind gesäubert, die Front hält.`, { enemy: k.enemyName });
   return fill(`${yours} {enemy} halten ${w.nests} ${w.nests === 1 ? 'Nest' : 'Nester'}. Die Front rückt vor.`, { enemy: k.enemyName });
 }
 
@@ -174,7 +175,7 @@ const RECONQUEST = [
   // 1 Gehalten
   'Jahr {year} NZ. Die Linien gegen {prevAcc} haben gehalten, aber der Preis war hoch. Die Kompanien sind dünn, die Ehrenmale voll. Die Fraktionen nutzen die Ruhe und greifen nach freien Welten. Wer schnell ist, steckt sich die besten Planeten ab.',
   // 2 Zurückgeschlagen
-  'Jahr {year} NZ. Die Galaxie hat {prevAcc} zurückgeschlagen, und die Söldner feiern noch. Doch auf Kepler-7 warnen die Alten: Ein Gegner, der verliert, kommt anders wieder. Die Fraktionen rüsten auf, die Karte gehört den Mutigen.',
+  'Jahr {year} NZ. Die Galaxie hat {prevAcc} zurückgeschlagen. Billig war der Sieg nicht: Die halbe Kompanie steht auf den Ehrenmalen, die eroberten Welten sind verloren, und doch feiern die Überlebenden. Auf Kepler-7 warnen die Alten: Ein Gegner, der verliert, kommt anders wieder. Die Karte ist offen, sie gehört den Mutigen.',
 ];
 
 /**
@@ -200,7 +201,7 @@ export function newcomerIntro(state, now = Date.now()) {
   }
   const acc = S.getAccount(state);
   const joined = acc.joinedSeason ?? 1;
-  if (joined === id && id > 1) parts.push('Du kommst spät, aber nicht zu spät: Das Kriegsarchiv der Gefallenen steht dir offen, die Frontzulage hilft beim Aufbau, und die Verheerer haben dich noch auf keiner Liste.');
+  if (joined === id && id > 1) parts.push(fill('Du kommst spät, aber nicht zu spät: Das Kriegsarchiv der Gefallenen steht dir offen, die Frontzulage hilft beim Aufbau, und {enemy} haben dich noch auf keiner Liste.', { enemy: kindOf(id).enemyName }));
   else if (joined < id) parts.push(`Deine Kompanie kämpft seit ${yearOf(joined)} NZ.`);
   return parts.join(' ');
 }

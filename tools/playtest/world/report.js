@@ -42,7 +42,7 @@ const findings = new Map();
 for (const n of seasons) {
   const kind = SE.seasonConfig(n);
   out(`## Saison ${n} (Jahr ${ST.yearOf(n)} NZ): ${kind.eventName} (Art ${kind.kind})`, '');
-  out('| Kompanie | Front Tag 20 | Planeten max (HQ) | Flotte | Kepler-7 frei | Punkte | Stufe | Galaxie | Überlebende | Kommando | Rechenzeit |', '|---|---|---|---|---|---|---|---|---|---|---|');
+  out('| Kompanie | Front Tag 20 | Planeten max (HQ) | Flotte | Kepler-7 (neu) | Punkte | Stufe | Galaxie | Überlebende | Kommando | Rechenzeit |', '|---|---|---|---|---|---|---|---|---|---|---|');
   for (const p of PLAYERS) {
     const m = M(p.id, n);
     if (!m) continue;
@@ -57,7 +57,8 @@ for (const n of seasons) {
     const rep = m.purge?.report;
     const fl = fin.fleet ?? d20.fleet;
     const flStr = fl ? `${fl.ship ? 'Schiff' : '–'}${fl.station ? `, Station ${fl.station}` : ''}${fl.cruisers ? `, ${fl.cruisers} Kreuzer` : ''}` : '–';
-    const k7 = m.k7Cleared != null ? `${m.k7Cleared} h` : m.joined || m.catchUp ? '–' : 'nein';
+    // Erstes Mal Kepler-7 nur für neue Kompanien (Stunden ab Einstieg); Veteranen siehe Erholung nach dem Purge
+    const k7 = m.joined && m.k7Cleared != null ? `${(m.k7Cleared - (Date.parse(m.joined) - SE.seasonStart(n)) / 3600e3).toFixed(1)} h` : '–';
     if (m.phases.calm == null && m.final?.season === n && !m.purge) { out(`| ${m.name} | (ausgesetzt) | | | | | | | | | |`); continue; }
     out(`| ${m.name} | ${d20.frontier ?? '–'} | ${m.maxPlanets} (${m.maxClaimed}) | ${flStr} | ${k7} | ${rep?.points != null ? Math.round(rep.points) : fin.points ?? '–'} | ${rep?.tier ?? fin.tier ?? '–'} | ${rep?.galaxyTier ?? fin.galaxyTier ?? '–'} | ${rep ? `${rep.kept}/${rep.crew}${rep.grace ? ' (Schonfrist)' : ''}` : '–'} | ${m.final.command} | ${m.wallSec} s |`);
   }
