@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import * as B from '../game/base.js';
 import * as G from '../game/engine.js';
-import { CAMP_STAGES, CAMP_BUILDINGS, campStage, campNextHint } from '../game/camp.js';
-import { CAMP_W, CAMP_H, drawCamp, campHotspots, campDesc } from '../pixel/campScene.js';
+import { CAMP_STAGES, CAMP_BUILDINGS, campStage, campNextHint, campStationView } from '../game/camp.js';
+import * as SR from '../game/stationRaid.js';
+import { CAMP_W, CAMP_H, drawCamp, campHotspots, campDesc, startCampGroundRaid, startSpaceRaid, newBanner } from '../pixel/campScene.js';
 import Sheet from './Sheet.jsx';
 import BaseSheet from './BasePanel.jsx';
 import HangarPanel from './HangarPanel.jsx';
@@ -31,21 +32,49 @@ function CampCanvas({ game, stageIdx }) {
       if (canvas.width !== CAMP_W * px) { canvas.width = CAMP_W * px; canvas.height = CAMP_H * px; }
       return px;
     };
+    const rt = { raid: null, banner: null, baseSeen: undefined, stSeen: undefined, last: 0 };
     const frame = (ms) => {
       raf = requestAnimationFrame(frame);
       if (ms - last < 90) return; // ~11 Bilder pro Sekunde reichen für Pixelkunst und sparen Akku
+      const dt = Math.min(0.25, last ? (ms - last) / 1000 : 0.09);
       last = ms;
       const px = fit();
       const g = gameRef.current;
-      const live = stageIdx <= campStage(g); // gesperrte Stufen sind nur Vorschau
-      const guards = live && stageIdx === campStage(g) ? B.defenders(g) : [];
+      const cur = campStage(g);
+      const live = stageIdx <= cur; // gesperrte Stufen sind nur Vorschau
+      const guards = live && stageIdx === cur ? B.defenders(g) : [];
       const garage = G.garage(g);
       const away = B.vehiclesAway(g);
       const ids = live ? Object.keys(garage.owned).filter((id) => !away.includes(id)) : ['transport'];
       ids.sort((a, b) => (a === garage.active ? -1 : b === garage.active ? 1 : 0));
+      const ground = stage.env === 'ground';
+      // Neue Überfälle erkennen (beim Öffnen des Tabs wird nur der Stand gemerkt, nicht abgespielt)
+      const lr = g.base?.lastRaid ?? null;
+      const bKey = lr ? `${lr.won}|${lr.loot}|${lr.lost}|${lr.faction}|${lr.defenders}|${lr.chance}|${lr.n ?? ''}` : '';
+      const h0 = g.siege?.raid?.history?.[0] ?? null;
+      const sKey = h0 ? `${h0.t}|${h0.name}` : '';
+      if (rt.baseSeen === undefined) { rt.baseSeen = bKey; rt.stSeen = sKey; }
+      if (bKey !== rt.baseSeen) {
+        rt.baseSeen = bKey;
+        if (lr && !document.hidden) {
+          if (ground && stageIdx === cur && !rt.raid) rt.raid = startCampGroundRaid(stage.id, lr, B.defenders(g), B.baseTier(g).approach, Math.floor(ms / 100));
+          else rt.banner = newBanner(lr.won ? 'Überfall abgewehrt' : 'Basis überfallen', lr.won ? 'good' : 'danger');
+        }
+      }
+      if (sKey !== rt.stSeen) {
+        rt.stSeen = sKey;
+        if (h0 && !document.hidden) {
+          if (stage.id === 'station' && stageIdx === cur && !rt.raid) rt.raid = startSpaceRaid({ won: h0.won, src: h0.src }, Math.floor(ms / 100));
+          else rt.banner = newBanner(h0.won ? 'Station verteidigt' : 'Station getroffen', h0.won ? 'good' : 'danger');
+        }
+      }
+      const sv = campStationView(g, SR);
       ctx.setTransform(px, 0, 0, px, 0, 0);
       ctx.imageSmoothingEnabled = false;
-      drawCamp(ctx, stage.id, stage, { guards, vehicles: ids }, ms / 1000);
+      const view = { guards, vehicles: ids, raid: rt.raid, banner: rt.banner, dt, hurt: sv.hurt, wreck: sv.wreck && stage.id !== 'camp' && !ground, inc: stageIdx === cur ? sv.inc : null };
+      drawCamp(ctx, stage.id, stage, view, ms / 1000);
+      if (rt.raid?.done) rt.raid = null;
+      if (rt.banner && rt.banner.t > 3.2) rt.banner = null;
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
@@ -74,6 +103,7 @@ export default function CampPanel({ game, actions }) {
   const ready = sum.ready > 0;
   const hangarOpen = G.hangarUnlocked(game);
   const fleet = fleetSummary(game);
+  const sv = campStationView(game, SR);
 
   const badge = (id) => {
     if (!open) return '';
@@ -124,7 +154,12 @@ export default function CampPanel({ game, actions }) {
               ? (sum.shield > 0 ? <span>🎯 {fmtDuration(sum.shield)}</span> : <span title="Abwehrchance · nächster Überfall">⚔️ {pct(raid.chance)} · ⏱️ {fmtDuration(sum.nextRaid)}</span>)
               : <span className="muted">Keine Überfälle</span>}
           </div>
-        ) : <p className="muted">🔒 Vorschau. {stage.hint}</p>}
+        ) : <p className="muted">🔒 Vorschau. {stage.id === 'station' && sv.wreck ? 'Die alte Station ist als Wrack im Orbit. Neubau in der Werft (günstiger als der Erstbau).' : stage.hint}</p>}
+        {open && idx === cur && (sv.inc || sv.hurt) && (
+          <button className="btn camp-fleet" onClick={() => setSheet('fleet')}>
+            {sv.inc ? '🚨 Angriff im Anflug: zur Abwehr' : '🔧 Station beschädigt: Reparatur'}
+          </button>
+        )}
         {open && idx === cur && hint && <p className="muted camp-hint">Nächste Stufe: {hint}</p>}
         {open && idx < cur && <p className="muted camp-hint">So sah dein Lager früher aus.</p>}
         {(G.spaceUnlocked(game) || G.hasShip(game)) && (
