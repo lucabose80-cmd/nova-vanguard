@@ -3,6 +3,7 @@ import * as G from '../../game/engine.js';
 import { ZONES_PER_REGION, findRegion } from '../../game/data.js';
 import { getBiome, mix } from '../../pixel/biomes.js';
 import { BASE_TIERS, baseLevel } from '../../game/base.js';
+import { iconUrl, baseIconName } from '../../pixel/icons.js';
 import { fmt } from '../format.js';
 import { contours, gridLabel, liberation, rnd, routePath, sectionBands, zoneLayout } from './mapLayout.js';
 
@@ -108,7 +109,8 @@ export default function RegionMap({ game, planetId, regionId, wide, onTravel }) 
   const rows = Math.ceil(H / grid);
 
   const baseHere = loc.planet === planetId && findRegion(planetId, regionId).ri === 0;
-  const baseTier = BASE_TIERS[baseLevel(game, planet)];
+  const baseTierIdx = baseLevel(game, planet);
+  const baseTier = BASE_TIERS[baseTierIdx];
 
   const selZone = sel ? zones[sel - 1] : null;
   const info = sel ? G.zoneInfo(planetId, regionId, sel) : null;
@@ -218,9 +220,9 @@ export default function RegionMap({ game, planetId, regionId, wide, onTravel }) 
             {/* Basis des Trupps: steht im ersten Gebiet des Planeten an der Landezone */}
             {baseHere && (
               <g transform={`translate(${nodes[0].x + (wide ? -28 : 30)},${nodes[0].y + (wide ? 30 : 28)})`} pointerEvents="none">
-                <circle r="12" fill="#05070fdd" stroke="#3ee0ff" strokeWidth="1.5" />
-                <text y="5" textAnchor="middle" fontSize="14">{baseTier.icon}</text>
-                <text y="25" textAnchor="middle" className="rm-sector">{baseTier.name.toUpperCase()}</text>
+                <circle r="19" fill="#05070fdd" stroke="#3ee0ff" strokeWidth="1.5" />
+                <image href={iconUrl(baseIconName(baseTierIdx))} x="-17" y="-17" width="34" height="34" style={{ imageRendering: 'pixelated' }} />
+                <text y="33" textAnchor="middle" className="rm-sector">{baseTier.name.toUpperCase()}</text>
               </g>
             )}
 
