@@ -308,7 +308,7 @@ export function resolveSiege(state, war, cruisers, group, rng = Math.random) {
   const mor = morale(state);
   const m2 = Math.max(-SIEGE.moraleMax, Math.min(SIEGE.moraleMax, mor + (sim.won ? 1 : -1)));
   const rivals = { ...siege0.rivals, [rid]: { ...(siege0.rivals?.[rid] ?? {}), alert: now + SIEGE.alert, ...(sim.won ? { down: now + SIEGE.down } : {}) } };
-  const siege = { ...siege0, rivals, morale: { v: m2, until: now + SIEGE.moraleTime }, wins: (siege0.wins ?? 0) + (sim.won ? 1 : 0) };
+  const siege = { ...siege0, rivals, morale: { v: m2, until: now + SIEGE.moraleTime }, wins: (siege0.wins ?? 0) + (sim.won ? 1 : 0), raids: (siege0.raids ?? 0) + 1 };
   let credits = 0;
   const names = cids.length;
   if (sim.won) {

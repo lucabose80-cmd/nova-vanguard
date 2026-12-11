@@ -10,6 +10,7 @@ import { catchupSummary } from '../game/catchup.js';
 import * as ST from '../game/story.js';
 import { CLASSES, RARITIES } from '../game/data.js';
 import { fmt } from './format.js';
+import { AnnalsButton } from './Annals.jsx';
 
 const DAY = 864e5;
 const left = (ms) => (ms >= DAY ? `${Math.ceil(ms / DAY)} T` : ms >= 3600e3 ? `${Math.ceil(ms / 3600e3)} Std` : `${Math.max(1, Math.ceil(ms / 60e3))} Min`);
@@ -232,16 +233,7 @@ function SeasonSheet({ game, actions, onClose }) {
           </ul>
         </details></>}
 
-        <details>
-          <summary>📜 Chronik der Galaxie</summary>
-          <p className="muted">{ST.newcomerIntro(game, now)}</p>
-          {ST.chronicle(game, now).map((e) => (
-            <div key={`${e.year}-${e.title}`} className="chronicle-entry">
-              <b>{e.year} NZ · {e.title}</b>{e.outcomeLabel && !e.prehistory ? <span className={`outcome o${e.outcome ?? 'x'}`}> {e.outcomeLabel}</span> : null}
-              <div className="muted">{e.text}</div>
-            </div>
-          ))}
-        </details>
+        <AnnalsButton game={game} actions={actions} className="btn btn-wide" />
 
         <details>
           <summary>Archiv und Belohnungen</summary>

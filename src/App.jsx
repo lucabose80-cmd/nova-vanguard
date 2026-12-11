@@ -263,6 +263,7 @@ export default function App() {
     markWarSeen: act((g) => markWarSeen(g)),
     markCutsceneSeen: act((g, id) => markCutsceneSeen(g, id)),
     replayCutscene: () => setReplay(replayCutscene(gameRef.current)),
+    replayScene: (sc) => setReplay(sc),
     toggleBastion: act(toggleBastion),
     donate: act(donate),
     scout: act(scout),

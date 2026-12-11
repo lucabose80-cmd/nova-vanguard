@@ -63,5 +63,7 @@ Diese Datei ist der vollständige Auftrag. Ein Lauf braucht nichts anderes: Sie 
 | `src/game/chronicleData.js` | `WORLD_CHRONICLE`, `STORY_EXTRA`, `CUSTOM_KINDS`, `PREHISTORY`: hier schreibst du |
 | `src/game/season.js` | `SEASON`, `SEASON_PLAN` (Art und Werte je Saison), Phasen |
 | `src/game/purgeKinds.js` | feste Arten mit Texten, `LIMITS`, Zufallsauswahl |
+| `src/game/honors.js` | Ehrentitel; in `WORLD_CHRONICLE[id]` darfst du `honors: [{ honor, who, pl?, line? }]` (honor: defense, bastion, supply, scout, raider; who mit Artikel klein, z. B. „die Nachtfalken“) oder `companies: [{ name, pl?, stats: { points, bastionHours, donated, scouts, raids } }]` (echte Werte) eintragen |
+| `src/game/annals.js` | Annalen (Story-Archiv) |
 | `src/game/story.js` | wie Kapitel, Chronik und Neueinsteiger-Text gebaut werden |
 | `scripts/analyze-telemetry.mjs` | Auswertung der Online-Daten |
