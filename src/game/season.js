@@ -38,7 +38,9 @@ export const SEASON = {
   contribMax: 3, // zusätzliche Überlebende für den eigenen Beitrag
   galaxyMax: 2, // zusätzliche Überlebende für das Galaxie-Ergebnis
   contribSteps: [300, 600, 950], // Beitragspunkte für Stufe 1, 2, 3
-  galaxySteps: [500, 950], // lokal: eigene Punkte stehen stellvertretend für die Galaxie, online die Summe aller
+  // lokal: eigene Punkte stehen stellvertretend für die Galaxie, online die Summe aller. Über der höchsten Beitragsstufe,
+  // damit "Zurückgeschlagen" eine starke Saison braucht (Mehr-Saisons-Sim: mit 500/950 endete jede Saison so)
+  galaxySteps: [900, 1500],
   bunkerBase: 1, // Bunkerplätze für alle (Teil des Kontingents), dazu je Beitragsstufe einer
   levelCap: 40, // Überlebende fallen höchstens auf dieses Level (etwa Gebiet 2 der Zielkurve)
   bunkerCap: 100, // Bunkerfiguren behalten bis zu diesem Level (etwa Gebiet 4)
