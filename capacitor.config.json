@@ -2,6 +2,25 @@
   "appId": "de.novavanguard.app",
   "appName": "Nova Vanguard",
   "webDir": "dist",
-  "plugins": { "CapacitorUpdater": { "autoUpdate": false } },
-  "android": { "allowMixedContent": false }
+  "plugins": {
+    "CapacitorUpdater": {
+      "autoUpdate": false
+    },
+    "FirebaseAuthentication": {
+      "skipNativeAuth": true,
+      "providers": [
+        "google.com"
+      ]
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    }
+  },
+  "android": {
+    "allowMixedContent": false
+  }
 }

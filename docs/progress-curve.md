@@ -1,4 +1,4 @@
-# Zielkurve nach dem Startplaneten (v0.9.106)
+# Zielkurve nach dem Startplaneten (v0.9.107)
 
 Wünsche des Owners (2026-12-11):
 
@@ -26,7 +26,7 @@ Wünsche des Owners (2026-12-11):
 | Hyperion fertig | 18-32 h | 2,5-4,5 Tage | 5-8 Tage |
 | Hyperion-Gebiete | jedes 1-2,5x so lang wie das vorige, keine Wand | | |
 
-Gemessen (Seed 1, `node tools/playtest/curve.js`), v0.9.106:
+Gemessen (Seed 1, `node tools/playtest/curve.js`), v0.9.107:
 
 | | Kepler-7 | H1 | H2 | H3 | H4 | H5 (fertig) |
 |---|---|---|---|---|---|---|
