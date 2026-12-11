@@ -37,6 +37,7 @@ import SeasonChip from './components/SeasonChip.jsx';
 import { markStoryRead } from './game/story.js';
 import { pendingCutscene, markCutsceneSeen, replayCutscene, onCutsceneSetting } from './game/cutscenes.js';
 import Cutscene from './components/Cutscene.jsx';
+import { rollStart } from './game/startWorld.js';
 
 const PANEL_MS = 500; // Takt für Panels außerhalb des Kampfs
 const OFFLINE_THRESHOLD = 10; // Sekunden: längere Lücken zählen als Offline-Zeit
@@ -56,7 +57,7 @@ function catchUp(saved, now = Date.now()) {
 function initGame() {
   const now = Date.now();
   const saved = loadGame();
-  if (!saved) return { game: { ...G.newGame(now), lastTick: now }, offline: null };
+  if (!saved) return { game: { ...G.newGame(now, rollStart()), lastTick: now }, offline: null };
   return catchUp(saved, now);
 }
 
@@ -296,7 +297,7 @@ export default function App() {
     reset: () => {
       deleteSave();
       forceRef.current = true;
-      setGame(G.newGame());
+      setGame(G.newGame(Date.now(), rollStart()));
     },
   }), []); // eslint-disable-line react-hooks/exhaustive-deps
 

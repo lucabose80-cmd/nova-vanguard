@@ -1,0 +1,49 @@
+// Eigene Startwelten: Jeder Spieler beginnt auf seinem eigenen Heimatplaneten an einer anderen Stelle am Rand
+// der gemeinsamen Galaxiekarte. Die Kampagne (Gebiete, Gegner, Balancing) ist für alle gleich, nur Name, Symbol,
+// Heimatsystem und Lage unterscheiden sich. Der Startplanet wird bei einem neuen Spiel zufällig gezogen und im
+// Konto gespeichert (überlebt den Purge). Alte Spielstände ohne Eintrag bleiben auf Kepler-7.
+import { WORLD } from './data.js';
+import { SYSTEMS } from './warData.js';
+
+/** pos: Lage des Heimatsystems auf der Galaxiekarte (0-1), immer am Rand und fern von den umkämpften Systemen. */
+export const START_WORLDS = [
+  { id: 'k7', planet: 'Kepler-7', icon: '🪐', system: 'Nova-System', star: 'Nova Prime', pos: { x: 0.12, y: 0.7 } },
+  { id: 'tarsis', planet: 'Tarsis-4', icon: '🌍', system: 'Aurel-System', star: 'Aurel', pos: { x: 0.1, y: 0.22 } },
+  { id: 'halcyon', planet: 'Halcyon-2', icon: '🪐', system: 'Lyra-System', star: 'Lyra', pos: { x: 0.46, y: 0.9 } },
+  { id: 'nyx', planet: 'Nyx-3', icon: '🌑', system: 'Orm-System', star: 'Orm', pos: { x: 0.9, y: 0.36 } },
+  { id: 'brandt', planet: 'Brandt-9', icon: '🌋', system: 'Cinder-System', star: 'Cinder', pos: { x: 0.34, y: 0.08 } },
+  { id: 'sorrel', planet: 'Sorrel-5', icon: '🌎', system: 'Marek-System', star: 'Marek', pos: { x: 0.9, y: 0.88 } },
+  { id: 'ilium', planet: 'Ilium-8', icon: '🪐', system: 'Tessar-System', star: 'Tessar', pos: { x: 0.6, y: 0.62 } },
+  { id: 'vael', planet: 'Vael-1', icon: '🌕', system: 'Osk-System', star: 'Osk', pos: { x: 0.08, y: 0.46 } },
+];
+const BY_ID = Object.fromEntries(START_WORLDS.map((w) => [w.id, w]));
+const DEFAULT_ID = 'k7';
+
+/** Zieht einen Startplaneten (rnd 0-1 injizierbar für Tests). */
+export function rollStart(rnd = Math.random()) {
+  return START_WORLDS[Math.min(START_WORLDS.length - 1, Math.floor(rnd * START_WORLDS.length))].id;
+}
+
+export const startOf = (state) => BY_ID[state?.account?.start] ?? BY_ID[DEFAULT_ID];
+
+let current = DEFAULT_ID;
+const hooks = [];
+/** Karten-Module melden sich an, damit ihre Daten dem Startplaneten folgen. */
+export const onStartApplied = (fn) => { hooks.push(fn); fn(BY_ID[current]); };
+
+/** Setzt Namen und Lage der Heimat in den gemeinsamen Datentabellen (idempotent, billig). */
+export function applyStart(id) {
+  const w = BY_ID[id] ?? BY_ID[DEFAULT_ID];
+  if (w.id === current) return w;
+  current = w.id;
+  WORLD[0].name = w.planet;
+  WORLD[0].icon = w.icon;
+  SYSTEMS.s1.name = w.system;
+  hooks.forEach((fn) => fn(w));
+  return w;
+}
+
+/** Name des aktuellen Heimatplaneten (für Texte). */
+export const homeName = () => BY_ID[current].planet;
+/** Ersetzt den Standardnamen in festen Texten. */
+export const withHome = (t) => (current === DEFAULT_ID ? t : String(t).replaceAll('Kepler-7', BY_ID[current].planet).replaceAll('Nova-System', BY_ID[current].system));

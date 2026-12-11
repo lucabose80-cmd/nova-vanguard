@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.83';
+export const APP_VERSION = '0.9.84';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.84',
+    date: '2026-12-11',
+    changes: [
+      'Eigene Startplaneten: Jeder neue Spieler landet auf einem eigenen Heimatplaneten mit eigenem Heimatsystem an einer anderen Stelle am Rand der Galaxiekarte (8 Startwelten, zufällig gezogen, bleibt über Purges). Kampagne und Gegner sind für alle gleich. Bestehende Spielstände bleiben auf Kepler-7',
+      'Purge-Neustart: Das Wiederaufbau-Tempo (Credits nach dem Purge) kommt jetzt hauptsächlich aus Dauerfortschritt: gespielte Saisons und die neue Forschung „Wiederaufbaukorps“. Der Beitrag der Saison zählt nur noch wenig, der Startplanet selbst wird nicht einfacher',
+    ],
+  },
   {
     version: '0.9.83',
     date: '2026-12-11',
