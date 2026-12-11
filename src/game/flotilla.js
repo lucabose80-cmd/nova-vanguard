@@ -5,7 +5,7 @@
 //   cruiser.repair  Kriegszeit, bis der Kreuzer selbst wieder fliegt (nach verlorener Schlacht)
 //   war.orbit[pid]  { down } Kriegszeit, bis die Orbitalwache eines KI-Planeten wieder steht
 //   war.spaceLog    letzte Raumschlachten (Seed + Flotten, die Szene spielt sie daraus ab)
-import { SHIP_CLASSES, FLEET, FACTION_FLEETS } from './shipData.js';
+import { SHIP_CLASSES, FLEET, FACTION_FLEETS, cruiserTypeDef, typeMods, focusDef } from './shipData.js';
 import { simulateBattle, battleChance, fleetLevel, fleetPower, composition } from './spaceBattle.js';
 import { frontierReward, hasShip } from './engine.js';
 import { SECTOR, FACTIONS, PLAYER } from './warData.js';
@@ -33,7 +33,12 @@ export const flagshipBusy = (state) => !!state.war?.op || !!state.fleet?.flag?.o
 export const findCruiser = (state, cid) => (cid === FLAG_ID ? getFlagship(state) : getCruisers(state).find((c) => c.id === cid));
 export const cruiserLevel = (c) => c?.level ?? (c?.id === FLAG_ID ? FLAG.baseLevel : 1);
 export const maxLevelOf = (c) => (c?.id === FLAG_ID ? FLAG.maxLevel : FLEET.cruiserMaxLevel);
-export const escortSlots = (c) => FLEET.slots(cruiserLevel(c));
+/** Kreuzertyp (Flaggschiff und Altspielstände: Linienkreuzer). */
+export const cruiserType = (c) => (c && c.id !== FLAG_ID && c.type && cruiserTypeDef(c.type) ? c.type : 'line');
+export const escortSlots = (c) => Math.max(1, FLEET.slots(cruiserLevel(c)) + cruiserTypeDef(cruiserType(c)).slots);
+/** Ausrichtung der Station (Altspielstände: Standard). */
+export const stationFocusId = (state) => state.fleet?.station?.focus ?? 'standard';
+export const stationFocus = (state) => focusDef(state.fleet?.station?.focus);
 
 /** Begleitschiffe eines Kreuzers (neue Kreuzer bekommen die Startbesatzung). */
 export function escortsOf(c) {
@@ -45,11 +50,13 @@ const isReady = (x, now) => !x.repair || x.repair <= now;
 export const cruiserReady = (state, c) => !!c && isReady(c, warTime(state));
 
 /** Kampfflotte eines Kreuzers: nur einsatzbereite Begleitschiffe. */
-export function cruiserFleet(state, c) {
+export function cruiserFleet(state, c, ctx = null) {
   const now = warTime(state);
+  const type = cruiserType(c);
+  const m = typeMods(type, ctx);
   return {
     name: c.name ?? cruiserLabel(state, c),
-    capital: { level: cruiserLevel(c) },
+    capital: { level: cruiserLevel(c), ...(type !== 'line' ? { type } : {}), ...(m.hp !== 1 ? { hpMult: m.hp } : {}), ...(m.dps !== 1 ? { dpsMult: m.dps } : {}) },
     ships: escortsOf(c).filter((e) => isReady(e, now)).map(({ cls, level }) => ({ cls, level })),
   };
 }
@@ -58,12 +65,15 @@ export function cruiserFleet(state, c) {
 
 const unit = (state) => Math.max(1, frontierReward(state));
 const price = (state, kills) => Math.ceil(Math.max(FLEET.cost.minCredits * (kills / FLEET.cost.build), kills * unit(state)));
+const shipMult = (state) => (hasStationFocus(state) ? stationFocus(state).ship : 1);
+export const repairMult = (state) => (hasStationFocus(state) ? stationFocus(state).repair : 1);
+function hasStationFocus(state) { return !!state.fleet?.station && !state.fleet.station.damaged; }
 
-export const escortBuildCost = (state) => price(state, FLEET.cost.build);
-export const escortUpgradeCost = (state, level) => price(state, FLEET.cost.upgrade * Math.pow(FLEET.cost.upgradeGrowth, level - 1));
+export const escortBuildCost = (state) => Math.ceil(price(state, FLEET.cost.build) * shipMult(state));
+export const escortUpgradeCost = (state, level) => Math.ceil(price(state, FLEET.cost.upgrade * Math.pow(FLEET.cost.upgradeGrowth, level - 1)) * shipMult(state));
 export const cruiserUpgradeCost = (state, level, c = null) => price(state, FLEET.cost.cruiser * Math.pow(FLEET.cost.cruiserGrowth, level - 1) * (isFlagship(c) ? FLAG.costMult : 1));
 /** Sofortreparatur kostet ein Viertel des Aufrüstpreises der aktuellen Stufe. */
-export const repairCost = (state, level) => Math.ceil(escortUpgradeCost(state, level) / 4);
+export const repairCost = (state, level) => Math.ceil((escortUpgradeCost(state, level) / 4) * (hasStationFocus(state) ? stationFocus(state).repairCost : 1));
 
 function patchCruiser(state, cid, fn) {
   if (cid === FLAG_ID) {
@@ -190,8 +200,8 @@ export function damageCruiser(state, cid, res) {
   const hit = new Set(ready.filter((_, k) => lost.has(k)).map(({ i }) => i));
   return patchCruiser(state, cid, (c) => ({
     ...c,
-    repair: lost.has('capital') ? now + FLEET.repair.capital : c.repair,
-    escorts: c.escorts.map((e, i) => (hit.has(i) ? { ...e, repair: now + FLEET.repair.escort } : e)),
+    repair: lost.has('capital') ? now + FLEET.repair.capital * repairMult(state) : c.repair,
+    escorts: c.escorts.map((e, i) => (hit.has(i) ? { ...e, repair: now + FLEET.repair.escort * repairMult(state) } : e)),
   }));
 }
 
@@ -205,7 +215,7 @@ export function assaultChance(state, cid, pid) {
   const c = findCruiser(state, cid);
   if (!g) return 1;
   if (!cruiserReady(state, c)) return 0;
-  return battleChance(cruiserFleet(state, c), g);
+  return battleChance(cruiserFleet(state, c, 'assault'), g);
 }
 
 /**
@@ -217,7 +227,7 @@ export function spaceAssault(state, cid, pid, seed = seedFor(state, `${cid}:${pi
   const c = findCruiser(state, cid);
   if (!c) return { state, won: false, support: 1 };
   if (!g) return { state, won: true, support: 1 };
-  const mine = cruiserFleet(state, c);
+  const mine = cruiserFleet(state, c, 'assault');
   const res = simulateBattle(mine, g, seed);
   const won = res.winner === 'a';
   let next = damageCruiser(state, cid, res);
@@ -248,7 +258,7 @@ export function defenseFleet(state, pid) {
   const ready = postedAt(state, pid).filter((c) => cruiserReady(state, c));
   if (!ready.length) return null;
   const best = ready.reduce((a, b) => (fleetPower(cruiserFleet(state, b)) > fleetPower(cruiserFleet(state, a)) ? b : a));
-  return cruiserFleet(state, best);
+  return cruiserFleet(state, best, 'defend');
 }
 
 /** Stationieren: besetzter Planet (claimed), Kreuzer frei von Operationen, höchstens FLEET.postMax je Planet. */
@@ -290,7 +300,7 @@ export function interceptIncoming(state, inc, system, seed) {
   const best = pool.reduce((a, b) => (fleetPower(cruiserFleet(state, b)) > fleetPower(cruiserFleet(state, a)) ? b : a));
   const tier = inc.jump ? 3 : planet(inc.pid)?.tier ?? 1;
   const foe = factionFleet(inc.faction, tier);
-  const mine = cruiserFleet(state, best);
+  const mine = cruiserFleet(state, best, 'defend');
   const res = simulateBattle(mine, foe, seed ?? seedFor(state, inc.id));
   const won = res.winner === 'a';
   let next = damageCruiser(state, best.id, res);

@@ -288,6 +288,8 @@ export default function App() {
     recallCruiser: act(FL.recallCruiser),
     moveStation: act(F.moveStation),
     buildCruiser: act(F.buildCruiser),
+    retypeCruiser: act(F.retypeCruiser),
+    refocusStation: act(F.refocusStation),
     toggleCrew: act(F.toggleCrew),
     trainCrew: act(F.trainCrew),
     startCruiserOp: act(F.startCruiserOp),

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import * as F from '../game/flotilla.js';
-import { SHIP_CLASSES, SHIP_IDS } from '../game/shipData.js';
+import { SHIP_CLASSES, SHIP_IDS, CRUISER_TYPES } from '../game/shipData.js';
 import { fleetLevel } from '../game/spaceBattle.js';
 import { fmt, fmtDuration } from './format.js';
 import SpaceBattleView, { FleetMix } from './SpaceBattleView.jsx';
@@ -41,7 +41,7 @@ export default function FleetSheet({ game, actions, cruiserId }) {
         <FleetMix fleet={fleet} />
       </div>
       <div className="row between">
-        <span className="muted">{c.flag ? 'Flaggschiff' : 'Kreuzer'} St. {lvl} · {escorts.length}/{slots} Plätze{c.repair > now ? ` · 🔧 ${fmtDuration(c.repair - now)}` : ''}</span>
+        <span className="muted">{c.flag ? 'Flaggschiff' : CRUISER_TYPES[F.cruiserType(c)].name} St. {lvl} · {escorts.length}/{slots} Plätze{c.repair > now ? ` · 🔧 ${fmtDuration(c.repair - now)}` : ''}</span>
         {lvl < F.maxLevelOf(c) && (
           <button className="btn btn-small" disabled={!F.canUpgradeCruiser(game, cruiserId)} onClick={() => actions.upgradeCruiser(cruiserId)}>
             ⬆️ +1 Platz · {fmt(F.cruiserUpgradeCost(game, lvl, c))}
