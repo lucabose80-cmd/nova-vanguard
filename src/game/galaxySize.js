@@ -1,7 +1,7 @@
 // Größe der Galaxie nach Spielerzahl. Reine Logik ohne Imports.
 //
 // Die Kern- und Altsysteme bleiben immer. Nur die Randsysteme (s10-s21) kommen und gehen: Jeder Spieler bekommt
-// ungefähr ein Randsystem, mindestens MIN_EDGE, höchstens alle 12. Wachsen passiert beim Saisonwechsel (neue
+// ungefähr anderthalb Randsysteme, mindestens MIN_EDGE, höchstens alle 12. Wachsen passiert beim Saisonwechsel (neue
 // Welten erscheinen). Schrumpfen nur über die Story: Geht die Spielerzahl über eine ganze Saison zurück
 // (Spitze der Saison zählt), räumt der nächste Sternbruch überzählige, verwaiste Randsysteme ab.
 // Die Spielerzahl kommt aus einer austauschbaren Quelle (setPlayerCountSource), später aus Firebase.
@@ -30,8 +30,14 @@ export function getPlayerCount() {
   return Number.isFinite(n) && n >= 1 ? Math.min(n, 999) : DEFAULT_PLAYERS;
 }
 
+/**
+ * Randsysteme je Spieler. Bei 1 je Spieler reichten die Planeten nicht für alle (Planetengrenze bis 9 je Spieler,
+ * war.planetCap): Dann müssten zwei Spieler um die letzten Systeme kämpfen. Mit 1,5 bleibt bis 8 Spieler Platz
+ * (Leitplanke in balance.test.js, Zielkurve docs/progress-curve.md). Über 8 Spieler braucht es mehr Blaupausen.
+ */
+export const EDGE_PER_PLAYER = 1.5;
 /** Wie viele Randsysteme zu dieser Spielerzahl gehören. */
-export const edgeCountFor = (players) => Math.max(MIN_EDGE, Math.min(MAX_PLAYERS, Math.round(players)));
+export const edgeCountFor = (players) => Math.max(MIN_EDGE, Math.min(EDGE_ORDER.length, Math.round(players * EDGE_PER_PLAYER)));
 /** Wie viele Startwelten freigegeben sind (mindestens die ursprünglichen 8). */
 export const startCountFor = (players) => Math.max(8, Math.min(MAX_PLAYERS, Math.round(players)));
 

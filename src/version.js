@@ -1,6 +1,17 @@
-export const APP_VERSION = '0.9.106';
+export const APP_VERSION = '0.9.107';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.107',
+    date: '2026-12-11',
+    changes: [
+      'Hyperion geht deutlich schneller: Die Gegner wachsen auf dem zweiten Planeten langsamer. Aktiv ist Hyperion jetzt in etwa einem Tag zu schaffen (vorher über drei Tage), wer alle paar Stunden reinschaut, braucht etwa dreieinhalb Tage. Jedes Gebiet dauert etwas länger als das vorige, aber ohne Wand',
+      'Auto-Upgrade spart jetzt für das Raumschiff und für Pflicht-Fahrzeuge, statt jedes Einkommen sofort in Level zu stecken. Wer selten reinschaut, wartet nicht mehr fast einen Tag vor Hyperion',
+      'Planetengrenze im Galaxiekrieg: Du hältst so viele Planeten wie dein Kommandolimit plus einen (mit Überdehnung). Jede überstandene Saison erhöht das Limit (bis +2), dazu Logistik. Saison 1: Heimat und ein bis zwei Systeme, ab Saison 3: Heimat und zwei bis drei Systeme. So bleibt auf der gemeinsamen Karte Platz für alle, und niemand muss um das letzte freie System kämpfen',
+      'Die Galaxie hat jetzt anderthalb Randsysteme je Spieler (vorher eins)',
+      'Kämpfe gegen Spieler werden sich lohnen: Ein erobertes Gebiet eines Spielers bringt anderthalbmal so viel Beute wie eins der KI, Zurückerobern so viel wie bei der KI, und eine Abwehr bringt ein Kopfgeld (gilt, sobald Spielerkämpfe online kommen)',
+    ],
+  },
   {
     version: '0.9.106',
     date: '2026-12-11',
