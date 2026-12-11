@@ -175,6 +175,13 @@ function OrbitLine({ game, pid }) {
     const b = FL.fleetBadge(g);
     return <div className="muted">🌌 Orbitalwache {g.name} St. {b.level} · <FleetMix fleet={g} /></div>;
   }
+  const mine = W.getWar(game).sector[pid]?.claimed;
+  if (mine) {
+    const d = FL.defenseFleet(game, pid);
+    const posted = FL.postedAt(game, pid);
+    if (d) return <div className="muted">🛡️ Verteidigungsflotte St. {FL.fleetBadge(d).level} · <FleetMix fleet={d} /> · stellt Angreifer im Orbit</div>;
+    if (posted.length) return <div className="muted">🛡️ Verteidigungsflotte in Reparatur</div>;
+  }
   if (FL.orbitFree(game, pid)) {
     const left = (W.getWar(game).orbit?.[pid]?.down ?? 0) - (W.getWar(game).time ?? 0);
     return <div className="muted">🌌 Orbit geräumt noch {fmtDuration(left)}: Abwehr am Boden nur {pct(SHIPS.orbitFreeDef)}.</div>;

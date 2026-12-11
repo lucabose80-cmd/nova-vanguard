@@ -3,7 +3,7 @@ import * as F from '../game/fleet.js';
 import * as W from '../game/war.js';
 import { hasShip, spaceUnlocked } from '../game/engine.js';
 import { CLASSES } from '../game/data.js';
-import { SYSTEMS } from '../game/warData.js';
+import { SYSTEMS, SECTOR } from '../game/warData.js';
 import { useState } from 'react';
 import { fmt, fmtDuration } from './format.js';
 import * as FL from '../game/flotilla.js';
@@ -47,15 +47,19 @@ function ShipCard({ game, actions }) {
 }
 
 function StationCard({ game, actions }) {
-  const st = game.fleet?.station;
+  const st = F.hasStation(game) ? game.fleet.station : null;
   if (!st) {
     const ready = F.stationReady(game);
+    const plan = F.stationPlan(game);
     return (
       <div className="fleet-card">
         <b>🛰️ Raumstation {F.STATION_NAME}</b>
         <div className="muted">Koordiniert mehrere Schiffe: Kreuzer mit eigener Crew fliegen parallel zum Flaggschiff Angriffe. Garnisonen im Stationssystem +{Math.round((F.FLEET.stationGarrison - 1) * 100)} %.</div>
         {ready
-          ? <button className="btn btn-primary" disabled={!F.canBuildStation(game)} onClick={actions.buildStation}>🛠️ Station bauen <Cost game={game} cost={F.stationCost(game)} /></button>
+          ? <>
+              {plan > 0 && <div className="muted">Der Purge hat {F.STATION_NAME} zerstört. Neubau nach Bauplan: {pct(F.FLEET.rebuildStation)} des Preises, Ausbau bis Stufe {plan} zum halben Preis.</div>}
+              <button className="btn btn-primary" disabled={!F.canBuildStation(game)} onClick={actions.buildStation}>🛠️ Station {plan > 0 ? 'neu ' : ''}bauen <Cost game={game} cost={F.stationCost(game)} /></button>
+            </>
           : <div className="muted">🔒 Erst im Galaxiekrieg einen ganzen Planeten besetzen (HQ).</div>}
       </div>
     );
@@ -65,12 +69,7 @@ function StationCard({ game, actions }) {
   return (
     <div className="fleet-card">
       <b>🛰️ {F.STATION_NAME} <span className="muted">Stufe {lvl} · {F.cruiserSlots(game)} Docks</span></b>
-      {st.damaged ? (
-        <>
-          <div className="war-warn">💥 Beim Purge beschädigt: keine Kreuzer, keine Reichweite. {hasShip(game) ? '' : 'Erst das Flaggschiff neu bauen.'}</div>
-          <button className="btn btn-primary" disabled={!F.canRepairStation(game)} onClick={actions.repairStation}>🔧 Reparieren <Cost game={game} cost={F.repairCost(game)} /></button>
-        </>
-      ) : st.moving ? (
+      {st.moving ? (
         <div className="war-op">
           <div className="row" style={{ justifyContent: 'space-between' }}>
             <span>🧭 Verlegung nach {sysName(st.moving.to)}</span>
@@ -103,6 +102,29 @@ function StationCard({ game, actions }) {
   );
 }
 
+/** Verteidigungsflotte: Kreuzer auf einem besetzten Planeten stationieren (fängt Angriffe im Orbit ab, Garnison +10 %). */
+function PostRow({ game, actions, k }) {
+  const here = FL.cruiserPost(game, k);
+  if (here) {
+    return (
+      <div className="war-op">
+        <span>🛡️ Verteidigt {W.planetDef(here).name} <small className="muted">· Angriffe im Orbit abfangen (kommen nur mit {pct(FL.SHIPS_POST)}), Garnison +{Math.round((F.FLEET.postGarrison - 1) * 100)} %</small></span>
+        <button className="btn btn-small btn-ghost" onClick={() => actions.recallCruiser(k.id)}>Ins Dock zurück</button>
+      </div>
+    );
+  }
+  if (k.op) return null;
+  const options = SECTOR.planets.filter((p) => FL.canPost(game, k.id, p.id));
+  if (!options.length) return <div className="muted">🛡️ Verteidigung: Erst einen Planeten besetzen, dann kannst du den Kreuzer dort stationieren.</div>;
+  return (
+    <div className="garrison-chips">
+      {options.map((p) => (
+        <button key={p.id} className="chip" onClick={() => actions.postCruiser(k.id, p.id)}>🛡️ Auf {p.name} stationieren</button>
+      ))}
+    </div>
+  );
+}
+
 function CruiserCard({ game, actions, k, i }) {
   const crew = k.crew.map((id) => game.roster.find((c) => c.id === id)).filter(Boolean);
   const free = k.op ? [] : F.crewCandidates(game).slice(0, 8);
@@ -117,6 +139,7 @@ function CruiserCard({ game, actions, k, i }) {
         🚢 Flotte St. {fleetLevel(ships)} · <FleetMix fleet={ships} />{broken ? ' · 🔧' : ''} {open ? '▴' : '▾'}
       </button>
       {open && <FleetSheet game={game} actions={actions} cruiserId={k.id} />}
+      <PostRow game={game} actions={actions} k={k} />
       {k.op ? (
         <div className="war-op">
           <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -127,7 +150,7 @@ function CruiserCard({ game, actions, k, i }) {
           <button className="btn btn-small btn-ghost" onClick={() => actions.cancelCruiserOp(k.id)}>Abbrechen</button>
         </div>
       ) : (
-        <div className="muted">{crew.length ? 'Bereit. Ziele wählst du auf der Kriegskarte (Knopf 🛰️ am Gebiet).' : 'Ohne Crew bleibt der Kreuzer im Dock.'}</div>
+        <div className="muted">{FL.cruiserPost(game, k) ? 'Als Verteidigungsflotte stationiert.' : crew.length ? 'Bereit. Ziele wählst du auf der Kriegskarte (Knopf 🛰️ am Gebiet).' : 'Ohne Crew bleibt der Kreuzer im Dock.'}</div>
       )}
       {crew.length > 0 && F.trainCost(game, k.id) > 0 && (
         <button className="btn btn-small" disabled={game.credits < F.trainCost(game, k.id)} onClick={() => actions.trainCrew(k.id)}>
@@ -153,11 +176,12 @@ function CruiserCard({ game, actions, k, i }) {
 export default function FleetPanel({ game, actions }) {
   const f = F.getFleet(game);
   const slots = F.cruiserSlots(game);
+  const hasSt = F.hasStation(game);
   return (
     <div className="fleet">
       <ShipCard game={game} actions={actions} />
       <StationCard game={game} actions={actions} />
-      {f.station && (
+      {hasSt && (
         <>
           <h4>⚔️ Kreuzer <span className="muted">{f.cruisers.length}/{slots} Docks · Crew je {F.FLEET.crew}</span></h4>
           {f.cruisers.map((k, i) => <CruiserCard key={k.id} game={game} actions={actions} k={k} i={i} />)}

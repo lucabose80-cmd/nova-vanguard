@@ -182,7 +182,6 @@ function advance(s, ctx) {
 function fleetGoal(s) {
   if (!s.war?.joined) return 0;
   if (F.stationReady(s) && !F.hasStation(s)) return F.stationCost(s);
-  if (F.stationDamaged(s)) return F.repairCost(s);
   // Kreuzer bringen eigene Quartiere mit (Kaderplätze für die Crew)
   if (F.hasStation(s) && F.getFleet(s).cruisers.length < F.cruiserSlots(s)) return F.cruiserCost(s);
   if (F.hasStation(s) && F.getFleet(s).cruisers.length >= F.cruiserSlots(s) && Number.isFinite(F.upgradeCost(s))) return F.upgradeCost(s);
@@ -215,12 +214,12 @@ function escortStep(s, ctx, cid) {
 function fleetStep(s, ctx) {
   const W = ctx.W;
   if (F.canBuildStation(s)) s = ctx.act('buildStation', F.buildStation, s);
-  if (F.canRepairStation(s)) s = ctx.act('repairStation', F.repairStation, s);
   if (F.canBuildCruiser(s)) s = ctx.act('buildCruiser', F.buildCruiser, s);
   if (F.canUpgradeStation(s) && F.getFleet(s).cruisers.length >= F.cruiserSlots(s) ) s = ctx.act('upgradeStation', F.upgradeStation, s);
   let idle = false;
-  for (const k of F.getFleet(s).cruisers) {
+  for (let k of F.getFleet(s).cruisers) {
     if (k.op) continue;
+    const posted = !!FL.cruiserPost(s, k);
     for (const c of F.crewCandidates(s)) {
       if (F.getFleet(s).cruisers.find((x) => x.id === k.id).crew.length >= F.FLEET.crew) break;
       s = ctx.act('toggleCrew', F.toggleCrew, s, k.id, c.id);
@@ -230,16 +229,22 @@ function fleetStep(s, ctx) {
     const kk = F.getFleet(s).cruisers.find((x) => x.id === k.id);
     if (!kk.crew.length) continue;
     let best = null;
+    const probe = posted ? FL.recallCruiser(s, k.id) : s; // Ziele so prüfen, als stünde der Kreuzer im Dock
     for (const p of ctx.SECTOR.planets) {
       for (const idx of [W.HQ, ...p.regions.map((_, i) => i)]) {
-        if (!F.canCruiserAttack(s, k.id, p.id, idx)) continue;
-        if (FL.assaultChance(s, k.id, p.id) < 0.6) continue; // erst den Orbit schlagen können
-        const ch = W.attackChance(s, p.id, idx, kk.crew);
+        if (!F.canCruiserAttack(probe, k.id, p.id, idx)) continue;
+        if (FL.assaultChance(probe, k.id, p.id) < 0.6) continue; // erst den Orbit schlagen können
+        const ch = W.attackChance(probe, p.id, idx, kk.crew);
         if (ch >= 0.6 && (!best || ch > best.ch)) best = { pid: p.id, idx, ch };
       }
     }
+    if (best && posted) s = ctx.act('recallCruiser', FL.recallCruiser, s, k.id);
     if (best) s = ctx.act('startCruiserOp', F.startCruiserOp, s, k.id, best.pid, best.idx);
-    else idle = true;
+    else {
+      idle = true;
+      const home = posted ? null : ctx.SECTOR.planets.find((p) => FL.canPost(s, k.id, p.id));
+      if (home) s = ctx.act('postCruiser', FL.postCruiser, s, k.id, home.id); // Verteidigungsflotte statt im Dock zu stehen
+    }
   }
   // Keine Ziele in Reichweite: Station Richtung Front verlegen (teuer), wenn reichlich Geld da ist
   if (idle && !F.getFleet(s).cruisers.some((k) => k.op)) {

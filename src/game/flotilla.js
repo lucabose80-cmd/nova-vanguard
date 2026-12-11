@@ -10,6 +10,7 @@ import { simulateBattle, battleChance, fleetLevel, fleetPower, composition } fro
 import { frontierReward } from './engine.js';
 import { SECTOR, FACTIONS, PLAYER } from './warData.js';
 
+export const SHIPS_POST = FLEET.postIntercept;
 const LOG_MAX = 6;
 const CRUISER_NAMES = ['Speerspitze', 'Wachhund']; // wie fleet.js cruiserName, ohne Importzyklus
 const cruiserLabel = (state, c) => { const i = getCruisers(state).indexOf(c); return CRUISER_NAMES[i] ?? `Kreuzer ${i + 1}`; };
@@ -211,11 +212,51 @@ export function spaceAssault(state, cid, pid, seed = seedFor(state, `${cid}:${pi
   return { state: next, won, support, report: { won, pid, planet: p?.name } };
 }
 
-/** Kreuzer im System des Ziels, die gerade nichts tun und einsatzbereit sind (Abfangjäger der Station). */
-export function interceptors(state, system) {
+// ---------- Verteidigungsflotten (stationierte Kreuzer) ----------
+
+/** Planet, auf dem der Kreuzer als Verteidigungsflotte steht (nur solange der Planet dir gehört), sonst null. */
+export function cruiserPost(state, c) {
+  const pid = c?.post;
+  return pid && state.war?.sector?.[pid]?.claimed ? pid : null;
+}
+
+/** Stationierte Kreuzer eines Planeten (auch beschädigte). */
+export const postedAt = (state, pid) => getCruisers(state).filter((c) => cruiserPost(state, c) === pid);
+
+/** Verteidigungsflotte eines eigenen Planeten: der stärkste einsatzbereite stationierte Kreuzer, sonst null. Auch Ziel für Spielerangriffe. */
+export function defenseFleet(state, pid) {
+  const ready = postedAt(state, pid).filter((c) => cruiserReady(state, c));
+  if (!ready.length) return null;
+  const best = ready.reduce((a, b) => (fleetPower(cruiserFleet(state, b)) > fleetPower(cruiserFleet(state, a)) ? b : a));
+  return cruiserFleet(state, best);
+}
+
+/** Stationieren: besetzter Planet (claimed), Kreuzer frei von Operationen, höchstens FLEET.postMax je Planet. */
+export function canPost(state, cid, pid) {
+  const c = findCruiser(state, cid);
+  if (!c || c.op || !state.war?.sector?.[pid]?.claimed || cruiserPost(state, c) === pid) return false;
+  return postedAt(state, pid).length < FLEET.postMax;
+}
+
+export function postCruiser(state, cid, pid) {
+  if (!canPost(state, cid, pid)) return state;
+  return patchCruiser(state, cid, (c) => ({ ...c, post: pid }));
+}
+
+/** Zurück ins Dock (wieder frei für Operationen). */
+export function recallCruiser(state, cid) {
+  const c = findCruiser(state, cid);
+  if (!c?.post) return state;
+  return patchCruiser(state, cid, (x) => { const { post, ...rest } = x; return rest; });
+}
+
+/** Kreuzer, die einen anfliegenden Angriff abfangen: stationierte am Ziel zuerst, sonst freie im Stationssystem. */
+export function interceptors(state, system, pid) {
+  const posted = pid ? postedAt(state, pid).filter((c) => !c.op && cruiserReady(state, c)) : [];
+  if (posted.length) return posted;
   const st = state.fleet?.station;
   if (!system || !st || st.system !== system || st.moving || st.damaged) return [];
-  return getCruisers(state).filter((c) => !c.op && cruiserReady(state, c));
+  return getCruisers(state).filter((c) => !c.op && !cruiserPost(state, c) && cruiserReady(state, c));
 }
 
 /**
@@ -224,7 +265,7 @@ export function interceptors(state, system) {
  */
 export function interceptIncoming(state, inc, system, seed) {
   if (!inc || inc.intercepted !== undefined) return { state, inc };
-  const pool = interceptors(state, system);
+  const pool = interceptors(state, system, inc.jump ? null : inc.pid);
   if (!pool.length) return { state, inc };
   const best = pool.reduce((a, b) => (fleetPower(cruiserFleet(state, b)) > fleetPower(cruiserFleet(state, a)) ? b : a));
   const tier = inc.jump ? 3 : planet(inc.pid)?.tier ?? 1;
@@ -234,7 +275,7 @@ export function interceptIncoming(state, inc, system, seed) {
   const won = res.winner === 'a';
   let next = damageCruiser(state, best.id, res);
   next = { ...next, war: pushReport(next.war, { id: `${Math.floor(warTime(state))}-${inc.id}`, t: warTime(state), kind: 'intercept', cid: best.id, pid: inc.pid, seed: seed ?? seedFor(state, inc.id), a: mine, b: foe, won, aName: mine.name, bName: foe.name }) };
-  return { state: next, inc: { ...inc, intercepted: won, fleetLevel: fleetLevel(foe) } };
+  return { state: next, inc: { ...inc, intercepted: won, defended: won && cruiserPost(state, best) === inc.pid, fleetLevel: fleetLevel(foe) } };
 }
 
 // ---------- Karte ----------
@@ -252,7 +293,7 @@ export function mapFleets(state) {
   for (const c of getCruisers(state)) {
     const f = cruiserFleet(state, c);
     const target = c.op?.planet ?? c.op?.pid;
-    out.push({ kind: 'own', id: c.id, name: f.name, system: target ? planet(target)?.system : station?.system, pid: target ?? null, ready: cruiserReady(state, c), ...fleetBadge(f) });
+    out.push({ kind: 'own', id: c.id, name: f.name, system: target ? planet(target)?.system : cruiserPost(state, c) ? planet(cruiserPost(state, c))?.system : station?.system, pid: target ?? cruiserPost(state, c) ?? null, posted: !!cruiserPost(state, c), ready: cruiserReady(state, c), ...fleetBadge(f) });
   }
   for (const p of SECTOR.planets) {
     const g = guardFleet(state, p.id);

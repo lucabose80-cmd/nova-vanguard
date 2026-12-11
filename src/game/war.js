@@ -775,7 +775,7 @@ function resolveIncoming(state, war, t, rng, events) {
     return;
   }
   const alarm = t.alarm ? WAR.travel.alarmBuff : 1;
-  const icpt = t.intercepted ? SHIPS.intercept : 1; // von deinen Kreuzern abgefangen: kommt geschwächt an
+  const icpt = t.intercepted ? (t.defended ? SHIPS.postIntercept : SHIPS.intercept) : 1; // von deinen Kreuzern abgefangen: kommt geschwächt an
   if (t.jump) {
     const j = JUMPS[t.jump];
     const s2 = { ...state, war };
@@ -954,7 +954,7 @@ export function advanceWar(state, dt, rng = Math.random) {
         war = r.state.war;
         fleet = r.state.fleet;
         inc = r.inc;
-        addWarLog(war, inc.intercepted ? `🛰️ Deine Kreuzer fangen die Flotte vor ${incomingLabel(inc)} ab: Sie kommt nur mit ${Math.round(SHIPS.intercept * 100)} % an.` : `💥 Abfangversuch vor ${incomingLabel(inc)} gescheitert, Schiffe in Reparatur.`);
+        addWarLog(war, inc.intercepted ? (inc.defended ? `🛰️ Deine Verteidigungsflotte stellt die Angreifer im Orbit vor ${incomingLabel(inc)}: Sie kommen nur mit ${Math.round(SHIPS.postIntercept * 100)} % an.` : `🛰️ Deine Kreuzer fangen die Flotte vor ${incomingLabel(inc)} ab: Sie kommt nur mit ${Math.round(SHIPS.intercept * 100)} % an.`) : `💥 Abfangversuch vor ${incomingLabel(inc)} gescheitert, Schiffe in Reparatur.`);
         events.spaceBattle = war.spaceLog?.[0]?.id;
       }
     }
