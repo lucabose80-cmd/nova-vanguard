@@ -13,9 +13,9 @@ export const RIFT = {
   eventName: 'Der Riss',
   enemyName: 'Die Kinder des Risses',
   tagline: 'Wo die Verheerer verloren, reißt der Himmel auf.',
-  rule: 'Wellen sind härter, die Bastion zählt doppelt so viel. Wer hält, statt zu jagen, überlebt.',
+  rule: 'Wellen sind härter, die Bastion zählt mehr. Wer hält, statt zu jagen, überlebt.',
   focus: 'bastion',
-  overrides: { defense: { waveChance: 0.6, bastionRate: 0.9 } },
+  overrides: { defense: { waveChance: 0.6, bastionRate: 0.6 } },
   names: ['Das Klaffen', 'Die Narbe'],
   leaders: ['Die Stimme hinter dem Riss', 'Ohr-ohne-Namen'],
   effects: [],
@@ -58,7 +58,7 @@ export function spielleiter(world, done, results, log) {
   // Story für die laufende Saison (done+1): Lage der Welt
   const cur = done + 1;
   const vets = results.filter((r) => r.joinedSeason < done && r.entry);
-  const newcomers = results.filter((r) => r.joinedSeason === done);
+  const newcomers = done > 1 ? results.filter((r) => r.joinedSeason === done) : [];
   const topNew = newcomers.sort((a, b) => (b.entry?.tier ?? 0) - (a.entry?.tier ?? 0))[0];
   const reconquest = [];
   if (topNew && (topNew.entry?.tier ?? 0) >= Math.max(1, median(vets.map((v) => v.entry.tier ?? 0)))) reconquest.push(`Die Neuen von ${topNew.name} haben zu den Alten aufgeschlossen; auf Kepler-7 fragt keiner mehr, seit wann einer dabei ist.`);

@@ -1,12 +1,21 @@
-export const APP_VERSION = '0.9.82';
+export const APP_VERSION = '0.9.83';
 
 export const CHANGELOG = [
   {
-    version: '0.9.82',
+    version: '0.9.83',
     date: '2026-12-11',
     changes: [
       'Verteidigungsflotten: Auf jedem besetzten Planeten kannst du einen Kreuzer stationieren (Werft & Flotte → Kreuzer → „Auf … stationieren“). Greift eine KI-Flotte den Planeten an, kämpft deine Verteidigungsflotte vor der Landung im Orbit: Siegt sie, kommen die Angreifer nur mit 55 % an, die Garnison am Boden bekommt +10 %. Stationierte Kreuzer fliegen keine Angriffe, bis du sie zurück ins Dock holst. Verliert du den Planeten, endet die Stellung',
       'Nach dem Purge: Die Station wird nicht mehr nur beschädigt, sondern ganz zerstört und muss neu gebaut werden wie vorher, aber günstiger und begrenzt: Neubau zu 60 % des Preises, Ausbau bis zur früheren Stufe zum halben Preis, darüber voller Preis. Schiffe und Kreuzer wie bisher zum halben Preis. Neue Zwischensequenz für den Neubau',
+    ],
+  },
+  {
+    version: '0.9.82',
+    date: '2026-12-11',
+    changes: [
+      'Galaxie-Ergebnis: „Zurückgeschlagen“ braucht jetzt eine starke Saison (900 Punkte für Gehalten, 1500 für Zurückgeschlagen statt 500/950). Der Reset kommt immer, das Ergebnis bestimmt Überlebende und Belohnungen, und die Story erzählt künftig auch knappe Saisons',
+      'Story: Der Sieg-Text erwähnt die Verluste trotz Sieg, der Einstiegstext für neue Kompanien nennt den aktuellen Gegner, der Lagebericht sagt, wenn deine Garnisonen die Landung verhindert haben',
+      'Spielleiter: Neue Arten dürfen die Bastion höchstens bis 0,8 Punkte/Std. ändern (mit Schwerpunkt das Doppelte des Grundwerts)',
     ],
   },
   {
