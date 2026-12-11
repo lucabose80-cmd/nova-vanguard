@@ -11,6 +11,7 @@ import { lanes as worldLanes, typeInfo, typeLine, isMoon, moonsOf, orbitOwner } 
 import { PLANET_TYPES, BASE_TYPE, DORMANT, ORBIT } from '../../game/planetData.js';
 import { collapseOutlook } from '../../game/season.js';
 import { SystemBonusLine } from './GalaxySystemsMap.jsx';
+import { fleetsByPlanet, fleetsBySystem } from '../../game/flotilla.js';
 import { SYSTEM_MAPS, systemOfBody, orbitPoint, rnd, starfield } from './mapLayout.js';
 
 const ownerColor = (o) => (o === PLAYER ? '#3ee0ff' : FACTIONS[o]?.color ?? '#888');
@@ -29,7 +30,19 @@ function lookOf(id, type) {
 }
 
 /** Sonnensystem: Sonne in der Mitte, Planeten auf ihren Umlaufbahnen. */
+/** Flotten im System: eigene Kreuzer an der Station, feindliche Wachen, Angriffe im Anflug (jeweils Stufe). */
+function SystemFleetLine({ game, sysId }) {
+  const f = fleetsBySystem(game)[sysId];
+  if (!f) return null;
+  const parts = [];
+  if (f.own) parts.push(`🚢 Deine Flotte St. ${f.own.level}`);
+  if (f.guard) parts.push(`🛸 Wachen bis St. ${f.guard.level}`);
+  if (f.incoming) parts.push(`🚨 Anflug St. ${f.incoming.level}`);
+  return <div className="muted">{parts.join(' · ')}</div>;
+}
+
 export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
+  const fleets = game.war?.joined ? fleetsByPlanet(game) : {};
   const W = wide ? 640 : 360;
   const H = wide ? 360 : 420;
   const loc = game.location;
@@ -127,6 +140,7 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
             {meta.home && (War.systemSealed(game, sys.id) ? ' · abgegrenzt, Sprungpunkt geschlossen' : ' · Sprungpunkt offen, Feinde können kommen')}
           </div>
           <SystemBonusLine game={game} sysId={sys.id} />
+          <SystemFleetLine game={game} sysId={sys.id} />
         </div>
       </div>
 
@@ -252,6 +266,11 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                   )}
                   {b.sp.claimed && !b.moon && <text x={b.x} y={b.y + 4} textAnchor="middle" className="sm-lock">👑</text>}
                   {!b.moon && <text x={b.x} y={b.y + r + 14} textAnchor="middle" className="sm-name">{b.wp.name.toUpperCase()}</text>}
+                  {(fleets[b.key] ?? []).slice(0, 3).map((m, k) => (
+                    <text key={m.id} x={b.x + r + 3} y={b.y - r + 2 + k * 11} className={`sm-fleet ${m.kind}`}>
+                      {m.kind === 'own' ? '🚢' : m.kind === 'incoming' ? '🚨' : '🛸'}{m.level}
+                    </text>
+                  ))}
                   {!b.moon && (
                     <text x={b.x} y={b.y + r + 25} textAnchor="middle" className="sm-sub">
                       {b.mine ? `${b.mine}/${n} deins` : `${typeInfo(b.key).icon} Stufe ${b.wp.tier} · ${FACTIONS[b.sp.owners[0]]?.name ?? ''}`}

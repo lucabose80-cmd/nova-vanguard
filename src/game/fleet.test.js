@@ -172,3 +172,29 @@ describe('Hyperion', () => {
     expect(s.location).toMatchObject({ planet: 'p2', region: 'r2' });
   });
 });
+
+describe('Raumschlacht vor der Landung (flotilla.js)', () => {
+  const crewed = () => {
+    let s = F.buildCruiser(withFleet());
+    const k = F.getFleet(s).cruisers[0];
+    for (const c of F.crewCandidates(s).slice(0, 3)) s = F.toggleCrew(s, k.id, c.id);
+    return { s, k };
+  };
+  it('verlorene Orbitschlacht bricht die Landung ab, Schiffe in Reparatur, kein neuer Start', () => {
+    let { s, k } = crewed();
+    // Orbitalwache über h2 künstlich stark machen (befestigt)
+    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, h2: { ...s.war.sector.h2, fort: 3 } } } };
+    const t = F.startCruiserOp(s, k.id, 'h2', 0);
+    expect(F.getFleet(t).cruisers[0].op).toBeNull();
+    expect(t.war.spaceLog[0]).toMatchObject({ won: false, pid: 'h2' });
+    expect(F.canCruiserAttack(t, k.id, 'h2', 1)).toBe(false); // Kreuzer in Reparatur
+  });
+  it('gewonnene Orbitschlacht: Landung mit Feuerunterstützung, Orbit geräumt', () => {
+    const { s, k } = crewed();
+    const t = F.startCruiserOp(s, k.id, 'h2', 0);
+    const op = F.getFleet(t).cruisers[0].op;
+    expect(op).toBeTruthy();
+    expect(op.support).toBeGreaterThan(1);
+    expect(W.attackChance(t, 'h2', 1, op.team)).toBeGreaterThanOrEqual(W.attackChance(s, 'h2', 1, op.team));
+  });
+});

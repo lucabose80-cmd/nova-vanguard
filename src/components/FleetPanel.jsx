@@ -4,7 +4,12 @@ import * as W from '../game/war.js';
 import { hasShip, spaceUnlocked } from '../game/engine.js';
 import { CLASSES } from '../game/data.js';
 import { SYSTEMS } from '../game/warData.js';
+import { useState } from 'react';
 import { fmt, fmtDuration } from './format.js';
+import * as FL from '../game/flotilla.js';
+import { fleetLevel } from '../game/spaceBattle.js';
+import FleetSheet from './FleetSheet.jsx';
+import { FleetMix } from './SpaceBattleView.jsx';
 
 const pct = (x) => `${Math.round(x * 100)} %`;
 const sysName = (id) => SYSTEMS[id]?.name ?? id;
@@ -102,9 +107,16 @@ function CruiserCard({ game, actions, k, i }) {
   const crew = k.crew.map((id) => game.roster.find((c) => c.id === id)).filter(Boolean);
   const free = k.op ? [] : F.crewCandidates(game).slice(0, 8);
   const p = k.op && W.planetDef(k.op.planet);
+  const [open, setOpen] = useState(false);
+  const ships = FL.cruiserFleet(game, k);
+  const broken = FL.repairAllCost(game, k.id) > 0;
   return (
     <div className="fleet-card">
       <b>⚔️ {F.cruiserName(i)} <span className="muted">Stärke {fmt(W.groupPower(game, k.crew))}</span></b>
+      <button className="btn btn-small" onClick={() => setOpen((o) => !o)}>
+        🚢 Flotte St. {fleetLevel(ships)} · <FleetMix fleet={ships} />{broken ? ' · 🔧' : ''} {open ? '▴' : '▾'}
+      </button>
+      {open && <FleetSheet game={game} actions={actions} cruiserId={k.id} />}
       {k.op ? (
         <div className="war-op">
           <div className="row" style={{ justifyContent: 'space-between' }}>

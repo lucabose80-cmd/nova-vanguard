@@ -8,6 +8,8 @@ import { syncDaily, dailyList, claimDaily } from '../../src/game/daily.js';
 import { expStatus, claimExpedition, sendExpedition, canSendExpedition } from '../../src/game/expedition.js';
 import { RESEARCH, startResearch, syncResearch, dataFree, nodeInfo } from '../../src/game/meta.js';
 import * as F from '../../src/game/fleet.js';
+import * as FL from '../../src/game/flotilla.js';
+import { SHIP_CLASSES } from '../../src/game/shipData.js';
 import { MISSIONS, sendMission, suggestCrew, missionBlock, toggleGuard, guardIds, baseTier, baseLevel, atBase } from '../../src/game/base.js';
 
 /** Sturmbefehl (ab 0.9.5) zünden, sobald bereit. */
@@ -184,6 +186,28 @@ function fleetGoal(s) {
   return 0;
 }
 
+/** Begleitschiffe (Raumschlachten): Konter zur häufigsten feindlichen Klasse bauen, schwächstes Schiff aufrüsten. */
+function escortStep(s, ctx, cid) {
+  const c = FL.findCruiser(s, cid);
+  if (!c) return s;
+  if (FL.repairAllCost(s, cid) > 0 && FL.repairAllCost(s, cid) < s.credits * 0.2) s = ctx.act('repairFleet', FL.repairAll, s, cid);
+  const seen = {};
+  for (const m of FL.mapFleets(s)) if (m.kind !== 'own') for (const [cls, n] of Object.entries(m.mix)) seen[cls] = (seen[cls] ?? 0) + n;
+  const foe = Object.entries(seen).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'fighter';
+  const counter = Object.keys(SHIP_CLASSES).find((x) => SHIP_CLASSES[x].beats.includes(foe)) ?? 'bomber';
+  const want = FL.escortsOf(FL.findCruiser(s, cid)).some((e) => e.cls === 'bomber') ? counter : 'bomber';
+  if (FL.canBuildEscort(s, cid, want) && FL.escortBuildCost(s) < s.credits * 0.3) s = ctx.act('buildEscort', FL.buildEscort, s, cid, want);
+  if (FL.canUpgradeCruiser(s, cid) && FL.cruiserUpgradeCost(s, FL.cruiserLevel(FL.findCruiser(s, cid))) < s.credits * 0.25) s = ctx.act('upgradeCruiser', FL.upgradeCruiser, s, cid);
+  for (let n = 0; n < 4; n++) {
+    const es = FL.escortsOf(FL.findCruiser(s, cid));
+    if (!es.length) break;
+    const i = es.reduce((bi, e, k) => (e.level < es[bi].level ? k : bi), 0);
+    if (!FL.canUpgradeEscort(s, cid, i) || FL.escortUpgradeCost(s, es[i].level) > s.credits * 0.15) break;
+    s = ctx.act('upgradeEscort', FL.upgradeEscort, s, cid, i);
+  }
+  return s;
+}
+
 /** Flotte (ab 0.9.75): Station, Kreuzer, Crew, Kreuzer-Angriffe. */
 function fleetStep(s, ctx) {
   const W = ctx.W;
@@ -199,12 +223,14 @@ function fleetStep(s, ctx) {
       s = ctx.act('toggleCrew', F.toggleCrew, s, k.id, c.id);
     }
     if (F.trainCost(s, k.id) > 0 && F.trainCost(s, k.id) < s.credits * 0.5) s = ctx.act('trainCrew', F.trainCrew, s, k.id);
+    s = escortStep(s, ctx, k.id);
     const kk = F.getFleet(s).cruisers.find((x) => x.id === k.id);
     if (!kk.crew.length) continue;
     let best = null;
     for (const p of ctx.SECTOR.planets) {
       for (const idx of [W.HQ, ...p.regions.map((_, i) => i)]) {
         if (!F.canCruiserAttack(s, k.id, p.id, idx)) continue;
+        if (FL.assaultChance(s, k.id, p.id) < 0.6) continue; // erst den Orbit schlagen können
         const ch = W.attackChance(s, p.id, idx, kk.crew);
         if (ch >= 0.6 && (!best || ch > best.ch)) best = { pid: p.id, idx, ch };
       }

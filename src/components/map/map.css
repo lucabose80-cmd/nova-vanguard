@@ -172,3 +172,7 @@
 .pg-mark-bg { fill: #05070fdd; stroke: #ffffff66; stroke-width: 1.5; }
 .pg-hint { text-align: center; font-size: 0.7rem; margin-top: 2px; }
 .pg-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; font-size: 0.72rem; margin-top: 4px; }
+.sm-fleet { font-size: 9px; font-weight: 700; paint-order: stroke; stroke: #000a; stroke-width: 2px; pointer-events: none; }
+.sm-fleet.own { fill: #8fe8ff; }
+.sm-fleet.guard { fill: #ffb070; }
+.sm-fleet.incoming { fill: #ff7a6a; }

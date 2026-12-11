@@ -7,6 +7,9 @@ import { PLAYER, FACTIONS, WAR, COMMAND_TREE, JUMPS, FACTION_TACTICS } from '../
 import { fmt, fmtDuration } from './format.js';
 import { teamMembers, autoUpgradeUnlocked, hasShip } from '../game/engine.js';
 import * as F from '../game/fleet.js';
+import * as FL from '../game/flotilla.js';
+import { FLEET as SHIPS } from '../game/shipData.js';
+import { FleetMix } from './SpaceBattleView.jsx';
 import { matchup, FACTION_PROFILES } from '../game/matchup.js';
 import { typeLine, typeInfo, moonsOf, orbitOwner } from '../game/world.js';
 import { ORBIT } from '../game/planetData.js';
@@ -138,9 +141,10 @@ function CruiserButton({ game, actions, pid, idx }) {
   const k = F.cruiserFor(game, pid, idx);
   if (!k) return null;
   const ch = W.attackChance(game, pid, idx, k.crew);
+  const orbit = FL.guardFleet(game, pid) ? FL.assaultChance(game, k.id, pid) : null;
   return (
-    <button className="btn btn-small" title="Kreuzer schicken" onClick={() => actions.startCruiserOp(k.id, pid, idx)}>
-      🛰️ <small>{pct(ch)}</small>
+    <button className="btn btn-small" title={orbit === null ? 'Kreuzer schicken' : 'Kreuzer schicken: erst Raumschlacht um den Orbit, dann Landung'} onClick={() => actions.startCruiserOp(k.id, pid, idx)}>
+      🛰️ <small>{orbit !== null && <>🌌{pct(orbit)} · </>}{pct(ch)}</small>
     </button>
   );
 }
@@ -161,6 +165,21 @@ function EdgeLine({ game, owners }) {
       </div>
     );
   });
+}
+
+/** Orbitalwache (Raumschlacht vor jeder Kreuzer-Landung) bzw. geräumter Orbit. */
+function OrbitLine({ game, pid }) {
+  if (!W.getWar(game).joined) return null;
+  const g = FL.guardFleet(game, pid);
+  if (g) {
+    const b = FL.fleetBadge(g);
+    return <div className="muted">🌌 Orbitalwache {g.name} St. {b.level} · <FleetMix fleet={g} /></div>;
+  }
+  if (FL.orbitFree(game, pid)) {
+    const left = (W.getWar(game).orbit?.[pid]?.down ?? 0) - (W.getWar(game).time ?? 0);
+    return <div className="muted">🌌 Orbit geräumt noch {fmtDuration(left)}: Abwehr am Boden nur {pct(SHIPS.orbitFreeDef)}.</div>;
+  }
+  return null;
 }
 
 export function PlanetCard({ game, pid, actions, power }) {
@@ -198,6 +217,7 @@ export function PlanetCard({ game, pid, actions, power }) {
       {route.calm && <div className="muted">📡 Funkstille: Die Sprungnetze werden wiederhergestellt. Bis zum Ende der Ruhephase verlässt niemand das Heimatsystem.</div>}
       {route.toll && <div className="muted">💸 Anreise nur durch fremdes Tor ({FACTIONS[W.gateOwner(game, route.toll)]?.name ?? 'Torherr'}): Maut 💰 {fmt(W.tollCost(pid, game))} pro Operation ({pct(WAR.toll.lootShare)} der Beute), {pct(WAR.toll.delay - 1)} länger. Besetze das Tor, um frei zu reisen.</div>}
       <EdgeLine game={game} owners={[hqO, ...sp.owners]} />
+      <OrbitLine game={game} pid={pid} />
       <PlanetGlobe
         seedId={`war-${pid}`}
         look={typeInfo(pid).look}
