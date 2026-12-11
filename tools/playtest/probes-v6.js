@@ -35,6 +35,9 @@ function advance(state, sec, dt = 0.25, seed = 5) {
   return { s, credits, kills };
 }
 
+// Schwelle für 'zu stark': Stufe 10 kostet viel und soll sich lohnen; Platz-Fahrzeuge (+1 Figur) liegen bewusst höher.
+const STRONG_VEHICLE = 2;
+
 export function runProbesV6() {
   const out = { sections: [], findings: [] };
   const find = (code, severity, msg) => out.findings.push({ code, severity, msg, count: 1 });
@@ -64,6 +67,10 @@ export function runProbesV6() {
     for (const [label, st0] of sets) {
       let s0 = { ...st0, expeditions: [], autoAdvance: false, rally: { left: 0, cooldown: 1e9 }, drop: { in: 1e9, left: 0 } };
       s0 = { ...s0, war: s0.war && { ...s0.war, garrisons: {} } };
+      // Mehrere Zonen hinter der Front messen: an der Grenze entscheidet 1 Abschuss pro 5 Min. (Rauschen, Faktor 8-10),
+      // beim üblichen Farmen zählt das Einkommen. Sonst schlugen Fahrzeuge scheinbar um ein Vielfaches durch.
+      const loc = s0.location;
+      if (loc?.zoneIndex > 4) s0 = G.travel(s0, loc.planet, loc.region, loc.zoneIndex - 3);
       const withV = (lvl, id) => {
         const vehicles = { owned: Object.fromEntries(Object.keys(VEHICLES).map((k) => [k, lvl])), active: id };
         let x = { ...s0, vehicles };
@@ -90,7 +97,7 @@ export function runProbesV6() {
     // Ausreißer nur melden, wenn sie in beiden Spielständen auftreten (Kampfausgang schwankt)
     for (const id of Object.keys(VEHICLES)) {
       const r10 = resBy[`${id}#10`];
-      if (r10.every((r) => r.inc >= 1.3)) find(`veh-strong-${id}`, 'Balancing', `Fahrzeug ${VEHICLES[id].name} (Stufe 10) bringt in beiden Spielständen ≥1,3× Einkommen (${r10.map((r) => r.label + ': ' + r.inc.toFixed(2)).join(', ')})`);
+      if (!VEHICLES[id].slots?.ground && !VEHICLES[id].slots?.air && r10.every((r) => r.inc >= STRONG_VEHICLE)) find(`veh-strong-${id}`, 'Balancing', `Fahrzeug ${VEHICLES[id].name} (Stufe 10) bringt in beiden Spielständen ≥2× Einkommen (${r10.map((r) => r.label + ': ' + r.inc.toFixed(2)).join(', ')})`);
       if (r10.every((r) => r.inc < 0.95)) find(`veh-weak-${id}`, 'Balancing', `Fahrzeug ${VEHICLES[id].name} (Stufe 10) senkt in beiden Spielständen das Einkommen unter das ohne Fahrzeug (${r10.map((r) => r.label + ': ' + r.inc.toFixed(2)).join(', ')})`);
     }
   }

@@ -174,8 +174,8 @@ export const VEHICLES = {
   },
   titan: {
     name: 'Belagerungsläufer', icon: '🦾', cost: 12000, kind: 'ground',
-    desc: 'Schwerer Läufer: Mörserschuss alle 9 s (3 Sekunden Teamschaden, bei Bossen mit Boss-Schaden)',
-    slots: {}, bonus: { shell: 3 },
+    desc: 'Schwerer Läufer: Mörserschuss alle 9 s (2 Sekunden Teamschaden, bei Bossen mit Boss-Schaden)',
+    slots: {}, bonus: { shell: 2 },
   },
   bike: {
     name: 'Jagdbike', icon: '🏍️', cost: 1200, kind: 'ground',
@@ -194,8 +194,8 @@ export const VEHICLES = {
   },
   prism: {
     name: 'Prisma-Panzer', icon: '🔆', cost: 8000, kind: 'ground',
-    desc: 'Schwebepanzer mit Strahlkanone: Dauerstrahl, +5 % Schaden pro Sekunde auf demselben Gegner (bis +50 %)',
-    slots: {}, bonus: { focus: 0.05 },
+    desc: 'Schwebepanzer mit Strahlkanone: Dauerstrahl, +3,5 % Schaden pro Sekunde auf demselben Gegner (bis +35 %)',
+    slots: {}, bonus: { focus: 0.035 },
   },
   miner: {
     name: 'Minenraupe', icon: '🧨', cost: 5000, kind: 'ground',

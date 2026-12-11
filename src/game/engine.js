@@ -690,14 +690,20 @@ export const dailyBonus = (state) => Math.min(0.2, 0.005 * (state.daily?.done ??
 export function tick(state, dt, rng = Math.random) {
   state = autoUpgrade(state);
   const wf = warpFactor(state);
-  if (wf <= 1) return tickCore(state, dt, dt, rng);
   let r = tickCore(state, dt, dt, rng);
   for (let i = 1; i < wf; i++) {
     const n = tickCore(r.state, dt, 0, rng);
     r = { state: n.state, events: mergeEvents(r.events, n.events) };
   }
+  // Gleitender Mittelwert der Kampfeinnahmen (Credits/s, ~15 Min.): Missionen zahlen höchstens einen Anteil davon.
+  if (dt > 0) {
+    const rate = (r.events.credits ?? 0) / (dt * wf);
+    const prev = r.state.incomeAvg ?? rate;
+    r.state.incomeAvg = prev + (rate - prev) * Math.min(1, dt / INCOME_AVG_SECONDS);
+  }
   return r;
 }
+export const INCOME_AVG_SECONDS = 900;
 
 /**
  * Wie tick, aber lange Zeitschritte (Ruckler, Tab im Hintergrund, schwacher Akku) werden in kleine

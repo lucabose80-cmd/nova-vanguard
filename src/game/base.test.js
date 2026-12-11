@@ -216,3 +216,22 @@ describe('Planetenbasis', () => {
     expect(G.setVehicle(s, 'transport')).toBe(s);
   });
 });
+
+describe('Balancing-Altlasten (0.9.102)', () => {
+  it('Missionsertrag ist durch das Kampfeinkommen gedeckelt', () => {
+    const s = { ...setup({ bench: 2 }), incomeAvg: 10 };
+    const hours = 4;
+    const opt = B.EXP_OPTIONS.find((o) => o.hours === hours);
+    const cap = B.EXP_INCOME_SHARE * 10 * 3600 * hours * opt.mult;
+    expect(B.expReward(s, 'b1', hours)).toBeLessThanOrEqual(Math.ceil(cap));
+    const free = { ...s, incomeAvg: 1e12 };
+    expect(B.expReward(free, 'b1', hours)).toBeGreaterThan(B.expReward(s, 'b1', hours));
+  });
+
+  it('Kreuzer-Besatzung zählt nicht zu den Angreifern des Überfalls', () => {
+    const s = setup({ regions: WORLD[0].regions.length, bench: 8 });
+    const strong = { ...s, roster: s.roster.map((c) => (c.id === 'b7' ? { ...c, level: 300 } : c)) };
+    const withCruiser = { ...strong, fleet: { cruisers: [{ id: 'k1', crew: ['b7'] }] } };
+    expect(B.raidPower(withCruiser)).toBeLessThan(B.raidPower(strong));
+  });
+});
