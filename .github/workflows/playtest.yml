@@ -1,15 +1,10 @@
-# Bot-Playtest bei jedem Push/PR auf develop und main: Tests + 72 Spielstunden mit 4 Bots.
-# Schlägt fehl bei Abstürzen oder harten Befunden (kaputte Zustände, Softlocks).
+# Bot-Playtest: Tests + Spielstunden mit 4 Bots. Schlägt fehl bei Abstürzen oder harten Befunden (kaputte Zustände, Softlocks).
+# NUR MANUELL (workflow_dispatch). Kein Lauf bei Push, PR oder Zeitplan: Die Tests laufen lokal im Thread (Projektregel),
+# und ein automatischer Lauf ohne Actions-Guthaben hätte pro Push eine Fehlermail erzeugt.
 # Der Bericht liegt als Artefakt "playtest-report" am Lauf. Kostet keine Vercel-Deploys.
 name: Playtest
 
 on:
-  push:
-    branches: [develop, main]
-  pull_request:
-    branches: [develop, main]
-  schedule:
-    - cron: '0 4 * * *' # täglich, falls sich Zufall/Seeds anders verhalten
   workflow_dispatch:
     inputs:
       hours:
