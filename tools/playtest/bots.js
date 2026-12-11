@@ -219,7 +219,7 @@ function fleetStep(s, ctx) {
   let idle = false;
   for (let k of F.getFleet(s).cruisers) {
     if (k.op) continue;
-    if (FL.cruiserPost(s, k)) s = ctx.act('recallCruiser', FL.recallCruiser, s, k.id); // erst Ziele suchen, sonst wieder stationieren
+    const posted = !!FL.cruiserPost(s, k);
     for (const c of F.crewCandidates(s)) {
       if (F.getFleet(s).cruisers.find((x) => x.id === k.id).crew.length >= F.FLEET.crew) break;
       s = ctx.act('toggleCrew', F.toggleCrew, s, k.id, c.id);
@@ -229,18 +229,20 @@ function fleetStep(s, ctx) {
     const kk = F.getFleet(s).cruisers.find((x) => x.id === k.id);
     if (!kk.crew.length) continue;
     let best = null;
+    const probe = posted ? FL.recallCruiser(s, k.id) : s; // Ziele so prüfen, als stünde der Kreuzer im Dock
     for (const p of ctx.SECTOR.planets) {
       for (const idx of [W.HQ, ...p.regions.map((_, i) => i)]) {
-        if (!F.canCruiserAttack(s, k.id, p.id, idx)) continue;
-        if (FL.assaultChance(s, k.id, p.id) < 0.6) continue; // erst den Orbit schlagen können
-        const ch = W.attackChance(s, p.id, idx, kk.crew);
+        if (!F.canCruiserAttack(probe, k.id, p.id, idx)) continue;
+        if (FL.assaultChance(probe, k.id, p.id) < 0.6) continue; // erst den Orbit schlagen können
+        const ch = W.attackChance(probe, p.id, idx, kk.crew);
         if (ch >= 0.6 && (!best || ch > best.ch)) best = { pid: p.id, idx, ch };
       }
     }
+    if (best && posted) s = ctx.act('recallCruiser', FL.recallCruiser, s, k.id);
     if (best) s = ctx.act('startCruiserOp', F.startCruiserOp, s, k.id, best.pid, best.idx);
     else {
       idle = true;
-      const home = ctx.SECTOR.planets.find((p) => FL.canPost(s, k.id, p.id));
+      const home = posted ? null : ctx.SECTOR.planets.find((p) => FL.canPost(s, k.id, p.id));
       if (home) s = ctx.act('postCruiser', FL.postCruiser, s, k.id, home.id); // Verteidigungsflotte statt im Dock zu stehen
     }
   }
