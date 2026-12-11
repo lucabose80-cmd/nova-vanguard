@@ -10,6 +10,8 @@ export const CHANGELOG = [
       'Planetengrenze im Galaxiekrieg: Du hältst so viele Planeten wie dein Kommandolimit plus einen (mit Überdehnung). Jede überstandene Saison erhöht das Limit (bis +2), dazu Logistik. Saison 1: Heimat und ein bis zwei Systeme, ab Saison 3: Heimat und zwei bis drei Systeme. So bleibt auf der gemeinsamen Karte Platz für alle, und niemand muss um das letzte freie System kämpfen',
       'Die Galaxie hat jetzt anderthalb Randsysteme je Spieler (vorher eins)',
       'Kämpfe gegen Spieler werden sich lohnen: Ein erobertes Gebiet eines Spielers bringt anderthalbmal so viel Beute wie eins der KI, Zurückerobern so viel wie bei der KI, und eine Abwehr bringt ein Kopfgeld (gilt, sobald Spielerkämpfe online kommen)',
+    ],
+  },
   {
     version: '0.9.105',
     date: '2026-12-11',
