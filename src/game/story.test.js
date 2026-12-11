@@ -69,10 +69,21 @@ describe('Arten des Ereignisses', () => {
     expect(k.lineups.length).toBeGreaterThan(0);
     expect(k.effects[0].type).toBe('planetCollapse');
     expect(sanitizeKind({ base: 'gibtsnicht', eventName: 'x', enemyName: 'y' })).toBeNull();
-    const all = allKinds({ rift: { base: 'hunt', eventName: 'Der Riss', enemyName: 'Kinder', rotate: true }, swarm: { base: 'hunt', eventName: 'Hack', enemyName: 'x' } });
+    const all = allKinds({ rift: { base: 'hunt', eventName: 'Der Riss', enemyName: 'Kinder', rotate: true, since: 5 }, swarm: { base: 'hunt', eventName: 'Hack', enemyName: 'x' } });
     expect(all.rift.custom).toBe(true);
     expect(all.swarm.eventName).toBe('Die Verheerung');
     expect(rotationOf(all)).toContain('rift');
+    expect(rotationOf(all, 5)).toContain('rift');
+    expect(rotationOf(all, 4)).not.toContain('rift');
+    expect(sanitizeKind({ base: 'ashstorm', eventName: 'Der Riss', enemyName: 'x', overrides: { defense: { bastionRate: 0.6 } } }).overrides.defense.bastionRate).toBe(0.6);
+  });
+  it('neue Art des Spielleiters würfelt frühere Saisons nicht um (Mehr-Saisons-Sim)', () => {
+    const before = Array.from({ length: 12 }, (_, i) => pickKind(i + 1, [], PURGE_KINDS));
+    const kinds = allKinds({ rift: { base: 'hunt', eventName: 'Der Riss', enemyName: 'Kinder', rotate: true, since: 8 } });
+    const after = Array.from({ length: 12 }, (_, i) => pickKind(i + 1, [], kinds));
+    expect(after.slice(0, 7)).toEqual(before.slice(0, 7));
+    const noSince = allKinds({ rift: { base: 'hunt', eventName: 'Der Riss', enemyName: 'Kinder', rotate: true } });
+    expect(Array.from({ length: 12 }, (_, i) => pickKind(i + 1, [], noSince))).toEqual(before);
   });
 });
 

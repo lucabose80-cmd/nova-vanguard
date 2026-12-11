@@ -28,7 +28,8 @@ Diese Datei ist der vollständige Auftrag. Ein Lauf braucht nichts anderes: Sie 
    ```js
    rift: {
      base: 'hunt',                 // Werte, Grafik und fehlende Texte kommen von dieser Art
-     rotate: true,                 // darf danach auch zufällig vorkommen
+     rotate: true,                 // darf danach auch zufällig vorkommen ...
+     since: 7,                     // ... aber erst ab dieser Saison (Pflicht für rotate, nie die laufende: sonst würfeln sich vergangene Saisons um)
      eventName: 'Der Riss', enemyName: 'Die Kinder des Risses',
      tagline: 'Ein Satz für das Banner.',
      rule: 'Der Twist in einem Satz, für das Handy.',

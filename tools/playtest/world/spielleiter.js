@@ -75,7 +75,7 @@ export function spielleiter(world, done, results, log) {
   let why;
   const r = PK.seeded(target, 7);
   if (outcome === 2 && !w.custom.rift && !blocked.includes('rift')) {
-    w.custom.rift = RIFT;
+    w.custom.rift = { ...RIFT, since: target };
     pick = 'rift';
     why = 'Zurückgeschlagen: Der Gegner lernt, neue Art "Der Riss" erschaffen (härtere Wellen, Bastion zählt mehr)';
   } else {
