@@ -1,3 +1,4 @@
+import MomentToasts from './components/MomentToasts.jsx';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import * as G from './game/engine.js';
 import { loadGame, saveGame, deleteSave, exportCode, importCode } from './game/save.js';
@@ -401,6 +402,7 @@ export default function App() {
 
       {cloud.choice && <CloudChoiceModal choice={cloud.choice} onPick={cloud.resolveChoice} />}
       <OtaUpdate />
+      <MomentToasts game={game} onScene={(sc) => setReplay((r) => r ?? sc)} hold={!!(cutscene || showGuide || awayOpen || offline || cloud.choice)} />
       {showGuide && <GuideCard key={guide.id} guide={guide} onTab={setTab} onDone={() => { if (guideReplay) setGuideReplay(null); else actions.markGuideSeen(guide.id); }} onSkipAll={() => { setGuideReplay(null); actions.skipAllGuides(); }} />}
       {cutscene && !cloud.choice && !offline && <Cutscene key={cutscene.id} scene={cutscene} onDone={() => { if (replay) setReplay(null); else { setCutDone((d) => [...d, cutscene.id]); actions.markCutsceneSeen(cutscene.id); } }} />}
       {awayOpen && !offline && <WarReport game={game} onClose={() => { setAwayOpen(false); actions.markWarSeen(); }} />}

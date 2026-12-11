@@ -47,7 +47,11 @@ export const raidIncoming = (state) => getRaid(state).inc;
 // ---------- Verteidigung und Angreifer ----------
 
 /** Freie Kreuzer im Stationssystem (stationierte schützen ihren Planeten). */
-export const stationDefenders = (state) => FL.getCruisers(state).filter((c) => !c.op && !FL.cruiserPost(state, c) && FL.cruiserReady(state, c) && c.crew?.length);
+export const stationDefenders = (state) => [
+  // Flaggschiff verteidigt mit, wenn es im Dock liegt (kein Raum- und kein Bodeneinsatz) und heil ist
+  ...[FL.getFlagship(state)].filter((c) => c && !c.op && !FL.flagshipBusy(state) && FL.cruiserReady(state, c)),
+  ...FL.getCruisers(state).filter((c) => !c.op && !FL.cruiserPost(state, c) && FL.cruiserReady(state, c) && c.crew?.length),
+];
 
 /** Eigene Abwehr: freie Kreuzer als Verband, ohne Kreuzer die Stationsbesatzung (kleine Wache). */
 export function defenseSide(state, alarm = false) {
@@ -70,7 +74,7 @@ export function defenseSide(state, alarm = false) {
   if (alarm) { up += RAID.alarmLevels; list.push({ id: 'alarm', good: true, icon: '📯', name: 'Alarm', text: `Alle auf Gefechtsstation: +${RAID.alarmLevels} Stufe`, levels: RAID.alarmLevels }); }
   const m = SG.morale(state);
   if (m !== 0) { up += m; list.push({ id: 'morale', good: m > 0, icon: m > 0 ? '🔥' : '💤', name: m > 0 ? 'Siegesmoral' : 'Gedrückte Moral', text: `${m > 0 ? '+' : ''}${m} Stufen`, levels: m }); }
-  if (!used.length) list.push({ id: 'empty', good: false, icon: '⚓', name: 'Nur Stationswache', text: 'Kreuzer im Dock (frei, mit Crew, repariert, nicht stationiert) verstärken die Abwehr.', levels: 0 });
+  if (!used.length) list.push({ id: 'empty', good: false, icon: '⚓', name: 'Nur Stationswache', text: 'Flaggschiff und Kreuzer im Dock (frei, repariert, Kreuzer mit Crew, nicht stationiert) verstärken die Abwehr.', levels: 0 });
   const lift = (f, d) => ({ ...f, capital: { ...f.capital, level: Math.max(1, (f.capital?.level ?? 1) + d) }, ships: f.ships.map((s) => ({ ...s, level: Math.max(1, s.level + d) })) });
   return { fleet: lift(fleet, up), owners, lead, list, defenders: used };
 }
@@ -146,7 +150,7 @@ export function resolveRaid(state) {
   const won = res.winner === 'a';
   // Verluste der Verteidiger in die Reparatur der Kreuzer
   const hit = new Set(res.lost.a);
-  const cruisers = FL.getCruisers(state).map((c) => {
+  const dmg = (c) => {
     if (!d.defenders.some((x) => x.id === c.id)) return c;
     const escorts = FL.escortsOf(c).map((e) => ({ ...e }));
     let cap = c.repair;
@@ -157,7 +161,13 @@ export function resolveRaid(state) {
     });
     if (hit.has('capital') && c.id === d.lead) cap = now + SHIPS.repair.capital;
     return { ...c, repair: cap, escorts };
-  });
+  };
+  const cruisers = FL.getCruisers(state).map(dmg);
+  let flag = state.fleet.flag;
+  if (FL.hasFlagship(state) && d.defenders.some((x) => x.id === FL.FLAG_ID)) {
+    const { id, flag: f, name, crew, ...rest } = dmg(FL.getFlagship(state));
+    flag = rest;
+  }
   let credits = state.credits;
   let station = state.fleet.station;
   let line;
@@ -171,9 +181,9 @@ export function resolveRaid(state) {
     station = { ...station, hurt: now + RAID.hurt };
     line = `💥 ${inc.name} hat die Station getroffen: ${plunder} Credits geplündert, Station ${Math.round(RAID.hurt / 3600)} h beschädigt (Reparatur im Lager).`;
   }
-  const rep = { id: `${Math.floor(now)}-raid-${inc.id}`, t: now, kind: 'raid', cid: d.lead, pid: null, seed, a: pvpFleet(d.fleet), b: pvpFleet(pv.attacker), opts: { hpA: pv.hp }, won, aName: d.fleet.name, bName: inc.name };
+  const rep = { id: `${Math.floor(now)}-raid-${inc.id}`, t: now, kind: 'raid', station: 'a', cid: d.lead, pid: null, seed, a: pvpFleet(d.fleet), b: pvpFleet(pv.attacker), opts: { hpA: pv.hp }, won, aName: d.fleet.name, bName: inc.name };
   const war = { ...state.war, log: [line, ...(state.war.log ?? [])].slice(0, 12), spaceLog: [rep, ...(state.war.spaceLog ?? [])].slice(0, 6) };
-  record(war, { kind: won ? 'station-held' : 'station-hit', name: inc.name, src: inc.src, replay: { type: 'space', a: rep.a, b: rep.b, seed, won, aName: rep.aName, bName: rep.bName, opts: rep.opts } });
+  record(war, { kind: won ? 'station-held' : 'station-hit', name: inc.name, src: inc.src, replay: { type: 'space', a: rep.a, b: rep.b, seed, won, aName: rep.aName, bName: rep.bName, opts: rep.opts, station: 'a' } });
   const siege0 = SG.getSiege(state);
   const mor = SG.morale(state);
   const m2 = Math.max(-SG.SIEGE.moraleMax, Math.min(SG.SIEGE.moraleMax, mor + (won ? 1 : -1)));
@@ -182,7 +192,7 @@ export function resolveRaid(state) {
     ...state,
     credits,
     war,
-    fleet: { ...state.fleet, cruisers, station },
+    fleet: { ...state.fleet, cruisers, station, ...(flag ? { flag } : {}) },
     siege: { ...siege0, morale: { v: m2, until: now + SG.SIEGE.moraleTime }, raid: { ...raid, inc: null, lastEnd: now, history } },
   };
   return next;

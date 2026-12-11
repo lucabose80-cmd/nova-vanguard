@@ -10,6 +10,7 @@ import { metaBonus, offlineBonus, rollRelic, relicRng } from './meta.js';
 import { advanceBase, breachOf } from './base.js';
 import { rebuildBonus, newSeasonState, newAccount, seasonIdAt, SEASON } from './season.js';
 import { applyStart } from './startWorld.js';
+import { initialGalaxy } from './galaxySize.js';
 import { frontBonus, joinStamp, applyArchive } from './catchup.js';
 import { warpFactor, prestigeBonus, mentorMult, advanceWar, marketDiscount, offlineBonusHours, isGarrisoned, newWar, newCommand, autopilotUnlocked } from './war.js';
 
@@ -618,7 +619,7 @@ export function newGame(now = Date.now(), start = 'k7') {
     war: newWar(),
     command: newCommand(),
     season: newSeasonState(seasonIdAt(now)),
-    account: { ...newAccount(), ...joinStamp(seasonIdAt(now), now), start },
+    account: { ...newAccount(), ...joinStamp(seasonIdAt(now), now), start, galaxy: initialGalaxy() },
     lastTick: now,
   };
   // Kriegsarchiv: Späteinsteiger starten mit dem Kommandopunkte-Sockel der laufenden Saison

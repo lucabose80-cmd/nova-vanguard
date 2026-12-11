@@ -1,14 +1,10 @@
 # Baut die Android-APK (Capacitor) mit den Homescreen-Widgets als Debug-APK. Keine Secrets, keine Kosten.
-# Läuft nur, wenn Native/Capacitor sich ändert, oder von Hand. Die APK liegt als Artefakt "nova-vanguard-debug-apk" am Lauf.
+# Läuft NUR von Hand (workflow_dispatch). Keine automatischen Läufe bei Push/PR mehr, damit keine Fehlermails entstehen,
+# solange das Actions-Guthaben fehlt. Die APK liegt als Artefakt "nova-vanguard-debug-apk" am Lauf.
 # Eine signierte Release-APK (fester Schlüssel als Secret) folgt erst auf Wunsch des Owners.
 name: Android
 
 on:
-  pull_request:
-    paths: ['android/**', 'capacitor.config.json', '.github/workflows/android.yml', 'src/native/**']
-  push:
-    branches: [develop]
-    paths: ['android/**', 'capacitor.config.json', '.github/workflows/android.yml']
   workflow_dispatch:
 
 jobs:

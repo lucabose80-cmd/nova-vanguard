@@ -4,6 +4,7 @@
 // Konto gespeichert (überlebt den Purge). Alte Spielstände ohne Eintrag bleiben auf Kepler-7.
 import { WORLD } from './data.js';
 import { SYSTEMS } from './warData.js';
+import { getPlayerCount, startCountFor } from './galaxySize.js';
 
 /** pos: Lage des Heimatsystems auf der Galaxiekarte (0-1), immer am Rand und fern von den umkämpften Systemen. */
 export const START_WORLDS = [
@@ -15,13 +16,19 @@ export const START_WORLDS = [
   { id: 'sorrel', planet: 'Sorrel-5', icon: '🌎', system: 'Marek-System', star: 'Marek', pos: { x: 0.9, y: 0.88 } },
   { id: 'ilium', planet: 'Ilium-8', icon: '🪐', system: 'Tessar-System', star: 'Tessar', pos: { x: 0.6, y: 0.62 } },
   { id: 'vael', planet: 'Vael-1', icon: '🌕', system: 'Osk-System', star: 'Osk', pos: { x: 0.08, y: 0.46 } },
+  // Reserve-Startwelten: werden erst gezogen, wenn mehr als 8 Spieler da sind (galaxySize.js)
+  { id: 'orsk', planet: 'Orsk-7', icon: '🌍', system: 'Brenn-System', star: 'Brenn', pos: { x: 0.36, y: 0.65 } },
+  { id: 'tavo', planet: 'Tavo-3', icon: '🪐', system: 'Hesk-System', star: 'Hesk', pos: { x: 0.04, y: 0.96 } },
+  { id: 'ulmar', planet: 'Ulmar-4', icon: '🌑', system: 'Pell-System', star: 'Pell', pos: { x: 0.04, y: 0.04 } },
+  { id: 'zeph', planet: 'Zeph-6', icon: '🌎', system: 'Ruun-System', star: 'Ruun', pos: { x: 0.66, y: 0.23 } },
 ];
 const BY_ID = Object.fromEntries(START_WORLDS.map((w) => [w.id, w]));
 const DEFAULT_ID = 'k7';
 
-/** Zieht einen Startplaneten (rnd 0-1 injizierbar für Tests). */
-export function rollStart(rnd = Math.random()) {
-  return START_WORLDS[Math.min(START_WORLDS.length - 1, Math.floor(rnd * START_WORLDS.length))].id;
+/** Zieht einen Startplaneten (rnd 0-1 injizierbar für Tests). Es sind so viele Startwelten frei, wie Spieler da sind (mindestens 8). */
+export function rollStart(rnd = Math.random(), players = getPlayerCount()) {
+  const n = Math.min(START_WORLDS.length, startCountFor(players));
+  return START_WORLDS[Math.min(n - 1, Math.floor(rnd * n))].id;
 }
 
 export const startOf = (state) => BY_ID[state?.account?.start] ?? BY_ID[DEFAULT_ID];

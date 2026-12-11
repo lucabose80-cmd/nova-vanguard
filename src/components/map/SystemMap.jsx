@@ -10,6 +10,7 @@ import { PLAYER, FACTIONS, JUMPS, SYSTEMS } from '../../game/warData.js';
 import { SECTOR } from '../../game/warData.js';
 import { lanes as worldLanes, lookOf as worldLook, typeInfo, typeLine, isMoon, moonsOf, orbitOwner } from '../../game/world.js';
 import { PLANET_TYPES, BASE_TYPE, DORMANT, ORBIT } from '../../game/planetData.js';
+import CoreBrood from '../CoreBrood.jsx';
 import { collapseOutlook } from '../../game/season.js';
 import { SystemBonusLine } from './GalaxySystemsMap.jsx';
 import { markersByPlanet as fleetsByPlanet, markersBySystem as fleetsBySystem, MARKER_ICON } from '../../game/siege.js';
@@ -339,6 +340,7 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
               </div>
               <p className="muted">Stufe {cur.wp.tier} · Bonus: {War.formatBonus(cur.wp.bonus)}</p>
               <p className="muted">{typeLine(cur.key)}</p>
+              {cur.wp.type === 'core' && <CoreBrood />}
               {cur.wp.was && <p className="muted">{cur.wp.born ? `🌱 Junge Welt, entstanden aus ${cur.wp.was}.` : `💥 Einst ${cur.wp.was}, im Sternbruch zerbrochen.`}</p>}
               {doom === cur.key && <p className="muted">⚠️ Kernbeben: Dieser Planet zerbricht beim Sternbruch am Ende der Saison.</p>}
               {cur.moon && <p className="muted">🛰️ Mond von {War.planetDef(cur.wp.moonOf)?.name}. Halte ihn für Orbitalhoheit: Der Planet wehrt sich gegen dich nur mit {Math.round(ORBIT.attack * 100)} %, deine Garnison dort +{Math.round((ORBIT.defend - 1) * 100)} %.</p>}

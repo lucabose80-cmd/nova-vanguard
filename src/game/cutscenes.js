@@ -93,7 +93,7 @@ const END_SCENES = {
     ['dawn', 'Wer sich versteckt hat, kriecht hervor. Ein neues Jahr beginnt, und die Jäger ziehen weiter.'],
   ],
   collapse: [
-    ['collapse-omen', 'Die Beben werden zu einem einzigen Dröhnen. Risse laufen über die Welt, und aus ihnen quillt Licht.'],
+    ['collapse-omen', 'Die Beben werden zu einem einzigen Dröhnen. Risse laufen über die Welt, und aus ihnen quillt Glut. Etwas Schwarzes kriecht hinaus: die Kernfresser.'],
     ['collapse', 'Der Planet zerbricht. Trümmer fliegen in den Orbit, und die Druckwelle fegt über alle Lager.'],
     ['lost', 'Wer nicht rechtzeitig evakuiert wurde, ist verloren. Die Basen liegen in Trümmern, die Crew ist verstreut.'],
     ['void', 'Staub legt sich über das Sternensystem. Für einen Moment ist nichts mehr da.'],
@@ -182,4 +182,4 @@ export function replayCutscene(state, now = Date.now()) {
   return build(`replay-${ch.key}`, ch.title, ch.text, themes, { danger: S.EVENT_PHASES.includes(ph.id), replay: true });
 }
 
-export const THEMES_FOR_TEST = Object.values(KIND_THEME).flatMap((k) => [k, `${k}-omen`]).concat(['intro', 'camp', 'dusk', 'dawn', 'ruins', 'victory', 'outpost', 'fortress', 'ship', 'station', 'relic', 'recruit', 'collapse', 'collapse-omen', 'lost', 'void', 'shipyard', 'launch', 'repair']);
+export const THEMES_FOR_TEST = Object.values(KIND_THEME).flatMap((k) => [k, `${k}-omen`]).concat(['intro', 'camp', 'dusk', 'dawn', 'ruins', 'victory', 'outpost', 'fortress', 'ship', 'station', 'relic', 'recruit', 'collapse', 'collapse-omen', 'lost', 'void', 'shipyard', 'launch', 'repair', 'captured', 'planet-lost', 'station-won', 'station-lost', 'mother-down', 'galaxy-grow', 'galaxy-shrink', 'vehicle', 'cruiser']);

@@ -377,7 +377,7 @@ export function resolveRaid(state, rng = Math.random) {
     s.credits -= stolen;
     lost += stolen;
   }
-  const result = { won, loot, lost, faction, defenders: n, chance };
+  const result = { won, loot, lost, faction, defenders: n, chance, n: (state.stats?.raidsWon ?? 0) + (state.stats?.raidsLost ?? 0) + 1 };
   const text = won
     ? `🛡️ Überfall abgewehrt (${n} Verteidiger): +${loot} Credits Beute`
     : n === 0
