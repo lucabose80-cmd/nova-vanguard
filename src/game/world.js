@@ -5,6 +5,7 @@
 // gespeichert: applyWorld(ids) baut SECTOR.planets aus dem Grundbestand neu auf (IDs bleiben stabil),
 // season.js ruft das beim Laden und beim Purge mit der Liste der Sternbruch-Saisons auf.
 import { SECTOR, LANES, PLAYER } from './warData.js';
+import { WORLD_CHRONICLE } from './chronicleData.js';
 import { PLANET_TYPES, BASE_TYPE, DORMANT, NEWBORN, NEWBORN_TYPES, NEWBORN_BONUS, ORBIT, QUAKE } from './planetData.js';
 
 // Grundbestand (vor jedem Sternbruch), mit Typ
@@ -168,6 +169,17 @@ function rng32(seed) {
 const canShatter = (p) => !p.moonOf && p.system !== 's1' && p.type !== 'debris' && p.type !== 'core';
 
 /**
+ * Wie viele Planeten der Sternbruch in Saison sid trifft: Die Galaxie-Bilanz der Vorsaison (gemeinsames Ergebnis
+ * aus WORLD_CHRONICLE, vom Spielleiter eingetragen) entscheidet. Überrannt (0): 3 Brüche, Gehalten (1): 2,
+ * Zurückgeschlagen (2): 1. Ohne Eintrag: 1 (wie bisher). So bleibt die Karte für alle gleich und deterministisch.
+ */
+export const BREAKS_BY_OUTCOME = [3, 2, 1];
+export function breaksFor(sid) {
+  const o = WORLD_CHRONICLE[sid - 1]?.outcome;
+  return BREAKS_BY_OUTCOME[o] ?? 1;
+}
+
+/**
  * Ein Sternbruch in Saison sid auf der Liste planets (wird kopiert):
  * 1. Das älteste Trümmerfeld/der älteste Kollapskern verdichtet sich zu einer jungen Welt.
  * 2. Aus der nächsten Staubwolke entsteht ein neuer Planet.
@@ -177,7 +189,7 @@ const canShatter = (p) => !p.moonOf && p.system !== 's1' && p.type !== 'debris' 
 export function cataclysm(planets, sid, births = 0) {
   const r = rng32(sid * 7919 + 13);
   let list = planets.map((p) => ({ ...p }));
-  const event = { season: sid, condensed: null, born: null, shattered: null };
+  const event = { season: sid, condensed: null, born: null, shattered: null, more: [] };
   let n = births;
   const fresh = (base, extra) => {
     const nb = NEWBORN[n % NEWBORN.length];
@@ -219,6 +231,19 @@ export function cataclysm(planets, sid, births = 0) {
     nb.was = t.name;
     list = list.map((p) => (p.id === t.id ? nb : p));
     event.shattered = { id: t.id, name: t.name, to: nb.name, kind: implode ? 'core' : 'debris' };
+    // Weitere Brüche (Bilanz der Vorsaison): ohne Kettenreaktion, nur die Karte ändert sich
+    for (let k = 1; k < breaksFor(sid); k++) {
+      const more = list.filter((p) => canShatter(p) && p.born !== sid && p.shattered !== sid);
+      if (!more.length) break;
+      const m = more[Math.floor(r() * more.length) % more.length];
+      const imp = r() < 0.4;
+      const mb = imp
+        ? { ...m, type: 'core', name: `${m.name}-Kern`, icon: PLANET_TYPES.core.icon, regions: ['Ereignishorizont', 'Kernschacht'] }
+        : { ...m, type: 'debris', name: `Trümmer von ${m.name}`, icon: PLANET_TYPES.debris.icon, regions: ['Bruchkante', 'Splitterfeld'] };
+      mb.shattered = sid; mb.born = undefined; mb.was = m.name;
+      list = list.map((p) => (p.id === m.id ? mb : p));
+      event.more.push({ id: m.id, name: m.name, to: mb.name, kind: imp ? 'core' : 'debris' });
+    }
   }
   return { planets: list, event, births: n };
 }
