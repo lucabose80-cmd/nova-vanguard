@@ -5,7 +5,7 @@ import { Bitmap } from './rig/bitmap.js';
 import { frameAt, rigFor } from './rig/rig.js';
 import { drawnVehicle } from './rig/vehicleArt.js';
 import { hash } from './biomes.js';
-import { baseSprite, BASE_COLORS as C, bmRect as rect, bmBags as bags, bmTent as tent, bmFlag as flag, bmTurret as turret, bmCrenel as crenel } from './baseScene.js';
+import { baseSprite, startRaid, drawRaid, BASE_COLORS as C, bmRect as rect, bmBags as bags, bmTent as tent, bmFlag as flag, bmTurret as turret, bmCrenel as crenel } from './baseScene.js';
 
 export const CAMP_W = 192;
 export const CAMP_H = 120;
@@ -250,9 +250,10 @@ export function drawCamp(ctx, stageId, stage, view, t) {
     ctx.fillStyle = 'rgba(255,150,60,0.12)'; ctx.beginPath(); ctx.arc(fx, fy - 4, 20, 0, Math.PI * 2); ctx.fill();
   }
 
-  // Wachen
-  const posts = sc.posts ?? baseSprite(sc.postsFrom).posts.map(([px, py]) => [px, py + (sc.postsFrom === 'outpost' ? G - 36 : G - 46)]);
-  (view.guards ?? []).slice(0, posts.length).forEach((c, i) => {
+  // Wachen (bei einem Überfall zeichnet die Überfall-Animation die Verteidiger selbst)
+  const posts = campPosts(stageId);
+  const groundRaid = view.raid?.kind === 'ground';
+  (groundRaid ? [] : view.guards ?? []).slice(0, posts.length).forEach((c, i) => {
     const rig = rigFor(c);
     drawF(ctx, frameAt(rig, 'idle', t + i * 0.37, 4), posts[i][0], posts[i][1] + 1, 0.5);
   });
@@ -267,10 +268,196 @@ export function drawCamp(ctx, stageId, stage, view, t) {
     drawF(ctx, f, sc.park[i][0], sc.park[i][1] + bob, sc2);
   });
 
+  // Zustand der Station und Überfälle
+  if (stageId === 'station' || stageId === 'ship') drawStationState(ctx, stageId, view, t);
+  if (view.inc && stageId === 'station') drawIncoming(ctx, view.inc, t);
+  if (view.raid) {
+    const dt = view.dt ?? 0.09;
+    const alive = view.raid.kind === 'ground' ? drawCampGroundRaid(ctx, stageId, view.raid, dt) : drawSpaceRaid(ctx, view.raid, dt);
+    if (!alive) view.raid.done = true;
+  }
+  if (view.banner) drawBanner(ctx, view.banner, view.dt ?? 0.09);
+
   // Blinkende Lichter (Funkfeuer)
   if (Math.floor(t * 1.5) % 2 === 0) {
     ctx.fillStyle = '#ff4d4d';
     const beacon = { camp: [111, 58], outpost: [47, 62], fortress: [111, 30], ship: [150, 3], station: [96, 18] }[stageId];
     ctx.fillRect(beacon[0], beacon[1], 2, 2);
+  }
+}
+
+// ---------- Überfälle, Alarm, Schäden in der Lagerszene (rein optisch, Ergebnis kommt aus der Spiellogik) ----------
+export const campPosts = (stageId) => {
+  const sc = STAGE_SCENES[stageId];
+  return sc.posts ?? baseSprite(sc.postsFrom).posts.map(([px, py]) => [px, py + (sc.postsFrom === 'outpost' ? G - 36 : G - 46)]);
+};
+
+const fxNew = () => ({ parts: [] });
+function fxBurst(fx, x, y, cols, n = 8, speed = 30) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = speed * (0.4 + Math.random() * 0.6);
+    fx.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 8, life: 0.35 + Math.random() * 0.4, c: cols[i % cols.length] });
+  }
+}
+function fxDraw(ctx, fx, dt) {
+  fx.parts = fx.parts.filter((p) => (p.life -= dt) > 0);
+  for (const p of fx.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 40 * dt; ctx.fillStyle = p.c; ctx.fillRect(Math.round(p.x), Math.round(p.y), 1, 1); }
+}
+
+/** Kurzer Schriftzug oben im Bild (z. B. ÜBERFALL!). tone: good | danger | warn */
+export const newBanner = (text, tone = 'danger') => ({ text, tone, t: 0 });
+export function drawBanner(ctx, b, dt) {
+  b.t += dt;
+  const a = Math.max(0, Math.min(1, (3.2 - b.t) * 2, b.t * 6));
+  if (a <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = Math.ceil(ctx.measureText(b.text).width) + 8;
+  ctx.fillStyle = '#05070dcc'; ctx.fillRect(Math.round(CAMP_W / 2 - w / 2), 6, w, 12);
+  ctx.fillStyle = { good: '#7dffb0', danger: '#ff6b6b', warn: '#ffd24d' }[b.tone] ?? '#fff';
+  ctx.fillText(b.text, CAMP_W / 2, 12);
+  ctx.restore();
+}
+
+// -- Bodenüberfall: Angreifer laufen durch das Tor am rechten Rand an, die Wachen schießen --
+function drawGate(ctx, t, open) {
+  const x = CAMP_W - 14;
+  rectC(ctx, x, G - 20, 3, 22, '#3a4254'); rectC(ctx, x + 11, G - 20, 3, 22, '#3a4254'); rectC(ctx, x, G - 22, 14, 3, '#566078');
+  rectC(ctx, x + 3, G - 19, 8, 21, open ? '#1a1410' : '#2a2f3c');
+  ctx.fillStyle = Math.floor(t * 4) % 2 ? '#ff4d4d' : '#7a2020'; ctx.fillRect(x + 6, G - 25, 2, 2);
+}
+const rectC = (ctx, x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+
+/** Überfall auf die Bodenbasis. result = state.base.lastRaid, guards = Figuren der Verteidigung. */
+export function startCampGroundRaid(stageId, result, guards, approach, seed = 1) {
+  const posts = campPosts(stageId);
+  const raid = startRaid(result, guards.slice(0, posts.length), approach, seed);
+  raid.kind = 'ground';
+  raid.fx = fxNew();
+  return raid;
+}
+export function drawCampGroundRaid(ctx, stageId, raid, dt) {
+  const posts = campPosts(stageId).map(([x, y]) => ({ x, y }));
+  const right = Math.min(166, Math.max(...posts.map((p) => p.x)) + 26);
+  drawGate(ctx, raid.t, raid.t > 0.6 && raid.t < 5);
+  const env = {
+    W: CAMP_W, groundY: G + 7, posts, right,
+    burst: (x, y, cols, n, sp) => fxBurst(raid.fx, x, y, cols, n, sp),
+    say: (text, tone) => { raid.banner = newBanner(text, tone); },
+  };
+  const alive = drawRaid(ctx, raid, dt, env);
+  fxDraw(ctx, raid.fx, dt);
+  if (raid.hit > 0) { ctx.fillStyle = `rgba(255,60,30,${raid.hit * 0.14})`; ctx.fillRect(0, 0, CAMP_W, CAMP_H); }
+  if (raid.banner) drawBanner(ctx, raid.banner, dt);
+  return alive;
+}
+
+// -- Raumangriff auf die Station --
+const SHIP_COL = { rival: ['#7fb0ff', '#2f5fb0'], event: ['#ff9a3d', '#a8541a'], purge: ['#c58bff', '#6a2fa8'], mine: ['#9fe9ff', '#3a8aa8'] };
+const shipCache = {};
+/** Kleines Raumschiff, Nase nach links. */
+const smallShip = (kind) => (shipCache[kind] ??= mk(14, 7, (bm) => {
+  const [hull, dark] = SHIP_COL[kind] ?? SHIP_COL.event;
+  rect(bm, 2, 2, 9, 3, hull); rect(bm, 0, 3, 3, 1, hull); rect(bm, 8, 0, 3, 7, dark); rect(bm, 4, 2, 3, 1, '#ffffffaa'); rect(bm, 11, 3, 2, 1, '#ffb066');
+}));
+const HUB = [96, 52];
+const line = (ctx, x0, y0, x1, y1, c) => { ctx.strokeStyle = c; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
+
+/** Angriff auf die Station. result = { won, src, name } aus siege.raid.history[0]. */
+export function startSpaceRaid(result, seed = 1) {
+  const n = 3 + Math.floor(hash(seed) * 3);
+  const ships = Array.from({ length: n }, (_, i) => ({
+    delay: i * 0.4, y: 22 + ((i * 17 + Math.floor(hash(seed + i) * 9)) % 56), stop: 132 + (i % 3) * 10,
+    dieAt: result.won ? 4.6 + i * 0.75 : 1e9, dead: false, shot: hash(seed + i * 3) * 0.5,
+  }));
+  return { kind: 'space', t: 0, won: !!result.won, src: result.src ?? 'event', ships, fx: fxNew(), total: result.won ? 4.6 + n * 0.75 + 1.4 : 10.5, hit: 0, banner: newBanner('ANGRIFF!', 'danger'), lasers: [] };
+}
+export function drawSpaceRaid(ctx, raid, dt) {
+  raid.t += dt;
+  const t = raid.t, fly = 3.6;
+  const [hx, hy] = HUB;
+  let strike = 0;
+  raid.ships.forEach((s, i) => {
+    const k = Math.max(0, Math.min(1, (t - 1 - s.delay) / fly));
+    if (t < 1 + s.delay) return;
+    const leaving = !raid.won && t > raid.total - 3.2;
+    const x = leaving ? s.stop + (t - (raid.total - 3.2)) * 26 : CAMP_W + 14 - (CAMP_W + 14 - s.stop) * (1 - Math.pow(1 - k, 2));
+    if (s.dead) return;
+    if (t > s.dieAt) { s.dead = true; fxBurst(raid.fx, x, s.y, ['#ffffff', '#ffd24d', '#ff8a3d'], 16, 50); return; }
+    ctx.drawImage(smallShip(raid.src), Math.round(x - 7), Math.round(s.y - 3));
+    if (k >= 1 && !leaving) {
+      s.shot -= dt;
+      if (s.shot <= 0) { s.shot = 0.55 + hash(i + Math.floor(t * 4)) * 0.5; raid.lasers.push({ x0: x - 6, y0: s.y, x1: hx + 18, y1: hy + (i - 2) * 6, life: 0.12, c: '#ff5a5a' }); if (!raid.won) strike = 1; else if (t > 3) strike = 0.4; }
+    }
+  });
+  // Abwehrfeuer der Station
+  if (t > 2.6 && t < raid.total - 1) {
+    raid.fireAt = (raid.fireAt ?? 0) - dt;
+    if (raid.fireAt <= 0) {
+      raid.fireAt = 0.35;
+      const tgt = raid.ships.filter((s) => !s.dead && t > 1 + s.delay + 1.5);
+      if (tgt.length) { const a = tgt[Math.floor(hash(Math.floor(t * 7)) * tgt.length)]; raid.lasers.push({ x0: hx + 24, y0: hy - 4 + (Math.floor(t * 5) % 3) * 6, x1: a.stop, y1: a.y, life: 0.1, c: '#7fe9ff' }); }
+    }
+  }
+  raid.lasers = raid.lasers.filter((l) => (l.life -= dt) > 0);
+  for (const l of raid.lasers) line(ctx, l.x0, l.y0, l.x1, l.y1, l.c);
+  if (strike && !raid.won) { raid.hit = Math.min(1, raid.hit + 0.15); fxBurst(raid.fx, hx + 8 + Math.random() * 20, hy - 8 + Math.random() * 16, ['#ff8a3d', '#ffd24d', '#555a68'], 3, 26); }
+  raid.hit *= 0.93;
+  if (raid.hit > 0.05) { ctx.fillStyle = `rgba(255,60,30,${raid.hit * 0.22})`; ctx.fillRect(0, 0, CAMP_W, CAMP_H); }
+  if (!raid.ended && t > raid.total - 3.2) { raid.ended = true; raid.banner = newBanner(raid.won ? 'ABGEWEHRT' : 'STATION GETROFFEN', raid.won ? 'good' : 'danger'); }
+  fxDraw(ctx, raid.fx, dt);
+  if (raid.banner) drawBanner(ctx, raid.banner, dt);
+  return t < raid.total;
+}
+
+/** Anflug-Warnung: Feindschiffe nähern sich, roter Rand blinkt. inc = { p: 0..1, src, alarm }. */
+export function drawIncoming(ctx, inc, t) {
+  const n = 3;
+  for (let i = 0; i < n; i++) {
+    const x = CAMP_W + 12 - (CAMP_W - 150) * Math.min(1, inc.p) - i * 7;
+    ctx.globalAlpha = 0.85;
+    ctx.drawImage(smallShip(inc.src ?? 'event'), Math.round(x - 7), 26 + i * 18);
+  }
+  ctx.globalAlpha = 1;
+  if (Math.floor(t * 2) % 2 === 0) {
+    ctx.fillStyle = '#ff4d4d88';
+    ctx.fillRect(0, 0, CAMP_W, 1); ctx.fillRect(0, CAMP_H - 1, CAMP_W, 1); ctx.fillRect(0, 0, 1, CAMP_H); ctx.fillRect(CAMP_W - 1, 0, 1, CAMP_H);
+  }
+  ctx.font = 'bold 8px monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+  ctx.fillStyle = inc.alarm ? '#ffd24d' : '#ff6b6b';
+  ctx.fillText(inc.alarm ? '📯 ALARM' : 'ANFLUG', CAMP_W - 3, 3);
+}
+
+/** Beschädigte Station (hurt) raucht und funkt, Wrack (wreck) treibt als Trümmer im Orbit. */
+export function drawStationState(ctx, stageId, view, t) {
+  const smoke = (x, y, k) => {
+    for (let i = 0; i < 5; i++) {
+      const ph = (t * 0.6 + i * 0.2 + k * 0.13) % 1;
+      ctx.fillStyle = `rgba(150,150,160,${0.55 * (1 - ph)})`;
+      const s = 2 + Math.floor(ph * 3);
+      ctx.fillRect(Math.round(x + Math.sin(ph * 5 + i + k) * 3), Math.round(y - ph * 18), s, s);
+    }
+  };
+  const spark = (x, y, k) => { if (Math.floor(t * 6 + k * 3) % 3 === 0) { ctx.fillStyle = '#ffe27a'; ctx.fillRect(x + (k % 3), y - (k % 2), 1, 1); ctx.fillRect(x - 2, y + 1, 1, 1); } };
+  if (stageId === 'station' && view.hurt && !view.wreck) {
+    smoke(82, 30, 1); smoke(150, 44, 2); smoke(30, 46, 3);
+    spark(100, 36, 1); spark(140, 52, 2); spark(40, 56, 3);
+    ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(14, 22, 164, 66);
+  }
+  if (view.wreck) {
+    // Trümmer: dunkle Platten mit Rauch und Funken, treiben langsam
+    const parts = stageId === 'station'
+      ? [[70, 34, 22, 6], [104, 40, 16, 5], [60, 58, 12, 4], [118, 62, 20, 5], [90, 74, 10, 3], [40, 46, 14, 4], [146, 50, 12, 4]]
+      : [[150, 14, 12, 4], [164, 22, 8, 3], [140, 26, 9, 3]];
+    if (stageId === 'station') { ctx.fillStyle = 'rgba(3,5,12,0.78)'; ctx.fillRect(0, 0, CAMP_W, CAMP_H - 18); }
+    parts.forEach(([x, y, w, h], i) => {
+      const dx = Math.round(Math.sin(t * 0.5 + i) * 2), dy = Math.round(Math.cos(t * 0.4 + i * 2) * 2);
+      ctx.fillStyle = '#2b303d'; ctx.fillRect(x + dx, y + dy, w, h);
+      ctx.fillStyle = '#4a5266'; ctx.fillRect(x + dx, y + dy, w, 1);
+      ctx.fillStyle = '#10131c'; ctx.fillRect(x + dx + 2, y + dy + h - 1, w - 3, 1);
+      if (i % 3 === 0) spark(x + dx + 2, y + dy, i);
+    });
+    if (stageId === 'station') { smoke(96, 52, 4); ctx.fillStyle = '#ff6b6b'; if (Math.floor(t * 1.5) % 2) ctx.fillRect(96, 50, 2, 2); }
   }
 }

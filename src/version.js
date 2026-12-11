@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.9.94';
+export const APP_VERSION = '0.9.95';
 
 export const CHANGELOG = [
   {
@@ -9,6 +9,9 @@ export const CHANGELOG = [
       'Neuer Kampfstil: Bohrbisse, Magmaspeier, Schwerkraftsog (Panzerung, Durchschlag hilft) und die Singularität der Kernmutter, die man unterbrechen muss',
       'Sternbruch-Wellen bestehen jetzt aus Kernfressern; auf Kollapskern-Welten siehst du, wer dort haust (zugeklappt, Handy bleibt übersichtlich)',
       'Die Bilanz der Vorsaison bestimmt, wie viele Planeten ein Sternbruch zerreißt: überrannt 3, gehalten 2, zurückgeschlagen 1. Der Rückblick nennt die weiteren Brüche',
+      'Das Lager lebt bei Überfällen: Angreifer laufen durch das Tor an, deine Wachen schießen von ihren Posten, bei Niederlage glüht das Lager rot. Die Animation läuft direkt in der Lager-Szene (Feldlager, Außenposten, Festung)',
+      'Raumstation im Lager: Anflug-Warnung mit blinkendem Rand und näherkommenden Schiffen, dann eine kurze Raumschlacht an der Station. Beschädigte Station raucht und funkt; ist die Station zerstört, treibt ihr Wrack im Orbit (Neubau in der Werft)',
+      'Am Lager-Tab gibt es bei Anflug oder Schaden einen Knopf direkt zur Abwehr/Reparatur',
     ],
   },
   {
