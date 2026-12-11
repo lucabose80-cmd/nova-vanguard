@@ -1,0 +1,68 @@
+// Einführungen für Flotte und Krieg: erscheinen einmal, sobald das jeweilige System freigeschaltet ist.
+// Jedes Thema hat wenige kurze Schritte; ein Schritt kann einen Tab öffnen und einen Knopf hervorheben
+// (data-guide="<target>" im Markup). Gesehen/übersprungen: state.guide.seen[id]. Erneut aufrufbar in den Optionen.
+import { hasShip } from './engine.js';
+import { hasStation } from './fleet.js';
+
+export const GUIDES = [
+  {
+    id: 'ship', icon: '🚀', title: 'Dein Raumschiff',
+    when: (s) => hasShip(s),
+    steps: [
+      { text: 'Das Flaggschiff steht. Ohne Schiff geht es weder nach Hyperion noch in den Krieg.', tab: 'camp', sheet: 'fleet', target: 'fleet' },
+      { text: 'Mit „In den Krieg ziehen“ trittst du dem Galaxiekrieg bei. Dort erobern Spieler und KI dieselbe Karte.', tab: 'map', target: 'join-war' },
+    ],
+  },
+  {
+    id: 'war', icon: '🌌', title: 'Galaxiekrieg',
+    when: (s) => !!s.war?.joined,
+    steps: [
+      { text: 'Tippe einen Planeten an und greife Gebiete an. Beute und Boni gibt es für gehaltene Gebiete.', tab: 'map' },
+      { text: 'Garnisonen aus deinem Kader halten Gebiete. Fällt ein Gebiet, schwächt das deine Boni.', tab: 'map' },
+      { text: 'Anflug-Warnung 🚨: Mit 📯 Alarm stärkst du die Abwehr. Berichte findest du unter 🧾 und 📜.', tab: 'map', target: 'war-report' },
+    ],
+  },
+  {
+    id: 'station', icon: '🛰️', title: 'Raumstation',
+    when: (s) => hasStation(s),
+    steps: [
+      { text: 'Die Station koordiniert Kreuzer. Sie reicht bis in dein System und hinter offene Sprungpunkte.', tab: 'camp', sheet: 'fleet', target: 'fleet' },
+      { text: 'Ausbau gibt mehr Docks. Verlegen ist sehr teuer, plane die Lage mit Bedacht.', tab: 'camp', sheet: 'fleet', target: 'station-up' },
+    ],
+  },
+  {
+    id: 'cruiser', icon: '⚔️', title: 'Kreuzer & Flotte',
+    when: (s) => (s.fleet?.cruisers ?? []).length > 0,
+    steps: [
+      { text: 'Jeder Kreuzer hat eine Crew (3 Plätze) und Begleitschiffe. „Crew trainieren“ hebt sie auf Einsatzniveau.', tab: 'camp', sheet: 'fleet', target: 'cruisers' },
+      { text: 'Schicke Kreuzer mit 🛰️ am Gebiet los: erst Raumschlacht um den Orbit, dann Landung.', tab: 'map' },
+      { text: 'Freie Kreuzer fangen Angriffe ab, stationierte verteidigen einen Planeten (🛡️).', tab: 'camp', sheet: 'fleet', target: 'cruisers' },
+    ],
+  },
+  {
+    id: 'siege', icon: '🏴', title: 'Angriff auf Stationen',
+    when: (s) => Object.keys(s.siege?.rivals ?? {}).length > 0 || (s.siege?.wins ?? 0) > 0 || (s.war?.spaceLog ?? []).length > 0,
+    steps: [
+      { text: 'Rivalen-Stationen greifst du mit mehreren Kreuzern gemeinsam an („Koordinierter Angriff“).', tab: 'camp', sheet: 'fleet', target: 'rivals' },
+      { text: 'Vorschau zeigt Chance, Buffs und Mali. Bei Niederlage ziehen sich die Kreuzer mit Verlusten zurück.', tab: 'camp', sheet: 'fleet', target: 'rivals' },
+      { text: 'Ergebnisse stehen in den Berichten. Ein Wrack baut sich nach einer Weile neu auf.', tab: 'map', target: 'war-report' },
+    ],
+  },
+];
+
+export const guideOf = (id) => GUIDES.find((g) => g.id === id);
+const seenOf = (s) => s.guide?.seen ?? {};
+
+/** Nächste fällige Einführung (ungesehen, freigeschaltet) oder null. */
+export function pendingGuide(state) {
+  if (state.guide?.off) return null;
+  const seen = seenOf(state);
+  return GUIDES.find((g) => !seen[g.id] && g.when(state)) ?? null;
+}
+
+export const markGuideSeen = (state, id) => ({ ...state, guide: { ...(state.guide ?? {}), seen: { ...seenOf(state), [id]: true } } });
+/** Alle Einführungen überspringen (keine neuen mehr). */
+export const skipAllGuides = (state) => ({ ...state, guide: { ...(state.guide ?? {}), off: true } });
+/** Für die Optionen: freigeschaltete Themen (zum erneuten Ansehen). */
+export const unlockedGuides = (state) => GUIDES.filter((g) => g.when(state));
+export const enableGuides = (state) => ({ ...state, guide: { ...(state.guide ?? {}), off: false } });

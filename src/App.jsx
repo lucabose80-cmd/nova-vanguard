@@ -29,6 +29,8 @@ import { autoTeam } from './game/balance.js';
 import CampPanel from './components/CampPanel.jsx';
 import { tabBadges } from './game/badges.js';
 import { onboardingHint } from './game/hints.js';
+import { pendingGuide, markGuideSeen, skipAllGuides, enableGuides, guideOf } from './game/guide.js';
+import GuideCard from './components/GuideCard.jsx';
 import { fmt, setNotation } from './components/format.js';
 import { scheduleFor, cancelAll, askPermission, notifyEnabled } from './native/notify.js';
 import { play, unlockAudio } from './audio.js';
@@ -100,6 +102,7 @@ export default function App() {
   const [game, setGame] = useState(init.game);
   const [offline, setOffline] = useState(init.offline);
   const [replay, setReplay] = useState(null);
+  const [guideReplay, setGuideReplay] = useState(null);
   const [awayOpen, setAwayOpen] = useState(false);
   const [cutDone, setCutDone] = useState([]);
   const [cutTick, setCutTick] = useState(0);
@@ -249,6 +252,10 @@ export default function App() {
     sendMission: act((g, ...a) => { if (notifyEnabled()) askPermission(); return sendMission(g, ...a); }),
     toggleGuard: act(toggleGuard),
     hintsOff: act((s) => ({ ...s, hintsOff: true })),
+    markGuideSeen: act((s, id) => markGuideSeen(s, id)),
+    skipAllGuides: act(skipAllGuides),
+    enableGuides: act(enableGuides),
+    replayGuide: (id) => setGuideReplay(id),
     advanceRegion: act(G.advanceRegion),
     toggleBunker: act(toggleBunker),
     dismissReport: act(dismissReport),
@@ -313,7 +320,9 @@ export default function App() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const nextCut = useMemo(() => pendingCutscene(slowGame), [slowGame, cutTick]);
   const cutscene = replay ?? (nextCut && !cutDone.includes(nextCut.id) ? nextCut : null);
-  const hint = onboardingHint(game);
+  const guide = guideReplay ? guideOf(guideReplay) : pendingGuide(slowGame);
+  const showGuide = guide && !cutscene && !cloud.choice && !offline && !awayOpen;
+  const hint = showGuide ? null : onboardingHint(game);
   const badges = tabBadges(game);
   return (
     <div className="app">
@@ -391,6 +400,7 @@ export default function App() {
 
       {cloud.choice && <CloudChoiceModal choice={cloud.choice} onPick={cloud.resolveChoice} />}
       <OtaUpdate />
+      {showGuide && <GuideCard key={guide.id} guide={guide} onTab={setTab} onDone={() => { if (guideReplay) setGuideReplay(null); else actions.markGuideSeen(guide.id); }} onSkipAll={() => { setGuideReplay(null); actions.skipAllGuides(); }} />}
       {cutscene && !cloud.choice && !offline && <Cutscene key={cutscene.id} scene={cutscene} onDone={() => { if (replay) setReplay(null); else { setCutDone((d) => [...d, cutscene.id]); actions.markCutsceneSeen(cutscene.id); } }} />}
       {awayOpen && !offline && <WarReport game={game} onClose={() => { setAwayOpen(false); actions.markWarSeen(); }} />}
       {!cloud.choice && offline && <OfflineModal

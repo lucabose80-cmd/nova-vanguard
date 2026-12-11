@@ -59,7 +59,7 @@ export function WarBar({ game, actions, view, onView }) {
           <li>Prestige: Planeten aufgeben oder Veteranen in den Ruhestand schicken bringt Skillpunkte.</li>
         </ul>
         {hasShip(game)
-          ? <button className="btn btn-primary" onClick={actions.joinWar}>🚀 In den Krieg ziehen</button>
+          ? <button className="btn btn-primary" data-guide="join-war" onClick={actions.joinWar}>🚀 In den Krieg ziehen</button>
           : <button className="btn btn-primary" disabled={!F.canBuildShip(game)} onClick={actions.buildShip}>🛠️ Erst Raumschiff bauen <small>💰 {fmt(F.shipCost(game))}</small></button>}
       </div>
     );
@@ -87,7 +87,7 @@ export function WarBar({ game, actions, view, onView }) {
         <button className={`btn btn-small ${view === 'map' ? 'btn-primary' : ''}`} onClick={() => onView('map')}>🗺️ Karte</button>
         <button className={`btn btn-small ${view === 'command' ? 'btn-primary' : ''}`} onClick={() => onView('command')}>⭐ Kommando</button>
         <button className={`btn btn-small ${view === 'log' ? 'btn-primary' : ''}`} onClick={() => onView('log')}>📜 Meldungen</button>
-        {chronicleOf(game).length > 0 && <button className="btn btn-small" onClick={() => setReport(true)}>🧾 Bericht{unseenEvents(game).length > 0 ? ` (${unseenEvents(game).length})` : ''}</button>}
+        {chronicleOf(game).length > 0 && <button className="btn btn-small" data-guide="war-report" onClick={() => setReport(true)}>🧾 Bericht{unseenEvents(game).length > 0 ? ` (${unseenEvents(game).length})` : ''}</button>}
       </div>
       {report && <WarReport game={game} away={unseenEvents(game).length > 0} onClose={() => { setReport(false); actions.markWarSeen?.(); }} />}
     </div>

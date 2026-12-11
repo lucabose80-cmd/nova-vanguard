@@ -34,7 +34,7 @@ function ShipCard({ game, actions }) {
   }
   const cost = F.shipCost(game);
   return (
-    <div className="fleet-card">
+    <div className="fleet-card" data-guide="fleet">
       <b>🚀 Flaggschiff {F.SHIP_NAME}</b>
       <div className="muted">
         {spaceUnlocked(game)
@@ -86,7 +86,7 @@ function StationCard({ game, actions }) {
         <>
           <div className="muted">📍 {sysName(st.system)} · Reichweite: {F.stationRange(game).map(sysName).join(', ')}</div>
           {Number.isFinite(F.upgradeCost(game)) && (
-            <button className="btn" disabled={!F.canUpgradeStation(game)} onClick={actions.upgradeStation}>
+            <button className="btn" data-guide="station-up" disabled={!F.canUpgradeStation(game)} onClick={actions.upgradeStation}>
               ⬆️ Ausbau auf Stufe {lvl + 1} (+1 Dock) <Cost game={game} cost={F.upgradeCost(game)} />
             </button>
           )}
@@ -193,7 +193,7 @@ export default function FleetPanel({ game, actions }) {
             {game.war?.joined && <button className="chip" onClick={() => document.getElementById('fleet-rivals')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>🏴 Rivalen</button>}
           </div>
           <RaidCard game={game} actions={actions} />
-          <h4 id="fleet-cruisers">⚔️ Kreuzer <span className="muted">{f.cruisers.length}/{slots} Docks · Crew je {F.FLEET.crew}</span></h4>
+          <h4 id="fleet-cruisers" data-guide="cruisers">⚔️ Kreuzer <span className="muted">{f.cruisers.length}/{slots} Docks · Crew je {F.FLEET.crew}</span></h4>
           {f.cruisers.map((k, i) => <CruiserCard key={k.id} game={game} actions={actions} k={k} i={i} />)}
           {f.cruisers.length < slots && (
             <button className="btn" disabled={!F.canBuildCruiser(game)} onClick={actions.buildCruiser}>
