@@ -122,8 +122,8 @@
 .pm-label { cursor: pointer; }
 .pm-label rect { fill: #05070fcc; stroke: #ffffff33; }
 .pm-label.sel rect { stroke: #3ee0ff; }
-.pm-name { fill: #e8ecff; font-size: 7.5px; font-weight: 800; letter-spacing: 0.08em; }
-.pm-pct { fill: #9fe8ff; font-size: 7px; }
+.pm-name { fill: #e8ecff; font-size: 10px; font-weight: 800; letter-spacing: 0.08em; }
+.pm-pct { fill: #9fe8ff; font-size: 9px; }
 .pm-sections { margin: 0; padding-left: 18px; font-size: 0.8rem; display: flex; flex-direction: column; gap: 3px; }
 .pm-sections li span { display: block; }
 .pm-sections .muted { font-size: 0.72rem; }
@@ -137,8 +137,8 @@
 
 .sm-orbit { fill: none; stroke: #ffffff; stroke-opacity: 0.12; stroke-dasharray: 1 4; }
 .sm-libring { fill: none; stroke: #3ee0ff; stroke-width: 2.5; stroke-linecap: round; }
-.sm-name { fill: #e8ecff; font-size: 10px; font-weight: 800; letter-spacing: 0.14em; }
-.sm-sub { fill: #9fe8ff; font-size: 8px; }
+.sm-name { paint-order: stroke; stroke: #03050dcc; stroke-width: 3px; fill: #e8ecff; font-size: 10px; font-weight: 800; letter-spacing: 0.14em; }
+.sm-sub { paint-order: stroke; stroke: #03050dcc; stroke-width: 2.5px; fill: #9fe8ff; font-size: 9px; }
 .sm-lock { font-size: 16px; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -169,6 +169,8 @@
 .pg-svg { cursor: grab; }
 .pg-svg:active { cursor: grabbing; }
 .pg-mark { cursor: pointer; }
+.pg-tag-bg { fill: #05070fee; stroke: #ffffff88; stroke-width: 1; }
+.pg-tag { fill: #fff; font-size: 9px; font-weight: 800; letter-spacing: 0.08em; }
 .pg-mark-bg { fill: #05070fdd; stroke: #ffffff66; stroke-width: 1.5; }
 .pg-hint { text-align: center; font-size: 0.7rem; margin-top: 2px; }
 .pg-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; font-size: 0.72rem; margin-top: 4px; }

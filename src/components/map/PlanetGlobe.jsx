@@ -112,6 +112,7 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
       return { ...m, p: P(lat, lon) };
     })
     .filter((m) => m.p.z > 0.12);
+  const lw = (g, st) => Math.max(((st.short ?? st.name).length + 2) * 7.2, String(st.label ?? '').length * 5.2) + 12;
   const labels = geo.regions.map((g) => ({ g, p: P(g.lat, g.lon) })).filter((l) => l.p.z > 0.3 && byId[l.g.id]);
 
   return (
@@ -172,24 +173,40 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
         const st = byId[g.id];
         return (
           <g key={g.id} className={`pm-label ${g.id === selected ? 'sel' : ''}`} onClick={() => tap(g.id)} opacity={Math.min(1, (p.z - 0.3) * 3)}>
-            <rect x={p.x - 40} y={p.y - 11} width="80" height="24" rx="4" />
+            <rect x={p.x - lw(g, st) / 2} y={p.y - 19} width={lw(g, st)} height="41" rx="5" />
             <text x={p.x} y={p.y - 1} textAnchor="middle" className="pm-name">
               {st.locked ? '🔒 ' : st.done ? '✓ ' : ''}
               {(st.short ?? st.name).toUpperCase()}
             </text>
-            <text x={p.x} y={p.y + 9} textAnchor="middle" className="pm-pct">{st.label}</text>
-            {st.here && <path d={`M${p.x},${p.y - 14} l-6,-9 h12 Z`} className="zn-squad" />}
+            <text x={p.x} y={p.y + 12} textAnchor="middle" className="pm-pct">{st.label}</text>
+            {st.here && <path d={`M${p.x},${p.y - 21} l-6,-9 h12 Z`} className="zn-squad" />}
           </g>
         );
       })}
       {marks.map((m) => (
         <g key={m.key} className="pg-mark" onClick={() => m.region && tap(m.region)} opacity={Math.min(1, (m.p.z - 0.12) * 4)}>
           <title>{m.title}</title>
-          <circle cx={m.p.x} cy={m.p.y} r={m.big ? 12 : 9} className="pg-mark-bg" style={m.color ? { stroke: m.color } : undefined} />
-          {m.nest && iconUrl('nest') ? (
-            <image href={iconUrl('nest')} x={m.p.x - 8} y={m.p.y - 8} width="16" height="16" style={{ imageRendering: 'pixelated' }} />
+          {m.sprite && iconUrl(m.sprite) ? (
+            <>
+              <circle cx={m.p.x} cy={m.p.y} r={23} className="pg-mark-bg" style={m.color ? { stroke: m.color } : undefined} />
+              <image href={iconUrl(m.sprite)} x={m.p.x - 21} y={m.p.y - 21} width="42" height="42" style={{ imageRendering: 'pixelated' }} />
+              {m.tag && (
+                <g pointerEvents="none">
+                  <rect x={m.p.x - m.tag.length * 3.6 - 4} y={m.p.y + 24} width={m.tag.length * 7.2 + 8} height="13" rx="3" className="pg-tag-bg" style={m.color ? { stroke: m.color } : undefined} />
+                  <text x={m.p.x} y={m.p.y + 34} textAnchor="middle" className="pg-tag">{m.tag}</text>
+                </g>
+              )}
+            </>
           ) : (
-            <text x={m.p.x} y={m.p.y + (m.big ? 5 : 4)} textAnchor="middle" fontSize={m.big ? 14 : 11}>{m.icon}</text>
+            <>
+              <circle cx={m.p.x} cy={m.p.y} r={19} fill="transparent" className="pg-mark-bg" style={{ fill: 'transparent', stroke: 'none' }} />
+              <circle cx={m.p.x} cy={m.p.y} r={m.big ? 12 : 9} className="pg-mark-bg" style={m.color ? { stroke: m.color } : undefined} />
+              {m.nest && iconUrl('nest') ? (
+                <image href={iconUrl('nest')} x={m.p.x - 8} y={m.p.y - 8} width="16" height="16" style={{ imageRendering: 'pixelated' }} />
+              ) : (
+                <text x={m.p.x} y={m.p.y + (m.big ? 5 : 4)} textAnchor="middle" fontSize={m.big ? 14 : 11}>{m.icon}</text>
+              )}
+            </>
           )}
         </g>
       ))}

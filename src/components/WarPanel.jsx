@@ -251,7 +251,7 @@ export function PlanetCard({ game, pid, actions, power }) {
           label: ownerName(sp.owners[idx]),
         }))}
         markers={[
-          { key: 'hq', lat: 62, lon: 0, icon: '🏛️', big: true, title: `Hauptquartier: ${ownerName(hqO)}`, color: ownerColor2(hqO) },
+          { key: 'hq', lat: 62, lon: 0, icon: '🏛️', sprite: hqO === PLAYER ? 'hq_own' : 'hq_foe', tag: hqO === PLAYER ? 'DEIN HQ' : 'HQ', big: true, title: `Hauptquartier: ${ownerName(hqO)}`, color: ownerColor2(hqO) },
           ...p.regions.flatMap((name, idx) =>
             sp.owners[idx] === 'purge'
               ? [{ key: `nest${idx}`, region: `r${idx}`, dlat: 6, dlon: 6, nest: true, title: `Nest der Verheerer in ${name}`, color: ownerColor2('purge') }]
