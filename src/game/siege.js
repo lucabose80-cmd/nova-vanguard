@@ -63,9 +63,9 @@ function refPower(state) {
 }
 
 /** Verteidigungsflotte der Rivalen-Station (ohne Boni): Stufe so gewählt, dass die Kraft mult x deiner Vergleichsstärke trifft. */
-export function rivalFleet(state, rid) {
+export function rivalFleet(state, rid, scale = 1) {
   const r = rivalDef(rid);
-  const target = r.mult * refPower(state);
+  const target = r.mult * scale * refPower(state);
   let best = null;
   for (let L = 1; L <= SHIPS.maxLevel; L++) {
     const f = { name: r.name, capital: { level: L }, ships: r.ships.map((cls) => ({ cls, level: L })) };
