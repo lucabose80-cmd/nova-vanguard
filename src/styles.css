@@ -843,3 +843,18 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
   .wr-footer, .bsheet-body > .row:last-child { position: sticky; bottom: 0; background: #12183a; padding-top: 6px; }
   .bsheet-body > .row:last-child .btn-primary { flex: 1; min-height: 48px; }
 }
+
+/* Einführungen (Flotte & Krieg) */
+.guide-card { position: fixed; left: 8px; right: 8px; top: calc(52px + env(safe-area-inset-top, 0px)); z-index: 40; max-width: 520px; margin: 0 auto; padding: 10px 12px; border: 1px solid #ffd24d; border-radius: 12px; background: #12183a; box-shadow: 0 4px 18px #000c; }
+.guide-head { display: flex; justify-content: space-between; margin-bottom: 4px; }
+.guide-text { font-size: 0.9rem; line-height: 1.35; margin-bottom: 8px; }
+.guide-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.guide-actions .btn { min-height: 40px; min-width: 96px; }
+.guide-off { display: block; margin: 4px 0 0 auto; background: none; border: 0; color: var(--muted, #9aa); font-size: 0.72rem; min-height: 40px; padding: 0 6px; cursor: pointer; }
+@keyframes guide-pulse { 0%, 100% { box-shadow: 0 0 0 0 #ffd24d00; } 50% { box-shadow: 0 0 0 4px #ffd24daa; } }
+body[data-guide-target="fleet"] [data-guide="fleet"],
+body[data-guide-target="join-war"] [data-guide="join-war"],
+body[data-guide-target="war-report"] [data-guide="war-report"],
+body[data-guide-target="station-up"] [data-guide="station-up"],
+body[data-guide-target="cruisers"] [data-guide="cruisers"],
+body[data-guide-target="rivals"] [data-guide="rivals"] { outline: 2px solid #ffd24d; outline-offset: 2px; border-radius: 8px; animation: guide-pulse 1.2s infinite; }
