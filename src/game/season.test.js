@@ -16,12 +16,13 @@ function bigGame(n = 16, level = 80) {
 }
 
 describe('Saisonplan', () => {
-  it('Phasen folgen dem Plan: 23 + 4 + 3 Tage (ein Monat)', () => {
+  it('Phasen folgen dem Plan: 2 Funkstille + 21 + 4 + 3 Tage (ein Monat)', () => {
     const g = G.newGame(NOW);
     const id = S.getSeason(g).id;
     const start = S.seasonStart(id);
     const at = (days) => S.phaseAt(g, start + days * 864e5).id;
-    expect(at(1)).toBe('reconquest');
+    expect(at(1)).toBe('calm');
+    expect(at(3)).toBe('reconquest');
     expect(at(22)).toBe('reconquest');
     expect(at(24)).toBe('omens');
     expect(at(28)).toBe('purge');
@@ -205,15 +206,16 @@ describe('Saisonwechsel beim Laden', () => {
 describe('Test-Modus', () => {
   it('Phase vorspulen springt zur nächsten Phase, in der letzten kommt der Purge', () => {
     let g = G.newGame(Date.now());
-    expect(S.phaseAt(g).index).toBeLessThanOrEqual(0);
-    g = S.devNextPhase(g);
+    while (S.phaseAt(g).id !== 'omens') g = S.devNextPhase(g);
     expect(S.phaseAt(g).id).toBe('omens');
     g = S.devNextPhase(g);
     expect(S.phaseAt(g).id).toBe('purge');
     const id = g.season.id;
     g = S.devNextPhase(g);
     expect(g.season.id).toBe(id + 1);
-    expect(S.phaseAt(g).id).toBe('reconquest');
+    expect(S.phaseAt(g).id).toBe('calm');
+    expect(S.pvpOpen(g)).toBe(false);
+    expect(S.calmOn(g)).toBe(true);
     expect(S.checkSeason(g).purged).toBe(false);
   });
   it('Purge jetzt: Uhr bleibt stimmig, kein zweiter Purge sofort', () => {
@@ -221,14 +223,15 @@ describe('Test-Modus', () => {
     g = S.devPurgeNow(g);
     expect(g.account.seasons.length).toBe(1);
     expect(S.checkSeason(g).purged).toBe(false);
-    expect(S.phaseAt(g).id).toBe('reconquest');
+    expect(S.phaseAt(g).id).toBe('calm');
   });
 });
 
 describe('Abwehr: Beitragspunkte', () => {
   const rng = (v) => () => v;
   const inOmens = (g = bigGame(10, 60)) => {
-    let s = S.devNextPhase(g);
+    let s = g;
+    while (S.phaseAt(s).id !== 'omens') s = S.devNextPhase(s);
     return S.devNextPhase({ ...s, lastTick: Date.now() }) && s; // Vorboten
   };
 
@@ -308,7 +311,7 @@ describe('Abwehr: Beitragspunkte', () => {
     expect(S.scout(S.devSkipDay(sc)).season.points).toBeGreaterThan(sc.season.points);
   });
   it('Nester werden jeden Tag schwächer', () => {
-    let g = S.devNextPhase(S.devPurgeNow(bigGame(8, 50)));
+    let g = S.devNextPhase(S.devNextPhase(S.devPurgeNow(bigGame(8, 50))));
     expect(S.phaseAt(g).id).toBe('omens');
     const fortOf = (s) => Object.values(s.war.sector).find((p) => p.hq === 'purge').fort;
     const f0 = fortOf(g);

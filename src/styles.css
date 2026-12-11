@@ -778,3 +778,11 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .fleet-sheet .tile-sub { font-size: 0.68rem; color: var(--muted); }
 .fleet-pick { display: flex; flex-direction: column; gap: 4px; }
 .fleet-reports { display: flex; flex-direction: column; gap: 4px; }
+/* Werft & Flotte (FleetPanel.jsx) */
+.fleet { display: flex; flex-direction: column; gap: 10px; }
+.fleet h4 { margin: 4px 0 0; }
+.fleet-card { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border, #2a3550); border-radius: 10px; background: rgba(255, 255, 255, 0.03); }
+.fleet-card .btn { align-self: flex-start; }
+.fleet-move summary { cursor: pointer; padding: 4px 0; }
+.fleet-move .btn { margin: 4px 6px 0 0; }
+.camp-fleet { width: 100%; margin-top: 8px; }

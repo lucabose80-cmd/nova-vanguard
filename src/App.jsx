@@ -16,6 +16,7 @@ import { useCloudSync } from './online/useCloudSync.js';
 import { useTelemetry } from './online/useTelemetry.js';
 import DevPanel from './components/DevPanel.jsx';
 import * as W from './game/war.js';
+import * as F from './game/fleet.js';
 import * as D from './game/dev.js';
 import { syncDaily, claimDaily } from './game/daily.js';
 import { startResearch, syncResearch, seeRelics } from './game/meta.js';
@@ -263,6 +264,16 @@ export default function App() {
     buildGate: act(W.buildGate),
     startBreach: act(W.startBreach),
     startSeize: act(W.startSeize),
+    buildShip: act(F.buildShip),
+    buildStation: act(F.buildStation),
+    upgradeStation: act(F.upgradeStation),
+    repairStation: act(F.repairStation),
+    moveStation: act(F.moveStation),
+    buildCruiser: act(F.buildCruiser),
+    toggleCrew: act(F.toggleCrew),
+    trainCrew: act(F.trainCrew),
+    startCruiserOp: act(F.startCruiserOp),
+    cancelCruiserOp: act(F.cancelCruiserOp),
     setNotation: (id) => { setNotation(id); forceRef.current = true; setGame((g) => ({ ...g })); },
     toggleDev: () => toggleDevRef.current(),
     exportSave: () => exportCode(gameRef.current),
