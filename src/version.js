@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.92';
+export const APP_VERSION = '0.9.93';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.93',
+    date: '2026-12-11',
+    changes: [
+      'Die Galaxie ist viel größer: 13 neue Systeme (5 im Kern, 8 am Rand zwischen den Startwelten) mit 39 Planeten und 8 Monden, alle auf der einen gemeinsamen Karte. Namen, Planetentypen, Boni und Gebiete werden fest aus Seeds erzeugt, für alle Spieler gleich; Farbton je Planet leicht verschieden',
+      'Neue Zwischenstufen (1,5 bis 4,5): Für kleine Flotten und Kreuzer gibt es jetzt viele mittlere Ziele statt nur leicht oder sehr schwer. 22 neue Sprungpunkte, jedes System hat eigene Boni',
+      'Galaxiekarte am Handy ist jetzt verschiebbar und startet bei deinem Heimatsystem. Alte Spielstände bekommen die neuen Welten automatisch',
+    ],
+  },
   {
     version: '0.9.92',
     date: '2026-12-11',

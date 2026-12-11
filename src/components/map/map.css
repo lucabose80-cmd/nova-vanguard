@@ -183,3 +183,8 @@
 .siege-mods { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 0.8rem; }
 .siege-mods li.bad b { color: #ffb070; }
 .siege-mods li.good b { color: #8fe8a0; }
+
+/* Galaxiekarte mit vielen Systemen: verschiebbar, SVG in fester Größe */
+.rm-svgwrap.gal-scroll { overflow: auto; max-height: 62vh; touch-action: pan-x pan-y; }
+.rm-svgwrap.gal-scroll .sm-svg { width: auto; max-width: none; }
+.rm-svgwrap.gal-scroll::after { display: none; }

@@ -1,5 +1,7 @@
 // Planetentypen, Monde und Ruhe-Plätze für neu entstehende Welten. Reine Daten, keine Imports.
 //
+import { GEN_MOONS } from './galaxyGen.js';
+
 // Jeder Typ hat eine Eigenheit im Galaxiekrieg (fx), die für ALLE Seiten gilt (KI, Spieler, später PvP):
 //   def:   Abwehr-Faktor der Verteidiger auf diesem Planeten (Garnison oder KI)
 //   time:  Dauer einer Operation dorthin
@@ -101,6 +103,7 @@ export const BASE_TYPE = {
  * Erreichbar vom Mutterplaneten und von dessen Nachbarn aus (sie kreisen mit).
  */
 export const MOONS = [
+  ...GEN_MOONS,
   { id: 'h2m', name: 'Frostmond Skadi', icon: '🌑', tier: 1, owner: 'rust', bonus: { heal: 0.05 }, regions: ['Kryobunker'], system: 's1', moonOf: 'h2', type: 'moon' },
   { id: 'w2m', name: 'Zollmond Korr-B', icon: '🌑', tier: 1, owner: 'rust', bonus: { discount: 0.04 }, regions: ['Zollfestung'], system: 's2', moonOf: 'w2', type: 'moon' },
   { id: 'w4m', name: 'Ringmond Vex', icon: '🌑', tier: 2, owner: 'rust', bonus: { credits: 0.06 }, regions: ['Ankerstation'], system: 's2', moonOf: 'w4', type: 'moon' },

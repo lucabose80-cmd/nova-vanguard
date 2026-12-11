@@ -26,6 +26,29 @@ export function typeFx(pid) {
   return { def: fx.def ?? 1, time: fx.time ?? 1, loot: fx.loot ?? 1, bonus: (fx.bonus ?? 1) * (born ? NEWBORN_BONUS : 1) };
 }
 
+/** Farbton um deg Grad drehen (Hex in, Hex aus). Gleiche Typen sehen so je Planet etwas anders aus (erzeugte Welten). */
+export function shiftHue(hex, deg) {
+  if (!deg || !/^#[0-9a-f]{6}$/i.test(hex)) return hex;
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => v / 255);
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, l = (mx + mn) / 2;
+  let h = 0;
+  if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h = (h * 60 + deg + 360) % 360;
+  const sat = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+  const c = (1 - Math.abs(2 * l - 1)) * sat, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2;
+  const [r1, g1, b1] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return '#' + [r1, g1, b1].map((v) => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
+}
+
+/** Aussehen eines Planeten: Typ-Look mit dem Farbton des Planeten (p.hue, nur erzeugte Welten). */
+export function lookOf(pid) {
+  const look = typeInfo(pid).look;
+  const hue = SECTOR.planets.find((p) => p.id === pid)?.hue;
+  if (!hue || !look) return look;
+  return { ...look, colors: look.colors.map((c) => shiftHue(c, hue)), bands: look.bands?.map((c) => shiftHue(c, hue)), glow: look.glow && shiftHue(look.glow, hue) };
+}
+
 /** Eine Zeile für Handy und Karte: Typ und Eigenheit. */
 export function typeLine(pid) {
   const t = typeInfo(pid);

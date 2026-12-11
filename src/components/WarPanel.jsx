@@ -15,7 +15,7 @@ import * as FL from '../game/flotilla.js';
 import { FLEET as SHIPS } from '../game/shipData.js';
 import { FleetMix } from './SpaceBattleView.jsx';
 import { matchup, FACTION_PROFILES } from '../game/matchup.js';
-import { typeLine, typeInfo, moonsOf, orbitOwner } from '../game/world.js';
+import { typeLine, typeInfo, lookOf, moonsOf, orbitOwner } from '../game/world.js';
 import { ORBIT } from '../game/planetData.js';
 
 const ownerName = (o) => (o === PLAYER ? 'Du' : FACTIONS[o]?.name ?? 'Unbekannt');
@@ -235,7 +235,7 @@ export function PlanetCard({ game, pid, actions, power }) {
       <OrbitLine game={game} pid={pid} />
       <PlanetGlobe
         seedId={`war-${pid}`}
-        look={typeInfo(pid).look}
+        look={lookOf(pid)}
         aria={`Globus ${p.name}`}
         selected={globeSel}
         onSelect={setGlobeSel}
@@ -243,7 +243,7 @@ export function PlanetCard({ game, pid, actions, power }) {
           id: `r${idx}`,
           name,
           short: name,
-          base: typeInfo(pid).look?.colors?.[1] ? mixDark(typeInfo(pid).look.colors[1]) : '#2a3446',
+          base: lookOf(pid)?.colors?.[1] ? mixDark(lookOf(pid).colors[1]) : '#2a3446',
           lib: null,
           tint: ownerColor2(sp.owners[idx]),
           label: ownerName(sp.owners[idx]),

@@ -8,7 +8,7 @@ import * as War from '../../game/war.js';
 import { iconUrl } from '../../pixel/icons.js';
 import { PLAYER, FACTIONS, JUMPS, SYSTEMS } from '../../game/warData.js';
 import { SECTOR } from '../../game/warData.js';
-import { lanes as worldLanes, typeInfo, typeLine, isMoon, moonsOf, orbitOwner } from '../../game/world.js';
+import { lanes as worldLanes, lookOf as worldLook, typeInfo, typeLine, isMoon, moonsOf, orbitOwner } from '../../game/world.js';
 import { PLANET_TYPES, BASE_TYPE, DORMANT, ORBIT } from '../../game/planetData.js';
 import { collapseOutlook } from '../../game/season.js';
 import { SystemBonusLine } from './GalaxySystemsMap.jsx';
@@ -25,7 +25,7 @@ const LOOK = {
 function lookOf(id, type) {
   if (LOOK[id]) return LOOK[id];
   const t = PLANET_TYPES[type ?? BASE_TYPE[id]];
-  if (t?.look?.colors) return t.look.colors;
+  if (t?.look?.colors) return worldLook(id)?.colors ?? t.look.colors;
   const h = Math.floor(rnd(id, 9) * 360);
   return [`hsl(${h} 60% 65%)`, `hsl(${h} 45% 35%)`, `hsl(${h} 40% 10%)`];
 }
