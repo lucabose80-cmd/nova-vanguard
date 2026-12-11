@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.88';
+export const APP_VERSION = '0.9.89';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.89',
+    date: '2026-12-11',
+    changes: [
+      'Purge-Neustart: Überlebende fallen auf Level 15 (Bunkerplätze 50), und der Wiederaufbau-Bonus aus dem Saisonbeitrag ist kleiner. Das Tempo nach dem Purge kommt noch stärker aus Dauerfortschritt (Kommando, Forschung, gespielte Saisons). Aktive Veteranen sind danach etwa 1 bis 1,5 Std. durch den Startplaneten, wer selten spielt deutlich länger',
+    ],
+  },
   {
     version: '0.9.88',
     date: '2026-12-11',

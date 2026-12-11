@@ -44,8 +44,8 @@ export const SEASON = {
   // damit "Zurückgeschlagen" eine starke Saison braucht (Mehr-Saisons-Sim: mit 500/950 endete jede Saison so)
   galaxySteps: [900, 1500],
   bunkerBase: 1, // Bunkerplätze für alle (Teil des Kontingents), dazu je Beitragsstufe einer
-  levelCap: 40, // Überlebende fallen höchstens auf dieses Level (etwa Gebiet 2 der Zielkurve)
-  bunkerCap: 100, // Bunkerfiguren behalten bis zu diesem Level (etwa Gebiet 4)
+  levelCap: 15, // Überlebende fallen höchstens auf dieses Level (etwa Gebiet 2 der Zielkurve)
+  bunkerCap: 50, // Bunkerfiguren behalten bis zu diesem Level (etwa Gebiet 4)
   commanderSurvives: true,
   legendLevel: 25, // Gefallene ab diesem Level werden Ausbilder
   creditKeep: 20000, // fester Höchstbetrag, der für alle gleich bleibt
@@ -55,7 +55,7 @@ export const SEASON = {
   // Wiederaufbau: Credit-Tempo, das über rebuild.days linear ausläuft
   // Das Credit-Tempo kommt vor allem aus Dauerfortschritt (Veteranen-Saisons, Forschung), nur wenig aus dem Beitrag der Saison.
   // Der Startplanet selbst wird nicht einfacher: Gegner und Kosten bleiben gleich.
-  rebuild: { days: 4, base: 0.1, perTier: 0.1, perVeteran: 0.04, veteranCap: 0.2, creditsPerTier: 2000 },
+  rebuild: { days: 4, base: 0.05, perTier: 0.05, perVeteran: 0.04, veteranCap: 0.2, creditsPerTier: 2000 },
   // Nester: Planeten, die der Gegner erst mit den Vorboten besetzt (nicht von Saisonbeginn an); Anfangsstärke sinkt über nestDecayDays auf 0
   nests: ['h2', 'w2', 'w3', 'w6', 'w8'],
   nestFort: 0.3,

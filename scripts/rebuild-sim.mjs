@@ -12,6 +12,11 @@ function veteran({ seasons, researchLvl, rebuildLvl }) {
   g = { ...g, roster, team: roster.slice(0, 5).map((c) => c.id) };
   g = { ...g, account: { ...g.account, veteran: seasons },
     research: { levels: { logistics: researchLvl, ballistics: researchLvl, plating: researchLvl, rebuild: rebuildLvl }, active: null, spent: 0, bonus: 0 } };
+  if (process.env.STRONG) {
+    const skills = { firepower: 10, plating: 10, supply: 10, recruiting: 5, autopilot: 1 };
+    const mentors = Object.fromEntries(['soldier', 'guardian', 'medic', 'sniper', 'engineer', 'hunter'].map((c) => [c, 10]));
+    g = { ...g, command: { ...g.command, skills, mentors, points: 0, earned: 200 } };
+  }
   return S.purgeTransition(g, { toId: 2, now: T1 });
 }
 const fmt = (s) => (s == null ? '–' : `${(s / 3600).toFixed(2)} h`);
