@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { SAVE_VERSION, serialize, deserialize } from '../game/engine.js';
 import { APP_VERSION } from '../version.js';
 import { onlineEnabled } from './firebaseConfig.js';
+import { pollAlerts, showLocal, sendAttackAlert } from './alerts.js';
+import { startPush, stopPush } from '../native/push.js';
 import { decideSync, loadMeta, saveMeta, summarize } from './sync.js';
 
 const PUSH_INTERVAL = 60_000; // Cloud-Speicherung, solange das Spiel sichtbar ist
@@ -165,6 +167,21 @@ export function useCloudSync(gameRef, applyState) {
     };
   }, []);
 
+  // Push (FCM, nur APK) registrieren und Alarme von Mitspielern abholen (Fallback ohne Push: beim Öffnen/Zurückkehren/alle 60 s)
+  const uid = user?.uid ?? null;
+  useEffect(() => {
+    if (!onlineEnabled || !uid) return;
+    startPush(uid, async (id, token) => (await fb()).savePushToken(id, token), () => {});
+    const poll = () => document.visibilityState === 'visible' && pollAlerts(uid, showLocal).catch(() => {});
+    poll();
+    const id = setInterval(poll, 60_000);
+    document.addEventListener('visibilitychange', poll);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', poll);
+    };
+  }, [uid]);
+
   const run = (fn) => async () => {
     setError(null);
     try {
@@ -186,8 +203,11 @@ export function useCloudSync(gameRef, applyState) {
     signInGuest: run(async () => (await fb()).signInAsGuest()),
     signOut: run(async () => {
       await push();
+      stopPush();
       await (await fb()).signOutUser();
     }),
+    /** Angriff auf einen Mitspieler melden (Alarm + Push), siehe alerts.js */
+    sendAlert: (targetUid, alert) => (userRef.current ? sendAttackAlert(userRef.current.uid, targetUid, alert) : Promise.resolve(null)),
     syncNow: run(() => reconcile()),
     /** Auflösung des Auswahldialogs: 'cloud' lädt den Online-Stand, 'local' überschreibt ihn. */
     resolveChoice: (pick) => {
