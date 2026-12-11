@@ -15,6 +15,7 @@ import { collapseOutlook } from '../../game/season.js';
 import { SystemBonusLine } from './GalaxySystemsMap.jsx';
 import { markersByPlanet as fleetsByPlanet, markersBySystem as fleetsBySystem, MARKER_ICON } from '../../game/siege.js';
 import { placeLabels, separate } from './mapLabels.js';
+import { planetImageUrl } from '../../pixel/planetSurface.js';
 import { SYSTEM_MAPS, systemOfBody, orbitPoint, rnd, starfield } from './mapLayout.js';
 
 const SUBW = 4.7;
@@ -25,6 +26,13 @@ const LOOK = {
   p1: ['#e09a48', '#8a4a2a', '#24131a'],
   p2: ['#c8d8ee', '#5a6a8a', '#10141f'],
 };
+/** Oberflächenbild (Kugel mit Licht) passend zum Planetentyp, für die Karte. */
+function surfaceOf(id, type, r) {
+  const t = type ?? BASE_TYPE[id] ?? 'rock';
+  const cols = lookOf(id, t);
+  const bands = worldLook(id)?.bands ?? PLANET_TYPES[t]?.look?.bands;
+  return planetImageUrl(t, cols, id, { size: r > 22 ? 128 : 96, bands, glow: PLANET_TYPES[t]?.look?.glow });
+}
 function lookOf(id, type) {
   if (LOOK[id]) return LOOK[id];
   const t = PLANET_TYPES[type ?? BASE_TYPE[id]];
@@ -263,11 +271,8 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                       <circle key={k} cx={b.x + (rnd(b.key, k) - 0.5) * r * 2.2} cy={b.y + (rnd(b.key, k + 30) - 0.5) * r * 1.6} r={1.2 + rnd(b.key, k + 60) * r * 0.32} fill={`url(#sm-pl-${b.key})`} />
                     ))
                   ) : (
-                    <circle cx={b.x} cy={b.y} r={r} fill={`url(#sm-pl-${b.key})`} className="sm-body" />
+                    <image href={surfaceOf(b.key, b.wp.type, r)} x={b.x - r} y={b.y - r} width={r * 2} height={r * 2} className="sm-body" />
                   )}
-                  {look.bands && !look.debris && Array.from({ length: 3 }, (_, k) => (
-                    <ellipse key={`bd${k}`} cx={b.x} cy={b.y + (k - 1) * r * 0.42} rx={r * Math.sqrt(1 - ((k - 1) * 0.42) ** 2) * 0.96} ry={r * 0.09} fill={look.bands[k * 2 + 1]} opacity="0.45" pointerEvents="none" />
-                  ))}
                   {look.rings && (
                     <>
                       <clipPath id={`sm-front-${b.key}`}>
@@ -293,7 +298,7 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                   {b.sp.owners.every((o) => o === 'purge') && iconUrl('nest') && (
                     <image href={iconUrl('nest')} x={b.x + r * 0.45} y={b.y - r - 12} width="18" height="18" className="sm-nest" style={{ imageRendering: 'pixelated' }} />
                   )}
-                  {b.sp.claimed && !b.moon && <text x={b.x} y={b.y + 4} textAnchor="middle" className="sm-lock">👑</text>}
+                  {b.sp.claimed && !b.moon && <text x={b.x + r * 0.8} y={b.y - r * 0.55} textAnchor="middle" className="sm-lock">👑</text>}
                   {lab(b.key, 'name') && <text x={lab(b.key, 'name').x} y={lab(b.key, 'name').y} textAnchor="middle" className="sm-name">{nameText(b)}</text>}
                   {(fleets[b.key] ?? []).slice(0, 4).map((m, k) => (
                     <text key={m.id} x={b.x + r + 3} y={b.y - r + 2 + k * 11} className={`sm-fleet ${m.kind}`}>
@@ -312,7 +317,7 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                   <circle cx={b.x} cy={b.y} r={r + 14} fill="transparent" />
                   {sel === b.key && <circle cx={b.x} cy={b.y} r={r + 7} className="zn-selring" />}
                   {b.planet ? (
-                    <circle cx={b.x} cy={b.y} r={r} fill={`url(#sm-pl-${b.key})`} className="sm-body" />
+                    <image href={surfaceOf(b.key, null, r)} x={b.x - r} y={b.y - r} width={r * 2} height={r * 2} className="sm-body" />
                   ) : (
                     <circle cx={b.x} cy={b.y} r={r} className="sm-unknown" />
                   )}
@@ -327,7 +332,7 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                     />
                   )}
                   {!b.planet && <text x={b.x} y={b.y + 4} textAnchor="middle" className="sm-q">?</text>}
-                  {st?.lock && <text x={b.x} y={b.y + 4} textAnchor="middle" className="sm-lock">🔒</text>}
+                  {st?.lock && <text x={b.x + r * 0.8} y={b.y - r * 0.55} textAnchor="middle" className="sm-lock">🔒</text>}
                   {st?.here && <path d={`M${b.x},${b.y - r - 7} l-6,-9 h12 Z`} className="zn-squad" />}
                   {st?.here && (
                     <g pointerEvents="none">

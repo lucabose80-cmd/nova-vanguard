@@ -5,7 +5,8 @@ export const CHANGELOG = [
     version: '0.9.105',
     date: '2026-12-11',
     changes: [
-      'Planeten-Globus rund und glatt: Gebiete gehen weich ineinander über statt als sichtbare Kacheln, Gebietsgrenzen sind dezente Linien, keine Scanlinien mehr auf der Kugel. Tippen auf ein Gebiet funktioniert wie zuvor',
+      'Planeten wie ein Globus: Jeder Planetentyp hat eine eigene Oberfläche (Ozeane und Kontinente, Wüste, Lava mit glühenden Rissen, Eis, Dschungel, Gasriese mit Wolkenbändern, Kristall, Industrie, Krater) mit Licht, Schatten und Atmosphärensaum. Der Globus ist rund und glatt, die Gebiete liegen nur als zarte Tönung und dezente Grenzen darüber, Tippen funktioniert wie zuvor',
+      'Gasriesen zeigen ihre Ringe im Globus vor und hinter der Kugel. Die Systemkarte nutzt dieselben Oberflächen; Kronen- und Schloss-Marken sitzen am Planetenrand statt mitten auf der Oberfläche',
     ],
   },
   {
