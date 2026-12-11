@@ -11,6 +11,8 @@ import { frontierReward } from './engine.js';
 import { SECTOR, FACTIONS, PLAYER } from './warData.js';
 
 const LOG_MAX = 6;
+const CRUISER_NAMES = ['Speerspitze', 'Wachhund']; // wie fleet.js cruiserName, ohne Importzyklus
+const cruiserLabel = (state, c) => { const i = getCruisers(state).indexOf(c); return CRUISER_NAMES[i] ?? `Kreuzer ${i + 1}`; };
 
 const warTime = (state) => state.war?.time ?? 0;
 const planet = (pid) => SECTOR.planets.find((p) => p.id === pid);
@@ -33,7 +35,7 @@ export const cruiserReady = (state, c) => !!c && isReady(c, warTime(state));
 export function cruiserFleet(state, c) {
   const now = warTime(state);
   return {
-    name: c.name ?? 'Kreuzer',
+    name: c.name ?? cruiserLabel(state, c),
     capital: { level: cruiserLevel(c) },
     ships: escortsOf(c).filter((e) => isReady(e, now)).map(({ cls, level }) => ({ cls, level })),
   };
@@ -211,7 +213,8 @@ export function spaceAssault(state, cid, pid, seed = seedFor(state, `${cid}:${pi
 
 /** Kreuzer im System des Ziels, die gerade nichts tun und einsatzbereit sind (Abfangjäger der Station). */
 export function interceptors(state, system) {
-  if (!system || state.fleet?.station?.system !== system || state.fleet?.station?.moving) return [];
+  const st = state.fleet?.station;
+  if (!system || !st || st.system !== system || st.moving || st.damaged) return [];
   return getCruisers(state).filter((c) => !c.op && cruiserReady(state, c));
 }
 
@@ -249,7 +252,7 @@ export function mapFleets(state) {
   for (const c of getCruisers(state)) {
     const f = cruiserFleet(state, c);
     const target = c.op?.planet ?? c.op?.pid;
-    out.push({ kind: 'own', id: c.id, name: c.name ?? 'Kreuzer', system: target ? planet(target)?.system : station?.system, pid: target ?? null, ready: cruiserReady(state, c), ...fleetBadge(f) });
+    out.push({ kind: 'own', id: c.id, name: f.name, system: target ? planet(target)?.system : station?.system, pid: target ?? null, ready: cruiserReady(state, c), ...fleetBadge(f) });
   }
   for (const p of SECTOR.planets) {
     const g = guardFleet(state, p.id);

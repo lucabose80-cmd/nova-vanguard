@@ -8,6 +8,8 @@
 // - state.command ist dauerhaft und persönlich: Skillpunkte, Kommando-Baum, Ausbilder.
 import { teamStats, regionCleared, zoneInfo, teamMembers, frontierReward, isAway, hasShip } from './engine.js';
 import { stationSystem, stationDefMult, advanceFleet, cruiserName } from './fleet.js';
+import { orbitDefMult, interceptIncoming } from './flotilla.js';
+import { FLEET as SHIPS } from './shipData.js';
 import { matchupFactor, FACTION_PROFILES } from './matchup.js';
 import { squadSide, aiSide, clash } from './warCombat.js';
 import { WORLD, RARITIES } from './data.js';
@@ -411,17 +413,18 @@ export function garrisonMult(state) {
  * Gefecht deines Einsatzteams gegen ein Gebiet/HQ einer KI-Fraktion (warCombat.clash):
  * Teamwerte, Konter gegen das Fraktionsmuster, Bonus-Mechaniken und Gefechtsvorteil.
  */
-export function attackClash(state, pid, idx, teamIds = state.team) {
+export function attackClash(state, pid, idx, teamIds = state.team, support = 1) {
   const sp = getWar(state).sector[pid];
   const owner = ownerAt(sp, idx);
   const faction = isFaction(owner) ? owner : sp.lastAi ?? planetDef(pid).owner;
   const att = squadSide(state, teamIds);
   const def = aiSide(aiGarrisonPower(planetDef(pid).tier, faction, sp.fort), faction, anchorBoss());
   // Planetentyp und Orbitalhoheit (eigener Mond) wirken auf die Abwehr
-  const terrain = attackDefMult(getWar(state), pid);
+  // Raumschlacht: geräumter Orbit schwächt die Abwehr, Feuerunterstützung des siegreichen Kreuzers stärkt die Landung
+  const terrain = (attackDefMult(getWar(state), pid) * orbitDefMult(state, pid)) / support;
   return clash(att, def, { defMult: (idx === HQ ? WAR.hqMult : 1) * terrain, edge: edgeVs(membersOf(state, teamIds), faction) });
 }
-export const attackChance = (state, pid, idx, teamIds) => attackClash(state, pid, idx, teamIds).chance;
+export const attackChance = (state, pid, idx, teamIds, support) => attackClash(state, pid, idx, teamIds, support).chance;
 
 /** Gefecht gegen Blockade (freikämpfen) oder Torwache (besetzen). */
 export function jumpChance(state, jid, seize = false, teamIds = state.team) {
@@ -457,7 +460,7 @@ export function defensePower(state, pid, idx) {
   const owner = ownerAt(war.sector[pid], idx);
   const mult = idx === HQ ? WAR.hqMult : 1;
   if (owner === PLAYER) return playerGarrisonPower(state, pid) * mult * holdDefMult(war, pid) * stationDefMult(state, pid);
-  return (aiGarrisonPower(planetDef(pid).tier, owner, war.sector[pid].fort) * mult * attackDefMult(war, pid)) / teamEdgeVs(state, owner);
+  return (aiGarrisonPower(planetDef(pid).tier, owner, war.sector[pid].fort) * mult * attackDefMult(war, pid) * orbitDefMult(state, pid)) / teamEdgeVs(state, owner);
 }
 
 /** Flugzeit in ein System, in dem du noch nicht Fuß gefasst hast (Systemsprung). */
@@ -770,11 +773,12 @@ function resolveIncoming(state, war, t, rng, events) {
     return;
   }
   const alarm = t.alarm ? WAR.travel.alarmBuff : 1;
+  const icpt = t.intercepted ? SHIPS.intercept : 1; // von deinen Kreuzern abgefangen: kommt geschwächt an
   if (t.jump) {
     const j = JUMPS[t.jump];
     const s2 = { ...state, war };
     const raw = Math.min(blockadePower(t.jump), teamPower(s2) * WAR.aiRelative);
-    const atk = raw * rollIn(WAR.aiPowerRoll, rng);
+    const atk = raw * rollIn(WAR.aiPowerRoll, rng) * icpt;
     // Verteidigt wird das Tor von deiner stärksten Garnison an seinen Enden
     const ends = [j.from, j.to].filter((pid) => hasPresence(s2, pid) && pid !== HOME_PLANET);
     const best = ends.sort((a, b) => playerGarrisonPower(s2, b) - playerGarrisonPower(s2, a))[0];
@@ -797,7 +801,7 @@ function resolveIncoming(state, war, t, rng, events) {
   const over = overextension(s2);
   // KI richtet sich nach deiner Stärke: Wer schwächer ist, wird auch schwächer angegriffen
   const raw = Math.min(aiGarrisonPower(p.tier, faction, sp.fort), teamPower(s2) * WAR.aiRelative);
-  const atk = raw * (1 + WAR.aiOverextendAggro * over) * rollIn(WAR.aiPowerRoll, rng);
+  const atk = raw * (1 + WAR.aiOverextendAggro * over) * rollIn(WAR.aiPowerRoll, rng) * icpt;
   // Gefecht gegen die Garnison: Konter, Boni und Gefechtsvorteil (Fraktionsring, Klassen-Konter) zählen
   const garrison = membersOf(s2, garrisonOf(s2, t.pid));
   const base = playerGarrisonPower(s2, t.pid) * (t.idx === HQ ? WAR.hqMult : 1) * edgeVs(garrison, faction);
@@ -826,7 +830,7 @@ function resolvePlanetOp(state, war, op, rng, events, by = null) {
   const s2 = { ...state, war };
   const def = defensePower(s2, op.planet, op.idx);
   const team = (op.team ?? state.team).filter((id) => state.roster.some((c) => c.id === id));
-  const ch = attackChance(s2, op.planet, op.idx, team);
+  const ch = attackChance(s2, op.planet, op.idx, team, op.support ?? 1);
   const label = (op.idx === HQ ? `Hauptquartier` : p.regions[op.idx]) + (by ? ` [${by}]` : '');
   let loot = 0;
   if (ownerAt(war.sector[op.planet], op.idx) === PLAYER) {
@@ -939,7 +943,19 @@ export function advanceWar(state, dt, rng = Math.random) {
     war.window = { ...war.window, count: war.window.count + 1 };
     const travel = rollIn(WAR.travel.ai, rng) * (1 + skillValue(state, 'recon')) * (t.jump ? 0.7 : 1);
     war.seq2 = (war.seq2 ?? 0) + 1;
-    const inc = { id: war.seq2, ...t, arrive: fireTime + travel, alarm: false };
+    let inc = { id: war.seq2, ...t, arrive: fireTime + travel, alarm: false };
+    // Kreuzer im Stationssystem fangen die Angriffsflotte ab (Raumschlacht, flotilla.js)
+    if (inc.arrive > war.time) {
+      const sys = inc.jump ? [JUMPS[inc.jump].from, JUMPS[inc.jump].to].map(systemOf).find((x) => x === stationSystem(state)) : systemOf(inc.pid);
+      const r = interceptIncoming({ ...state, war, fleet: fleet ?? state.fleet }, inc, sys);
+      if (r.inc !== inc) {
+        war = r.state.war;
+        fleet = r.state.fleet;
+        inc = r.inc;
+        addWarLog(war, inc.intercepted ? `🛰️ Deine Kreuzer fangen die Flotte vor ${incomingLabel(inc)} ab: Sie kommt nur mit ${Math.round(SHIPS.intercept * 100)} % an.` : `💥 Abfangversuch vor ${incomingLabel(inc)} gescheitert, Schiffe in Reparatur.`);
+        events.spaceBattle = war.spaceLog?.[0]?.id;
+      }
+    }
     war.incoming = [...(war.incoming ?? []), inc];
     if (inc.arrive > war.time) {
       events.incoming = { id: inc.id, eta: inc.arrive - war.time };

@@ -12,6 +12,7 @@ import { zoneInfo, frontierReward, hasShip, spaceUnlocked, isAway, upgradeCost a
 import { WORLD } from './data.js';
 import { SECTOR, SYSTEMS, HOME_SYSTEM, JUMPS } from './warData.js';
 import * as W from './war.js';
+import { spaceAssault, cruiserReady } from './flotilla.js';
 
 export const FLEET = {
   // Preise: das Größere aus (x Endboss-Belohnung von Kepler-7) und (x Kills der vordersten Zone),
@@ -252,7 +253,7 @@ const targetBusy = (state, pid, idx) => {
 /** Darf der Kreuzer dieses Gebiet angreifen? */
 export function canCruiserAttack(state, cid, pid, idx) {
   const k = getFleet(state).cruisers.find((c) => c.id === cid);
-  if (!k || k.op || !k.crew.length || !stationSystem(state)) return false;
+  if (!k || k.op || !k.crew.length || !stationSystem(state) || !cruiserReady(state, k)) return false;
   if (!stationRange(state).includes(W.systemOf(pid))) return false;
   if (targetBusy(state, pid, idx)) return false;
   return W.canAttack({ ...state, war: { ...W.getWar(state), op: null } }, pid, idx);
@@ -266,15 +267,25 @@ export function startCruiserOp(state, cid, pid, idx) {
   const { toll } = W.routeTo(state, pid);
   const fee = toll ? W.tollCost(pid, state) : 0;
   const total = W.opDuration(state, pid);
-  const op = { planet: pid, idx, left: total, total, travel: W.opTravel(state, pid), power: W.groupPower(state, k.crew), team: [...k.crew], toll };
   const p = W.planetDef(pid);
-  const war = { ...W.getWar(state) };
-  war.log = [`🚀 ${cruiserName(f.cruisers.indexOf(k))}: Operation gegen ${idx === W.HQ ? 'das Hauptquartier' : p.regions[idx]} (${p.name}).`, ...(war.log ?? [])].slice(0, 12);
+  const name = cruiserName(f.cruisers.indexOf(k));
+  // Zuerst die Raumschlacht gegen die Orbitalwache (flotilla.js). Verloren: keine Landung, Schiffe in Reparatur.
+  const sa = spaceAssault(state, cid, pid);
+  if (!sa.won) {
+    const war = { ...sa.state.war };
+    war.log = [`💥 ${name}: Raumschlacht über ${p.name} verloren, Landung abgebrochen. Schiffe in Reparatur.`, ...(war.log ?? [])].slice(0, 12);
+    return { ...sa.state, war };
+  }
+  const after = getFleet(sa.state);
+  const op = { planet: pid, idx, left: total, total, travel: W.opTravel(state, pid), power: W.groupPower(state, k.crew), team: [...k.crew], toll, support: sa.support };
+  const war = { ...sa.state.war };
+  const orbit = sa.support > 1 ? ` Orbit gesichert, Landung +${Math.round((sa.support - 1) * 100)} %.` : '';
+  war.log = [`🚀 ${name}: Operation gegen ${idx === W.HQ ? 'das Hauptquartier' : p.regions[idx]} (${p.name}).${orbit}`, ...(war.log ?? [])].slice(0, 12);
   return {
-    ...state,
+    ...sa.state,
     credits: state.credits - fee,
     war,
-    fleet: { ...state.fleet, cruisers: f.cruisers.map((c) => (c.id === cid ? { ...c, op } : c)) },
+    fleet: { ...sa.state.fleet, cruisers: after.cruisers.map((c) => (c.id === cid ? { ...c, op } : c)) },
   };
 }
 

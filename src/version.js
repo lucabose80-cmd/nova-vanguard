@@ -1,6 +1,16 @@
-export const APP_VERSION = '0.9.78';
+export const APP_VERSION = '0.9.79';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.79',
+    date: '2026-12-11',
+    changes: [
+      'Raumschlachten: Jeder Kreuzer führt eine eigene Flotte aus Begleitschiffen (Jäger, Bomber, Zerstörer, Fregatten) mit Konterring 🛩️ › 💣 › 🚀 › 🛡️ › 🛩️, Bomber treffen auch Kreuzer. Schiffe haben Stufen und lassen sich aufrüsten, ein höherer Kreuzer hat mehr Plätze (Werft & Flotte → Kreuzer → Flotte)',
+      'Vor jeder Kreuzer-Landung kämpft die Flotte gegen die Orbitalwache des Planeten. Sieg: Feuerunterstützung bis +25 % und der Orbit bleibt 30 Min. geräumt (Abwehr am Boden 90 %, auch für das Flaggschiff). Niederlage: Landung abgebrochen, Schiffe kurz in Reparatur (oder sofort gegen Credits)',
+      'Freie Kreuzer im Stationssystem fangen anfliegende Angriffe ab, abgefangene Angriffe kommen nur mit 70 % an. Jede Schlacht lässt sich als Pixel-Szene abspielen',
+      'Karte: Flotten sind mit Stufe sichtbar (🚢 deine, 🛸 Orbitalwachen, 🚨 im Anflug), auf der Galaxie- und der Systemkarte; die Planetenkarte zeigt Zusammensetzung der Wache. Im Spielerkampf zählen Schiffsstufen über 8 nur halb',
+    ],
+  },
   {
     version: '0.9.78',
     date: '2026-12-10',
