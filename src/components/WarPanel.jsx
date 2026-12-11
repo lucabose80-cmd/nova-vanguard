@@ -66,18 +66,20 @@ export function WarBar({ game, actions, view, onView }) {
     );
   }
 
-  const held = W.heldPlanets(game);
+  const held = W.heldCount(game);
   const limit = W.commandLimit(game);
+  const cap = W.planetCap(game);
   const over = W.overextension(game);
   return (
     <div className="card war-bar">
       <div className="war-stats">
         <span title="Kampfkraft deines Einsatzteams">💪 {fmt(W.teamPower(game))}</span>
-        <span title="Planeten mit eigenen Gebieten / Kommandolimit" className={over ? 'danger' : ''}>🪐 {held.length}/{limit}</span>
+        <span title={`Planeten mit eigenen Gebieten / Kommandolimit (höchstens ${cap})`} className={over ? 'danger' : ''}>🪐 {held}/{limit}</span>
         <span title="Skillpunkte">⭐ {cmd.points}</span>
         <span title="Feindliche Angriffe auf dich heute">⚠️ {war.window.count}/{WAR.aiDailyCap}</span>
       </div>
       {over > 0 && <div className="war-warn">Überdehnt: Garnisonen −{pct(Math.min(1 - WAR.overextendFloor, WAR.overextendPenalty * over))}<span className="war-warn-more">, Fraktionen greifen härter an. Gib einen Planeten auf oder skille Logistik.</span></div>}
+      {held >= cap && <div className="muted">🪐 Planetengrenze erreicht ({cap}). Für neue Planeten: einen aufgeben (Prestige), Logistik skillen oder Saisons überstehen.</div>}
       <IncomingStatus war={war} onAlarm={actions.callAlarm} />
       <RaidCard game={game} actions={actions} compact />
       {war.op && <OpStatus war={war} onCancel={actions.cancelOperation} />}
