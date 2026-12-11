@@ -220,9 +220,11 @@ export default function RegionMap({ game, planetId, regionId, wide, onTravel }) 
             {/* Basis des Trupps: steht im ersten Gebiet des Planeten an der Landezone */}
             {baseHere && (
               <g transform={`translate(${nodes[0].x + (wide ? -28 : 30)},${nodes[0].y + (wide ? 30 : 28)})`} pointerEvents="none">
-                <circle r="19" fill="#05070fdd" stroke="#3ee0ff" strokeWidth="1.5" />
-                <image href={iconUrl(baseIconName(baseTierIdx))} x="-17" y="-17" width="34" height="34" style={{ imageRendering: 'pixelated' }} />
-                <text y="33" textAnchor="middle" className="rm-sector">{baseTier.name.toUpperCase()}</text>
+                <ellipse cx="4" cy="3" rx="27" ry="11" fill="#000" opacity="0.3" />
+                <ellipse rx="24" ry="10" fill="#2a2d36" stroke="#3ee0ff" strokeOpacity="0.7" strokeWidth="1.2" />
+                <ellipse rx="17" ry="7" fill="none" stroke="#000" strokeOpacity="0.25" strokeWidth="3" />
+                <image href={iconUrl(baseIconName(baseTierIdx))} x="-19" y="-33" width="38" height="38" style={{ imageRendering: 'pixelated' }} />
+                <text y="24" textAnchor="middle" className="rm-sector" opacity="0.85">{baseTier.name.toUpperCase()}</text>
               </g>
             )}
 

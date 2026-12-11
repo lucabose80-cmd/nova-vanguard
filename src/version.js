@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.104';
+export const APP_VERSION = '0.9.105';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.105',
+    date: '2026-12-11',
+    changes: [
+      'Basis und Hauptquartier sitzen jetzt auf der Planetenoberfläche statt darüber: Bodenplatte mit Schatten, folgt der Krümmung des Globus, verschwindet am Rand hinter dem Horizont und bekommt Licht und Schatten des Planeten. Das Namensschild ist dezenter. Gleiches in Gebiets- und Systemkarte',
+    ],
+  },
   {
     version: '0.9.104',
     date: '2026-12-11',

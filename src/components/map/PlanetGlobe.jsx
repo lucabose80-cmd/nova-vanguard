@@ -112,6 +112,9 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
       return { ...m, p: P(lat, lon) };
     })
     .filter((m) => m.p.z > 0.12);
+  const spriteMarks = marks.filter((m) => m.sprite && iconUrl(m.sprite));
+  const flatMarks = marks.filter((m) => !(m.sprite && iconUrl(m.sprite)));
+  const padBase = (m) => byId[m.region]?.base ?? Object.values(byId)[0]?.base ?? '#556';
   const lw = (g, st) => Math.max(((st.short ?? st.name).length + 2) * 7.2, String(st.label ?? '').length * 5.2) + 12;
   const labels = geo.regions.map((g) => ({ g, p: P(g.lat, g.lon) })).filter((l) => l.p.z > 0.3 && byId[l.g.id]);
 
@@ -166,6 +169,24 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
         {edges.map((e) => (
           <line key={e.k} x1={e.a.x} y1={e.a.y} x2={e.b.x} y2={e.b.y} className="pm-border" pointerEvents="none" />
         ))}
+        {spriteMarks.map((m) => {
+          // Basis steht auf der Oberfläche: Bodenplatte liegt flach auf dem Globus, Gebäude zeigt senkrecht nach außen
+          const dx = m.p.x - cx;
+          const dy = m.p.y - cy;
+          const ang = Math.hypot(dx, dy) < 10 ? -90 : (Math.atan2(dy, dx) * 180) / Math.PI;
+          const z = Math.max(0.15, m.p.z);
+          const k = 0.7 + 0.3 * z;
+          const ground = mix(padBase(m), '#1a1d26', 0.32);
+          return (
+            <g key={m.key} className="pg-mark" transform={`translate(${m.p.x.toFixed(1)} ${m.p.y.toFixed(1)}) rotate(${(ang + 90).toFixed(1)})`} onClick={() => m.region && tap(m.region)} opacity={Math.min(1, (m.p.z - 0.12) * 5)}>
+              <title>{m.title}</title>
+              <ellipse cx="5" cy="2" rx={27 * k} ry={27 * k * (0.3 + 0.7 * z * z)} fill="#000" opacity="0.28" />
+              <ellipse cx="0" cy="0" rx={23 * k} ry={23 * k * (0.3 + 0.7 * z * z)} fill={ground} stroke={m.color ?? '#fff'} strokeOpacity="0.8" strokeWidth="1.2" />
+              <ellipse cx="0" cy="0" rx={16 * k} ry={16 * k * (0.3 + 0.7 * z * z)} fill="none" stroke="#000" strokeOpacity="0.25" strokeWidth="3" />
+              <image href={iconUrl(m.sprite)} x={-19 * k} y={-34 * k + 3} width={38 * k} height={38 * k} style={{ imageRendering: 'pixelated' }} />
+            </g>
+          );
+        })}
         <circle cx={cx} cy={cy} r={R} fill={`url(#gs-${seedId})`} pointerEvents="none" />
       </g>
       {ring && <ellipse cx={cx} cy={cy} rx={ring.rx} ry={ring.ry} fill="none" stroke={look.rings} strokeOpacity="0.85" strokeWidth={ring.w} transform={`rotate(${ring.rot} ${cx} ${cy})`} clipPath={`url(#gr-front-${seedId})`} pointerEvents="none" />}
@@ -183,30 +204,18 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
           </g>
         );
       })}
-      {marks.map((m) => (
+      {spriteMarks.filter((m) => m.tag && m.p.z > 0.4).map((m) => (
+        <text key={`tag-${m.key}`} x={m.p.x} y={m.p.y + 30} textAnchor="middle" className="pg-tag" pointerEvents="none" opacity={Math.min(0.9, (m.p.z - 0.4) * 3)}>{m.tag}</text>
+      ))}
+      {flatMarks.map((m) => (
         <g key={m.key} className="pg-mark" onClick={() => m.region && tap(m.region)} opacity={Math.min(1, (m.p.z - 0.12) * 4)}>
           <title>{m.title}</title>
-          {m.sprite && iconUrl(m.sprite) ? (
-            <>
-              <circle cx={m.p.x} cy={m.p.y} r={23} className="pg-mark-bg" style={m.color ? { stroke: m.color } : undefined} />
-              <image href={iconUrl(m.sprite)} x={m.p.x - 21} y={m.p.y - 21} width="42" height="42" style={{ imageRendering: 'pixelated' }} />
-              {m.tag && (
-                <g pointerEvents="none">
-                  <rect x={m.p.x - m.tag.length * 3.6 - 4} y={m.p.y + 24} width={m.tag.length * 7.2 + 8} height="13" rx="3" className="pg-tag-bg" style={m.color ? { stroke: m.color } : undefined} />
-                  <text x={m.p.x} y={m.p.y + 34} textAnchor="middle" className="pg-tag">{m.tag}</text>
-                </g>
-              )}
-            </>
+          <circle cx={m.p.x} cy={m.p.y} r={19} fill="transparent" className="pg-mark-bg" style={{ fill: 'transparent', stroke: 'none' }} />
+          <circle cx={m.p.x} cy={m.p.y} r={m.big ? 12 : 9} className="pg-mark-bg" style={m.color ? { stroke: m.color } : undefined} />
+          {m.nest && iconUrl('nest') ? (
+            <image href={iconUrl('nest')} x={m.p.x - 8} y={m.p.y - 8} width="16" height="16" style={{ imageRendering: 'pixelated' }} />
           ) : (
-            <>
-              <circle cx={m.p.x} cy={m.p.y} r={19} fill="transparent" className="pg-mark-bg" style={{ fill: 'transparent', stroke: 'none' }} />
-              <circle cx={m.p.x} cy={m.p.y} r={m.big ? 12 : 9} className="pg-mark-bg" style={m.color ? { stroke: m.color } : undefined} />
-              {m.nest && iconUrl('nest') ? (
-                <image href={iconUrl('nest')} x={m.p.x - 8} y={m.p.y - 8} width="16" height="16" style={{ imageRendering: 'pixelated' }} />
-              ) : (
-                <text x={m.p.x} y={m.p.y + (m.big ? 5 : 4)} textAnchor="middle" fontSize={m.big ? 14 : 11}>{m.icon}</text>
-              )}
-            </>
+            <text x={m.p.x} y={m.p.y + (m.big ? 5 : 4)} textAnchor="middle" fontSize={m.big ? 14 : 11}>{m.icon}</text>
           )}
         </g>
       ))}
