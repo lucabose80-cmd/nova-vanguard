@@ -1,4 +1,5 @@
 import PlanetGlobe from './map/PlanetGlobe.jsx';
+import { homeName } from '../game/startWorld.js';
 import { useState } from 'react';
 import WarReport from './WarReport.jsx';
 import { unseenEvents, chronicleOf } from '../game/chronicle.js';
@@ -51,9 +52,9 @@ export function WarBar({ game, actions, view, onView }) {
       <div className="card war-bar">
         <b>⚔️ Galaxiekrieg</b>
         <ul className="war-howto muted">
-          <li>Von Kepler-7 aus erreichst du nur die Nachbarplaneten. Erobere Gebiete mit Operationen deines Einsatzteams.</li>
+          <li>Von {homeName()} aus erreichst du nur die Nachbarplaneten. Erobere Gebiete mit Operationen deines Einsatzteams.</li>
           <li>Ins nächste System kommst du über einen Sprungpunkt: Tor bauen oder Blockade freikämpfen. Dein Heimatsystem ist bis dahin abgegrenzt.</li>
-          <li>Ganz eroberte Planeten geben Boni. Garnisonen aus deinem Kader halten sie. Nur Kepler-7 ist nie angreifbar.</li>
+          <li>Ganz eroberte Planeten geben Boni. Garnisonen aus deinem Kader halten sie. Nur {homeName()} ist nie angreifbar.</li>
           <li>Prestige: Planeten aufgeben oder Veteranen in den Ruhestand schicken bringt Skillpunkte.</li>
         </ul>
         {hasShip(game)
@@ -224,7 +225,7 @@ export function PlanetCard({ game, pid, actions, power }) {
       {p.was && <div className="muted">{p.born ? `🌱 Junge Welt, entstanden aus ${p.was}.` : `💥 Einst ${p.was}, im Sternbruch zerbrochen.`}</div>}
       {sp.shield > 0 && <div className="muted">🛡️ Schutz nach Eroberung noch {fmtDuration(sp.shield)}</div>}
       {sp.cooldown > 0 && <div className="muted">⏳ Aufgegeben, angreifbar in {fmtDuration(sp.cooldown)}</div>}
-      {!war.joined && <div className="muted">🔒 Erst dem Krieg beitreten (nach ganz Kepler-7).</div>}
+      {!war.joined && <div className="muted">🔒 Erst dem Krieg beitreten (nach ganz {homeName()}).</div>}
       {war.joined && !W.reachable(game, pid) && <div className="muted">🔒 Außer Reichweite: Erobere erst einen Nachbarplaneten oder öffne den Sprungpunkt.</div>}
       {route.calm && <div className="muted">📡 Funkstille: Die Sprungnetze werden wiederhergestellt. Bis zum Ende der Ruhephase verlässt niemand das Heimatsystem.</div>}
       {route.toll && <div className="muted">💸 Anreise nur durch fremdes Tor ({FACTIONS[W.gateOwner(game, route.toll)]?.name ?? 'Torherr'}): Maut 💰 {fmt(W.tollCost(pid, game))} pro Operation ({pct(WAR.toll.lootShare)} der Beute), {pct(WAR.toll.delay - 1)} länger. Besetze das Tor, um frei zu reisen.</div>}

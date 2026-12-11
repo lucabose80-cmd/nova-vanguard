@@ -15,6 +15,8 @@ import { SECTOR } from './warData.js';
 import { inGrace, lateEventFactor, applyArchive } from './catchup.js';
 import { PURGE_KINDS, FOCUS_MULT, allKinds, pickKind, nameFor, leaderFor } from './purgeKinds.js';
 import { CUSTOM_KINDS } from './chronicleData.js';
+import { rebuildMeta } from './meta.js';
+import { applyStart } from './startWorld.js';
 import { applyWorld, collapsePreview, normalizeSector, collapseChain } from './world.js';
 import { purgeFleet } from './fleet.js';
 
@@ -51,7 +53,9 @@ export const SEASON = {
   hangarTier: 1, // ab dieser Beitragsstufe bleibt ein Fahrzeug im Hangar
   memorialMax: 200,
   // Wiederaufbau: Credit-Tempo, das über rebuild.days linear ausläuft
-  rebuild: { days: 4, base: 0.5, perTier: 0.25, creditsPerTier: 2000 },
+  // Das Credit-Tempo kommt vor allem aus Dauerfortschritt (Veteranen-Saisons, Forschung), nur wenig aus dem Beitrag der Saison.
+  // Der Startplanet selbst wird nicht einfacher: Gegner und Kosten bleiben gleich.
+  rebuild: { days: 4, base: 0.1, perTier: 0.1, perVeteran: 0.04, veteranCap: 0.2, creditsPerTier: 2000 },
   // Nester: Planeten, die der Gegner erst mit den Vorboten besetzt (nicht von Saisonbeginn an); Anfangsstärke sinkt über nestDecayDays auf 0
   nests: ['h2', 'w2', 'w3', 'w6', 'w8'],
   nestFort: 0.3,
@@ -181,6 +185,7 @@ export function newSeasonState(id, skew = 0, now = Date.now()) {
 export function newAccount() {
   // seasons: Archiv, memorial: Ehrenmal der Gefallenen, blueprints: Fahrzeug-Baupläne, veteran: gezählte Saisons,
   // titles/cosmetics: Belohnungen (nur Schmuck)
+  // start: eigener Startplanet (startWorld.js), fehlt bei alten Ständen = Kepler-7
   return { seasons: [], memorial: [], blueprints: [], veteran: 0, titles: [], cosmetics: [] };
 }
 
@@ -476,6 +481,7 @@ export function collapseSeasons(state, uptoId = getSeason(state).id) {
 
 /** Karte an die Saison anpassen (Sternbrüche) und den Kriegszustand angleichen. */
 export function syncWorld(state) {
+  applyStart(state.account?.start);
   applyWorld(collapseSeasons(state));
   const war = state.war ? normalizeSector(state.war) : state.war;
   return war === state.war ? state : { ...state, war };
@@ -587,7 +593,8 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
 
   // Wiederaufbau
   const r = Cn.rebuild;
-  const rebuild = { start: now, end: now + r.days * DAY, bonus: r.base + r.perTier * tier };
+  const permanent = Math.min(r.veteranCap, r.perVeteran * (acc.veteran ?? 0)) + rebuildMeta(state);
+  const rebuild = { start: now, end: now + r.days * DAY, bonus: r.base + r.perTier * tier + permanent };
   const credits = Math.min(state.credits ?? 0, C.creditKeep) + r.creditsPerTier * tier;
 
   const report = {
