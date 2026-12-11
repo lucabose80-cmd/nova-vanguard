@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.81';
+export const APP_VERSION = '0.9.82';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.82',
+    date: '2026-12-11',
+    changes: [
+      'Galaxie-Ergebnis: „Zurückgeschlagen“ braucht jetzt eine starke Saison (900 Punkte für Gehalten, 1500 für Zurückgeschlagen statt 500/950). Der Reset kommt immer, das Ergebnis bestimmt Überlebende und Belohnungen, und die Story erzählt künftig auch knappe Saisons',
+      'Story: Der Sieg-Text erwähnt die Verluste trotz Sieg, der Einstiegstext für neue Kompanien nennt den aktuellen Gegner, der Lagebericht sagt, wenn deine Garnisonen die Landung verhindert haben',
+      'Spielleiter: Neue Arten dürfen die Bastion höchstens bis 0,8 Punkte/Std. ändern (mit Schwerpunkt das Doppelte des Grundwerts)',
+    ],
+  },
   {
     version: '0.9.81',
     date: '2026-12-11',

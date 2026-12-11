@@ -117,8 +117,9 @@ export function sitrep(state, now = Date.now()) {
   const k = kindOf(S.getSeason(state).id, S.getSeason(state).devKind);
   const yours = w.held === 0 ? 'Deine Kompanie hält noch keinen Planeten.' : `Deine Kompanie hält ${w.held} von ${w.planets} Planeten.`;
   if (ph.id === 'calm') return 'Die Sprungnetze sind dunkel. Lageberichte kommen erst wieder, wenn die Relais laufen.';
-  if (ph.id === 'reconquest') return `${yours} ${w.ai} Welten sind in der Hand anderer Fraktionen. Noch ist der Himmel ruhig.`;
-  if (w.nests === 0) return fill(`${yours} Alle Nester sind gesäubert, {enemy} haben keinen Fuß mehr auf den Welten. Die Front hält.`, { enemy: k.enemyName });
+  if (ph.id === 'reconquest') return `${yours} ${w.ai === 0 ? 'Keine Welt ist mehr in fremder Hand.' : w.ai === 1 ? 'Eine Welt ist in der Hand einer anderen Fraktion.' : `${w.ai} Welten sind in der Hand anderer Fraktionen.`} Noch ist der Himmel ruhig.`;
+  // Keine Nester: Entweder gesäubert oder nie gelandet, weil deine Garnisonen die Nest-Welten halten (seedNests)
+  if (w.nests === 0) return fill(w.held > 0 ? `${yours} {enemy} finden keinen Landeplatz: Deine Garnisonen halten die Welten, auf die sie zielen. Die Front hält.` : `${yours} Alle Nester sind gesäubert, die Front hält.`, { enemy: k.enemyName });
   return fill(`${yours} {enemy} halten ${w.nests} ${w.nests === 1 ? 'Nest' : 'Nester'}. Die Front rückt vor.`, { enemy: k.enemyName });
 }
 
