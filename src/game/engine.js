@@ -1124,14 +1124,17 @@ export function simulateOffline(state, seconds, rng = Math.random) {
   // Gleiche Schrittweite wie online (MAX_TICK_STEP): mit 1-s-Schritten ging pro Schritt höchstens ein
   // Abschuss, das Einkommen lag bei nur ~60 % statt OFFLINE_RATE (Playtest Runde 5).
   const steps = Math.round(total / OFFLINE_STEP);
+  let earned = 0; // Einnahmen brutto (Auto-Upgrade gibt offline gleichzeitig aus)
   for (let i = 0; i < steps; i++) {
-    s = tick(s, OFFLINE_STEP, rng).state;
+    const r = tick(s, OFFLINE_STEP, rng);
+    s = r.state;
+    earned += r.events.credits ?? 0;
     // Offline wird nie ein Boss gekämpft
   }
   delete s.offline;
   return {
     state: s,
-    summary: { seconds: total, capped: seconds > cap, credits: s.credits - before.credits, kills: s.stats.kills - before.kills },
+    summary: { seconds: total, capped: seconds > cap, credits: s.credits - before.credits, earned, kills: s.stats.kills - before.kills },
   };
 }
 
