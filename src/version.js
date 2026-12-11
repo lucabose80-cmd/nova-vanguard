@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.97';
+export const APP_VERSION = '0.9.98';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.98',
+    date: '2026-12-11',
+    changes: [
+      'Kurze Pixelszenen für große Momente: Gebiet erobert (Fahne steigt), Gebiet verloren, Stationsangriff abgewehrt oder Station getroffen, Kernmutter besiegt, Galaxie wächst oder schrumpft, neues Fahrzeug, Kreuzer in Dienst',
+      'Jede Szene läuft beim ersten Mal immer, danach höchstens alle 20 Minuten (sonst nur das Banner). Tippen oder Überspringen schließt sie, der Cutscene-Schalter in den Optionen gilt auch hier',
+    ],
+  },
   {
     version: '0.9.97',
     date: '2026-12-11',

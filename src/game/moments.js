@@ -17,6 +17,16 @@ const WAR_MOMENTS = {
 };
 export const MOMENT_MAX_QUEUE = 4;
 
+// Große, seltene Ereignisse bekommen zusätzlich eine kurze Pixelszene (Einzelbild, überspringbar).
+// Wer sie zeigt, entscheidet MomentToasts (erstes Mal immer, danach nur mit Abstand, sonst bleibt es beim Banner).
+const SCENES = {
+  captured: { theme: 'captured', title: 'Gebiet erobert', text: 'Die Fahne steigt über dem eroberten Gebiet.' },
+  'ground-lost': { theme: 'planet-lost', title: 'Gebiet verloren', text: 'Der Feind hisst seine Fahne. Die Kompanie muss zurückschlagen.', danger: true },
+  'station-held': { theme: 'station-won', title: 'Station verteidigt', text: 'Die Angreifer drehen brennend ab. Die Station hält.' },
+  'station-hit': { theme: 'station-lost', title: 'Station getroffen', text: 'Die Angreifer reißen Löcher in den Ring. Reparatur ist nötig.', danger: true },
+};
+const mkScene = (id, sc) => ({ key: sc.theme, id, title: sc.title, frames: [{ theme: sc.theme, text: sc.text }], danger: !!sc.danger });
+
 const count = (o) => Object.keys(o ?? {}).length;
 const doneAch = (s) => new Set(achievementList(s).filter((a) => a.done).map((a) => a.id));
 
@@ -36,7 +46,7 @@ export function detectMoments(prev, next) {
   if (pl(prev) && pl(next) && pl(prev) !== pl(next)) push({ id: `planet-${pl(next)}`, icon: '🪐', title: 'Neuer Planet', text: 'Die Kompanie landet in unbekanntem Gebiet.', sound: 'claim' });
   else if (rg(prev) && rg(next) && rg(prev) !== rg(next)) push({ id: `region-${pl(next)}-${rg(next)}`, icon: '🚩', title: 'Neues Gebiet', text: 'Der Gebietsboss liegt hinter euch. Weiter vor.', sound: 'claim' });
   // Fahrzeug
-  if (count(next.vehicles?.owned) > count(prev.vehicles?.owned)) push({ id: `veh-${count(next.vehicles.owned)}`, icon: '🚙', title: 'Neues Fahrzeug', text: 'Es steht im Hangar bereit.', sound: 'claim' });
+  if (count(next.vehicles?.owned) > count(prev.vehicles?.owned)) push({ id: `veh-${count(next.vehicles.owned)}`, icon: '🚙', title: 'Neues Fahrzeug', text: 'Es steht im Hangar bereit.', sound: 'claim', scene: mkScene(`veh-${count(next.vehicles.owned)}`, { theme: 'vehicle', title: 'Neues Fahrzeug', text: 'Der Motor brummt auf. Ab jetzt rollt die Kompanie nicht mehr zu Fuß.' }) });
   // Forschung fertig
   const lv = (s) => Object.values(s.research?.levels ?? {}).reduce((a, n) => a + n, 0);
   if (lv(next) > lv(prev)) push({ id: `res-${lv(next)}`, icon: '🔬', title: 'Forschung abgeschlossen', text: 'Ein neuer Dauerbonus ist aktiv.', sound: 'upgrade' });
@@ -58,13 +68,22 @@ export function detectMoments(prev, next) {
     const cfg = WAR_MOMENTS[e.kind];
     if (!cfg) continue;
     const k = EVENT_KINDS[e.kind];
-    push({ id: `war-${e.id}`, icon: k.icon, title: k.title, text: k.line(e), tone: eventTone(e), sound: cfg.sound, hold: cfg.hold ?? 3200 });
+    push({ id: `war-${e.id}`, icon: k.icon, title: k.title, text: k.line(e), tone: eventTone(e), sound: cfg.sound, hold: cfg.hold ?? 3200, ...(SCENES[e.kind] ? { scene: mkScene(`war-${e.id}`, SCENES[e.kind]) } : {}) });
   }
   // Flotte: Raumschiff und Kreuzer gebaut (Station hat eigene Szene)
   const cr = (s) => s.fleet?.cruisers?.length ?? 0;
-  if (cr(next) > cr(prev)) push({ id: `cruiser-${cr(next)}`, icon: '🚀', title: 'Kreuzer fertig', text: 'Er wartet im Dock auf seine Besatzung.', sound: 'victory' });
-  // Galaxie wächst
-  const gh = (s) => s.account?.galaxy?.hist?.length ?? 0;
-  if (gh(next) > gh(prev) && gh(prev) > 0) push({ id: `gal-${gh(next)}`, icon: '🌌', title: 'Die Galaxie verändert sich', text: 'Auf der Karte sind neue Systeme aufgetaucht.', sound: 'alert' });
+  if (cr(next) > cr(prev)) push({ id: `cruiser-${cr(next)}`, icon: '🚀', title: 'Kreuzer fertig', text: 'Er wartet im Dock auf seine Besatzung.', sound: 'victory', scene: mkScene(`cruiser-${cr(next)}`, { theme: 'cruiser', title: 'Kreuzer in Dienst', text: 'Der Kreuzer löst sich aus dem Dock. Die Flotte hat ein neues Rückgrat.' }) });
+  // Galaxie wächst oder schrumpft (Saisonwechsel)
+  const gh = (s) => s.account?.galaxy?.hist ?? [];
+  if (gh(next).length > gh(prev).length && gh(prev).length > 0) {
+    const n = (s) => (gh(s)[gh(s).length - 1]?.[1] ?? []).length;
+    const grew = n(next) >= n(prev);
+    push({ id: `gal-${gh(next).length}`, icon: '🌌', title: grew ? 'Die Galaxie wächst' : 'Die Galaxie schrumpft', text: grew ? 'Auf der Karte sind neue Systeme aufgetaucht.' : 'Verwaiste Randsysteme sind verschwunden.', tone: grew ? 'good' : 'bad', sound: 'alert', scene: mkScene(`gal-${gh(next).length}`, grew ? { theme: 'galaxy-grow', title: 'Die Galaxie wächst', text: 'Neue Systeme leuchten am Rand der Karte auf.' } : { theme: 'galaxy-shrink', title: 'Die Galaxie schrumpft', text: 'Verwaiste Randsysteme erlöschen, der Sternbruch hat sie geholt.', danger: true }) });
+  }
+  // Kernmutter besiegt (Sternbruch-Welle)
+  const lw = (s) => s.season?.lastResult;
+  if (lw(next) && lw(next).at !== lw(prev)?.at && lw(next).win && (lw(next).foes ?? []).some((f) => (f?.id ?? f?.sprite ?? f) === 'coreMother')) {
+    push({ id: `mother-${lw(next).at}`, icon: '☄️', title: 'Kernmutter Ysh gefallen', text: 'Die Brut verstummt für diesen Sturm.', sound: 'victory', hold: 4200, scene: mkScene(`mother-${lw(next).at}`, { theme: 'mother-down', title: 'Kernmutter Ysh gefallen', text: 'Das Magma in ihrem Panzer erlischt. Die Kernfresser ziehen sich in die Tiefe zurück.' }) });
+  }
   return out;
 }
