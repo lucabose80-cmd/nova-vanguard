@@ -7,6 +7,7 @@ import { notifySupported, notifyEnabled, setNotifyEnabled } from '../native/noti
 import CloudCard from './CloudCard.jsx';
 import Sheet from './Sheet.jsx';
 import { statsGroups } from '../game/stats.js';
+import { unlockedGuides } from '../game/guide.js';
 import { cutscenesEnabled, setCutscenesEnabled, onCutsceneSetting } from '../game/cutscenes.js';
 
 /** Statistik-Fenster: Gruppen mit Symbolen und Zahlen, Details gibt es nicht. */
@@ -98,6 +99,21 @@ function TelemetryRow({ telemetry }) {
           Geräte-Kennung ordnet Sitzungen zu; beim Ausschalten wird sie gelöscht. Hilft, Engpässe im Spiel zu finden.
         </p>
       )}
+    </div>
+  );
+}
+
+function GuideRow({ game, actions }) {
+  const list = unlockedGuides(game);
+  if (!list.length) return null;
+  return (
+    <div className="card">
+      <div className="setting-row"><span>🎓 Einführungen</span>
+        <div className="row">
+          {list.map((g) => <button key={g.id} className="btn btn-small btn-ghost" title={g.title} aria-label={g.title} onClick={() => actions.replayGuide?.(g.id)}>{g.icon}</button>)}
+        </div>
+      </div>
+      {game.guide?.off && <button className="btn btn-small" onClick={() => actions.enableGuides?.()}>Einführungen wieder einschalten</button>}
     </div>
   );
 }
@@ -199,6 +215,7 @@ export default function SettingsPanel({ game, actions, cloud, telemetry }) {
       </div>
 
       <SoundRow />
+      <GuideRow game={game} actions={actions} />
       <CutsceneRow actions={actions} />
       <NotifyRow />
 

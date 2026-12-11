@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.89';
+export const APP_VERSION = '0.9.90';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.90',
+    date: '2026-12-11',
+    changes: [
+      'Einführung für Flotte und Krieg: Beim Freischalten von Raumschiff, Galaxiekrieg, Station, Kreuzer und Stationsangriffen erscheint eine kurze Karte mit 2–3 Schritten. Der passende Knopf leuchtet, alles ist überspringbar und in den Optionen (🎓) erneut aufrufbar',
+    ],
+  },
   {
     version: '0.9.89',
     date: '2026-12-11',

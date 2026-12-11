@@ -60,7 +60,7 @@ export default function SiegePanel({ game, actions }) {
   const mor = SG.morale(game);
   return (
     <>
-      <h4 id="fleet-rivals">🏴 Rivalen-Stationen <span className="muted">Positionen auf der Karte</span></h4>
+      <h4 id="fleet-rivals" data-guide="rivals">🏴 Rivalen-Stationen <span className="muted">Positionen auf der Karte</span></h4>
       {mor !== 0 && <div className="muted">{mor > 0 ? `🔥 Siegesmoral +${mor} Stufen` : `💤 Gedrückte Moral ${mor} Stufen`}</div>}
       {SG.RIVALS.map((r) => <RivalCard key={r.id} game={game} actions={actions} r={r} />)}
     </>
