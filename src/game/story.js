@@ -200,7 +200,7 @@ export function newcomerIntro(state, now = Date.now()) {
   }
   const acc = S.getAccount(state);
   const joined = acc.joinedSeason ?? 1;
-  if (joined === id && id > 1) parts.push('Du kommst spät, aber nicht zu spät: Das Kriegsarchiv der Gefallenen steht dir offen, die Frontzulage hilft beim Aufbau, und die Verheerer haben dich noch auf keiner Liste.');
+  if (joined === id && id > 1) parts.push(fill('Du kommst spät, aber nicht zu spät: Das Kriegsarchiv der Gefallenen steht dir offen, die Frontzulage hilft beim Aufbau, und {enemy} haben dich noch auf keiner Liste.', { enemy: kindOf(id).enemyName }));
   else if (joined < id) parts.push(`Deine Kompanie kämpft seit ${yearOf(joined)} NZ.`);
   return parts.join(' ');
 }
