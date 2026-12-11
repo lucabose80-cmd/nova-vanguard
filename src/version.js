@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.105';
+export const APP_VERSION = '0.9.106';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.106',
+    date: '2026-12-11',
+    changes: [
+      'APK: Google-Anmeldung jetzt nativ (funktioniert in der App), Push-Meldungen bei Angriffen von Mitspielern (gratis über FCM + Vercel-Funktion), Alarm-Abfrage beim Öffnen als Rückfall. Braucht eine neu gebaute APK, Anleitung in docs/push-und-apk-anmeldung.md',
+    ],
+  },
   {
     version: '0.9.105',
     date: '2026-12-11',
