@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.96';
+export const APP_VERSION = '0.9.97';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.97',
+    date: '2026-12-11',
+    changes: [
+      'Neue Erfolgs-Banner: Kurze Meldung mit Symbol und Klang bei Erfolgen, neuem Gebiet/Planet, Fahrzeug, Forschung, Relikt, Basis-Überfall, Eroberung/Verlust im Krieg, Stationsangriff, neuem Kreuzer und Galaxie-Wachstum',
+      'Ein Banner zugleich, Tippen schließt es, nichts blockiert das Spiel. Während Szenen, Berichten und nach Offline-Zeit erscheinen keine',
+    ],
+  },
   {
     version: '0.9.96',
     date: '2026-12-11',
