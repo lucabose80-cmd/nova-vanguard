@@ -1,4 +1,4 @@
-# Zielkurve nach dem Startplaneten (v0.9.104)
+# Zielkurve nach dem Startplaneten (v0.9.106)
 
 Wünsche des Owners (2026-12-11):
 
@@ -26,7 +26,7 @@ Wünsche des Owners (2026-12-11):
 | Hyperion fertig | 18-32 h | 2,5-4,5 Tage | 5-8 Tage |
 | Hyperion-Gebiete | jedes 1-2,5x so lang wie das vorige, keine Wand | | |
 
-Gemessen (Seed 1, `node tools/playtest/curve.js`), v0.9.104:
+Gemessen (Seed 1, `node tools/playtest/curve.js`), v0.9.106:
 
 | | Kepler-7 | H1 | H2 | H3 | H4 | H5 (fertig) |
 |---|---|---|---|---|---|---|
@@ -34,7 +34,7 @@ Gemessen (Seed 1, `node tools/playtest/curve.js`), v0.9.104:
 | mittel | 15,0 h | 24,4 h | 33,4 h | 45,5 h | 60,4 h | 87,1 h |
 | idle | 30,8 h | 47,2 h | 69,7 h | 92,3 h | >121 h | (~6-7 Tage) |
 
-Vorher (v0.9.103): aktiv H1 14,3 h, H2 38 h, H3 nach 72 h nicht erreicht; mittel H1 42 h; idle wartete 18 h aufs Raumschiff.
+Vorher (v0.9.105): aktiv H1 14,3 h, H2 38 h, H3 nach 72 h nicht erreicht; mittel H1 42 h; idle wartete 18 h aufs Raumschiff.
 
 Hebel: `LATE_SCALE` in engine.js (Gegner ab Gebiet 5 je Zone x1,10 statt x1,15, kein Gebietssprung). Sehr
 empfindlich: 1,095 -> aktiv 16,5 h, 1,10 -> 24 h, 1,11 -> 33,5 h. Ein einzelner Seed schwankt, Mittel nehmen.

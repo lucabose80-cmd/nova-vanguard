@@ -5,7 +5,7 @@ import { WORLD } from '../../game/data.js';
 import { regionLiberation } from './PlanetMap.jsx';
 import { BASE_TIERS, baseLevel } from '../../game/base.js';
 import * as War from '../../game/war.js';
-import { iconUrl } from '../../pixel/icons.js';
+import { iconUrl, baseIconName } from '../../pixel/icons.js';
 import { PLAYER, FACTIONS, JUMPS, SYSTEMS } from '../../game/warData.js';
 import { SECTOR } from '../../game/warData.js';
 import { lanes as worldLanes, lookOf as worldLook, typeInfo, typeLine, isMoon, moonsOf, orbitOwner } from '../../game/world.js';
@@ -14,8 +14,10 @@ import CoreBrood from '../CoreBrood.jsx';
 import { collapseOutlook } from '../../game/season.js';
 import { SystemBonusLine } from './GalaxySystemsMap.jsx';
 import { markersByPlanet as fleetsByPlanet, markersBySystem as fleetsBySystem, MARKER_ICON } from '../../game/siege.js';
+import { placeLabels, separate } from './mapLabels.js';
 import { SYSTEM_MAPS, systemOfBody, orbitPoint, rnd, starfield } from './mapLayout.js';
 
+const SUBW = 4.7;
 const ownerColor = (o) => (o === PLAYER ? '#3ee0ff' : FACTIONS[o]?.color ?? '#888');
 
 // Farben der Planeten (hell, mittel, Schatten). Neue Planeten bekommen sonst einen Farbton aus ihrer ID.
@@ -106,6 +108,11 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
     }
     return { ...o, i, rx, ry, ...p, planet, status, key: o.planet ?? `u${i}` };
   });
+  // Überlappende Planeten ein Stück auseinanderschieben (Umlauf kann zwei Welten übereinanderlegen)
+  separate(
+    bodies.filter((b) => !b.belt).map((b) => Object.assign(b, { rad: b.size * (wide ? 1 : 0.85) + (b.wp ? 4 : 2) })),
+    { gap: 6, maxShift: 16, bounds: { x0: 4, y0: 4, x1: W - 4, y1: H - 4 } },
+  );
   // Monde kreisen eng um ihren Mutterplaneten
   for (const m of SECTOR.planets.filter((x) => x.moonOf)) {
     const parent = bodies.find((b) => b.key === m.moonOf);
@@ -134,6 +141,22 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
       return { jid, j, from: pos[here], x: ex, y: ey, target, open: War.jumpOpen(game, jid) };
     })
     .filter(Boolean);
+
+  // Beschriftungen ohne Überlappung
+  const subText = (b) => (b.cloud ? null : b.wp ? (b.mine ? `${b.mine}/${b.sp.owners.length || 1} deins` : `${typeInfo(b.key).icon} Stufe ${b.wp.tier} · ${FACTIONS[b.sp.owners[0]]?.name ?? ''}`) : b.planet ? (b.status.done ? 'erobert' : b.status.lock ? 'gesperrt' : `${Math.floor(b.status.lib * 100)} % befreit`) : null);
+  const nameText = (b) => (b.wp ? b.wp.name : b.planet ? b.planet.name : b.cloud ? 'Staubwolke' : `${b.unknown}?`).toUpperCase();
+  const exitItems = exits.map((e) => ({ key: `exit-${e.jid}`, x: e.x, y: e.y, rad: 11, name: `→ ${e.target.name.toUpperCase()}`, char: 5.6, prio: 90 }));
+  const labelItems = [...exitItems, ...bodies
+    .filter((b) => !b.belt && !b.moon && (b.wp || b.planet || b.unknown) && !b.cloud && !(b.wp && !b.sp))
+    .map((b) => ({ key: b.key, x: b.x, y: b.y, rad: b.rad ?? b.size, name: nameText(b), sub: subText(b), prio: b.key === sel ? 100 : b.mine || b.planet ? 50 : b.reach ? 30 : 10 }))];
+  const obstacles = [
+    { x: cx, y: cy, rad: wide ? 18 : 16 },
+    { x0: cx - 60, x1: cx + 60, y0: cy - (wide ? 36 : 33), y1: cy - (wide ? 18 : 16) },
+    ...bodies.filter((b) => b.moon).map((b) => ({ x: b.x, y: b.y, rad: 9 })),
+    ...bodies.filter((b) => b.wp && !b.moon && b.sp).flatMap((b) => (fleets[b.key] ?? []).slice(0, 4).map((m, k) => ({ x0: b.x + b.size * (wide ? 1 : 0.85) + 2, x1: b.x + b.size * (wide ? 1 : 0.85) + 24, y0: b.y - b.size * (wide ? 1 : 0.85) + k * 11 - 8, y1: b.y - b.size * (wide ? 1 : 0.85) + k * 11 + 3 }))),
+  ];
+  const labels = placeLabels(labelItems, { obstacles, bounds: { x0: 2, y0: 2, x1: W - 2, y1: H - 2 }, subFor: (it) => wide || it.key === sel });
+  const lab = (key, kind) => labels[key]?.[kind];
 
   return (
     <div className={`star-map ${wide ? 'wide' : ''}`}>
@@ -206,23 +229,24 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
             {exits.map((e) => (
               <g key={e.jid} className="sm-exit" onClick={() => onGalaxy?.()}>
                 <line x1={e.from.x} y1={e.from.y} x2={e.x} y2={e.y} className={`sm-route ${e.open ? 'open' : ''}`} />
+                <circle cx={e.x} cy={e.y} r={20} fill="transparent" />
                 <circle cx={e.x} cy={e.y} r={9} className={`sm-jump ${e.open ? 'open' : ''}`} />
                 <text x={e.x} y={e.y + 4} textAnchor="middle" className="sm-q">{e.open ? '⛩' : '✕'}</text>
-                <text x={e.x + (e.x > cx ? 12 : -12)} y={e.y + (e.y > cy ? -14 : 22)} textAnchor={e.x > cx ? 'end' : 'start'} className="sm-sub">→ {e.target.name.toUpperCase()}</text>
+                {lab(`exit-${e.jid}`, 'name') && <text x={lab(`exit-${e.jid}`, 'name').x} y={lab(`exit-${e.jid}`, 'name').y} textAnchor="middle" className="sm-sub">→ {e.target.name.toUpperCase()}</text>}
               </g>
             ))}
 
             {/* Planeten */}
             {bodies.filter((b) => b.cloud).map((b) => (
               <g key={b.key} className="sm-planet locked sm-cloud" onClick={() => setSel(b.key)}>
-                <circle cx={b.x} cy={b.y} r={b.size + 12} fill="transparent" />
+                <circle cx={b.x} cy={b.y} r={Math.max(19, b.size + 14)} fill="transparent" />
                 {sel === b.key && <circle cx={b.x} cy={b.y} r={b.size + 6} className="zn-selring" />}
                 {Array.from({ length: 14 }, (_, k) => (
                   <circle key={k} cx={b.x + (rnd(b.key, k) - 0.5) * b.size * 2} cy={b.y + (rnd(b.key, k + 40) - 0.5) * b.size * 1.4} r={1 + rnd(b.key, k + 80) * 2.6} fill="#a89cc8" opacity={0.18 + rnd(b.key, k + 120) * 0.25} />
                 ))}
               </g>
             ))}
-            {bodies.filter((b) => b.wp).map((b) => {
+            {bodies.filter((b) => b.wp).sort((a, c) => (a.key === sel) - (c.key === sel)).map((b) => {
               const r = b.size * (b.moon ? 1 : wide ? 1 : 0.85);
               const n = b.sp?.owners.length || 1;
               const seg = (2 * Math.PI * (r + (b.moon ? 2.5 : 4))) / n;
@@ -230,7 +254,7 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
               if (!b.sp) return null;
               return (
                 <g key={b.key} className={`sm-planet ${b.reach || b.mine ? '' : 'locked'}`} onClick={() => setSel(b.key)}>
-                  <circle cx={b.x} cy={b.y} r={r + (b.moon ? 8 : 14)} fill="transparent" />
+                  <circle cx={b.x} cy={b.y} r={r + (b.moon ? 15 : 14)} fill="transparent" />
                   {sel === b.key && <circle cx={b.x} cy={b.y} r={r + (b.moon ? 5 : 8)} className="zn-selring" />}
                   {look.glow && <circle cx={b.x} cy={b.y} r={r * 1.5} fill={look.glow} opacity="0.18" />}
                   {look.rings && <ellipse cx={b.x} cy={b.y} rx={r * 1.9} ry={r * 0.5} fill="none" stroke={look.rings} strokeOpacity="0.45" strokeWidth={r * 0.28} transform={`rotate(-14 ${b.x} ${b.y})`} />}
@@ -270,21 +294,17 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                     <image href={iconUrl('nest')} x={b.x + r * 0.45} y={b.y - r - 12} width="18" height="18" className="sm-nest" style={{ imageRendering: 'pixelated' }} />
                   )}
                   {b.sp.claimed && !b.moon && <text x={b.x} y={b.y + 4} textAnchor="middle" className="sm-lock">👑</text>}
-                  {!b.moon && <text x={b.x} y={b.y + r + 14} textAnchor="middle" className="sm-name">{b.wp.name.toUpperCase()}</text>}
+                  {lab(b.key, 'name') && <text x={lab(b.key, 'name').x} y={lab(b.key, 'name').y} textAnchor="middle" className="sm-name">{nameText(b)}</text>}
                   {(fleets[b.key] ?? []).slice(0, 4).map((m, k) => (
                     <text key={m.id} x={b.x + r + 3} y={b.y - r + 2 + k * 11} className={`sm-fleet ${m.kind}`}>
                       {m.posted ? '🛡️' : MARKER_ICON[m.kind] ?? '🛸'}{m.level}
                     </text>
                   ))}
-                  {!b.moon && (
-                    <text x={b.x} y={b.y + r + 25} textAnchor="middle" className="sm-sub">
-                      {b.mine ? `${b.mine}/${n} deins` : `${typeInfo(b.key).icon} Stufe ${b.wp.tier} · ${FACTIONS[b.sp.owners[0]]?.name ?? ''}`}
-                    </text>
-                  )}
+                  {lab(b.key, 'sub') && <text x={lab(b.key, 'sub').x} y={lab(b.key, 'sub').y} textAnchor="middle" className="sm-sub">{subText(b)}</text>}
                 </g>
               );
             })}
-            {bodies.filter((b) => !b.belt && !b.wp && !b.cloud).map((b) => {
+            {bodies.filter((b) => !b.belt && !b.wp && !b.cloud).sort((a, c) => (a.key === sel) - (c.key === sel)).map((b) => {
               const r = b.size * (wide ? 1 : 0.85);
               const st = b.status;
               return (
@@ -311,18 +331,15 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                   {st?.here && <path d={`M${b.x},${b.y - r - 7} l-6,-9 h12 Z`} className="zn-squad" />}
                   {st?.here && (
                     <g pointerEvents="none">
-                      <circle cx={b.x + r * 0.8} cy={b.y - r * 0.8} r="8" fill="#05070fdd" stroke="#3ee0ff" strokeWidth="1.2" />
-                      <text x={b.x + r * 0.8} y={b.y - r * 0.8 + 4} textAnchor="middle" fontSize="10">{BASE_TIERS[baseLevel(game, b.planet)].icon}</text>
+                      <clipPath id={`sm-bc-${b.key}`}><circle cx={b.x} cy={b.y} r={r} /></clipPath>
+                      <g clipPath={`url(#sm-bc-${b.key})`}>
+                        <ellipse cx={b.x} cy={b.y + r * 0.45} rx={r * 0.8} ry={r * 0.28} fill="#10131a" opacity="0.6" stroke="#3ee0ff" strokeOpacity="0.7" strokeWidth="0.8" />
+                        <image href={iconUrl(baseIconName(baseLevel(game, b.planet)))} x={b.x - r * 0.75} y={b.y - r * 0.95} width={r * 1.5} height={r * 1.5} style={{ imageRendering: 'pixelated' }} />
+                      </g>
                     </g>
                   )}
-                  <text x={b.x} y={b.y + r + 14} textAnchor="middle" className={b.planet ? 'sm-name' : 'sm-sub'}>
-                    {b.planet ? b.planet.name.toUpperCase() : `${b.unknown.toUpperCase()}?`}
-                  </text>
-                  {st && (
-                    <text x={b.x} y={b.y + r + 25} textAnchor="middle" className="sm-sub">
-                      {st.done ? 'erobert' : st.lock ? 'gesperrt' : `${Math.floor(st.lib * 100)} % befreit`}
-                    </text>
-                  )}
+                  {lab(b.key, 'name') && <text x={lab(b.key, 'name').x} y={lab(b.key, 'name').y} textAnchor="middle" className={b.planet ? 'sm-name' : 'sm-sub'}>{nameText(b)}</text>}
+                  {lab(b.key, 'sub') && <text x={lab(b.key, 'sub').x} y={lab(b.key, 'sub').y} textAnchor="middle" className="sm-sub">{subText(b)}</text>}
                 </g>
               );
             })}
