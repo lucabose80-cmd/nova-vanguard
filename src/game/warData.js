@@ -187,3 +187,9 @@ export const COMMAND_TREE = {
   // Schaltbar im Kommando-Tab: überschüssige Credits verbessern automatisch das günstigste Teammitglied
   autopilot: { name: 'Auto-Upgrade', icon: '🤖', max: 1, per: 1, desc: () => 'Schalter: Credits über der Rücklage gehen automatisch ins günstigste Teammitglied', cost: () => 4 },
 };
+
+// Gesamtbestand der Galaxie. SYSTEMS, JUMPS und LANES zeigen nur die aktuell vorhandenen Systeme: Randsysteme
+// kommen und gehen mit der Spielerzahl (galaxySize.js, world.applyWorld). Die ALL_-Tabellen behalten alles.
+export const ALL_SYSTEMS = { ...SYSTEMS };
+export const ALL_JUMPS = { ...JUMPS };
+export const ALL_LANES = [...LANES];

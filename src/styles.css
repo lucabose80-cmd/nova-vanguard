@@ -874,3 +874,18 @@ body[data-guide-target="rivals"] [data-guide="rivals"] { outline: 2px solid #ffd
 
 /* Handy: Tippflächen im Stationsangriff und in der Flottenansicht mind. 40 px */
 .siege .chip, .fleet-sheet .btn-small, .fleet .garrison-chips .chip { min-height: 40px; }
+/* Erfolgsmomente (MomentToasts): schmales Banner oben, tippen = weg, blockiert nichts außer sich selbst */
+.moment {
+  position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 8px); transform: translateX(-50%); z-index: 40;
+  display: flex; align-items: center; gap: 10px; max-width: min(92vw, 420px); padding: 8px 14px 8px 10px; border-radius: 12px;
+  background: rgba(10, 14, 28, 0.94); border: 1px solid #ffd24d; color: inherit; text-align: left; cursor: pointer;
+  box-shadow: 0 0 18px rgba(255, 210, 77, 0.35); animation: moment-in 3.4s ease-out forwards;
+}
+.moment-bad { border-color: #ff4d6d; box-shadow: 0 0 18px rgba(255, 61, 110, 0.4); }
+.moment-neutral { border-color: #6aa8ff; box-shadow: 0 0 14px rgba(106, 168, 255, 0.35); }
+.moment-ico { font-size: 1.7rem; line-height: 1; animation: moment-pop 0.5s ease-out; }
+.moment-txt { display: flex; flex-direction: column; font-size: 0.85rem; line-height: 1.25; }
+.moment-txt small { color: var(--muted); font-size: 0.72rem; }
+@keyframes moment-in { 0% { opacity: 0; transform: translate(-50%, -16px); } 8% { opacity: 1; transform: translate(-50%, 0); } 90% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes moment-pop { 0% { transform: scale(0.3) rotate(-20deg); } 60% { transform: scale(1.35); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .moment, .moment-ico { animation-duration: 0.01s; } }

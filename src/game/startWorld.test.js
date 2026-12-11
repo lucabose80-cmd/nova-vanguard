@@ -16,7 +16,7 @@ describe('Startwelten', () => {
     expect(pos.size).toBe(START_WORLDS.length);
   });
   it('rollStart deckt alle Welten ab', () => {
-    const ids = new Set(Array.from({ length: 200 }, (_, i) => rollStart(i / 200)));
+    const ids = new Set(Array.from({ length: 200 }, (_, i) => rollStart(i / 200, 12)));
     expect(ids.size).toBe(START_WORLDS.length);
   });
   it('neues Spiel merkt sich den Startplaneten, Namen und Karte folgen, Kampagne bleibt gleich', () => {

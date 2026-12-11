@@ -5,6 +5,7 @@ import Sheet from './Sheet.jsx';
 import PixelIcon from './PixelIcon.jsx';
 import { getRig } from '../pixel/rig/rig.js';
 import '../pixel/rig/purge.js';
+import '../pixel/rig/devourer.js';
 import * as S from '../game/season.js';
 import { catchupSummary } from '../game/catchup.js';
 import * as ST from '../game/story.js';
@@ -119,10 +120,17 @@ function SeasonSheet({ game, actions, onClose }) {
               <p>
                 💥 Sternbruch:{' '}
                 {report.collapse.shattered && `${report.collapse.shattered.name} ist ${report.collapse.shattered.kind === 'core' ? 'zu einem Kollapskern implodiert' : 'zu einem Trümmergürtel zerbrochen'}. `}
+                {report.collapse.more?.length > 0 && `Weitere Brüche: ${report.collapse.more.map((m) => m.name).join(', ')}. `}
                 {report.collapse.condensed && `Aus ${report.collapse.condensed.from} wurde die junge Welt ${report.collapse.condensed.to}. `}
                 {report.collapse.born && `In der ${report.collapse.born.cloud} ist ${report.collapse.born.name} entstanden. `}
                 Junge Welten bringen mehr Bonus, Trümmer viel Beute.
               </p>
+            )}
+            {report.galaxyVanished?.length > 0 && (
+              <p>🌌 Weniger Piloten im Krieg: Der Sternbruch hat {report.galaxyVanished.join(', ')} aus der Karte gerissen. Die Galaxie ist kleiner geworden.</p>
+            )}
+            {report.galaxyGrown?.length > 0 && (
+              <p>🌠 Neue Piloten sind eingetroffen: {report.galaxyGrown.join(', ')} {report.galaxyGrown.length > 1 ? 'sind' : 'ist'} aufgetaucht. Die Galaxie ist gewachsen.</p>
             )}
             {(report.grace || report.archive > 0) && (
               <p className="muted">

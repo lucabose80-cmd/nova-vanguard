@@ -93,7 +93,7 @@ const END_SCENES = {
     ['dawn', 'Wer sich versteckt hat, kriecht hervor. Ein neues Jahr beginnt, und die Jäger ziehen weiter.'],
   ],
   collapse: [
-    ['collapse-omen', 'Die Beben werden zu einem einzigen Dröhnen. Risse laufen über die Welt, und aus ihnen quillt Licht.'],
+    ['collapse-omen', 'Die Beben werden zu einem einzigen Dröhnen. Risse laufen über die Welt, und aus ihnen quillt Glut. Etwas Schwarzes kriecht hinaus: die Kernfresser.'],
     ['collapse', 'Der Planet zerbricht. Trümmer fliegen in den Orbit, und die Druckwelle fegt über alle Lager.'],
     ['lost', 'Wer nicht rechtzeitig evakuiert wurde, ist verloren. Die Basen liegen in Trümmern, die Crew ist verstreut.'],
     ['void', 'Staub legt sich über das Sternensystem. Für einen Moment ist nichts mehr da.'],

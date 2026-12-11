@@ -11,13 +11,14 @@ import * as G from './engine.js';
 import { newWar, isGarrisoned, anchorBoss, systemBonusList } from './war.js';
 import { squadSide, aiSide, clash, sidePower } from './warCombat.js';
 import { WORLD, ZONES_PER_REGION, TEAM_SLOTS, VEHICLES } from './data.js';
-import { SECTOR } from './warData.js';
+import { SECTOR, SYSTEMS, ALL_SYSTEMS, HOME_SYSTEM } from './warData.js';
 import { inGrace, lateEventFactor, applyArchive } from './catchup.js';
 import { PURGE_KINDS, FOCUS_MULT, allKinds, pickKind, nameFor, leaderFor } from './purgeKinds.js';
 import { CUSTOM_KINDS } from './chronicleData.js';
 import { rebuildMeta } from './meta.js';
 import { applyStart } from './startWorld.js';
-import { applyWorld, collapsePreview, normalizeSector, collapseChain } from './world.js';
+import { applyWorld, collapsePreview, normalizeSector, collapseChain, setGalaxyPlan } from './world.js';
+import { getPlayerCount, nextGalaxy } from './galaxySize.js';
 import { purgeFleet } from './fleet.js';
 
 const DAY = 24 * 3600 * 1000;
@@ -179,7 +180,7 @@ export function newSeasonState(id, skew = 0, now = Date.now()) {
   // points: Beitragspunkte, galaxyTier: 0-2 (Galaxie-Ergebnis), bunker: gewählte Figuren-IDs, rebuild: Wiederaufbau-Tempo,
   // garrison: Figuren in der Bastion, daily: Tageszähler der Abwehr, lastSettle: letzte Gutschrift der Bastion (echte Zeit),
   // stats: Zähler für die Auswertung
-  return { id, skew, points: 0, galaxyTier: 0, bunker: [], rebuild: null, report: null, garrison: [], daily: { day: -1, waves: 0, donated: 0, scouted: false }, lastSettle: now, nestDay: -1, stats: { waves: 0, wins: 0, bastionHours: 0, donated: 0, scouts: 0 } };
+  return { id, skew, points: 0, galaxyTier: 0, bunker: [], rebuild: null, report: null, garrison: [], daily: { day: -1, waves: 0, donated: 0, scouted: false }, lastSettle: now, nestDay: -1, peakPlayers: getPlayerCount(), stats: { waves: 0, wins: 0, bastionHours: 0, donated: 0, scouts: 0 } };
 }
 
 export function newAccount() {
@@ -482,9 +483,27 @@ export function collapseSeasons(state, uptoId = getSeason(state).id) {
 /** Karte an die Saison anpassen (Sternbrüche) und den Kriegszustand angleichen. */
 export function syncWorld(state) {
   applyStart(state.account?.start);
+  setGalaxyPlan(state.account?.galaxy);
   applyWorld(collapseSeasons(state));
   const war = state.war ? normalizeSector(state.war) : state.war;
-  return war === state.war ? state : { ...state, war };
+  let out = war === state.war ? state : { ...state, war };
+  // Spitze der Spielerzahl in dieser Saison merken (Grundlage für Wachsen und Schrumpfen am Saisonwechsel)
+  const n = getPlayerCount();
+  if (out.season && (out.season.peakPlayers ?? 0) < n) out = { ...out, season: { ...out.season, peakPlayers: n } };
+  return strandedHome(out);
+}
+
+/** Standort und Station zurück in die Heimat, wenn ihr System aus der Karte verschwunden ist (Sternbruch, Wechsel zwischen Geräten). */
+function strandedHome(state) {
+  let out = state;
+  const gone = (sid) => sid && !SYSTEMS[sid];
+  const st = out.fleet?.station;
+  if (st && (gone(st.system) || gone(st.moving?.to))) out = { ...out, fleet: { ...out.fleet, station: { ...st, system: HOME_SYSTEM, moving: null } } };
+  const loc = out.location?.planet;
+  if (loc && loc !== 'p1' && !SECTOR.planets.some((p) => p.id === loc) && !WORLD.some((w) => w.id === loc)) {
+    out = { ...out, location: { planet: 'p1', region: WORLD[0].regions[0].id, zone: 'z1', zoneIndex: 1 } };
+  }
+  return out;
 }
 
 /**
@@ -628,6 +647,15 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
 
   // Sternbruch: Die Karte der neuen Saison entsteht nach den Sternbrüchen bis einschließlich dieser Saison
   // (das Archiv enthält schon die endende Saison mit ihrer Art, auch wenn sie im Test-Modus umgeschaltet wurde)
+  // Galaxiegröße (galaxySize.js): Wachsen mit der Spielerzahl immer, Schrumpfen nur im Sternbruch (verwaiste Randsysteme)
+  const peak = Math.max(old.peakPlayers ?? 0, getPlayerCount());
+  const gx = nextGalaxy(account.galaxy, { peak, collapse: C.kind === 'collapse', newId });
+  if (gx.grown.length || gx.vanished.length) account.galaxy = gx.galaxy;
+  else if (!account.galaxy) account.galaxy = gx.galaxy;
+  setGalaxyPlan(account.galaxy);
+  const nameOf = (id) => ALL_SYSTEMS[id]?.name ?? id;
+  if (gx.grown.length) report.galaxyGrown = gx.grown.map(nameOf);
+  if (gx.vanished.length) report.galaxyVanished = gx.vanished.map(nameOf);
   const ids = collapseSeasons({ account }, newId);
   applyWorld(ids);
   if (C.kind === 'collapse') report.collapse = collapsePreview(old.id, ids.filter((x) => x < old.id));
