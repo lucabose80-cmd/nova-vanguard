@@ -677,7 +677,9 @@ export function devNextPhase(state, now = Date.now()) {
   if (ph.index >= seasonConfig(getSeason(state).id).phases.length - 1) return devPurgeNow(state, now);
   const s = getSeason(state);
   const next = { ...state, season: { ...s, skew: (s.skew ?? 0) + ph.left + 1000 } };
-  return eventOn(next, now) ? seedNests(next) : next;
+  const out = eventOn(next, now) ? seedNests(next) : next;
+  // Phasenwechsel kann Boni wegnehmen (z. B. Bollwerk): Team-HP nicht über dem neuen Maximum lassen
+  return out.battle ? { ...out, battle: { ...out.battle, teamHp: Math.min(out.battle.teamHp, G.teamStats(out).hp) } } : out;
 }
 
 /** Löst den Purge sofort aus. Die Saisonuhr springt an den Anfang der nächsten Saison, damit der Plan stimmig bleibt. */
