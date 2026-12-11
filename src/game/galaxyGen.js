@@ -72,6 +72,11 @@ export const BLUEPRINT = [
   { id: 's15', name: 'Tolvan', pos: { x: 0.96, y: 0.62 }, faction: 'iron', tiers: [3.5, 4, 4.5], moons: [0] },
   { id: 's16', name: 'Quell', pos: { x: 0.7, y: 0.93 }, faction: 'iron', tiers: [4, 4.5, 4.5], moons: [] },
   { id: 's17', name: 'Ygdra', pos: { x: 0.27, y: 0.88 }, faction: 'iron', tiers: [3.5, 4, 5], moons: [1] },
+  // Reserve-Randsysteme (s18-s21): kommen erst dazu, wenn mehr als 8 Spieler da sind (galaxySize.js)
+  { id: 's18', name: 'Vorn', pos: { x: 0.27, y: 0.25 }, faction: 'rust', tiers: [2.5, 3, 3], moons: [] },
+  { id: 's19', name: 'Lysk', pos: { x: 0.47, y: 0.52 }, faction: 'iron', tiers: [3, 3.5, 4], moons: [1] },
+  { id: 's20', name: 'Marrow', pos: { x: 0.73, y: 0.52 }, faction: 'iron', tiers: [4, 4.5, 4.5], moons: [] },
+  { id: 's21', name: 'Evren', pos: { x: 0.72, y: 0.78 }, faction: 'iron', tiers: [4, 4.5, 5], moons: [2] },
 ];
 
 /** Sprungpunkte zwischen Systemen (alte Systeme: s2 Vesta, s3 Thal, s4 Ferron). Reihenfolge = Nummerierung j5, j6, ... */
@@ -79,6 +84,8 @@ export const EDGES = [
   ['s2', 's5'], ['s2', 's6'], ['s5', 's10'], ['s5', 's11'], ['s10', 's12'], ['s6', 's12'], ['s6', 's13'], ['s6', 's7'], ['s3', 's13'],
   ['s3', 's14'], ['s7', 's8'], ['s4', 's7'], ['s3', 's8'], ['s14', 's8'], ['s4', 's8'], ['s4', 's15'], ['s8', 's15'], ['s4', 's9'],
   ['s9', 's16'], ['s4', 's16'], ['s9', 's17'], ['s11', 's17'],
+  // Reserve-Systeme hängen nur an Kern und alten Systemen (bleiben also immer erreichbar, egal welche Randsysteme fehlen)
+  ['s5', 's18'], ['s6', 's18'], ['s5', 's19'], ['s7', 's19'], ['s7', 's20'], ['s4', 's20'], ['s9', 's21'], ['s4', 's21'],
 ];
 
 /** Namen: schon vergebene werden nie doppelt benutzt. */

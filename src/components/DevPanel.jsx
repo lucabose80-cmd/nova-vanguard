@@ -3,6 +3,7 @@ import { WORLD, ZONES_PER_REGION } from '../game/data.js';
 import * as D from '../game/dev.js';
 import { fmt } from './format.js';
 import * as S from '../game/season.js';
+import { getPlayerCount, setPlayerCountSource, edgeCountFor, activeEdgeAt } from '../game/galaxySize.js';
 
 /** Entwickler-/Cheat-Panel. Erscheint nur im Dev-Modus (?dev=1) als kleiner Knopf unten links. */
 export default function DevPanel({ game, apply, dev, setDev, onOffline, onReset, onDisable }) {
@@ -142,6 +143,11 @@ export default function DevPanel({ game, apply, dev, setDev, onOffline, onReset,
           {btn('+1 Tag', () => { apply((g) => S.devSkipDay(g)); say('Einen Tag vorgespult'); })}
           {btn('Ereignis-Art wechseln', () => { apply((g) => S.devCycleKind(g)); say('Ereignis-Art gewechselt'); })}
           {btn('Purge jetzt auslösen', () => { if (window.confirm('Purge jetzt? Crew, Fahrzeuge und Kampagne gehen verloren (Tipp: vorher Spielstand exportieren).')) { apply((g) => S.devPurgeNow(g)); say('Der Purge ist durch'); } }, 'btn-danger')}
+        </div>
+        <div className="muted">Galaxie: {activeEdgeAt(game.account?.galaxy).length} Randsysteme, Spielerzahl-Quelle {getPlayerCount()} (Ziel {edgeCountFor(getPlayerCount())}). Wächst am Saisonwechsel, schrumpft nur im Sternbruch.</div>
+        <div className="dev-row">
+          {btn('Spieler −1', () => { setPlayerCountSource(Math.max(1, getPlayerCount() - 1)); apply((g) => g); say(`Spielerzahl ${getPlayerCount()}`); })}
+          {btn('Spieler +1', () => { setPlayerCountSource(getPlayerCount() + 1); apply((g) => g); say(`Spielerzahl ${getPlayerCount()}`); })}
         </div>
         <div className="dev-row">
           {btn('+100 Beitrag', () => apply((g) => S.devAddPoints(g, 100)))}
