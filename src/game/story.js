@@ -174,7 +174,7 @@ const RECONQUEST = [
   // 1 Gehalten
   'Jahr {year} NZ. Die Linien gegen {prevAcc} haben gehalten, aber der Preis war hoch. Die Kompanien sind dünn, die Ehrenmale voll. Die Fraktionen nutzen die Ruhe und greifen nach freien Welten. Wer schnell ist, steckt sich die besten Planeten ab.',
   // 2 Zurückgeschlagen
-  'Jahr {year} NZ. Die Galaxie hat {prevAcc} zurückgeschlagen, und die Söldner feiern noch. Doch auf Kepler-7 warnen die Alten: Ein Gegner, der verliert, kommt anders wieder. Die Fraktionen rüsten auf, die Karte gehört den Mutigen.',
+  'Jahr {year} NZ. Die Galaxie hat {prevAcc} zurückgeschlagen. Billig war der Sieg nicht: Die halbe Kompanie steht auf den Ehrenmalen, die eroberten Welten sind verloren, und doch feiern die Überlebenden. Auf Kepler-7 warnen die Alten: Ein Gegner, der verliert, kommt anders wieder. Die Karte ist offen, sie gehört den Mutigen.',
 ];
 
 /**
