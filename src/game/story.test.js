@@ -102,7 +102,7 @@ describe('Story passt sich an', () => {
     const g = withSeason(4, { joinedSeason: 4, seasons: [] });
     const t = ST.newcomerIntro(g, at(4, 10));
     expect(t).toContain('415 NZ');
-    expect(t).toContain(S.seasonConfig(3).eventName);
+    expect(t.toLowerCase()).toContain(S.seasonConfig(3).eventName.toLowerCase());
     expect(t).toMatch(/liegt 5 Monate zurück/);
     expect(t).toContain('Kriegsarchiv');
   });
@@ -135,5 +135,29 @@ describe('Story passt sich an', () => {
     g = { ...g, war: S.newSeasonWar() };
     g = S.seedNests(g);
     expect(ST.sitrep(g, at(1, 24))).toMatch(/Verheerer halten \d+ Nester/);
+  });
+});
+
+describe('Namen im Satz (Mehr-Saisons-Sim)', () => {
+  it('beugt Ereignisnamen mit Artikel richtig', async () => {
+    const { decline } = await import('./story.js');
+    expect(decline('Der Sternbruch', 'dat')).toBe('dem Sternbruch');
+    expect(decline('Die Große Stille', 'dat')).toBe('der Großen Stille');
+    expect(decline('Der Taube Himmel', 'acc')).toBe('den Tauben Himmel');
+    expect(decline('Das Schwarze Band', 'acc')).toBe('das Schwarze Band');
+    expect(decline('Kraa, die Schwarmstimme', 'dat')).toBe('Kraa, die Schwarmstimme');
+  });
+  it('kein großgeschriebener Artikel mitten im Satz in Kapitel und Chronik', async () => {
+    const S = await import('./season.js');
+    const ST = await import('./story.js');
+    for (let id = 2; id <= 8; id++) {
+      const at = S.seasonStart(id) + 3600e3;
+      let g = { ...G.newGame(at), lastTick: at };
+      const calm = ST.chapter(g, at).text;
+      const rec = ST.chapter(g, S.seasonStart(id) + 5 * 86400e3).text;
+      for (const t of [calm, rec, ST.newcomerIntro(g, at), ...ST.chronicle(g, at).map((e) => e.text)]) {
+        expect(t).not.toMatch(/[a-zäöüß,] (Die|Der|Das) [A-ZÄÖÜ]/);
+      }
+    }
   });
 });

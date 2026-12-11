@@ -48,6 +48,7 @@ Diese Datei ist der vollständige Auftrag. Ein Lauf braucht nichts anderes: Sie 
 
 - Deutsch, militärisch, Söldner-Ton, rau und knapp. Eigene Welt: nichts aus Star Wars, Helldivers oder anderen Spielen übernehmen (keine Namen, Orte, Begriffe).
 - Kurz fürs Handy: höchstens 3 Sätze pro Eintrag.
+- Namen von Ereignissen und Anführern als Artikel plus Hauptwort („Der Riss“, „Die Große Stille“), keine ganzen Sätze: Das Spiel beugt sie im Text („nach dem Riss“, „gegen die Große Stille“).
 - Zeitrechnung: „Jahr 415 NZ“ (NZ = nach dem Zusammenbruch). Monate: Frostmond, Saatmond, Sturmmond, Blütmond, Glutmond, Erntemond, Rostmond, Nebelmond, Aschmond, Schattmond, Eismond, Wendmond.
 - Fraktionen: Legion, Androiden, Xeno, Piraten, Aschenorden, Helix-Konzern (siehe `src/game/lore.js`). Heimat aller Spieler ist Kepler-7.
 - Die Funkstille verrät den Ausgang der Vorsaison nie, erst die Rückeroberung tut das.

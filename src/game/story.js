@@ -31,7 +31,26 @@ export function worldDate(ms) {
 /** Monate zwischen zwei Weltdaten (für "liegt 7 Monate zurück"). */
 const monthsBetween = (a, b) => (b.year - a.year) * 12 + (b.month - a.month);
 
-const fill = (t, v) => String(t ?? '').replace(/\{(\w+)\}/g, (_, k) => (v[k] ?? ''));
+// Namen mit Artikel ("Der Sternbruch", "Die Große Stille") im Satz richtig beugen (Mehr-Saisons-Sim: "Nach Der Sternbruch").
+const ARTICLES = { Die: { dat: 'der', acc: 'die' }, Der: { dat: 'dem', acc: 'den' }, Das: { dat: 'dem', acc: 'das' } };
+/** Name im Dativ ("nach der Großen Stille") oder Akkusativ ("gegen den Tauben Himmel"); andere Namen bleiben. */
+export function decline(name, kase) {
+  const words = String(name ?? '').split(' ');
+  const art = ARTICLES[words[0]];
+  if (!art || words.length < 2) return name;
+  // Adjektive vor dem Hauptwort ("Große", "Schwarze") bekommen ein n (Dativ immer, Akkusativ nur bei "der")
+  const bend = kase === 'dat' || words[0] === 'Der';
+  const rest = words.slice(1);
+  for (let i = 0; i < rest.length - 1 && bend && /e$/.test(rest[i]) && /^[A-ZÄÖÜ]/.test(rest[i + 1]); i++) rest[i] += 'n';
+  return [art[kase], ...rest].join(' ');
+}
+/** Platzhalter füllen; ein Name mit Artikel mitten im Satz beginnt klein ("trieben die Verheerer zurück"). */
+const fill = (t, v) => String(t ?? '').replace(/\{(\w+)\}/g, (_, k, at, str) => {
+  const x = String(v[k] ?? '');
+  const head = str.slice(0, at).trimEnd();
+  const midSentence = head.length > 0 && !/[.!?:]$/.test(head);
+  return midSentence && /^(Die|Der|Das) /.test(x) ? x[0].toLowerCase() + x.slice(1) : x;
+});
 
 /** Art des Ereignisses der Saison id: Texte, Name dieses Auftritts, Anführer, wievielter Auftritt. */
 export function kindOf(id, devKind) {
@@ -69,7 +88,7 @@ export function chronicle(state, now = Date.now()) {
       outcome: o?.outcome ?? null,
       outcomeLabel: o ? OUTCOMES[o.outcome] : 'Ungewiss',
       leader: k.leader,
-      text: [k.story.chronicle, k.leader ? `Angeführt von ${k.leader}.` : null, o ? fill(k.story.after[o.outcome], { enemy: k.enemyName }) : null, w.note].filter(Boolean).join(' '),
+      text: [k.story.chronicle, k.leader ? `Angeführt von ${decline(k.leader, 'dat')}.` : null, o ? fill(k.story.after[o.outcome], { enemy: k.enemyName }) : null, w.note].filter(Boolean).join(' '),
       witnessed: id >= joined,
     });
   }
@@ -120,7 +139,7 @@ export function chapter(state, now = Date.now()) {
   const v = { year: date.year, enemy: k.enemyName, leader: k.leader, event: eventTitle(id, dk), nests: Math.max(w.nests, S.cfg(state).nests.length), held: w.held, doomed: doom?.name ?? 'eine der Welten' };
   const extra = STORY_EXTRA[id]?.[ph.id];
   if (ph.id === 'calm') {
-    const text = id === 1 ? CALM_FIRST : fill(CALM, { ...v, prev: eventTitle(id - 1) });
+    const text = id === 1 ? CALM_FIRST : fill(CALM, { ...v, prevDat: decline(eventTitle(id - 1), 'dat') });
     return { key: `${id}-${ph.index}`, title: `Jahr ${date.year} NZ: Funkstille`, date: date.label, text: [text, extra].filter(Boolean).join(' '), calm: true };
   }
   if (ph.id === 'reconquest') {
@@ -128,8 +147,8 @@ export function chapter(state, now = Date.now()) {
     const pk = id > 1 ? kindOf(id - 1) : null;
     let text;
     if (id === 1) text = RECONQUEST_FIRST;
-    else if (!prev) text = fill(RECONQUEST_UNKNOWN, { ...v, prev: eventTitle(id - 1) });
-    else text = fill(RECONQUEST[prev.outcome], { ...v, prev: eventTitle(id - 1), prevEnemy: pk.enemyName });
+    else if (!prev) text = fill(RECONQUEST_UNKNOWN, { ...v, prevDat: decline(eventTitle(id - 1), 'dat') });
+    else text = fill(RECONQUEST[prev.outcome], { ...v, prev: eventTitle(id - 1), prevAcc: decline(eventTitle(id - 1), 'acc'), prevEnemy: pk.enemyName });
     return { key: `${id}-${ph.index}`, title: `Jahr ${date.year} NZ: Rückeroberung`, date: date.label, text: [text, extra].filter(Boolean).join(' ') };
   }
   const base = ph.id === 'purge' ? k.story.finale : k.story.omens;
@@ -144,18 +163,18 @@ export function chapter(state, now = Date.now()) {
 
 // Funkstille (Ruhephase am Saisonstart): Niemand weiß noch, wie die letzte Saison ausging.
 const CALM_FIRST = 'Die Landefähren setzen die Kompanien auf Kepler-7 ab. Die Sprungnetze werden noch kalibriert, kein Schiff verlässt das Heimatsystem. Zwei Tage, dann sind die Routen offen. Nutze sie: Crew sammeln, Ausrüstung prüfen, Kepler-7 sichern.';
-const CALM = 'Funkstille. Nach {prev} fahren die Systeme von Kepler-7 neu hoch. Die Sprungtore sind dunkel, die Relais schweigen. Niemand weiß, wie es den anderen Kompanien ergangen ist, oder ob es sie noch gibt. In zwei Tagen sind die Netze wiederhergestellt. Bis dahin verlässt niemand das Heimatsystem: Wunden versorgen, Crew sammeln, die Heimat sichern.';
+const CALM = 'Funkstille. Nach {prevDat} fahren die Systeme von Kepler-7 neu hoch. Die Sprungtore sind dunkel, die Relais schweigen. Niemand weiß, wie es den anderen Kompanien ergangen ist, oder ob es sie noch gibt. In zwei Tagen sind die Netze wiederhergestellt. Bis dahin verlässt niemand das Heimatsystem: Wunden versorgen, Crew sammeln, die Heimat sichern.';
 
 // Rückeroberung: hängt vom Ausgang der letzten Saison ab ({prev} = Name, {prevEnemy} = Gegner)
 const RECONQUEST_FIRST = 'Kepler-7, Jahr 412 NZ. Seit dem Zusammenbruch der Republik gehört die Galaxie dem, der sie halten kann. Legion, Konzerne, Piraten und Schlimmeres teilen die Welten unter sich auf. Deine Kompanie ist klein, aber sie hat einen Kommandanten. Sammle Söldner, erobere Planeten. Und hör auf die Alten, wenn sie vom Himmel sprechen.';
-const RECONQUEST_UNKNOWN = 'Jahr {year} NZ. Von {prev} erzählt man sich Verschiedenes, aber alle sind sich einig: Es war nicht das letzte Mal. Die Fraktionen sammeln sich, die Karte ist offen.';
+const RECONQUEST_UNKNOWN = 'Jahr {year} NZ. Von {prevDat} erzählt man sich Verschiedenes, aber alle sind sich einig: Es war nicht das letzte Mal. Die Fraktionen sammeln sich, die Karte ist offen.';
 const RECONQUEST = [
   // 0 Überrannt
   'Jahr {year} NZ. {prev} hat die Galaxie überrannt. {prevEnemy} hausen noch in den Ruinen, die Fraktionen sind zersplittert, und auf Kepler-7 steht nur noch ein Gebiet. Wer jetzt Planeten zurückholt, holt sie aus Asche. Aber jede Welt, die wieder eine Fahne trägt, zählt doppelt in den Liedern.',
   // 1 Gehalten
-  'Jahr {year} NZ. Die Linien gegen {prev} haben gehalten, aber der Preis war hoch. Die Kompanien sind dünn, die Ehrenmale voll. Die Fraktionen nutzen die Ruhe und greifen nach freien Welten. Wer schnell ist, steckt sich die besten Planeten ab.',
+  'Jahr {year} NZ. Die Linien gegen {prevAcc} haben gehalten, aber der Preis war hoch. Die Kompanien sind dünn, die Ehrenmale voll. Die Fraktionen nutzen die Ruhe und greifen nach freien Welten. Wer schnell ist, steckt sich die besten Planeten ab.',
   // 2 Zurückgeschlagen
-  'Jahr {year} NZ. Die Galaxie hat {prev} zurückgeschlagen, und die Söldner feiern noch. Doch auf Kepler-7 warnen die Alten: Ein Gegner, der verliert, kommt anders wieder. Die Fraktionen rüsten auf, die Karte gehört den Mutigen.',
+  'Jahr {year} NZ. Die Galaxie hat {prevAcc} zurückgeschlagen, und die Söldner feiern noch. Doch auf Kepler-7 warnen die Alten: Ein Gegner, der verliert, kommt anders wieder. Die Fraktionen rüsten auf, die Karte gehört den Mutigen.',
 ];
 
 /**
@@ -172,7 +191,7 @@ export function newcomerIntro(state, now = Date.now()) {
     const prevEnd = worldDate(S.seasonEnd(id - 1) - 1);
     const ago = Math.max(1, monthsBetween(prevEnd, date));
     const o = outcomeOf(state, id - 1);
-    parts.push(`Die letzte Verheerung, ${eventTitle(id - 1)}, liegt ${ago === 1 ? 'einen Monat' : `${ago} Monate`} zurück${o ? ` (${OUTCOMES[o.outcome]})` : ''}.`);
+    parts.push(`Die letzte Verheerung, ${fill('x {e}', { e: eventTitle(id - 1) }).slice(2)}, liegt ${ago === 1 ? 'einen Monat' : `${ago} Monate`} zurück${o ? ` (${OUTCOMES[o.outcome]})` : ''}.`);
     const n = id - 1;
     parts.push(n === 1 ? 'Es war die erste seit Menschengedenken.' : `Die Galaxie hat seit 412 NZ schon ${n} Verheerungen überstanden.`);
   }

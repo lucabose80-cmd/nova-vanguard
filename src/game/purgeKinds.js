@@ -97,7 +97,7 @@ export const PURGE_KINDS = {
     },
   },
   return: {
-    names: ['Die Nacht der Gräber', 'Der Marsch der Gefallenen', 'Die Asche ruft', 'Das Falsche Leben', 'Die Ehrlose Rückkehr'],
+    names: ['Die Nacht der Gräber', 'Der Marsch der Gefallenen', 'Der Ruf der Asche', 'Das Falsche Leben', 'Die Ehrlose Rückkehr'],
     leaders: ['Der Bleiche Zenturio', 'Witwe Corvin', 'Der Grabkönig', 'Hauptmann Niemand'],
     eventName: 'Die Wiederkehr',
     enemyName: 'Die Wiedergänger',
