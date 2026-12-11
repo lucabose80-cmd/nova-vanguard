@@ -1,15 +1,23 @@
-export const APP_VERSION = '0.9.78';
+export const APP_VERSION = '0.9.79';
 
 export const CHANGELOG = [
   {
-    version: '0.9.78',
-    date: '2026-12-10',
+    version: '0.9.79',
+    date: '2026-12-11',
     changes: [
       'Raumschiff: Nach ganz Kepler-7 baust du in der Werft (Lager → Werft & Flotte) dein Flaggschiff „Vorhut“. Erst damit fliegst du nach Hyperion und ziehst in den Galaxiekrieg. Der Weiter-Knopf baut es auf Wunsch direkt',
       'Raumstation „Bastion“: deutlich teurer, baubar sobald dir im Krieg ein ganzer Planet gehört. Sie koordiniert Kreuzer mit eigener 3er-Crew, die parallel zum Flaggschiff angreifen (Knopf 🛰️ am Gebiet), im Stationssystem und hinter offenen Sprungpunkten. Garnisonen im Stationssystem +15 %, kein Anflug-Aufschlag',
       'Station ausbauen (Stufe 2 und 3) bringt mehr Docks für Kreuzer. Jeder Kreuzer bringt Quartiere für seine Crew mit, „Crew trainieren“ bringt sie mit einem Knopf auf Einsatzniveau. Station verlegen kostet das Dreifache des Stationspreises und dauert 8 Stunden',
       'Purge: Flaggschiff und Kreuzer werden zerstört (Neubau nach Bauplan zum halben Preis), die Station bleibt beschädigt im Heimatsystem und muss repariert werden. Neue Zwischensequenzen für Ausbau und Reparatur',
       'Fix: Wer in Zone 1 eines Gebiets immer wieder verliert, zieht sich jetzt ins vorige Gebiet zurück statt ohne Einnahmen festzuhängen. Die Festung auf Kepler-7 bleibt beim Flug nach Hyperion erhalten',
+    ],
+  },
+  {
+    version: '0.9.78',
+    date: '2026-12-10',
+    changes: [
+      'Bollwerk: Ein ganz gehaltenes System (Systembonus aktiv) hilft jetzt auch gegen den Purge: je System +5 % Siegchance bei Wellen und +25 % Bastion-Punkte (höchstens 2 Systeme), dazu 1 Überlebender mehr (mindestens die Hälfte fällt weiterhin)',
+      'Kettenreaktion beim Sternbruch: Im Finale bricht der bedrohte Planet ein und reißt sein System mit. Der Planet fällt ganz an den Gegner, jeder andere Planet im System verliert ein Gebiet von dir (das HQ fällt ohne Mehrheit), Garnisonen dort kämpfen erschüttert (−30 %), und der Systembonus samt Bollwerk ist bis Saisonende weg. Ab den Vorboten warnt die Karte',
     ],
   },
   {
