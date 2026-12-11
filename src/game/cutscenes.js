@@ -6,6 +6,7 @@ import * as ST from './story.js';
 import { campStage, CAMP_STAGES } from './camp.js';
 import { getRelics, RELICS } from './meta.js';
 import { fleetCutscene } from './fleet.js';
+import { homeName } from './startWorld.js';
 
 const LS_KEY = 'nova-vanguard-cutscenes';
 const listeners = new Set();
@@ -114,7 +115,7 @@ export function pendingCutscene(state, now = Date.now()) {
   const kills = state.stats?.kills ?? 0;
 
   if (!hasSeen(state, 'intro') && kills < 50) {
-    return build('intro', 'Kepler-7', ST.newcomerIntro(state, now), ['intro', 'camp']);
+    return build('intro', homeName(), ST.newcomerIntro(state, now), ['intro', 'camp']);
   }
   if (ph.id === 'purge' && ph.left <= END_WINDOW_MS && !hasSeen(state, `end-${id}`)) {
     const sc = END_SCENES[kindId] ?? END_SCENES.swarm;
