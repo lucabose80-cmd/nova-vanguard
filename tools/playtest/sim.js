@@ -28,6 +28,7 @@ export const zoneLabel = (n) => {
 const SOURCE_OF = { claimDrop: 'Abwürfe', claimDaily: 'Tagesaufträge', claimExpedition: 'Expeditionen', dismiss: 'Entlassen (Abfindung)', abandonPlanet: 'Krieg' };
 
 export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {}) {
+  resetPeak();
   const HOURS = hours, DT = dt, STALL_H = bot.stallHours ?? stallHours; // Idle-Spieler brauchen für Endbosse legitim länger
   const rng = install(seed * 7919 + bot.id.length * 104729);
   const end = HOURS * 3600 + (bot.warmup ? bot.warmup.hours * 3600 : 0);
@@ -260,7 +261,30 @@ export function snapshot(s, t) {
     maxLevel: Math.max(...s.roster.map((c) => c.level)), avgTeamLevel: Math.round(G.teamMembers(s).reduce((a, c) => a + c.level, 0) / Math.max(1, s.team.length)),
     vehicles: Object.keys(G.garage(s).owned), kills: s.stats.kills, bossKills: s.stats.bossKills,
     power: W ? Math.round(W.teamPower(s)) : null,
-    war: W && s.war?.joined ? { planets: W.heldPlanets(s).length, points: s.command?.earned ?? 0, regions: WD.SECTOR.planets.reduce((n, p) => n + W.playerRegions(s.war, p.id), 0) } : null,
+    war: W && s.war?.joined ? warSnapshot(s) : null,
+    ...(W ? powerSnapshot(s) : {}),
   };
 }
 
+
+// Höchstwerte über den Lauf (Bots geben Planeten für Kommandopunkte auf; gezählt wird, was je gleichzeitig gehalten wurde)
+const peak = { planets: 0, systems: 0 };
+export function resetPeak() { peak.planets = 0; peak.systems = 0; }
+
+function warSnapshot(s) {
+  const planets = W.heldPlanets(s).length;
+  const systems = W.systemProgress ? Object.keys(WD.SYSTEMS).filter((id) => !WD.SYSTEMS[id].home && W.systemProgress(s, id).owned === W.systemProgress(s, id).total && W.systemProgress(s, id).total > 0).length : 0;
+  peak.planets = Math.max(peak.planets, planets);
+  peak.systems = Math.max(peak.systems, systems);
+  return { planets, systems, maxPlanets: peak.planets, maxSystems: peak.systems, points: s.command?.earned ?? 0, regions: WD.SECTOR.planets.reduce((n, p) => n + W.playerRegions(s.war, p.id), 0) };
+}
+
+/** Kampfkraft relativ zum Kepler-7-Endboss und die Kriegsstufe, die das Team mit ~60 % schlägt. */
+function powerSnapshot(s) {
+  if (!W.anchorPower || !WD.WAR?.garrison) return {};
+  const ratio = W.teamPower(s) / W.anchorPower();
+  const g = WD.WAR.garrison;
+  // winChance 60 % bei r = 1.07 (winSteep 6)
+  const tier = 1 + Math.log(ratio / (g.base * 1.07)) / Math.log(g.step);
+  return { anchorRatio: +ratio.toFixed(2), tierReach: +Math.max(0, tier).toFixed(2) };
+}

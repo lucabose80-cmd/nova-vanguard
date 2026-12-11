@@ -146,8 +146,22 @@ describe('Galaxiekrieg', () => {
     const before = W.playerGarrisonPower(s, 'w1');
     s = capture(s, 'w2', 0);
     s = capture(s, 'w4', 0);
+    s = capture(s, 'h1', 0);
     expect(W.overextension(s)).toBe(1);
     expect(W.playerGarrisonPower(s, 'w1')).toBeLessThan(before);
+  });
+
+  it('Planetengrenze: über Kommandolimit + overreach keine neuen Planeten, Veteranen-Saisons heben sie', () => {
+    let s = joinOpen(320);
+    expect(W.planetCap(s)).toBe(WAR.baseCommandLimit + WAR.overreach);
+    for (const pid of ['w1', 'w2', 'w4', 'h1']) s = capture(s, pid, 0);
+    expect(W.heldCount(s)).toBe(W.planetCap(s));
+    expect(W.canExpandTo(s, 'h2')).toBe(false);
+    expect(W.canAttack(s, 'h2', 0)).toBe(false);
+    expect(W.canExpandTo(s, 'w1')).toBe(true); // gehaltene Planeten bleiben angreifbar (Rest-Gebiete, HQ)
+    const vet = { ...s, account: { ...s.account, veteran: 5 } };
+    expect(W.commandLimit(vet)).toBe(WAR.baseCommandLimit + WAR.veteranCommandMax * WAR.veteranCommand);
+    expect(W.canExpandTo(vet, 'h2')).toBe(true);
   });
 
   it('KI greift höchstens aiDailyCap mal pro Tag an', () => {

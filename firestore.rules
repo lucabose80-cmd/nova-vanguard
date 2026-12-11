@@ -31,6 +31,27 @@ service cloud.firestore {
         && request.resource.data.bossLosses.size() <= 100;
     }
 
+    // Push-Token: nur das eigene Gerät darf es schreiben/löschen; gelesen wird es nur vom Push-Versand (Service-Konto, umgeht Regeln)
+    match /pushTokens/{uid} {
+      allow read: if false;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.token is string && request.resource.data.token.size() < 400;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Angriffs-Alarme: Angreifer legt an (nur mit eigener UID als Absender), Verteidiger liest und räumt auf.
+    match /alerts/{target}/items/{id} {
+      allow read, delete: if request.auth != null && request.auth.uid == target;
+      allow create: if request.auth != null
+        && request.resource.data.from == request.auth.uid
+        && request.auth.uid != target
+        && request.resource.data.kind in ['station-raid', 'war-attack', 'siege']
+        && request.resource.data.text is string && request.resource.data.text.size() <= 140
+        && request.resource.data.pushed == false
+        && request.resource.data.createdAt is int;
+      allow update: if false;
+    }
+
     // alles andere ist gesperrt
     match /{document=**} {
       allow read, write: if false;
