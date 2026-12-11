@@ -37,6 +37,8 @@ import SeasonChip from './components/SeasonChip.jsx';
 import { markStoryRead } from './game/story.js';
 import { pendingCutscene, markCutsceneSeen, replayCutscene, onCutsceneSetting } from './game/cutscenes.js';
 import Cutscene from './components/Cutscene.jsx';
+import WarReport from './components/WarReport.jsx';
+import { markSeen as markWarSeen, hasUnseen as warHasUnseen } from './game/chronicle.js';
 
 const PANEL_MS = 500; // Takt für Panels außerhalb des Kampfs
 const OFFLINE_THRESHOLD = 10; // Sekunden: längere Lücken zählen als Offline-Zeit
@@ -95,6 +97,7 @@ export default function App() {
   const [game, setGame] = useState(init.game);
   const [offline, setOffline] = useState(init.offline);
   const [replay, setReplay] = useState(null);
+  const [awayOpen, setAwayOpen] = useState(false);
   const [cutDone, setCutDone] = useState([]);
   const [cutTick, setCutTick] = useState(0);
   useEffect(() => onCutsceneSetting(() => setCutTick((n) => n + 1)), []);
@@ -247,6 +250,7 @@ export default function App() {
     toggleBunker: act(toggleBunker),
     dismissReport: act(dismissReport),
     markStoryRead: act((g) => markStoryRead(g)),
+    markWarSeen: act((g) => markWarSeen(g)),
     markCutsceneSeen: act((g, id) => markCutsceneSeen(g, id)),
     replayCutscene: () => setReplay(replayCutscene(gameRef.current)),
     toggleBastion: act(toggleBastion),
@@ -382,10 +386,11 @@ export default function App() {
       {cloud.choice && <CloudChoiceModal choice={cloud.choice} onPick={cloud.resolveChoice} />}
       <OtaUpdate />
       {cutscene && !cloud.choice && !offline && <Cutscene key={cutscene.id} scene={cutscene} onDone={() => { if (replay) setReplay(null); else { setCutDone((d) => [...d, cutscene.id]); actions.markCutsceneSeen(cutscene.id); } }} />}
+      {awayOpen && !offline && <WarReport game={game} onClose={() => { setAwayOpen(false); actions.markWarSeen(); }} />}
       {!cloud.choice && offline && <OfflineModal
         summary={offline}
         game={game}
-        onClose={() => setOffline(null)}
+        onClose={() => { setOffline(null); if (warHasUnseen(gameRef.current)) setAwayOpen(true); }}
         onBoost={() => { forceRef.current = true; setGame((g) => applyOfflineBoost(g, offline)); setOffline({ ...offline, boosted: true }); }}
       />}
     </div>

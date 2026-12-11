@@ -1,5 +1,7 @@
 import PlanetGlobe from './map/PlanetGlobe.jsx';
 import { useState } from 'react';
+import WarReport from './WarReport.jsx';
+import { unseenEvents, chronicleOf } from '../game/chronicle.js';
 // Bausteine des Galaxiekriegs. Sie erscheinen in der Einsatzkarte (MapPanel).
 import * as W from '../game/war.js';
 import { CLASSES, RARITIES, WORLD, ATTACKS } from '../game/data.js';
@@ -30,6 +32,7 @@ const mixDark = (hex) => {
  * view/onView schalten zwischen Karte, Kommando und Meldungen.
  */
 export function WarBar({ game, actions, view, onView }) {
+  const [report, setReport] = useState(false);
   const war = W.getWar(game);
   const cmd = W.getCommand(game);
 
@@ -81,7 +84,9 @@ export function WarBar({ game, actions, view, onView }) {
         <button className={`btn btn-small ${view === 'map' ? 'btn-primary' : ''}`} onClick={() => onView('map')}>🗺️ Karte</button>
         <button className={`btn btn-small ${view === 'command' ? 'btn-primary' : ''}`} onClick={() => onView('command')}>⭐ Kommando</button>
         <button className={`btn btn-small ${view === 'log' ? 'btn-primary' : ''}`} onClick={() => onView('log')}>📜 Meldungen</button>
+        {chronicleOf(game).length > 0 && <button className="btn btn-small" onClick={() => setReport(true)}>🧾 Bericht{unseenEvents(game).length > 0 ? ` (${unseenEvents(game).length})` : ''}</button>}
       </div>
+      {report && <WarReport game={game} away={unseenEvents(game).length > 0} onClose={() => { setReport(false); actions.markWarSeen?.(); }} />}
     </div>
   );
 }

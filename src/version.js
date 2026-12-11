@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.83';
+export const APP_VERSION = '0.9.84';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.84',
+    date: '2026-12-11',
+    changes: [
+      'Kriegsbericht „Während du weg warst“: Kommst du zurück, zeigt dir ein Bericht, welche Gebiete oder Tore verloren gingen, was abgewehrt wurde, welche Orbitalschlachten liefen, wie die betroffenen Planeten jetzt besetzt sind, welche Herrschaftsboni fehlen und welche Flotten noch im Anflug sind',
+      'Replays: Jeder Kampf im Bericht hat einen ▶ Replay. Raumschlachten spielen die echte Szene mit den beteiligten Schiffen ab, Bodengefechte zeigen den Verlauf der Garnison gegen den Angreifer. Auch später in der Kriegschronik (Karte → Krieg → 🧾 Bericht) abrufbar. Neue Kampfarten tragen sich über eine Liste in chronicle.js ein',
+    ],
+  },
   {
     version: '0.9.83',
     date: '2026-12-11',

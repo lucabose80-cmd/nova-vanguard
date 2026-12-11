@@ -786,3 +786,26 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .fleet-move summary { cursor: pointer; padding: 4px 0; }
 .fleet-move .btn { margin: 4px 6px 0 0; }
 .camp-fleet { width: 100%; margin-top: 8px; }
+
+/* Kriegsbericht und Replays */
+.wr-sum { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; font-weight: 600; }
+.wr-sum span { padding: 3px 8px; border-radius: 10px; background: rgba(255,255,255,.08); }
+.wr-sum .bad, .wr-conseq.bad, .wr-planets .bad { color: #ff7b72; }
+.wr-sum .good { color: #7ee787; }
+.wr-conseq { margin: 6px 0; font-size: .92em; }
+.wr-planets, .wr-list { list-style: none; padding: 0; margin: 8px 0; }
+.wr-planets li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,.08); font-size: .88em; }
+.wr-ev { display: flex; align-items: center; gap: 8px; padding: 8px 6px; border-left: 3px solid #666; margin-bottom: 6px; background: rgba(255,255,255,.04); border-radius: 4px; }
+.wr-ev.bad { border-left-color: #ff7b72; }
+.wr-ev.good { border-left-color: #7ee787; }
+.wr-ic { font-size: 1.4em; }
+.wr-tx { flex: 1; font-size: .9em; }
+.ground-replay { display: grid; gap: 10px; margin-bottom: 10px; }
+.gr-side { display: grid; gap: 3px; }
+.gr-bar { height: 16px; background: rgba(255,255,255,.1); border-radius: 8px; overflow: hidden; }
+.gr-bar i { display: block; height: 100%; transition: width .6s ease; }
+.gr-bar i.me { background: var(--accent, #3ee0ff); }
+.gr-bar i.foe { background: #ff7b72; }
+.gr-result { text-align: center; font-weight: 700; min-height: 1.4em; }
+.gr-result.win { color: #7ee787; }
+.gr-result.loss { color: #ff7b72; }
