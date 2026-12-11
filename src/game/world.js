@@ -5,7 +5,7 @@
 // gespeichert: applyWorld(ids) baut SECTOR.planets aus dem Grundbestand neu auf (IDs bleiben stabil),
 // season.js ruft das beim Laden und beim Purge mit der Liste der Sternbruch-Saisons auf.
 import { SECTOR, LANES, PLAYER } from './warData.js';
-import { PLANET_TYPES, BASE_TYPE, DORMANT, NEWBORN, NEWBORN_TYPES, NEWBORN_BONUS, ORBIT } from './planetData.js';
+import { PLANET_TYPES, BASE_TYPE, DORMANT, NEWBORN, NEWBORN_TYPES, NEWBORN_BONUS, ORBIT, QUAKE } from './planetData.js';
 
 // Grundbestand (vor jedem Sternbruch), mit Typ
 const BASE = SECTOR.planets.map((p) => ({ ...p, type: p.type ?? BASE_TYPE[p.id] ?? 'rock' }));
@@ -62,7 +62,46 @@ export function attackDefMult(war, pid, attacker = PLAYER) {
 }
 /** Faktor auf die Abwehr einer Garnison des Halters (Typ + eigene Orbitalhoheit). */
 export function holdDefMult(war, pid, holder = PLAYER) {
-  return typeFx(pid).def * (orbitOwner(war, pid) === holder && !isMoon(pid) ? ORBIT.defend : 1);
+  return typeFx(pid).def * (orbitOwner(war, pid) === holder && !isMoon(pid) ? ORBIT.defend : 1) * quakeMult(war, pid);
+}
+
+/** Erschütterung nach einem eingebrochenen Planeten: Garnisonen im ganzen System kämpfen schwächer. */
+export function quakeMult(war, pid) {
+  const sys = SECTOR.planets.find((p) => p.id === pid)?.system;
+  return war?.quake && sys && war.quake.sys === sys ? QUAKE.def : 1;
+}
+
+/**
+ * Kettenreaktion: Planet pid bricht ein (Finale eines Sternbruchs). Gibt { war, lost } zurück:
+ * pid geht ganz an den Gegner, jeder andere Körper im System verliert QUAKE.regionsLost Gebiete des Spielers
+ * (Hauptquartiere fallen, wenn die Mehrheit weg ist), war.quake merkt sich das System bis zum Saisonende.
+ */
+export function collapseChain(war, pid, foe = 'purge') {
+  const p = SECTOR.planets.find((x) => x.id === pid);
+  if (!p || !war?.sector || war.quake) return { war, lost: 0 };
+  const sector = { ...war.sector };
+  const garrisons = { ...(war.garrisons ?? {}) };
+  let lost = 0;
+  for (const q of SECTOR.planets.filter((x) => x.system === p.system)) {
+    const sp = sector[q.id];
+    if (!sp) continue;
+    let owners = [...sp.owners];
+    if (q.id === pid) {
+      lost += owners.filter((o) => o === PLAYER).length + (sp.hq === PLAYER ? 1 : 0);
+      owners = owners.map(() => foe);
+      sector[q.id] = { ...sp, owners, hq: foe, claimed: false, lastAi: foe, shield: 0 };
+      delete garrisons[q.id];
+      continue;
+    }
+    let left = QUAKE.regionsLost;
+    for (let i = owners.length - 1; i >= 0 && left > 0; i--) if (owners[i] === PLAYER) { owners[i] = foe; left--; lost++; }
+    const mine = owners.filter((o) => o === PLAYER).length;
+    const hqFalls = sp.hq === PLAYER && mine * 2 <= owners.length;
+    if (hqFalls) lost++;
+    sector[q.id] = { ...sp, owners, ...(hqFalls ? { hq: foe, claimed: false } : {}), lastAi: owners.includes(foe) ? foe : sp.lastAi };
+    if (!owners.includes(PLAYER) && sector[q.id].hq !== PLAYER) delete garrisons[q.id];
+  }
+  return { war: { ...war, sector, garrisons, quake: { sys: p.system, pid } }, lost };
 }
 
 // ---------- Flugrouten ----------
