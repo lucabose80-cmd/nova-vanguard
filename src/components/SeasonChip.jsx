@@ -126,6 +126,12 @@ function SeasonSheet({ game, actions, onClose }) {
                 Junge Welten bringen mehr Bonus, Trümmer viel Beute.
               </p>
             )}
+            {report.galaxyVanished?.length > 0 && (
+              <p>🌌 Weniger Piloten im Krieg: Der Sternbruch hat {report.galaxyVanished.join(', ')} aus der Karte gerissen. Die Galaxie ist kleiner geworden.</p>
+            )}
+            {report.galaxyGrown?.length > 0 && (
+              <p>🌠 Neue Piloten sind eingetroffen: {report.galaxyGrown.join(', ')} {report.galaxyGrown.length > 1 ? 'sind' : 'ist'} aufgetaucht. Die Galaxie ist gewachsen.</p>
+            )}
             {(report.grace || report.archive > 0) && (
               <p className="muted">
                 {report.grace ? 'Schonfrist: Du warst erst kurz dabei, deine Überlebenden behalten ihr Level. ' : ''}

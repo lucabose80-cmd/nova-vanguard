@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.95';
+export const APP_VERSION = '0.9.96';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.96',
+    date: '2026-12-11',
+    changes: [
+      'Die Galaxie wächst mit den Spielern: Pro Spieler gibt es ungefähr ein Randsystem (mindestens 3, höchstens 12), dazu bis zu 12 Startwelten. Neue Systeme erscheinen beim Saisonwechsel, im Saisonrückblick steht, welche',
+      'Schrumpfen nur über die Story: Gehen über eine ganze Saison weniger Spieler mit, reißt der nächste Sternbruch die überzähligen, verwaisten Randsysteme aus der Karte. Kern, Heimatsysteme und Systeme mit Stationen anderer Piloten bleiben',
+      'Alte Spielstände behalten ihre Karte; verschwundene Systeme werden sauber aufgelöst (Station und Standort zurück in die Heimat). Die Spielerzahl kommt aus einer austauschbaren Quelle, später aus Firebase',
+    ],
+  },
   {
     version: '0.9.95',
     date: '2026-12-11',
