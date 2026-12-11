@@ -5,6 +5,7 @@
 import { ZONES_PER_REGION, ZONES_PER_SECTION } from '../../game/data.js';
 import { hash } from '../../pixel/biomes.js';
 import { MOONS } from '../../game/planetData.js';
+import { GEN_MAPS } from '../../game/galaxyGen.js';
 import { onStartApplied } from '../../game/startWorld.js';
 
 const MOON_PARENT = Object.fromEntries(MOONS.map((m) => [m.id, m.moonOf]));
@@ -291,6 +292,8 @@ export const SYSTEM_MAPS = [
       { war: 'n3', angle: 3.8, size: 18, dormant: true },
     ],
   },
+  // Erzeugte Rand- und Kernsysteme (galaxyGen.js)
+  ...GEN_MAPS,
 ];
 
 // Das Heimatsystem folgt dem Startplaneten des Spielers (startWorld.js)
