@@ -5,11 +5,18 @@ export const CHANGELOG = [
     version: '0.9.105',
     date: '2026-12-11',
     changes: [
+      'Planeten-Globus rund und glatt: Gebiete gehen weich ineinander über statt als sichtbare Kacheln, Gebietsgrenzen sind dezente Linien, keine Scanlinien mehr auf der Kugel. Tippen auf ein Gebiet funktioniert wie zuvor',
+    ],
+  },
+  {
+    version: '0.9.105',
+    date: '2026-12-11',
+    changes: [
       'Basis und Hauptquartier sitzen jetzt auf der Planetenoberfläche statt darüber: Bodenplatte mit Schatten, folgt der Krümmung des Globus, verschwindet am Rand hinter dem Horizont und bekommt Licht und Schatten des Planeten. Das Namensschild ist dezenter. Gleiches in Gebiets- und Systemkarte',
     ],
   },
   {
-    version: '0.9.104',
+    version: '0.9.105',
     date: '2026-12-11',
     changes: [
       'Karten lesbarer: Die Basis (Feldlager, Außenposten, Festung) und das Hauptquartier sind jetzt echte Pixel-Grafiken mit Namensschild statt Emojis, das eigene HQ ist klar vom fremden zu unterscheiden',

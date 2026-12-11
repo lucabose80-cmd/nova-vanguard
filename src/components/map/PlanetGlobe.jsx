@@ -138,6 +138,10 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
             <clipPath id={`gr-front-${seedId}`}><rect x="0" y={view.tilt >= 0 ? cy : 0} width={S} height={cy} /></clipPath>
           </>
         )}
+        <filter id={`gb-${seedId}`} x="-10%" y="-10%" width="120%" height="120%" colorInterpolationFilters="sRGB">
+          <feGaussianBlur stdDeviation="6" />
+        </filter>
+        <filter id={`gl-${seedId}`} x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="2.4" /></filter>
         <clipPath id={`gg-${seedId}`}><circle cx={cx} cy={cy} r={R} /></clipPath>
         <radialGradient id={`gs-${seedId}`} cx="0.36" cy="0.3" r="0.75">
           <stop offset="0" stopColor="#fff" stopOpacity="0.16" />
@@ -155,20 +159,27 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
       {ring && <ellipse cx={cx} cy={cy} rx={ring.rx} ry={ring.ry} fill="none" stroke={look.rings} strokeOpacity="0.4" strokeWidth={ring.w} transform={`rotate(${ring.rot} ${cx} ${cy})`} clipPath={`url(#gr-back-${seedId})`} pointerEvents="none" />}
       <circle cx={cx} cy={cy} r={R} fill="#05070f" />
       <g clipPath={`url(#gg-${seedId})`}>
-        {polys.map(({ c, st, fill, pts }) => (
-          <polygon
-            key={`${c.b}-${c.i}`}
-            points={pts}
-            fill={fill}
-            stroke={fill}
-            strokeWidth="0.5"
-            className={`pm-cell ${c.region === selected ? 'sel' : ''}`}
-            onClick={() => tap(st.id)}
-          />
+        {/* Farbschicht: Zellen weich verrechnet (Unschärfe), damit keine Kacheln sichtbar sind */}
+        <g filter={`url(#gb-${seedId})`} pointerEvents="none">
+          {polys.map(({ c, fill, pts }) => (
+            <polygon key={`${c.b}-${c.i}`} points={pts} fill={fill} stroke={fill} strokeWidth="3" strokeLinejoin="round" />
+          ))}
+        </g>
+        {/* Ausgewähltes Gebiet: weiches Aufhellen statt Kachel-Rahmen */}
+        <g filter={`url(#gb-${seedId})`} pointerEvents="none">
+          {polys.filter(({ c }) => c.region === selected).map(({ c, pts }) => (
+            <polygon key={`s-${c.b}-${c.i}`} points={pts} fill="#fff" fillOpacity="0.2" stroke="#fff" strokeOpacity="0.2" strokeWidth="3" />
+          ))}
+        </g>
+        {/* Tippziele je Gebiet (unsichtbar) */}
+        {polys.map(({ c, st, pts }) => (
+          <polygon key={`h-${c.b}-${c.i}`} points={pts} fill="transparent" stroke="none" className="pg-hit" onClick={() => tap(st.id)} />
         ))}
-        {edges.map((e) => (
-          <line key={e.k} x1={e.a.x} y1={e.a.y} x2={e.b.x} y2={e.b.y} className="pm-border" pointerEvents="none" />
-        ))}
+        <g filter={`url(#gl-${seedId})`} pointerEvents="none" opacity="1">
+          {edges.map((e) => (
+            <line key={e.k} x1={e.a.x} y1={e.a.y} x2={e.b.x} y2={e.b.y} className="pm-border" />
+          ))}
+        </g>
         {spriteMarks.map((m) => {
           // Basis steht auf der Oberfläche: Bodenplatte liegt flach auf dem Globus, Gebäude zeigt senkrecht nach außen
           const dx = m.p.x - cx;
