@@ -829,3 +829,17 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
   .btn { min-height: 40px; }
   .btn.btn-main, .btn.btn-primary { min-height: 44px; }
 }
+
+/* Karte am Handy: Kopfkarte kompakt, damit die Karte höher steht */
+@media (max-width: 859px), (orientation: portrait) {
+  .war-warn-more { display: none; }
+  .war-bar { padding: 8px 10px; gap: 6px; }
+  .war-switch { flex-wrap: nowrap; gap: 6px; }
+  .war-switch .btn { flex: 1; flex-direction: row; justify-content: center; white-space: nowrap; padding: 6px 4px; min-width: 0; }
+}
+
+.fleet-jump { display: flex; gap: 8px; position: sticky; top: 0; z-index: 2; padding: 4px 0; background: #12183a; }
+@media (max-width: 859px), (orientation: portrait) {
+  .wr-footer, .bsheet-body > .row:last-child { position: sticky; bottom: 0; background: #12183a; padding-top: 6px; }
+  .bsheet-body > .row:last-child .btn-primary { flex: 1; min-height: 48px; }
+}

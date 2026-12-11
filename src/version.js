@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.87';
+export const APP_VERSION = '0.9.88';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.88',
+    date: '2026-12-11',
+    changes: [
+      'Handy, zweite Runde: In „Werft & Flotte“ springen die Chips ⚔️ Kreuzer und 🏴 Rivalen direkt zum Abschnitt (bleiben beim Scrollen oben). Der Kriegsbericht hat unten eine feste Leiste mit großem „Verstanden“. Die Kopfkarte auf der Karte ist kompakter (Überdehnungs-Warnung kurz, Umschalter in einer Zeile)',
+    ],
+  },
   {
     version: '0.9.87',
     date: '2026-12-11',

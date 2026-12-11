@@ -187,7 +187,11 @@ export default function FleetPanel({ game, actions }) {
       <StationCard game={game} actions={actions} />
       {hasSt && (
         <>
-          <h4>⚔️ Kreuzer <span className="muted">{f.cruisers.length}/{slots} Docks · Crew je {F.FLEET.crew}</span></h4>
+          <div className="fleet-jump">
+            <button className="chip" onClick={() => document.getElementById('fleet-cruisers')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>⚔️ Kreuzer</button>
+            {game.war?.joined && <button className="chip" onClick={() => document.getElementById('fleet-rivals')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>🏴 Rivalen</button>}
+          </div>
+          <h4 id="fleet-cruisers">⚔️ Kreuzer <span className="muted">{f.cruisers.length}/{slots} Docks · Crew je {F.FLEET.crew}</span></h4>
           {f.cruisers.map((k, i) => <CruiserCard key={k.id} game={game} actions={actions} k={k} i={i} />)}
           {f.cruisers.length < slots && (
             <button className="btn" disabled={!F.canBuildCruiser(game)} onClick={actions.buildCruiser}>

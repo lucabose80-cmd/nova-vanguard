@@ -75,7 +75,7 @@ export function WarBar({ game, actions, view, onView }) {
         <span title="Skillpunkte">⭐ {cmd.points}</span>
         <span title="Feindliche Angriffe auf dich heute">⚠️ {war.window.count}/{WAR.aiDailyCap}</span>
       </div>
-      {over > 0 && <div className="war-warn">Überdehnt: Garnisonen −{pct(Math.min(1 - WAR.overextendFloor, WAR.overextendPenalty * over))}, Fraktionen greifen härter an. Gib einen Planeten auf oder skille Logistik.</div>}
+      {over > 0 && <div className="war-warn">Überdehnt: Garnisonen −{pct(Math.min(1 - WAR.overextendFloor, WAR.overextendPenalty * over))}<span className="war-warn-more">, Fraktionen greifen härter an. Gib einen Planeten auf oder skille Logistik.</span></div>}
       <IncomingStatus war={war} onAlarm={actions.callAlarm} />
       {war.op && <OpStatus war={war} onCancel={actions.cancelOperation} />}
       {F.getFleet(game).cruisers.filter((k) => k.op).map((k) => (
