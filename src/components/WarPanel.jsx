@@ -17,6 +17,7 @@ import { FleetMix } from './SpaceBattleView.jsx';
 import { matchup, FACTION_PROFILES } from '../game/matchup.js';
 import { typeLine, typeInfo, lookOf, moonsOf, orbitOwner } from '../game/world.js';
 import { ORBIT } from '../game/planetData.js';
+import CoreBrood from './CoreBrood.jsx';
 
 const ownerName = (o) => (o === PLAYER ? 'Du' : FACTIONS[o]?.name ?? 'Unbekannt');
 const ownerColor2 = (o) => (o === PLAYER ? '#3ee0ff' : FACTIONS[o]?.color ?? '#888');
@@ -224,6 +225,7 @@ export function PlanetCard({ game, pid, actions, power }) {
           {orbitOwner(war, pid) === PLAYER ? <b>Orbitalhoheit bei dir, Abwehr hier nur {pct(ORBIT.attack)}.</b> : orbitOwner(war, pid) && orbitOwner(war, pid) !== PLAYER ? `Orbitalhoheit bei ${ownerName(orbitOwner(war, pid))}. Erst den Mond nehmen macht den Planeten leichter.` : 'Erst den Mond nehmen macht den Planeten leichter.'}
         </div>
       )}
+      {p.type === 'core' && <CoreBrood />}
       {p.was && <div className="muted">{p.born ? `🌱 Junge Welt, entstanden aus ${p.was}.` : `💥 Einst ${p.was}, im Sternbruch zerbrochen.`}</div>}
       {sp.shield > 0 && <div className="muted">🛡️ Schutz nach Eroberung noch {fmtDuration(sp.shield)}</div>}
       {sp.cooldown > 0 && <div className="muted">⏳ Aufgegeben, angreifbar in {fmtDuration(sp.cooldown)}</div>}

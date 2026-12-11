@@ -236,6 +236,28 @@ for (const id of Object.keys(CHARACTERS)) {
   out.appendChild(row);
 }
 
+// Kernfresser
+{
+  await import('./rig/devourer.js');
+  const { DEVOURER_ENEMY_IDS } = await import('./rig/devourer.js');
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.id = 'devourer';
+  row.style.background = '#14091c';
+  for (const id of DEVOURER_ENEMY_IDS) {
+    const a = getRig(id);
+    for (const f of [a.idle[0], a.attack[1], a.charge[1]]) {
+      const c = document.createElement('canvas');
+      c.width = f.w * 5; c.height = f.h * 5; c.title = id;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(f.img, 0, 0, c.width, c.height);
+      row.appendChild(c);
+    }
+  }
+  out.appendChild(row);
+}
+
 // Purge-Brut und Symbole
 {
   await import('./rig/purge.js');

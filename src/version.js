@@ -1,6 +1,16 @@
-export const APP_VERSION = '0.9.93';
+export const APP_VERSION = '0.9.94';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.94',
+    date: '2026-12-11',
+    changes: [
+      'Die Kernfresser haben eigene Gegner: Kernlarve, Kernbohrer, Glutspeier, Schwerkraftpanzer und der Boss Kernmutter Ysh. Schwarzer Panzer mit Magmarissen, eigene Köpfe, Waffen und Palette im Figurensystem',
+      'Neuer Kampfstil: Bohrbisse, Magmaspeier, Schwerkraftsog (Panzerung, Durchschlag hilft) und die Singularität der Kernmutter, die man unterbrechen muss',
+      'Sternbruch-Wellen bestehen jetzt aus Kernfressern; auf Kollapskern-Welten siehst du, wer dort haust (zugeklappt, Handy bleibt übersichtlich)',
+      'Die Bilanz der Vorsaison bestimmt, wie viele Planeten ein Sternbruch zerreißt: überrannt 3, gehalten 2, zurückgeschlagen 1. Der Rückblick nennt die weiteren Brüche',
+    ],
+  },
   {
     version: '0.9.93',
     date: '2026-12-11',
