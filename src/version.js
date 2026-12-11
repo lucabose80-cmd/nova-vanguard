@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.86';
+export const APP_VERSION = '0.9.87';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.87',
+    date: '2026-12-11',
+    changes: [
+      'Handy-Feinschliff: Alle Tippflächen im Hochformat sind jetzt mindestens ~40 px hoch (Aufwerten-Knöpfe, Chips, ×1/×10/Max, Sheet-Schließen, Lager-Stufen, Karten-Breadcrumbs, Optionen). Die winzigen Boni-Symbole im Kampf haben eine größere Tippzone. Gleiche Kampfmeldungen werden zusammengefasst („Team besiegt. Rückzug! ×6“)',
+    ],
+  },
   {
     version: '0.9.86',
     date: '2026-12-11',

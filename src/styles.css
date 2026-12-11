@@ -809,3 +809,23 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .gr-result { text-align: center; font-weight: 700; min-height: 1.4em; }
 .gr-result.win { color: #7ee787; }
 .gr-result.loss { color: #ff7b72; }
+
+/* ---------- Handy: Tippflächen (Daumen, mind. ~40 px) ---------- */
+@media (max-width: 859px), (orientation: portrait) {
+  .btn-small { min-height: 40px; padding: 8px 12px; }
+  .btn.tile-up { min-height: 42px; }
+  .chip { min-height: 38px; padding: 8px 12px; }
+  .seg button { min-height: 40px; min-width: 40px; padding: 8px 10px; }
+  .season-chip { min-height: 36px; }
+  .bsheet-head .btn, .modal .btn-ghost[aria-label], .sheet-close { min-width: 44px; min-height: 44px; }
+  .camp-stage { min-height: 42px; min-width: 52px; }
+  .camp-hot { min-width: 44px; min-height: 40px; }
+  .bonus-chip { position: relative; }
+  .bonus-chip::after { content: ''; position: absolute; inset: -8px; }
+  .warmap-icon { min-width: 44px; min-height: 44px; }
+  .strip-body, .btn.strip-action { min-height: 44px; }
+  .warmap-crumbs button { min-height: 38px; padding: 6px 10px; }
+  .rm-go, .stats-open { min-height: 44px; }
+  .btn { min-height: 40px; }
+  .btn.btn-main, .btn.btn-primary { min-height: 44px; }
+}
