@@ -872,6 +872,8 @@ body[data-guide-target="rivals"] [data-guide="rivals"] { outline: 2px solid #ffd
 .annals-honor { border-left: 3px solid var(--gold); padding-left: 8px; }
 .annals-honor.you { border-left-color: #6aff9a; }
 
+/* Handy: Tippflächen im Stationsangriff und in der Flottenansicht mind. 40 px */
+.siege .chip, .fleet-sheet .btn-small, .fleet .garrison-chips .chip { min-height: 40px; }
 /* Erfolgsmomente (MomentToasts): schmales Banner oben, tippen = weg, blockiert nichts außer sich selbst */
 .moment {
   position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 8px); transform: translateX(-50%); z-index: 40;

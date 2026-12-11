@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.99';
+export const APP_VERSION = '0.9.100';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.100',
+    date: '2026-12-11',
+    changes: [
+      'Flaggschiff mit eigener Begleitflotte: Wie ein Kreuzer bekommt das Flaggschiff Begleitschiffe (Jäger, Bomber, Zerstörer, Fregatten, Konterring), Stufen (bis 7) und Reparatur, im Lager unter „Flaggschiff“',
+      'Das Flaggschiff fliegt bei koordinierten Stationsangriffen mit (zählt als Schiff, braucht keine Crew). Solange es im Raumeinsatz ist, kann das Einsatzteam keine Bodenoperation starten und umgekehrt. Purge zerstört die Flotte mit dem Schiff',
+      'Fünf neue Rivalen-Stationen in den Kernsystemen: leichte (0,6 bis 0,8) bis sehr starke Ziele. Rivalen außerhalb der Stationsreichweite sind am Handy eingeklappt, Tippflächen mindestens 40 px',
+    ],
+  },
   {
     version: '0.9.99',
     date: '2026-12-11',

@@ -583,7 +583,7 @@ export function joinWar(state) {
 
 export function canAttack(state, pid, idx) {
   const war = getWar(state);
-  if (!war.joined || war.op) return false;
+  if (!war.joined || war.op || state.fleet?.flag?.op) return false;
   const sp = war.sector[pid];
   if (!sp) return false;
   const owner = ownerAt(sp, idx);
@@ -934,8 +934,21 @@ export function advanceWar(state, dt, rng = Math.random) {
   // Kreuzer-Operationen (Raumstation, fleet.js): gleiche Auflösung wie beim Flaggschiff.
   // Dazu koordinierte Angriffe auf Rivalen-Stationen (siege.js) und der Rückzug nach verlorenen Schlachten.
   let siege = state.siege;
-  if (state.fleet?.cruisers?.some((k) => k.op)) {
+  if (state.fleet?.cruisers?.some((k) => k.op) || state.fleet?.flag?.op) {
     const groups = new Set();
+    // Flaggschiff-Einsatz (nur Raum: Stationsangriff/Rückzug) läuft wie bei den Kreuzern
+    let flag = state.fleet.flag;
+    if (flag?.op) {
+      const op = { ...flag.op, left: flag.op.left - dt };
+      if (op.left > 0) flag = { ...flag, op };
+      else if (op.kind === 'retreat') {
+        addWarLog(war, `🛰️ Das Flaggschiff ist zurück im Dock${op.lost ? ` (${op.lost} Schiffe in Reparatur)` : ''}.`);
+        flag = { ...flag, op: null };
+      } else if (op.kind === 'siege') {
+        groups.add(op.group);
+        flag = { ...flag, op };
+      }
+    }
     let cruisers = state.fleet.cruisers.map((k, i) => {
       if (!k.op) return k;
       const op = { ...k.op, left: k.op.left - dt };
@@ -958,14 +971,15 @@ export function advanceWar(state, dt, rng = Math.random) {
       return back;
     });
     for (const group of groups) {
-      const r = resolveSiege({ ...state, credits, siege }, war, cruisers, group, rng);
+      const r = resolveSiege({ ...state, credits, siege, fleet: { ...state.fleet, flag } }, war, cruisers, group, rng);
       cruisers = r.fleet.cruisers;
+      flag = r.fleet.flag ?? flag;
       war = r.war;
       credits += r.credits;
       siege = r.siege;
       events.siege = group;
     }
-    fleet = { ...state.fleet, cruisers };
+    fleet = { ...state.fleet, cruisers, ...(flag ? { flag } : {}) };
   }
 
   // Tagesfenster für Angriffe auf dich

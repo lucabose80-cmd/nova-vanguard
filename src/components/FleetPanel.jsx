@@ -24,11 +24,28 @@ function Cost({ game, cost }) {
 
 function ShipCard({ game, actions }) {
   const f = F.getFleet(game);
+  const [open, setOpen] = useState(false);
   if (hasShip(game)) {
+    const fl = FL.getFlagship(game);
+    const ships = FL.cruiserFleet(game, fl);
+    const broken = FL.repairAllCost(game, FL.FLAG_ID) > 0;
     return (
       <div className="fleet-card">
         <b>🚀 Flaggschiff {F.SHIP_NAME}</b>
-        <div className="muted">Trägt dein Einsatzteam: Flüge zu anderen Planeten und Operationen im Galaxiekrieg.</div>
+        <div className="muted">Trägt dein Einsatzteam: Flüge zu anderen Planeten und Operationen im Galaxiekrieg. Mit eigener Begleitflotte nimmt es an koordinierten Stationsangriffen teil.</div>
+        <button className="btn btn-small" onClick={() => setOpen((o) => !o)}>
+          🚢 Flotte St. {fleetLevel(ships)} · <FleetMix fleet={ships} />{broken ? ' · 🔧' : ''} {open ? '▴' : '▾'}
+        </button>
+        {open && <FleetSheet game={game} actions={actions} cruiserId={FL.FLAG_ID} />}
+        {fl.op && (
+          <div className="war-op">
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <span>{fl.op.kind === 'retreat' ? `↩️ Rückflug zur Station${fl.op.lost ? ` · ${fl.op.lost} Verluste` : ''}` : `🏴 Angriff auf ${SG.rivalDef(fl.op.rid)?.name}`}</span>
+              <span className="muted">{fmtDuration(Math.max(0, fl.op.left))}</span>
+            </div>
+            <div className="bar bar-wave"><div className="bar-fill" style={{ width: `${Math.round((1 - fl.op.left / fl.op.total) * 100)} %`, background: fl.op.kind === 'retreat' ? 'var(--danger, #e0605a)' : 'var(--accent)' }} /></div>
+          </div>
+        )}
       </div>
     );
   }

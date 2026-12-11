@@ -35,11 +35,11 @@ function RivalCard({ game, actions, r }) {
           <div className="garrison-chips">
             {ready.map((k) => (
               <button key={k.id} className={`chip ${sel.includes(k.id) ? 'on' : ''}`} onClick={() => toggle(k.id)}>
-                ⚔️ {F.cruiserName(F.getFleet(game).cruisers.indexOf(k))}
+                {k.flag ? '🚀 Flaggschiff' : `⚔️ ${F.cruiserName(F.getFleet(game).cruisers.indexOf(k))}`}
               </button>
             ))}
           </div>
-          {ready.length < SG.SIEGE.minCruisers && <div className="muted">Mindestens {SG.SIEGE.minCruisers} einsatzbereite Kreuzer mit Crew nötig (nicht stationiert, nicht in Reparatur).</div>}
+          {ready.length < SG.SIEGE.minCruisers && <div className="muted">Mindestens {SG.SIEGE.minCruisers} einsatzbereite Schiffe nötig (Kreuzer mit Crew oder das Flaggschiff; nicht stationiert, nicht in Reparatur).</div>}
           <ul className="siege-mods">
             {pv.mods.list.map((m) => (
               <li key={m.id} className={m.good ? 'good' : 'bad'}>{m.good ? '✅' : '⚠️'} <b>{m.icon} {m.name}</b> <small className="muted">{m.text}</small></li>
@@ -47,8 +47,8 @@ function RivalCard({ game, actions, r }) {
           </ul>
           {pv.reason
             ? <div className="war-warn">{pv.reason}</div>
-            : <div className="muted">Siegchance ca. {pct(pv.chance)} · Anflug {fmtDuration(pv.travel)} · Beute 💰 {fmt(pv.loot)}. Bei Niederlage ziehen sich alle Kreuzer mit Verlusten zurück.</div>}
-          <button className="btn btn-primary" disabled={!!pv.reason} onClick={() => { actions.startSiege(r.id, sel); setOpen(false); }}>🚀 Angriff starten ({sel.length} Kreuzer)</button>
+            : <div className="muted">Siegchance ca. {pct(pv.chance)} · Anflug {fmtDuration(pv.travel)} · Beute 💰 {fmt(pv.loot)}. Bei Niederlage ziehen sich alle Schiffe mit Verlusten zurück.</div>}
+          <button className="btn btn-primary" disabled={!!pv.reason} onClick={() => { actions.startSiege(r.id, sel); setOpen(false); }}>🚀 Angriff starten ({sel.length} Schiffe)</button>
         </div>
       )}
     </div>
@@ -56,13 +56,22 @@ function RivalCard({ game, actions, r }) {
 }
 
 export default function SiegePanel({ game, actions }) {
+  const [more, setMore] = useState(false);
   if (!game.war?.joined) return null;
   const mor = SG.morale(game);
+  const near = SG.RIVALS.filter((r) => SG.stationReach(game, r.id));
+  const far = SG.RIVALS.filter((r) => !SG.stationReach(game, r.id));
   return (
     <>
       <h4 id="fleet-rivals" data-guide="rivals">🏴 Rivalen-Stationen <span className="muted">Positionen auf der Karte</span></h4>
       {mor !== 0 && <div className="muted">{mor > 0 ? `🔥 Siegesmoral +${mor} Stufen` : `💤 Gedrückte Moral ${mor} Stufen`}</div>}
-      {SG.RIVALS.map((r) => <RivalCard key={r.id} game={game} actions={actions} r={r} />)}
+      {near.map((r) => <RivalCard key={r.id} game={game} actions={actions} r={r} />)}
+      {far.length > 0 && (
+        <button className="btn btn-small btn-ghost" style={{ minHeight: 40 }} onClick={() => setMore((m) => !m)}>
+          {more ? '▴' : '▾'} {far.length} Rivalen außerhalb der Stationsreichweite
+        </button>
+      )}
+      {more && far.map((r) => <RivalCard key={r.id} game={game} actions={actions} r={r} />)}
     </>
   );
 }
