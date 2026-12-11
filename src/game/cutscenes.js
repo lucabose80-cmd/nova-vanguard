@@ -33,7 +33,7 @@ export function splitText(text) {
 const hasSeen = (state, id) => (S.getAccount(state).cutsSeen ?? []).includes(id);
 
 /** Baut die Sequenz: Titel plus Text in Bildschirmen, Bildthemen wechseln in der Reihenfolge von themes. */
-function build(id, title, text, themes, extra = {}) {
+export function build(id, title, text, themes, extra = {}) {
   const parts = splitText(text);
   const frames = parts.map((p, i) => ({ theme: themes[Math.min(themes.length - 1, Math.floor((i * themes.length) / parts.length))], text: p }));
   return { id, title, frames, ...extra };

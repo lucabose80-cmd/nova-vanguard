@@ -617,7 +617,7 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
     ...acc,
     seasons: [{
       id: old.id, event: C.eventName, kind: C.kind, points: old.points ?? 0, tier, galaxyTier: old.galaxyTier ?? 0, veteran: veteranSeason, title,
-      fallen: plan.fallen.length, kept: plan.survivors.length, crew: plan.crew, stats: old.stats ?? {}, at: now,
+      fallen: plan.fallen.length, kept: plan.survivors.length, crew: plan.crew, stats: { ...(old.stats ?? {}), raids: state.siege?.raids ?? 0 }, at: now,
     }, ...(acc.seasons ?? [])].slice(0, 50),
     cosmetics: [...(acc.cosmetics ?? []), ...cosmetics],
     titles: title ? [...new Set([...(acc.titles ?? []), title])] : acc.titles ?? [],

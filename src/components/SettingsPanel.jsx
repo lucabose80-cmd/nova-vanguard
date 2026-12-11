@@ -8,6 +8,7 @@ import CloudCard from './CloudCard.jsx';
 import Sheet from './Sheet.jsx';
 import { statsGroups } from '../game/stats.js';
 import { unlockedGuides } from '../game/guide.js';
+import { AnnalsButton } from './Annals.jsx';
 import { cutscenesEnabled, setCutscenesEnabled, onCutsceneSetting } from '../game/cutscenes.js';
 
 /** Statistik-Fenster: Gruppen mit Symbolen und Zahlen, Details gibt es nicht. */
@@ -118,7 +119,7 @@ function GuideRow({ game, actions }) {
   );
 }
 
-function CutsceneRow({ actions }) {
+function CutsceneRow({ game, actions }) {
   const [on, setOn] = useState(cutscenesEnabled);
   useEffect(() => onCutsceneSetting(setOn), []);
   return (
@@ -130,6 +131,7 @@ function CutsceneRow({ actions }) {
           <button className="btn btn-small btn-ghost" onClick={() => actions.replayCutscene?.()}>Aktuelles Kapitel ansehen</button>
         </div>
       </div>
+      <div className="setting-row"><span>📖 Story-Archiv</span><AnnalsButton game={game} actions={actions} /></div>
     </div>
   );
 }
@@ -216,7 +218,7 @@ export default function SettingsPanel({ game, actions, cloud, telemetry }) {
 
       <SoundRow />
       <GuideRow game={game} actions={actions} />
-      <CutsceneRow actions={actions} />
+      <CutsceneRow game={game} actions={actions} />
       <NotifyRow />
 
       <div className="card">

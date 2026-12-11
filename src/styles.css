@@ -858,3 +858,16 @@ body[data-guide-target="war-report"] [data-guide="war-report"],
 body[data-guide-target="station-up"] [data-guide="station-up"],
 body[data-guide-target="cruisers"] [data-guide="cruisers"],
 body[data-guide-target="rivals"] [data-guide="rivals"] { outline: 2px solid #ffd24d; outline-offset: 2px; border-radius: 8px; animation: guide-pulse 1.2s infinite; }
+
+/* Annalen (Story-Archiv) */
+.annals { display: flex; flex-direction: column; gap: 8px; }
+.annals-entry { border-top: 1px solid #ffffff12; }
+.annals-head { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; text-align: left; background: none; border: 0; color: inherit; font: inherit; padding: 6px 2px; cursor: pointer; }
+.annals-head .outcome { font-size: 0.75rem; }
+.annals-head .outcome.o0 { color: #ff6a6a; }
+.annals-head .outcome.o1 { color: #ffcf4a; }
+.annals-head .outcome.o2 { color: #6aff9a; }
+.annals-caret { margin-left: auto; opacity: 0.6; }
+.annals-body p { margin: 6px 0; }
+.annals-honor { border-left: 3px solid var(--gold); padding-left: 8px; }
+.annals-honor.you { border-left-color: #6aff9a; }

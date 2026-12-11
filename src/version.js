@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.91';
+export const APP_VERSION = '0.9.92';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.92',
+    date: '2026-12-11',
+    changes: [
+      'Neu: die Annalen von Kepler, das Story-Archiv. Alle Jahre der Galaxie an einem Ort (Saison-Fenster oder Optionen): je Verheerung Anführer, Ausgang, deine Gefallenen und Ehrentitel. Jeder Eintrag ist als Zwischensequenz erneut abspielbar',
+      'Ehrentitel statt Ranglisten: Wer bei einer Verheerung deutlich herausragt, steht mit einem Namen in der Chronik, zum Beispiel Schildmarschall (Anführer der Verteidigung), Hüter der Bastion, Zahlmeister der Front, Auge der Galaxie oder Wolf der Sektoren (überproportional viele Kompanien angegriffen). Ohne klaren Vorsprung wird kein Titel vergeben. Heute mit Stellvertreter-Kompanien, später mit echten Spielern',
+    ],
+  },
   {
     version: '0.9.91',
     date: '2026-12-11',
