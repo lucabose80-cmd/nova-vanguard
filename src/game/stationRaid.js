@@ -171,9 +171,9 @@ export function resolveRaid(state) {
     station = { ...station, hurt: now + RAID.hurt };
     line = `💥 ${inc.name} hat die Station getroffen: ${plunder} Credits geplündert, Station ${Math.round(RAID.hurt / 3600)} h beschädigt (Reparatur im Lager).`;
   }
-  const rep = { id: `${Math.floor(now)}-raid-${inc.id}`, t: now, kind: 'raid', cid: d.lead, pid: null, seed, a: pvpFleet(d.fleet), b: pvpFleet(pv.attacker), opts: { hpA: pv.hp }, won, aName: d.fleet.name, bName: inc.name };
+  const rep = { id: `${Math.floor(now)}-raid-${inc.id}`, t: now, kind: 'raid', station: 'a', cid: d.lead, pid: null, seed, a: pvpFleet(d.fleet), b: pvpFleet(pv.attacker), opts: { hpA: pv.hp }, won, aName: d.fleet.name, bName: inc.name };
   const war = { ...state.war, log: [line, ...(state.war.log ?? [])].slice(0, 12), spaceLog: [rep, ...(state.war.spaceLog ?? [])].slice(0, 6) };
-  record(war, { kind: won ? 'station-held' : 'station-hit', name: inc.name, src: inc.src, replay: { type: 'space', a: rep.a, b: rep.b, seed, won, aName: rep.aName, bName: rep.bName, opts: rep.opts } });
+  record(war, { kind: won ? 'station-held' : 'station-hit', name: inc.name, src: inc.src, replay: { type: 'space', a: rep.a, b: rep.b, seed, won, aName: rep.aName, bName: rep.bName, opts: rep.opts, station: 'a' } });
   const siege0 = SG.getSiege(state);
   const mor = SG.morale(state);
   const m2 = Math.max(-SG.SIEGE.moraleMax, Math.min(SG.SIEGE.moraleMax, mor + (won ? 1 : -1)));

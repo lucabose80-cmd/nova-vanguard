@@ -1,13 +1,32 @@
-export const APP_VERSION = '0.9.98';
+export const APP_VERSION = '0.9.100';
 
 export const CHANGELOG = [
   {
-    version: '0.9.98',
+    version: '0.9.100',
     date: '2026-12-11',
     changes: [
       'Flaggschiff mit eigener Begleitflotte: Wie ein Kreuzer bekommt das Flaggschiff Begleitschiffe (Jäger, Bomber, Zerstörer, Fregatten, Konterring), Stufen (bis 7) und Reparatur, im Lager unter „Flaggschiff“',
       'Das Flaggschiff fliegt bei koordinierten Stationsangriffen mit (zählt als Schiff, braucht keine Crew). Solange es im Raumeinsatz ist, kann das Einsatzteam keine Bodenoperation starten und umgekehrt. Purge zerstört die Flotte mit dem Schiff',
-      'Vier neue Rivalen-Stationen in den Kernsystemen plus Corvane-Garde: leichte (0,6 bis 0,8) bis sehr starke Ziele. Rivalen außerhalb der Stationsreichweite sind am Handy eingeklappt, Tippflächen mindestens 40 px',
+      'Fünf neue Rivalen-Stationen in den Kernsystemen: leichte (0,6 bis 0,8) bis sehr starke Ziele. Rivalen außerhalb der Stationsreichweite sind am Handy eingeklappt, Tippflächen mindestens 40 px',
+    ],
+  },
+  {
+    version: '0.9.99',
+    date: '2026-12-11',
+    changes: [
+      'Raumschlachten sehen jetzt nach Fraktion aus: Piraten, Brut, Konzern, Verheerer und Spieler haben eigene Silhouetten (Anbauten, Stacheln, Panzerplatten) und Farben. Die Rivalen (Nachtfalken, Graue Lanzen, Orion-Syndikat) haben eigene Farbschemata',
+      'Die Stufe sieht man am Schiff: mehr Geschütztürme und Seitenpods, hohe Stufen mit Leuchtlinie. Gleiche Schiffe haben kleine Varianten',
+      'Mehr Gefecht: Mündungsfeuer, Schildflackern, Einschlagfunken, Rauch und Feuer an beschädigten Schiffen, zerbrechende Wracks mit Trümmern, Druckwelle und Wackeln beim Kreuzer-Abschuss',
+      'Stationsangriffe und Belagerungen zeigen die Station als Kulisse mit feuernden Geschützen, bei Verlust brennt sie. Belagerungen erscheinen jetzt mit Replay in der Kriegschronik',
+      'Die Kernmutter-Szene nutzt die echten Figuren: dein Trupp feuert, die Kernmutter wankt, ihr Magma erlischt, die Brut kippt mit ihr um',
+    ],
+  },
+  {
+    version: '0.9.98',
+    date: '2026-12-11',
+    changes: [
+      'Kurze Pixelszenen für große Momente: Gebiet erobert (Fahne steigt), Gebiet verloren, Stationsangriff abgewehrt oder Station getroffen, Kernmutter besiegt, Galaxie wächst oder schrumpft, neues Fahrzeug, Kreuzer in Dienst',
+      'Jede Szene läuft beim ersten Mal immer, danach höchstens alle 20 Minuten (sonst nur das Banner). Tippen oder Überspringen schließt sie, der Cutscene-Schalter in den Optionen gilt auch hier',
     ],
   },
   {

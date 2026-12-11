@@ -17,6 +17,7 @@ import * as W from './war.js';
 import { frontierReward } from './engine.js';
 import { SECTOR } from './warData.js';
 import { pvpOpen } from './season.js';
+import { record } from './chronicle.js';
 
 export const SIEGE = {
   minCruisers: 2, // koordinierter Angriff braucht mindestens zwei Kreuzer
@@ -39,15 +40,15 @@ export const SIEGE = {
 };
 
 export const RIVALS = [
-  { id: 'r1', name: 'Nachtfalken', icon: '🦅', pid: 'w2', level: 1, mult: 1.0, ships: ['fighter', 'frigate', 'destroyer', 'fighter'] },
-  { id: 'r2', name: 'Graue Lanzen', icon: '🔱', pid: 'w5', level: 2, mult: 1.4, ships: ['destroyer', 'bomber', 'frigate', 'fighter', 'destroyer'] },
-  { id: 'r3', name: 'Orion-Syndikat', icon: '🌠', pid: 'w6', level: 3, mult: 1.9, ships: ['bomber', 'destroyer', 'fighter', 'frigate', 'bomber', 'destroyer'] },
+  { id: 'r1', name: 'Nachtfalken', icon: '🦅', pid: 'w2', level: 1, mult: 1.0, ships: ['fighter', 'frigate', 'destroyer', 'fighter'], look: 'falcon' },
+  { id: 'r2', name: 'Graue Lanzen', icon: '🔱', pid: 'w5', level: 2, mult: 1.4, ships: ['destroyer', 'bomber', 'frigate', 'fighter', 'destroyer'], look: 'lance' },
+  { id: 'r3', name: 'Orion-Syndikat', icon: '🌠', pid: 'w6', level: 3, mult: 1.9, ships: ['bomber', 'destroyer', 'fighter', 'frigate', 'bomber', 'destroyer'], look: 'orion' },
   // Neue Systeme (galaxyGen.js): Zwischenstufen, damit kleine und mittlere Flotten passende Ziele finden
-  { id: 'r4', name: 'Rostkorsaren', icon: '☠️', pid: 's5a', level: 1, mult: 0.6, ships: ['fighter', 'frigate', 'fighter'] },
-  { id: 'r5', name: 'Sporenklan', icon: '🍄', pid: 's6b', level: 1, mult: 0.8, ships: ['fighter', 'fighter', 'bomber', 'frigate'] },
-  { id: 'r6', name: 'Eisenfaust', icon: '✊', pid: 's7a', level: 2, mult: 1.15, ships: ['destroyer', 'frigate', 'bomber', 'destroyer'] },
-  { id: 'r8', name: 'Corvane-Garde', icon: '🦾', pid: 's8b', level: 3, mult: 3.2, ships: ['destroyer', 'bomber', 'frigate', 'fighter', 'destroyer', 'bomber'] },
-  { id: 'r7', name: 'Kobalt-Kartell', icon: '💠', pid: 's9a', level: 2, mult: 1.6, ships: ['bomber', 'fighter', 'destroyer', 'frigate', 'bomber'] },
+  { id: 'r4', name: 'Rostkorsaren', icon: '☠️', pid: 's5a', level: 1, mult: 0.6, ships: ['fighter', 'frigate', 'fighter'], look: 'falcon' },
+  { id: 'r5', name: 'Sporenklan', icon: '🍄', pid: 's6b', level: 1, mult: 0.8, ships: ['fighter', 'fighter', 'bomber', 'frigate'], look: 'orion' },
+  { id: 'r6', name: 'Eisenfaust', icon: '✊', pid: 's7a', level: 2, mult: 1.15, ships: ['destroyer', 'frigate', 'bomber', 'destroyer'], look: 'lance' },
+  { id: 'r8', name: 'Corvane-Garde', icon: '🦾', pid: 's8b', level: 3, mult: 3.2, ships: ['destroyer', 'bomber', 'frigate', 'fighter', 'destroyer', 'bomber'], look: 'lance' },
+  { id: 'r7', name: 'Kobalt-Kartell', icon: '💠', pid: 's9a', level: 2, mult: 1.6, ships: ['bomber', 'fighter', 'destroyer', 'frigate', 'bomber'], look: 'orion' },
 ];
 export const rivalDef = (rid) => RIVALS.find((r) => r.id === rid);
 const planetDef = (pid) => SECTOR.planets.find((p) => p.id === pid);
@@ -74,7 +75,7 @@ export function rivalFleet(state, rid, scale = 1) {
   const target = r.mult * scale * refPower(state);
   let best = null;
   for (let L = 1; L <= SHIPS.maxLevel; L++) {
-    const f = { name: r.name, capital: { level: L }, ships: r.ships.map((cls) => ({ cls, level: L })) };
+    const f = { name: r.name, look: r.look, capital: { level: L }, ships: r.ships.map((cls) => ({ cls, level: L })) };
     const d = Math.abs(fleetPower(f) - target);
     if (!best || d < best.d) best = { f, d };
   }
@@ -323,7 +324,8 @@ export function resolveSiege(state, war, cruisers, group, rng = Math.random) {
     return { ...c, op: null, repair: cap, escorts };
   });
   let cur = { ...free, fleet: damaged, war };
-  let w = pushSpace(war, { id: `${Math.floor(now)}-${rid}-siege`, t: now, kind: 'siege', cid: sim.lead, pid: r.pid, seed: seedOf(free, rid, 0), a: pvpFleet(sim.mine), b: pvpFleet(sim.foe), opts: { hpB: sim.mods.hp }, won: sim.won, aName: sim.mine.name, bName: r.name });
+  let w = pushSpace(war, { id: `${Math.floor(now)}-${rid}-siege`, t: now, kind: 'siege', station: 'b', cid: sim.lead, pid: r.pid, seed: seedOf(free, rid, 0), a: pvpFleet(sim.mine), b: pvpFleet(sim.foe), opts: { hpB: sim.mods.hp }, won: sim.won, aName: sim.mine.name, bName: r.name });
+  record(w, { kind: sim.won ? 'siege-won' : 'siege-lost', name: r.name, replay: { type: 'space', a: pvpFleet(sim.mine), b: pvpFleet(sim.foe), seed: seedOf(free, rid, 0), won: sim.won, aName: sim.mine.name, bName: r.name, opts: { hpB: sim.mods.hp }, station: 'b' } });
   const siege0 = getSiege(state);
   const mor = morale(state);
   const m2 = Math.max(-SIEGE.moraleMax, Math.min(SIEGE.moraleMax, mor + (sim.won ? 1 : -1)));
