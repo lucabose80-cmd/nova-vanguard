@@ -73,6 +73,9 @@ export const PLANET_TYPES = {
   },
 };
 
+/** Kernfresser, die auf Kollapskern-Welten hausen (Grafik pixel/rig/devourer.js, Werte data.js). */
+export const CORE_BROOD = ['coreLarva', 'coreBurrower', 'coreSpewer', 'coreHusk', 'coreMother'];
+
 /** Junge Welten (nach einem Sternbruch neu entstanden): zusätzlicher Faktor auf den Herrschaftsbonus. */
 export const NEWBORN_BONUS = 1.5;
 

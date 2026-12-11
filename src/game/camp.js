@@ -2,7 +2,7 @@
 // danach Raumschiff (Flaggschiff gebaut) und Raumstation (fleet.js).
 import { baseLevel, nextTierHint, expStatus } from './base.js';
 import { hasShip } from './engine.js';
-import { hasStation } from './fleet.js';
+import { hasStation, stationWreck } from './fleet.js';
 
 export const CAMP_STAGES = [
   { id: 'camp', name: 'Feldlager', icon: '⛺', env: 'ground', open: true },
@@ -32,8 +32,18 @@ export function campStage(state) {
 export function campNextHint(state) {
   const idx = campStage(state);
   if (idx < 2 && baseLevel(state) < 2) return nextTierHint(state);
+  if (idx === 3 && stationWreck(state)) return 'Die Station ist als Wrack im Orbit: in der Werft neu bauen';
   return CAMP_STAGES[idx + 1]?.hint ?? null;
 }
 
 /** Hinweispunkt am Tab: Mission zurück. */
 export const campAlert = (state) => expStatus(state).some((e) => e.ready);
+
+/** Zustand der Station für die Lagerszene: Wrack, beschädigt, Anflug (0..1) mit Quelle und Alarm. */
+export function campStationView(state, raidApi) {
+  const wreck = !!stationWreck(state) && hasShip(state);
+  const hurt = hasStation(state) && raidApi.stationHurt(state);
+  const inc = hasStation(state) ? raidApi.raidIncoming(state) : null;
+  const now = state.war?.time ?? 0;
+  return { wreck, hurt, inc: inc ? { p: Math.max(0, Math.min(1, (now - inc.from) / Math.max(1, inc.arrive - inc.from))), src: inc.src, alarm: !!inc.alarm } : null };
+}

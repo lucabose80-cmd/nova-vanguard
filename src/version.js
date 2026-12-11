@@ -1,13 +1,32 @@
-export const APP_VERSION = '0.9.94';
+export const APP_VERSION = '0.9.96';
 
 export const CHANGELOG = [
   {
-    version: '0.9.94',
+    version: '0.9.96',
     date: '2026-12-11',
     changes: [
       'Die Galaxie wächst mit den Spielern: Pro Spieler gibt es ungefähr ein Randsystem (mindestens 3, höchstens 12), dazu bis zu 12 Startwelten. Neue Systeme erscheinen beim Saisonwechsel, im Saisonrückblick steht, welche',
       'Schrumpfen nur über die Story: Gehen über eine ganze Saison weniger Spieler mit, reißt der nächste Sternbruch die überzähligen, verwaisten Randsysteme aus der Karte. Kern, Heimatsysteme und Systeme mit Stationen anderer Piloten bleiben',
       'Alte Spielstände behalten ihre Karte; verschwundene Systeme werden sauber aufgelöst (Station und Standort zurück in die Heimat). Die Spielerzahl kommt aus einer austauschbaren Quelle, später aus Firebase',
+    ],
+  },
+  {
+    version: '0.9.95',
+    date: '2026-12-11',
+    changes: [
+      'Die Kernfresser haben eigene Gegner: Kernlarve, Kernbohrer, Glutspeier, Schwerkraftpanzer und der Boss Kernmutter Ysh. Schwarzer Panzer mit Magmarissen, eigene Köpfe, Waffen und Palette im Figurensystem',
+      'Neuer Kampfstil: Bohrbisse, Magmaspeier, Schwerkraftsog (Panzerung, Durchschlag hilft) und die Singularität der Kernmutter, die man unterbrechen muss',
+      'Sternbruch-Wellen bestehen jetzt aus Kernfressern; auf Kollapskern-Welten siehst du, wer dort haust (zugeklappt, Handy bleibt übersichtlich)',
+      'Die Bilanz der Vorsaison bestimmt, wie viele Planeten ein Sternbruch zerreißt: überrannt 3, gehalten 2, zurückgeschlagen 1. Der Rückblick nennt die weiteren Brüche',
+    ],
+  },
+  {
+    version: '0.9.94',
+    date: '2026-12-11',
+    changes: [
+      'Das Lager lebt bei Überfällen: Angreifer laufen durch das Tor an, deine Wachen schießen von ihren Posten, bei Niederlage glüht das Lager rot. Die Animation läuft direkt in der Lager-Szene (Feldlager, Außenposten, Festung)',
+      'Raumstation im Lager: Anflug-Warnung mit blinkendem Rand und näherkommenden Schiffen, dann eine kurze Raumschlacht an der Station. Beschädigte Station raucht und funkt; ist die Station zerstört, treibt ihr Wrack im Orbit (Neubau in der Werft)',
+      'Am Lager-Tab gibt es bei Anflug oder Schaden einen Knopf direkt zur Abwehr/Reparatur',
     ],
   },
   {
