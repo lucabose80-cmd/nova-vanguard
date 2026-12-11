@@ -7,7 +7,7 @@
 //   war.spaceLog    letzte Raumschlachten (Seed + Flotten, die Szene spielt sie daraus ab)
 import { SHIP_CLASSES, FLEET, FACTION_FLEETS } from './shipData.js';
 import { simulateBattle, battleChance, fleetLevel, fleetPower, composition } from './spaceBattle.js';
-import { frontierReward } from './engine.js';
+import { frontierReward, hasShip } from './engine.js';
 import { SECTOR, FACTIONS, PLAYER } from './warData.js';
 import { record } from './chronicle.js';
 
@@ -20,8 +20,19 @@ const warTime = (state) => state.war?.time ?? 0;
 const planet = (pid) => SECTOR.planets.find((p) => p.id === pid);
 
 export const getCruisers = (state) => state.fleet?.cruisers ?? [];
-export const findCruiser = (state, cid) => getCruisers(state).find((c) => c.id === cid);
-export const cruiserLevel = (c) => c?.level ?? 1;
+
+// Flaggschiff (das Raumschiff aus fleet.js): eigene Begleitflotte wie ein Kreuzer, stärker (Start-Stufe 2, bis Stufe 7)
+// und nimmt an koordinierten Stationsangriffen teil. state.fleet.flag = { level, escorts, repair, op } (nur wenn das Schiff steht).
+export const FLAG_ID = 'flag';
+export const FLAG = { name: 'Flaggschiff', baseLevel: 2, maxLevel: 7, costMult: 1.5 };
+export const hasFlagship = (state) => hasShip(state);
+export const getFlagship = (state) => (hasFlagship(state) ? { id: FLAG_ID, flag: true, name: FLAG.name, crew: [FLAG_ID], ...(state.fleet?.flag ?? {}) } : null);
+export const isFlagship = (c) => c?.id === FLAG_ID;
+/** Das Flaggschiff steckt am Boden fest (Bodenoperation läuft): nicht für Raumeinsätze frei. */
+export const flagshipBusy = (state) => !!state.war?.op || !!state.fleet?.flag?.op;
+export const findCruiser = (state, cid) => (cid === FLAG_ID ? getFlagship(state) : getCruisers(state).find((c) => c.id === cid));
+export const cruiserLevel = (c) => c?.level ?? (c?.id === FLAG_ID ? FLAG.baseLevel : 1);
+export const maxLevelOf = (c) => (c?.id === FLAG_ID ? FLAG.maxLevel : FLEET.cruiserMaxLevel);
 export const escortSlots = (c) => FLEET.slots(cruiserLevel(c));
 
 /** Begleitschiffe eines Kreuzers (neue Kreuzer bekommen die Startbesatzung). */
@@ -50,11 +61,17 @@ const price = (state, kills) => Math.ceil(Math.max(FLEET.cost.minCredits * (kill
 
 export const escortBuildCost = (state) => price(state, FLEET.cost.build);
 export const escortUpgradeCost = (state, level) => price(state, FLEET.cost.upgrade * Math.pow(FLEET.cost.upgradeGrowth, level - 1));
-export const cruiserUpgradeCost = (state, level) => price(state, FLEET.cost.cruiser * Math.pow(FLEET.cost.cruiserGrowth, level - 1));
+export const cruiserUpgradeCost = (state, level, c = null) => price(state, FLEET.cost.cruiser * Math.pow(FLEET.cost.cruiserGrowth, level - 1) * (isFlagship(c) ? FLAG.costMult : 1));
 /** Sofortreparatur kostet ein Viertel des Aufrüstpreises der aktuellen Stufe. */
 export const repairCost = (state, level) => Math.ceil(escortUpgradeCost(state, level) / 4);
 
 function patchCruiser(state, cid, fn) {
+  if (cid === FLAG_ID) {
+    const fl = getFlagship(state);
+    if (!fl) return state;
+    const { id, flag, name, crew, ...rest } = fn({ ...fl, escorts: escortsOf(fl).map((e) => ({ ...e })) });
+    return { ...state, fleet: { ...state.fleet, flag: rest } };
+  }
   const cruisers = getCruisers(state).map((c) => (c.id === cid ? fn({ ...c, escorts: escortsOf(c).map((e) => ({ ...e })) }) : c));
   return { ...state, fleet: { ...state.fleet, cruisers } };
 }
@@ -95,12 +112,12 @@ export function scrapEscort(state, cid, idx) {
 
 export function canUpgradeCruiser(state, cid) {
   const c = findCruiser(state, cid);
-  return !!c && cruiserLevel(c) < FLEET.cruiserMaxLevel && state.credits >= cruiserUpgradeCost(state, cruiserLevel(c));
+  return !!c && cruiserLevel(c) < maxLevelOf(c) && state.credits >= cruiserUpgradeCost(state, cruiserLevel(c), c);
 }
 
 export function upgradeCruiser(state, cid) {
   if (!canUpgradeCruiser(state, cid)) return state;
-  const cost = cruiserUpgradeCost(state, cruiserLevel(findCruiser(state, cid)));
+  const cost = cruiserUpgradeCost(state, cruiserLevel(findCruiser(state, cid)), findCruiser(state, cid));
   const next = patchCruiser(state, cid, (c) => ({ ...c, level: cruiserLevel(c) + 1 }));
   return { ...next, credits: state.credits - cost };
 }
@@ -297,6 +314,12 @@ export function mapFleets(state) {
     const f = cruiserFleet(state, c);
     const target = c.op?.planet ?? c.op?.pid;
     out.push({ kind: 'own', id: c.id, name: f.name, system: target ? planet(target)?.system : cruiserPost(state, c) ? planet(cruiserPost(state, c))?.system : station?.system, pid: target ?? cruiserPost(state, c) ?? null, posted: !!cruiserPost(state, c), ready: cruiserReady(state, c), ...fleetBadge(f) });
+  }
+  const fl = getFlagship(state);
+  if (fl && (state.fleet.flag?.escorts?.length || fl.op)) {
+    const f = cruiserFleet(state, fl);
+    const target = fl.op?.planet;
+    out.push({ kind: 'own', id: FLAG_ID, name: f.name, system: target ? planet(target)?.system : station?.system, pid: target ?? null, posted: false, ready: cruiserReady(state, fl), ...fleetBadge(f) });
   }
   for (const p of SECTOR.planets) {
     const g = guardFleet(state, p.id);

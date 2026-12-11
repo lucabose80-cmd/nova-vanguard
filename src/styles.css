@@ -871,3 +871,6 @@ body[data-guide-target="rivals"] [data-guide="rivals"] { outline: 2px solid #ffd
 .annals-body p { margin: 6px 0; }
 .annals-honor { border-left: 3px solid var(--gold); padding-left: 8px; }
 .annals-honor.you { border-left-color: #6aff9a; }
+
+/* Handy: Tippflächen im Stationsangriff und in der Flottenansicht mind. 40 px */
+.siege .chip, .fleet-sheet .btn-small, .fleet .garrison-chips .chip { min-height: 40px; }

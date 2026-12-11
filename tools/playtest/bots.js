@@ -9,6 +9,7 @@ import { expStatus, claimExpedition, sendExpedition, canSendExpedition } from '.
 import { RESEARCH, startResearch, syncResearch, dataFree, nodeInfo } from '../../src/game/meta.js';
 import * as F from '../../src/game/fleet.js';
 import * as FL from '../../src/game/flotilla.js';
+import * as SGM from '../../src/game/siege.js';
 import { SHIP_CLASSES } from '../../src/game/shipData.js';
 import { MISSIONS, sendMission, suggestCrew, missionBlock, toggleGuard, guardIds, baseTier, baseLevel, atBase } from '../../src/game/base.js';
 
@@ -244,6 +245,26 @@ function fleetStep(s, ctx) {
       idle = true;
       const home = posted ? null : ctx.SECTOR.planets.find((p) => FL.canPost(s, k.id, p.id));
       if (home) s = ctx.act('postCruiser', FL.postCruiser, s, k.id, home.id); // Verteidigungsflotte statt im Dock zu stehen
+    }
+  }
+  // Flaggschiff: eigene Begleitflotte ausbauen (nur wenn kein Bodeneinsatz läuft), dann koordinierte Stationsangriffe
+  if (FL.hasFlagship?.(s) && F.hasStation(s)) {
+    if (!s.war.op && !s.fleet?.flag?.op) s = escortStep(s, ctx, FL.FLAG_ID);
+    const SG = SGM;
+    if (SG && !s.war.op) {
+      const ready = SG.readyCruisers(s).map((c) => c.id);
+      if (ready.length >= 2) {
+        let best = null;
+        for (const r of SG.RIVALS) {
+          for (const n of [ready.length, Math.max(2, ready.length - 1)]) {
+            const ids = ready.slice(0, n);
+            const pv = SG.siegePreview(s, r.id, ids);
+            if (pv.reason) continue;
+            if (pv.chance >= 0.7 && (!best || r.mult > best.mult)) best = { rid: r.id, ids, mult: r.mult };
+          }
+        }
+        if (best) s = ctx.act('startSiege', SG.startSiege, s, best.rid, best.ids);
+      }
     }
   }
   // Keine Ziele in Reichweite: Station Richtung Front verlegen (teuer), wenn reichlich Geld da ist
