@@ -6,7 +6,8 @@
 //   Lokal simuliert advanceWar die KI. Online kommt der Sektor vom Server, und Angriffe
 //   werden dort aufgelöst (resolveAttack bleibt dieselbe Rechnung).
 // - state.command ist dauerhaft und persönlich: Skillpunkte, Kommando-Baum, Ausbilder.
-import { teamStats, regionCleared, zoneInfo, teamMembers, frontierReward, isAway } from './engine.js';
+import { teamStats, regionCleared, zoneInfo, teamMembers, frontierReward, isAway, hasShip } from './engine.js';
+import { stationSystem, stationDefMult, advanceFleet, cruiserName } from './fleet.js';
 import { matchupFactor, FACTION_PROFILES } from './matchup.js';
 import { squadSide, aiSide, clash } from './warCombat.js';
 import { WORLD, RARITIES } from './data.js';
@@ -438,7 +439,7 @@ export function defendClash(state, pid, atk, faction, { hq = false, buff = 1 } =
   const ids = garrisonOf(state, pid);
   const def = squadSide(state, ids);
   const edge = edgeVs(membersOf(state, ids), faction);
-  const terrain = holdDefMult(getWar(state), pid);
+  const terrain = holdDefMult(getWar(state), pid) * stationDefMult(state, pid); // Station im System: Versorgung aus dem Orbit
   return clash(aiSide(atk, faction, anchorBoss()), def, { defMult: garrisonMult(state) * (hq ? WAR.hqMult : 1) * buff * edge * terrain });
 }
 
@@ -457,14 +458,14 @@ export function defensePower(state, pid, idx) {
   const war = getWar(state);
   const owner = ownerAt(war.sector[pid], idx);
   const mult = idx === HQ ? WAR.hqMult : 1;
-  if (owner === PLAYER) return playerGarrisonPower(state, pid) * mult * holdDefMult(war, pid);
+  if (owner === PLAYER) return playerGarrisonPower(state, pid) * mult * holdDefMult(war, pid) * stationDefMult(state, pid);
   return (aiGarrisonPower(planetDef(pid).tier, owner, war.sector[pid].fort) * mult * attackDefMult(war, pid)) / teamEdgeVs(state, owner);
 }
 
 /** Flugzeit in ein System, in dem du noch nicht Fuß gefasst hast (Systemsprung). */
 export function opTravel(state, pid) {
   const sys = systemOf(pid);
-  const there = SECTOR.planets.some((p) => p.system === sys && hasPresence(state, p.id)) || (sys === HOME_SYSTEM && warUnlocked(state));
+  const there = SECTOR.planets.some((p) => p.system === sys && hasPresence(state, p.id)) || (sys === HOME_SYSTEM && warUnlocked(state)) || stationSystem(state) === sys;
   return there ? 0 : WAR.travel.systemHop * (1 - skillValue(state, 'recon'));
 }
 
@@ -566,8 +567,9 @@ export function winChance(atk, def) {
 
 // ---------- Aktionen ----------
 
+/** Ohne Raumschiff (fleet.js) kein Flug zu anderen Planeten, also auch kein Krieg. */
 export function joinWar(state) {
-  if (!warUnlocked(state) || state.war?.joined) return state;
+  if (!warUnlocked(state) || state.war?.joined || !hasShip(state)) return state;
   const war = { ...getWar(state), joined: true };
   addWarLog(war, `🛰️ Du trittst dem Krieg im ${SECTOR.name} bei.`);
   return { ...state, war, command: getCommand(state) };
@@ -820,6 +822,38 @@ function resolveIncoming(state, war, t, rng, events) {
   }
 }
 
+/** Eine angekommene Operation gegen ein Gebiet/HQ austragen (Flaggschiff oder Kreuzer). Gibt die Beute zurück. */
+function resolvePlanetOp(state, war, op, rng, events, by = null) {
+  const p = planetDef(op.planet);
+  const s2 = { ...state, war };
+  const def = defensePower(s2, op.planet, op.idx);
+  const team = (op.team ?? state.team).filter((id) => state.roster.some((c) => c.id === id));
+  const ch = attackChance(s2, op.planet, op.idx, team);
+  const label = (op.idx === HQ ? `Hauptquartier` : p.regions[op.idx]) + (by ? ` [${by}]` : '');
+  let loot = 0;
+  if (ownerAt(war.sector[op.planet], op.idx) === PLAYER) {
+    // schon deins (z. B. doppelt gestartet)
+  } else if (op.idx === HQ && !holdsMajority(war.sector[op.planet], PLAYER)) {
+    events.failed = { planet: op.planet, idx: op.idx };
+    addWarLog(war, `❌ Angriff auf das HQ von ${p.name} abgebrochen: Du hältst nicht mehr die Mehrheit der Gebiete.`);
+  } else if (rng() < ch) {
+    const prev = ownerAt(war.sector[op.planet], op.idx);
+    setOwner(war, op.planet, op.idx, PLAYER);
+    war.sector[op.planet] = { ...war.sector[op.planet], shield: WAR.captureShield, lastAi: isFaction(prev) ? prev : war.sector[op.planet].lastAi };
+    loot = Math.round(captureLoot(op.planet, s2) * lootFactor(op.power, def));
+    events.captured = { planet: op.planet, idx: op.idx };
+    addWarLog(war, `✅ ${label} (${p.name}) erobert! +${loot} Credits`);
+    if (op.idx === HQ) {
+      addWarLog(war, `👑 ${p.name} gehört dir: ${formatBonus(p.bonus)}`);
+      events.claimed = op.planet;
+    }
+  } else {
+    events.failed = { planet: op.planet, idx: op.idx };
+    addWarLog(war, `❌ Angriff auf ${label} (${p.name}) abgewehrt (Siegchance war ${Math.round(ch * 100)} %).`);
+  }
+  return loot;
+}
+
 /** Lässt dt Sekunden Krieg vergehen: Operation, Haltezeiten, Schilde, KI-Angriffe. */
 export function advanceWar(state, dt, rng = Math.random) {
   if (!state.war?.joined) return { state, events: {} };
@@ -831,6 +865,7 @@ export function advanceWar(state, dt, rng = Math.random) {
     if (alive.length !== Object.keys(war.revenge).length) war.revenge = Object.fromEntries(alive);
   }
   let credits = state.credits;
+  let fleet = state.fleet;
 
   for (const p of SECTOR.planets) {
     const sp = war.sector[p.id];
@@ -874,34 +909,20 @@ export function advanceWar(state, dt, rng = Math.random) {
       }
     } else {
       war.op = null;
-      const p = planetDef(op.planet);
-      const s2 = { ...state, war };
-      const def = defensePower(s2, op.planet, op.idx);
-      const team = (op.team ?? state.team).filter((id) => state.roster.some((c) => c.id === id));
-      const ch = attackChance(s2, op.planet, op.idx, team);
-      const label = op.idx === HQ ? `Hauptquartier` : p.regions[op.idx];
-      if (ownerAt(war.sector[op.planet], op.idx) === PLAYER) {
-        // schon deins (z. B. doppelt gestartet)
-      } else if (op.idx === HQ && !holdsMajority(war.sector[op.planet], PLAYER)) {
-        events.failed = { planet: op.planet, idx: op.idx };
-        addWarLog(war, `❌ Angriff auf das HQ von ${p.name} abgebrochen: Du hältst nicht mehr die Mehrheit der Gebiete.`);
-      } else if (rng() < ch) {
-        const prev = ownerAt(war.sector[op.planet], op.idx);
-        setOwner(war, op.planet, op.idx, PLAYER);
-        war.sector[op.planet] = { ...war.sector[op.planet], shield: WAR.captureShield, lastAi: isFaction(prev) ? prev : war.sector[op.planet].lastAi };
-        const loot = Math.round(captureLoot(op.planet, s2) * lootFactor(op.power, def));
-        credits += loot;
-        events.captured = { planet: op.planet, idx: op.idx };
-        addWarLog(war, `✅ ${label} (${p.name}) erobert! +${loot} Credits`);
-        if (op.idx === HQ) {
-          addWarLog(war, `👑 ${p.name} gehört dir: ${formatBonus(p.bonus)}`);
-          events.claimed = op.planet;
-        }
-      } else {
-        events.failed = { planet: op.planet, idx: op.idx };
-        addWarLog(war, `❌ Angriff auf ${label} (${p.name}) abgewehrt (Siegchance war ${Math.round(ch * 100)} %).`);
-      }
+      credits += resolvePlanetOp(state, war, op, rng, events);
     }
+  }
+
+  // Kreuzer-Operationen (Raumstation, fleet.js): gleiche Auflösung wie beim Flaggschiff
+  if (state.fleet?.cruisers?.some((k) => k.op)) {
+    const cruisers = state.fleet.cruisers.map((k, i) => {
+      if (!k.op) return k;
+      const op = { ...k.op, left: k.op.left - dt };
+      if (op.left > 0) return { ...k, op };
+      credits += resolvePlanetOp(state, war, op, rng, events, cruiserName(i));
+      return { ...k, op: null };
+    });
+    fleet = { ...state.fleet, cruisers };
   }
 
   // Tagesfenster für Angriffe auf dich
@@ -937,5 +958,6 @@ export function advanceWar(state, dt, rng = Math.random) {
     }
   }
 
-  return { state: { ...state, war, credits }, events };
+  const next = { ...state, war, credits, ...(fleet ? { fleet } : {}) };
+  return { state: state.fleet?.station?.moving ? advanceFleet(next, dt) : next, events };
 }

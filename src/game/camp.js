@@ -1,13 +1,15 @@
 // Lager-Tab: das Lager wächst sichtbar mit. Die Stufen 0-2 folgen der Basisstufe (base.js),
-// Raumschiff und Raumstation sind als spätere Stufen schon vorgesehen (noch gesperrt, nur Vorschau).
+// danach Raumschiff (Flaggschiff gebaut) und Raumstation (fleet.js).
 import { baseLevel, nextTierHint, expStatus } from './base.js';
+import { hasShip } from './engine.js';
+import { hasStation } from './fleet.js';
 
 export const CAMP_STAGES = [
   { id: 'camp', name: 'Feldlager', icon: '⛺', env: 'ground', open: true },
   { id: 'outpost', name: 'Außenposten', icon: '🏗️', env: 'ground', open: true },
   { id: 'fortress', name: 'Festung', icon: '🏰', env: 'ground', open: true },
-  { id: 'ship', name: 'Raumschiff', icon: '🚀', env: 'space', open: false, hint: 'Kommt später: eigenes Schiff nach der Eroberung eines Planeten' },
-  { id: 'station', name: 'Raumstation', icon: '🛰️', env: 'space', open: false, hint: 'Kommt später: Station über deinem Sternensystem' },
+  { id: 'ship', name: 'Raumschiff', icon: '🚀', env: 'space', open: true, hint: 'Ganz Kepler-7 erobern, dann in der Werft das Raumschiff bauen' },
+  { id: 'station', name: 'Raumstation', icon: '🛰️', env: 'space', open: true, hint: 'Im Galaxiekrieg einen ganzen Planeten besetzen, dann die Station bauen' },
 ];
 
 /** Die Gebäude, die man im Lager antippt (Reihenfolge = Reihenfolge der Beschriftung). */
@@ -20,12 +22,16 @@ export const CAMP_BUILDINGS = [
 ];
 
 /** Aktuelle Stufe des Lagers (Index in CAMP_STAGES). */
-export const campStage = (state) => Math.min(baseLevel(state), CAMP_STAGES.findLastIndex((s) => s.open));
+export function campStage(state) {
+  if (hasStation(state)) return 4;
+  if (hasShip(state)) return 3;
+  return Math.min(baseLevel(state), 2);
+}
 
 /** Hinweis zur nächsten Stufe (Text) oder null. */
 export function campNextHint(state) {
   const idx = campStage(state);
-  if (idx < 2) return nextTierHint(state);
+  if (idx < 2 && baseLevel(state) < 2) return nextTierHint(state);
   return CAMP_STAGES[idx + 1]?.hint ?? null;
 }
 

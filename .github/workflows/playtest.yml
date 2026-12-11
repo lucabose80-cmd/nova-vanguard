@@ -22,7 +22,16 @@ on:
 jobs:
   playtest:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    # Seit Hyperion per Raumschiff erreichbar ist, laufen die Bots länger: auf vier parallele Gruppen verteilt
+    strategy:
+      fail-fast: false
+      matrix:
+        group:
+          - optimizer,tactician
+          - casual,casualAuto,idler,brute
+          - chaos,chaosLate,seasonCasual,seasonIdler
+          - seasonist,chaosSeason
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,13 +40,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+        if: strategy.job-index == 0
       - name: Bot-Playtest
-        run: npm run playtest -- --hours ${{ github.event.inputs.hours || '72' }} --seeds ${{ github.event.inputs.seeds || '2' }}
+        run: npm run playtest -- --hours ${{ github.event.inputs.hours || '72' }} --seeds ${{ github.event.inputs.seeds || '2' }} --bots ${{ matrix.group }}
       - name: Bericht in die Zusammenfassung
         if: always()
         run: test -f playtest-report/report.md && cat playtest-report/report.md >> "$GITHUB_STEP_SUMMARY" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: playtest-report
+          name: playtest-report-${{ strategy.job-index }}
           path: playtest-report/

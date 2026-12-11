@@ -1,0 +1,162 @@
+// Werft & Flotte: Raumschiff, Raumstation, Kreuzer (Logik in game/fleet.js). Am Handy als Sheet aus dem Lager.
+import * as F from '../game/fleet.js';
+import * as W from '../game/war.js';
+import { hasShip, spaceUnlocked } from '../game/engine.js';
+import { CLASSES } from '../game/data.js';
+import { SYSTEMS } from '../game/warData.js';
+import { fmt, fmtDuration } from './format.js';
+
+const pct = (x) => `${Math.round(x * 100)} %`;
+const sysName = (id) => SYSTEMS[id]?.name ?? id;
+
+function Cost({ game, cost }) {
+  return <small className={game.credits >= cost ? '' : 'muted'}>💰 {fmt(cost)}</small>;
+}
+
+function ShipCard({ game, actions }) {
+  const f = F.getFleet(game);
+  if (hasShip(game)) {
+    return (
+      <div className="fleet-card">
+        <b>🚀 Flaggschiff {F.SHIP_NAME}</b>
+        <div className="muted">Trägt dein Einsatzteam: Flüge zu anderen Planeten und Operationen im Galaxiekrieg.</div>
+      </div>
+    );
+  }
+  const cost = F.shipCost(game);
+  return (
+    <div className="fleet-card">
+      <b>🚀 Flaggschiff {F.SHIP_NAME}</b>
+      <div className="muted">
+        {spaceUnlocked(game)
+          ? `Ohne Raumschiff kein Flug zu anderen Planeten (Hyperion, Galaxiekrieg).${f.plans.ship ? ' Bauplan vorhanden: Neubau zum halben Preis.' : ''}`
+          : '🔒 Erst ganz Kepler-7 erobern, dann kann die Werft ein Schiff bauen.'}
+      </div>
+      {spaceUnlocked(game) && (
+        <button className="btn btn-primary" disabled={!F.canBuildShip(game)} onClick={actions.buildShip}>
+          🛠️ Raumschiff bauen <Cost game={game} cost={cost} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function StationCard({ game, actions }) {
+  const st = game.fleet?.station;
+  if (!st) {
+    const ready = F.stationReady(game);
+    return (
+      <div className="fleet-card">
+        <b>🛰️ Raumstation {F.STATION_NAME}</b>
+        <div className="muted">Koordiniert mehrere Schiffe: Kreuzer mit eigener Crew fliegen parallel zum Flaggschiff Angriffe. Garnisonen im Stationssystem +{Math.round((F.FLEET.stationGarrison - 1) * 100)} %.</div>
+        {ready
+          ? <button className="btn btn-primary" disabled={!F.canBuildStation(game)} onClick={actions.buildStation}>🛠️ Station bauen <Cost game={game} cost={F.stationCost(game)} /></button>
+          : <div className="muted">🔒 Erst im Galaxiekrieg einen ganzen Planeten besetzen (HQ).</div>}
+      </div>
+    );
+  }
+  const lvl = F.stationLevel(game);
+  const targets = F.moveTargets(game);
+  return (
+    <div className="fleet-card">
+      <b>🛰️ {F.STATION_NAME} <span className="muted">Stufe {lvl} · {F.cruiserSlots(game)} Docks</span></b>
+      {st.damaged ? (
+        <>
+          <div className="war-warn">💥 Beim Purge beschädigt: keine Kreuzer, keine Reichweite. {hasShip(game) ? '' : 'Erst das Flaggschiff neu bauen.'}</div>
+          <button className="btn btn-primary" disabled={!F.canRepairStation(game)} onClick={actions.repairStation}>🔧 Reparieren <Cost game={game} cost={F.repairCost(game)} /></button>
+        </>
+      ) : st.moving ? (
+        <div className="war-op">
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <span>🧭 Verlegung nach {sysName(st.moving.to)}</span>
+            <span className="muted">{fmtDuration(st.moving.left)}</span>
+          </div>
+          <div className="bar bar-wave"><div className="bar-fill" style={{ width: pct(1 - st.moving.left / st.moving.total), background: 'var(--accent)' }} /></div>
+        </div>
+      ) : (
+        <>
+          <div className="muted">📍 {sysName(st.system)} · Reichweite: {F.stationRange(game).map(sysName).join(', ')}</div>
+          {Number.isFinite(F.upgradeCost(game)) && (
+            <button className="btn" disabled={!F.canUpgradeStation(game)} onClick={actions.upgradeStation}>
+              ⬆️ Ausbau auf Stufe {lvl + 1} (+1 Dock) <Cost game={game} cost={F.upgradeCost(game)} />
+            </button>
+          )}
+          {targets.length > 0 && (
+            <details className="fleet-move">
+              <summary>🧭 Station verlegen <span className="muted">(sehr teuer, {fmtDuration(F.FLEET.move.time)})</span></summary>
+              <div className="muted">Kostet 💰 {fmt(F.moveCost(game))}. Kreuzer müssen im Dock sein.</div>
+              {targets.map((sys) => (
+                <button key={sys} className="btn btn-small" disabled={!F.canMoveStation(game, sys)} onClick={() => actions.moveStation(sys)}>
+                  Nach {sysName(sys)}
+                </button>
+              ))}
+            </details>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function CruiserCard({ game, actions, k, i }) {
+  const crew = k.crew.map((id) => game.roster.find((c) => c.id === id)).filter(Boolean);
+  const free = k.op ? [] : F.crewCandidates(game).slice(0, 8);
+  const p = k.op && W.planetDef(k.op.planet);
+  return (
+    <div className="fleet-card">
+      <b>⚔️ {F.cruiserName(i)} <span className="muted">Stärke {fmt(W.groupPower(game, k.crew))}</span></b>
+      {k.op ? (
+        <div className="war-op">
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <span>🚀 {k.op.idx === W.HQ ? 'Hauptquartier' : p.regions[k.op.idx]} ({p.name})</span>
+            <span className="muted">{fmtDuration(Math.max(0, k.op.left))}</span>
+          </div>
+          <div className="bar bar-wave"><div className="bar-fill" style={{ width: pct(1 - k.op.left / k.op.total), background: 'var(--accent)' }} /></div>
+          <button className="btn btn-small btn-ghost" onClick={() => actions.cancelCruiserOp(k.id)}>Abbrechen</button>
+        </div>
+      ) : (
+        <div className="muted">{crew.length ? 'Bereit. Ziele wählst du auf der Kriegskarte (Knopf 🛰️ am Gebiet).' : 'Ohne Crew bleibt der Kreuzer im Dock.'}</div>
+      )}
+      {crew.length > 0 && F.trainCost(game, k.id) > 0 && (
+        <button className="btn btn-small" disabled={game.credits < F.trainCost(game, k.id)} onClick={() => actions.trainCrew(k.id)}>
+          🎓 Crew auf Lv. {F.trainLevel(game)} trainieren <Cost game={game} cost={F.trainCost(game, k.id)} />
+        </button>
+      )}
+      <div className="garrison-chips">
+        {crew.map((c) => (
+          <button key={c.id} className="chip on" disabled={!!k.op} onClick={() => actions.toggleCrew(k.id, c.id)}>
+            {CLASSES[c.classId]?.icon} {c.name} <small>Lv. {c.level}</small>
+          </button>
+        ))}
+        {crew.length < F.FLEET.crew && free.map((c) => (
+          <button key={c.id} className="chip" onClick={() => actions.toggleCrew(k.id, c.id)}>
+            + {CLASSES[c.classId]?.icon} {c.name} <small>Lv. {c.level}</small>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function FleetPanel({ game, actions }) {
+  const f = F.getFleet(game);
+  const slots = F.cruiserSlots(game);
+  return (
+    <div className="fleet">
+      <ShipCard game={game} actions={actions} />
+      <StationCard game={game} actions={actions} />
+      {f.station && (
+        <>
+          <h4>⚔️ Kreuzer <span className="muted">{f.cruisers.length}/{slots} Docks · Crew je {F.FLEET.crew}</span></h4>
+          {f.cruisers.map((k, i) => <CruiserCard key={k.id} game={game} actions={actions} k={k} i={i} />)}
+          {f.cruisers.length < slots && (
+            <button className="btn" disabled={!F.canBuildCruiser(game)} onClick={actions.buildCruiser}>
+              🛠️ {F.cruiserName(f.cruisers.length)} bauen <Cost game={game} cost={F.cruiserCost(game)} />
+            </button>
+          )}
+          {f.cruisers.length >= slots && F.stationLevel(game) < F.FLEET.docks.length && <div className="muted">Alle Docks belegt. Ausbau der Station bringt Platz für mehr Kreuzer.</div>}
+        </>
+      )}
+    </div>
+  );
+}

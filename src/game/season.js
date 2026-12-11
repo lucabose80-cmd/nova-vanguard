@@ -16,6 +16,7 @@ import { inGrace, lateEventFactor, applyArchive } from './catchup.js';
 import { PURGE_KINDS, FOCUS_MULT, allKinds, pickKind, nameFor, leaderFor } from './purgeKinds.js';
 import { CUSTOM_KINDS } from './chronicleData.js';
 import { applyWorld, collapsePreview, normalizeSector, collapseChain } from './world.js';
+import { purgeFleet } from './fleet.js';
 
 const DAY = 24 * 3600 * 1000;
 
@@ -632,6 +633,8 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
     account,
     command,
     war: newSeasonWar(),
+    // Flotte: Schiffe zerstört (Baupläne bleiben), Station beschädigt im Heimatsystem (fleet.js)
+    ...(state.fleet || state.war?.joined ? { fleet: purgeFleet(state) } : {}),
     // Wachen der Basis: Gefallene austragen (sonst bleiben tote IDs im Spielstand)
     ...(state.base ? { base: { ...state.base, guards: (state.base.guards ?? []).filter((id) => plan.survivors.includes(id)) } } : {}),
     expeditions: [],

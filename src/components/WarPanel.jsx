@@ -5,7 +5,8 @@ import * as W from '../game/war.js';
 import { CLASSES, RARITIES, WORLD, ATTACKS } from '../game/data.js';
 import { PLAYER, FACTIONS, WAR, COMMAND_TREE, JUMPS, FACTION_TACTICS } from '../game/warData.js';
 import { fmt, fmtDuration } from './format.js';
-import { teamMembers, autoUpgradeUnlocked } from '../game/engine.js';
+import { teamMembers, autoUpgradeUnlocked, hasShip } from '../game/engine.js';
+import * as F from '../game/fleet.js';
 import { matchup, FACTION_PROFILES } from '../game/matchup.js';
 import { typeLine, typeInfo, moonsOf, orbitOwner } from '../game/world.js';
 import { ORBIT } from '../game/planetData.js';
@@ -49,7 +50,9 @@ export function WarBar({ game, actions, view, onView }) {
           <li>Ganz eroberte Planeten geben Boni. Garnisonen aus deinem Kader halten sie. Nur Kepler-7 ist nie angreifbar.</li>
           <li>Prestige: Planeten aufgeben oder Veteranen in den Ruhestand schicken bringt Skillpunkte.</li>
         </ul>
-        <button className="btn btn-primary" onClick={actions.joinWar}>🚀 In den Krieg ziehen</button>
+        {hasShip(game)
+          ? <button className="btn btn-primary" onClick={actions.joinWar}>🚀 In den Krieg ziehen</button>
+          : <button className="btn btn-primary" disabled={!F.canBuildShip(game)} onClick={actions.buildShip}>🛠️ Erst Raumschiff bauen <small>💰 {fmt(F.shipCost(game))}</small></button>}
       </div>
     );
   }
@@ -68,6 +71,9 @@ export function WarBar({ game, actions, view, onView }) {
       {over > 0 && <div className="war-warn">Überdehnt: Garnisonen −{pct(Math.min(1 - WAR.overextendFloor, WAR.overextendPenalty * over))}, Fraktionen greifen härter an. Gib einen Planeten auf oder skille Logistik.</div>}
       <IncomingStatus war={war} onAlarm={actions.callAlarm} />
       {war.op && <OpStatus war={war} onCancel={actions.cancelOperation} />}
+      {F.getFleet(game).cruisers.filter((k) => k.op).map((k) => (
+        <div key={k.id} className="muted">🛰️ {F.cruiserName(F.getFleet(game).cruisers.indexOf(k))}: {W.planetDef(k.op.planet).name} · {fmtDuration(Math.max(0, k.op.left))}</div>
+      ))}
       <div className="row war-switch">
         <button className={`btn btn-small ${view === 'map' ? 'btn-primary' : ''}`} onClick={() => onView('map')}>🗺️ Karte</button>
         <button className={`btn btn-small ${view === 'command' ? 'btn-primary' : ''}`} onClick={() => onView('command')}>⭐ Kommando</button>
@@ -124,6 +130,18 @@ function OpStatus({ war, onCancel }) {
       <div className="bar bar-wave"><div className="bar-fill" style={{ width: pct(done), background: 'var(--accent)' }} /></div>
       <button className="btn btn-small btn-ghost" onClick={onCancel}>Abbrechen</button>
     </div>
+  );
+}
+
+/** Kreuzer der Station schicken (nur wenn einer frei ist und das Ziel in Reichweite liegt). */
+function CruiserButton({ game, actions, pid, idx }) {
+  const k = F.cruiserFor(game, pid, idx);
+  if (!k) return null;
+  const ch = W.attackChance(game, pid, idx, k.crew);
+  return (
+    <button className="btn btn-small" title="Kreuzer schicken" onClick={() => actions.startCruiserOp(k.id, pid, idx)}>
+      🛰️ <small>{pct(ch)}</small>
+    </button>
   );
 }
 
@@ -224,6 +242,7 @@ export function PlanetCard({ game, pid, actions, power }) {
               Angreifen <small>{pct(W.attackChance(game, pid, W.HQ))}</small>
             </button>
           )}
+          {hqO !== PLAYER && <CruiserButton game={game} actions={actions} pid={pid} idx={W.HQ} />}
         </li>
         {p.regions.map((name, idx) => {
           const owner = sp.owners[idx];
@@ -241,6 +260,7 @@ export function PlanetCard({ game, pid, actions, power }) {
                   Angreifen <small>{pct(chance)}</small>
                 </button>
               )}
+              {owner !== PLAYER && <CruiserButton game={game} actions={actions} pid={pid} idx={idx} />}
             </li>
           );
         })}

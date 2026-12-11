@@ -28,7 +28,13 @@ export const BASE_TIERS = [
 
 export const newBase = () => ({ raidClock: RAID.interval, shield: 0, breach: 0, log: [], lastRaid: null });
 export const getBase = (state) => state.base ?? newBase();
-const planetOf = (state) => WORLD.find((p) => p.id === (state.location?.planet ?? 'p1')) ?? WORLD[0];
+// Die Basis steht auf dem am weitesten ausgebauten Planeten (bei Gleichstand dem aktuellen):
+// Wer mit dem Raumschiff nach Hyperion fliegt, behält seine Festung auf Kepler-7.
+const levelOn = (state, p) => (p.regions.every((r) => regionCleared(state, p.id, r.id)) ? 2 : regionCleared(state, p.id, p.regions[0].id) ? 1 : 0);
+const planetOf = (state) => {
+  const here = WORLD.find((p) => p.id === (state.location?.planet ?? 'p1')) ?? WORLD[0];
+  return WORLD.reduce((best, p) => (levelOn(state, p) > levelOn(state, best) ? p : best), here);
+};
 
 /** Stufe der Basis auf dem aktuellen Planeten (0 Feldlager, 1 Außenposten, 2 Festung). */
 export function baseLevel(state, planet = planetOf(state)) {

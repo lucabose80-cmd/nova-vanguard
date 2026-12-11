@@ -7,6 +7,7 @@ import * as B from '../../src/game/balance.js';
 import { syncDaily, dailyList, claimDaily } from '../../src/game/daily.js';
 import { expStatus, claimExpedition, sendExpedition, canSendExpedition } from '../../src/game/expedition.js';
 import { RESEARCH, startResearch, syncResearch, dataFree, nodeInfo } from '../../src/game/meta.js';
+import * as F from '../../src/game/fleet.js';
 import { MISSIONS, sendMission, suggestCrew, missionBlock, toggleGuard, guardIds, baseTier, baseLevel, atBase } from '../../src/game/base.js';
 
 /** Sturmbefehl (ab 0.9.5) zünden, sobald bereit. */
@@ -164,13 +165,71 @@ function spendOnUpgrades(state, ctx, budget, ids = state.team) {
   return s;
 }
 
+/** Weiter-Knopf: Bodenfahrzeug bzw. ab Kepler-7-Ende das Raumschiff (ab 0.9.75) bauen, dann weiter. */
+function advance(s, ctx) {
+  let step = G.nextRegionStep(s);
+  if (step?.kind === 'ship' && F.canBuildShip(s)) { s = ctx.act('buildShip', F.buildShip, s); step = G.nextRegionStep(s); }
+  if (step && (step.kind === 'buy' || step.kind === 'travel')) s = ctx.act('advanceRegion', G.advanceRegion, s);
+  return s;
+}
+
+/** Nächstes Sparziel der Flotte (Preis) oder 0. */
+function fleetGoal(s) {
+  if (!s.war?.joined) return 0;
+  if (F.stationReady(s) && !F.hasStation(s)) return F.stationCost(s);
+  if (F.stationDamaged(s)) return F.repairCost(s);
+  // Kreuzer bringen eigene Quartiere mit (Kaderplätze für die Crew)
+  if (F.hasStation(s) && F.getFleet(s).cruisers.length < F.cruiserSlots(s)) return F.cruiserCost(s);
+  if (F.hasStation(s) && F.getFleet(s).cruisers.length >= F.cruiserSlots(s) && Number.isFinite(F.upgradeCost(s))) return F.upgradeCost(s);
+  return 0;
+}
+
+/** Flotte (ab 0.9.75): Station, Kreuzer, Crew, Kreuzer-Angriffe. */
+function fleetStep(s, ctx) {
+  const W = ctx.W;
+  if (F.canBuildStation(s)) s = ctx.act('buildStation', F.buildStation, s);
+  if (F.canRepairStation(s)) s = ctx.act('repairStation', F.repairStation, s);
+  if (F.canBuildCruiser(s)) s = ctx.act('buildCruiser', F.buildCruiser, s);
+  if (F.canUpgradeStation(s) && F.getFleet(s).cruisers.length >= F.cruiserSlots(s) ) s = ctx.act('upgradeStation', F.upgradeStation, s);
+  let idle = false;
+  for (const k of F.getFleet(s).cruisers) {
+    if (k.op) continue;
+    for (const c of F.crewCandidates(s)) {
+      if (F.getFleet(s).cruisers.find((x) => x.id === k.id).crew.length >= F.FLEET.crew) break;
+      s = ctx.act('toggleCrew', F.toggleCrew, s, k.id, c.id);
+    }
+    if (F.trainCost(s, k.id) > 0 && F.trainCost(s, k.id) < s.credits * 0.5) s = ctx.act('trainCrew', F.trainCrew, s, k.id);
+    const kk = F.getFleet(s).cruisers.find((x) => x.id === k.id);
+    if (!kk.crew.length) continue;
+    let best = null;
+    for (const p of ctx.SECTOR.planets) {
+      for (const idx of [W.HQ, ...p.regions.map((_, i) => i)]) {
+        if (!F.canCruiserAttack(s, k.id, p.id, idx)) continue;
+        const ch = W.attackChance(s, p.id, idx, kk.crew);
+        if (ch >= 0.6 && (!best || ch > best.ch)) best = { pid: p.id, idx, ch };
+      }
+    }
+    if (best) s = ctx.act('startCruiserOp', F.startCruiserOp, s, k.id, best.pid, best.idx);
+    else idle = true;
+  }
+  // Keine Ziele in Reichweite: Station Richtung Front verlegen (teuer), wenn reichlich Geld da ist
+  if (idle && !F.getFleet(s).cruisers.some((k) => k.op)) {
+    const to = F.moveTargets(s).filter((x) => F.canMoveStation(s, x)).at(-1);
+    if (to && s.credits > F.moveCost(s) * 1.5) s = ctx.act('moveStation', F.moveStation, s, to);
+  }
+  return s;
+}
+
 const rarityRank = (r) => Object.keys(RARITIES).indexOf(r);
 
 function warStep(s, ctx, { attack = true, garrison = true, skills = true } = {}) {
   const W = ctx.W;
   if (!W) return s;
   if (!W.warUnlocked(s)) return s;
+  if (!G.hasShip(s) && F.canBuildShip(s)) s = ctx.act('buildShip', F.buildShip, s);
   if (!s.war?.joined) s = ctx.act('joinWar', W.joinWar, s);
+  if (!s.war?.joined) return s;
+  s = fleetStep(s, ctx);
   if (attack && !s.war.op) {
     let best = null;
     for (const p of ctx.SECTOR.planets) {
@@ -232,7 +291,7 @@ function makeOptimizer({ id, label, tactics, schedule, auto, season, warmup, sea
   init: () => ({ lastTeam: -1e9, bossFails: 0, lastBossTry: -1e9 }),
   step(state, ctx, mem) {
     let s = state;
-    if (G.nextRegionStep(s)?.kind === 'buy' || G.nextRegionStep(s)?.kind === 'travel') s = ctx.act('advanceRegion', G.advanceRegion, s);
+    s = advance(s, ctx);
 
     // Fahrzeuge: Bodenfahrzeug mit Bonus, später Luft; aktives Fahrzeug aufrüsten
     if (G.hangarUnlocked(s)) {
@@ -289,7 +348,9 @@ function makeOptimizer({ id, label, tactics, schedule, auto, season, warmup, sea
     // Upgrades: 80 % des Guthabens ins Team
     // Auto-Upgrade (Kommando-Skill, ab 0.9.25): wer es hat, schaltet es ein und kauft nicht mehr von Hand
     if (auto && G.autoUpgradeUnlocked?.(s) && !s.autoUpgrade) s = ctx.act('setAutoUpgrade', G.setAutoUpgrade, s, true);
-    if (!(auto && s.autoUpgrade)) s = spendOnUpgrades(s, ctx, s.credits * 0.8);
+    // Flotte (ab 0.9.75): auf Station/Kreuzer sparen, dann weniger ins Team
+    const goal = fleetGoal(s);
+    if (!(auto && s.autoUpgrade)) s = spendOnUpgrades(s, ctx, goal ? Math.max(0, s.credits - goal) * 0.8 : s.credits * 0.8);
 
     s = rally(s, ctx);
 
@@ -364,8 +425,7 @@ export const idler = {
       return s;
     }
     mem.sessionDone = ctx.session;
-    const step = G.nextRegionStep(s);
-    if (step && (step.kind === 'buy' || step.kind === 'travel')) s = ctx.act('advanceRegion', G.advanceRegion, s);
+    s = advance(s, ctx);
     // Billigste Rekruten nehmen, bis Team-Plätze voll sind
     for (let i = 0; i < 3; i++) {
       if (s.team.length >= G.teamSlots(s).ground + G.teamSlots(s).air) break;
@@ -388,8 +448,7 @@ export const brute = {
   init: () => ({ lastBossTry: -1e9 }),
   step(state, ctx, mem) {
     let s = state;
-    const step = G.nextRegionStep(s);
-    if (step && (step.kind === 'buy' || step.kind === 'travel')) s = ctx.act('advanceRegion', G.advanceRegion, s);
+    s = advance(s, ctx);
     if (s.team.length < G.teamSlots(s).ground && G.hiresLeft(s) > 0) {
       const idx = s.market.offers.findIndex((o) => o && o.classId === 'soldier');
       if (idx >= 0 && G.canBuy(s, idx)) s = ctx.act('buyOffer', G.buyOffer, s, idx);

@@ -5,6 +5,7 @@ import * as S from './season.js';
 import * as ST from './story.js';
 import { campStage, CAMP_STAGES } from './camp.js';
 import { getRelics, RELICS } from './meta.js';
+import { fleetCutscene } from './fleet.js';
 
 const LS_KEY = 'nova-vanguard-cutscenes';
 const listeners = new Set();
@@ -149,6 +150,8 @@ export function pendingCutscene(state, now = Date.now()) {
   if ((state.stats?.bossKills ?? 0) >= 1 && !hasSeen(state, 'first-boss')) {
     return build('first-boss', 'Der erste Boss fällt', 'Der Boden bebt, dann herrscht Stille. Der Gebietsboss liegt am Boden, und die Söldner jubeln. Kepler-7 hat jetzt einen Namen, den man flüstert: deine Kompanie.', ['victory', 'camp']);
   }
+  const fc = fleetCutscene(state, (id) => hasSeen(state, id));
+  if (fc) return build(fc.id, fc.title, fc.text, fc.themes);
   if (ST.worldState(state).held >= 1 && !hasSeen(state, 'first-planet')) {
     return build('first-planet', 'Der erste Planet', 'Die Fahne steigt. Ein ganzer Planet gehört jetzt deiner Kompanie. Funker senden die Nachricht in alle Systeme, und manche Fraktion hört sie mit Sorge.', ['dawn', 'victory']);
   }
@@ -178,4 +181,4 @@ export function replayCutscene(state, now = Date.now()) {
   return build(`replay-${ch.key}`, ch.title, ch.text, themes, { danger: S.EVENT_PHASES.includes(ph.id), replay: true });
 }
 
-export const THEMES_FOR_TEST = Object.values(KIND_THEME).flatMap((k) => [k, `${k}-omen`]).concat(['intro', 'camp', 'dusk', 'dawn', 'ruins', 'victory', 'outpost', 'fortress', 'ship', 'station', 'relic', 'recruit', 'collapse', 'collapse-omen', 'lost', 'void']);
+export const THEMES_FOR_TEST = Object.values(KIND_THEME).flatMap((k) => [k, `${k}-omen`]).concat(['intro', 'camp', 'dusk', 'dawn', 'ruins', 'victory', 'outpost', 'fortress', 'ship', 'station', 'relic', 'recruit', 'collapse', 'collapse-omen', 'lost', 'void', 'shipyard', 'launch', 'repair']);

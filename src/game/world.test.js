@@ -16,7 +16,7 @@ function veteranGame(level = 200) {
   const zones = {};
   for (const r of WORLD[0].regions) for (let i = 1; i <= 20; i++) zones[G.zoneKey('p1', r.id, i)] = { kills: 15, cleared: true };
   const roster = [0, 1, 2, 3, 4, 5].map((i) => ({ ...G.makeCharacter(['soldier', 'guardian', 'medic', 'sniper', 'soldier', 'guardian'][i], 'rare'), level }));
-  return { ...s, zones, roster, team: roster.slice(0, 4).map((c) => c.id) };
+  return { ...s, zones, roster, team: roster.slice(0, 4).map((c) => c.id), fleet: { ship: true } };
 }
 function joinOpen(level) {
   const s = W.joinWar(veteranGame(level));

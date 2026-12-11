@@ -472,6 +472,12 @@ export function spaceUnlocked(state) {
   return planetCleared(state, 'p1');
 }
 
+/** Flaggschiff gebaut (fleet.js)? Alte Spielstände, die schon im Krieg sind, haben eins. */
+export const hasShip = (state) => !!state.fleet?.ship || !!state.war?.joined;
+
+/** Nächster Planet der Kampagne nach diesem (null = keiner). */
+export const nextPlanetOf = (planetId) => WORLD[WORLD.findIndex((p) => p.id === planetId) + 1] ?? null;
+
 /** Warum ein Gebiet gesperrt ist (null = offen). */
 export function regionLock(state, planetId, regionId) {
   const { pi, ri } = findRegion(planetId, regionId);
@@ -479,7 +485,8 @@ export function regionLock(state, planetId, regionId) {
   if (ri === 0) {
     const prev = WORLD[pi - 1];
     if (!planetCleared(state, prev.id)) return `Erst ${prev.name} erobern`;
-    return 'Raumschiffe folgen bald';
+    if (!hasShip(state)) return 'Raumschiff nötig (Werft im Lager)';
+    return null;
   }
   const prev = WORLD[pi].regions[ri - 1];
   if (!regionCleared(state, planetId, prev.id)) return `Erst Gebietsboss in ${prev.name} besiegen`;
@@ -500,6 +507,14 @@ export function travel(state, planet, region, index) {
   return resetBattle(s);
 }
 
+/** Das Gebiet davor, notfalls das letzte des vorigen Planeten ({ planet, region } oder null). */
+export function prevRegionOf(planetId, regionId) {
+  const { pi, ri } = findRegion(planetId, regionId);
+  if (ri > 0) return { planet: planetId, region: WORLD[pi].regions[ri - 1].id };
+  if (pi > 0) return { planet: WORLD[pi - 1].id, region: WORLD[pi - 1].regions.at(-1).id };
+  return null;
+}
+
 /** Das Gebiet nach dem aktuellen auf demselben Planeten (null = Planet zu Ende). */
 export function nextRegionOf(planetId, regionId) {
   const { planet, ri } = findRegion(planetId, regionId);
@@ -516,14 +531,20 @@ export function cheapestGroundVehicle(state) {
 /**
  * Nächster Schritt nach einem eroberten Gebiet, solange man im Bosszonen-Kampf steht.
  * kind: 'travel' (Fahrzeug vorhanden), 'buy' (Bodenfahrzeug leistbar), 'poor' (zu wenig Credits),
- * 'space' (Planet erobert, Raumschiffe folgen). null = nichts zu tun.
+ * 'ship' (Planet erobert, Raumschiff fehlt), 'space' (letzter Planet erobert). null = nichts zu tun.
+ * Bei einem neuen Planeten steht dessen Id in planet.
  */
 export function nextRegionStep(state) {
   const zone = currentZone(state);
   if (!zone.boss || !zoneProgress(state, zone.key).cleared) return null;
   const { planet, region } = state.location;
   const next = nextRegionOf(planet, region);
-  if (!next) return { kind: 'space', region: null };
+  if (!next) {
+    const np = nextPlanetOf(planet);
+    if (!np) return { kind: 'space', region: null };
+    if (!hasShip(state)) return { kind: 'ship', region: np.regions[0], planet: np.id };
+    return { kind: 'travel', region: np.regions[0], planet: np.id };
+  }
   if (ownsGroundVehicle(state)) return { kind: 'travel', region: next };
   const vehicle = cheapestGroundVehicle(state);
   if (!vehicle) return null;
@@ -537,9 +558,9 @@ export function advanceRegion(state) {
   if (!step || (step.kind !== 'travel' && step.kind !== 'buy')) return state;
   let s = state;
   if (step.kind === 'buy') s = buyVehicle(s, step.vehicle);
-  const moved = travel(s, s.location.planet, step.region.id, 1);
+  const moved = travel(s, step.planet ?? s.location.planet, step.region.id, 1);
   if (moved === s) return state;
-  addLog(moved.battle, `🚙 Aufbruch nach ${step.region.name}!`);
+  addLog(moved.battle, step.planet ? `🚀 Flug nach ${WORLD.find((p) => p.id === step.planet).name}: ${step.region.name}!` : `🚙 Aufbruch nach ${step.region.name}!`);
   return moved;
 }
 
@@ -971,7 +992,7 @@ function tickCore(state, dt, rdt, rng) {
       }
       prog.kills += 1;
       b.lossStreak = 0;
-      if (b.retreatFrom) b.farmKills = (b.farmKills ?? 0) + 1;
+      if (b.retreatFrom || b.retreatRegion) b.farmKills = (b.farmKills ?? 0) + 1;
       s.credits += reward;
       events.credits += reward;
       events.kills += 1;
@@ -1006,6 +1027,24 @@ function tickCore(state, dt, rdt, rng) {
         b.enemy = spawnEnemy(currentZone(s), false);
         events.advanced = true;
         addLog(b, `🚙 Weiter nach ${next.name}!`);
+      } else if (!next && hasShip(s) && nextPlanetOf(planet) && !regionLock(s, nextPlanetOf(planet).id, nextPlanetOf(planet).regions[0].id)) {
+        const np = nextPlanetOf(planet);
+        s.location = { planet: np.id, region: np.regions[0].id, zone: 'z1', zoneIndex: 1 };
+        b.enemy = spawnEnemy(currentZone(s), false);
+        events.advanced = true;
+        addLog(b, `🚀 Flug nach ${np.name}!`);
+      }
+    }
+    // Rückzug ins vorige Gebiet: genug gefarmt, neuer Versuch in Zone 1 des schweren Gebiets
+    if (!events.advanced && b.retreatRegion && s.autoAdvance !== false && (b.farmKills ?? 0) >= RETREAT.retryKills) {
+      const { planet, region } = b.retreatRegion;
+      b.retreatRegion = null;
+      b.farmKills = 0;
+      if (zoneUnlocked(s, planet, region, 1)) {
+        s.location = { planet, region, zone: 'z1', zoneIndex: 1 };
+        b.enemy = spawnEnemy(currentZone(s), false);
+        events.advanced = true;
+        addLog(b, '↪️ Neuer Versuch im nächsten Gebiet');
       }
     }
     // Nach einem Rückzug: genug gefarmt, neuer Versuch in der schwereren Zone
@@ -1054,6 +1093,20 @@ function tickCore(state, dt, rdt, rng) {
         b.enemy = spawnEnemy(currentZone(s), false);
         events.retreated = true;
         addLog(b, `↩️ Zu stark: Rückzug nach Zone ${back} zum Farmen`);
+      } else if (s.autoAdvance !== false && b.lossStreak >= RETREAT.afterDefeats && zoneIndex === 1) {
+        // Zone 1 eines Gebiets: zurück ins vorige Gebiet (auch auf den vorigen Planeten), sonst verdient das Team nie wieder etwas
+        const prev = prevRegionOf(planet, region);
+        if (prev) {
+          const back = ZONES_PER_REGION - 1;
+          s.location = { planet: prev.planet, region: prev.region, zone: `z${back}`, zoneIndex: back };
+          b.retreatRegion = { planet, region };
+          b.retreatFrom = 0;
+          b.lossStreak = 0;
+          b.farmKills = 0;
+          b.enemy = spawnEnemy(currentZone(s), false);
+          events.retreated = true;
+          addLog(b, `↩️ Zu stark: Rückzug ins vorige Gebiet zum Farmen`);
+        }
       }
     }
   }
@@ -1071,14 +1124,17 @@ export function simulateOffline(state, seconds, rng = Math.random) {
   // Gleiche Schrittweite wie online (MAX_TICK_STEP): mit 1-s-Schritten ging pro Schritt höchstens ein
   // Abschuss, das Einkommen lag bei nur ~60 % statt OFFLINE_RATE (Playtest Runde 5).
   const steps = Math.round(total / OFFLINE_STEP);
+  let earned = 0; // Einnahmen brutto (Auto-Upgrade gibt offline gleichzeitig aus)
   for (let i = 0; i < steps; i++) {
-    s = tick(s, OFFLINE_STEP, rng).state;
+    const r = tick(s, OFFLINE_STEP, rng);
+    s = r.state;
+    earned += r.events.credits ?? 0;
     // Offline wird nie ein Boss gekämpft
   }
   delete s.offline;
   return {
     state: s,
-    summary: { seconds: total, capped: seconds > cap, credits: s.credits - before.credits, kills: s.stats.kills - before.kills },
+    summary: { seconds: total, capped: seconds > cap, credits: s.credits - before.credits, earned, kills: s.stats.kills - before.kills },
   };
 }
 
@@ -1189,8 +1245,11 @@ function teamFocusOrigin(state) {
 /** Kaderplätze wachsen mit eroberten Gebieten (später auch über Basis/Station). */
 export function rosterCapacity(state) {
   const regions = WORLD.reduce((n, p) => n + p.regions.filter((r) => regionCleared(state, p.id, r.id)).length, 0);
-  return Math.min(ROSTER.max, ROSTER.base + ROSTER.perRegion * regions + (state.bonusRosterSlots ?? 0));
+  // Quartiere auf der Raumstation: jeder Kreuzer bringt Platz für seine Crew mit (fleet.js FLEET.crew), auch über dem Deckel
+  const quarters = (state.fleet?.cruisers?.length ?? 0) * CRUISER_QUARTERS;
+  return Math.min(ROSTER.max, ROSTER.base + ROSTER.perRegion * regions + (state.bonusRosterSlots ?? 0)) + quarters;
 }
+export const CRUISER_QUARTERS = 3;
 
 export const hiresLeft = (state) => MARKET_HIRES - (state.market?.hires ?? 0);
 export const marketRerolls = (state) => MARKET_REROLLS + sumTeam(teamMembers(state), 'rerolls');
@@ -1285,7 +1344,8 @@ export function dismissRefund(c) {
 }
 
 /** Entlässt ein Crewmitglied, das nicht im Team ist (schafft Platz im Kader). */
-export const isAway = (state, charId) => (state.expeditions ?? []).some((e) => e.charId === charId || e.crew?.includes(charId));
+export const isAway = (state, charId) => (state.expeditions ?? []).some((e) => e.charId === charId || e.crew?.includes(charId))
+  || (state.fleet?.cruisers ?? []).some((k) => k.crew?.includes(charId)); // Kreuzer-Crew (fleet.js)
 
 export function dismiss(state, charId) {
   if (isAway(state, charId) || state.team.includes(charId) || state.roster.length <= 1 || isGarrisoned(state, charId)) return state;

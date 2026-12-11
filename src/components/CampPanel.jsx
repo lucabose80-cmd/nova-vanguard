@@ -8,6 +8,8 @@ import BaseSheet from './BasePanel.jsx';
 import HangarPanel from './HangarPanel.jsx';
 import ArchivePanel from './ArchivePanel.jsx';
 import DailyCard from './DailyCard.jsx';
+import FleetPanel from './FleetPanel.jsx';
+import { fleetSummary } from '../game/fleet.js';
 import { fmtDuration } from './format.js';
 
 const pct = (x) => `${Math.round(x * 100)} %`;
@@ -65,6 +67,7 @@ export default function CampPanel({ game, actions }) {
   const hint = campNextHint(game);
   const ready = sum.ready > 0;
   const hangarOpen = G.hangarUnlocked(game);
+  const fleet = fleetSummary(game);
 
   const badge = (id) => {
     if (!open) return '';
@@ -118,6 +121,12 @@ export default function CampPanel({ game, actions }) {
         ) : <p className="muted">🔒 Vorschau. {stage.hint}</p>}
         {open && idx === cur && hint && <p className="muted camp-hint">Nächste Stufe: {hint}</p>}
         {open && idx < cur && <p className="muted camp-hint">So sah dein Lager früher aus.</p>}
+        {(G.spaceUnlocked(game) || G.hasShip(game)) && (
+          <button className={`btn ${fleet.ship ? '' : 'btn-primary'} camp-fleet`} onClick={() => setSheet('fleet')}>
+            🚀 Werft & Flotte
+            <small className="muted"> {fleet.ship ? '✓ Schiff' : 'Schiff bauen'}{fleet.station ? ` · 🛰️ ${fleet.station.damaged ? 'beschädigt' : `${fleet.busy}/${fleet.cruisers} Kreuzer im Einsatz`}` : ''}</small>
+          </button>
+        )}
       </div>
 
       {sheet === 'missions' && <BaseSheet game={game} actions={actions} part="missions" onClose={() => setSheet(null)} />}
@@ -125,6 +134,11 @@ export default function CampPanel({ game, actions }) {
       {sheet === 'hangar' && (
         <Sheet title="Hangar" onClose={() => setSheet(null)}>
           {hangarOpen ? <HangarPanel game={game} actions={actions} /> : <p className="muted">Der Hangar öffnet sich nach dem ersten Gebiet.</p>}
+        </Sheet>
+      )}
+      {sheet === 'fleet' && (
+        <Sheet title="Werft & Flotte" onClose={() => setSheet(null)}>
+          <FleetPanel game={game} actions={actions} />
         </Sheet>
       )}
       {sheet === 'lab' && (

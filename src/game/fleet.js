@@ -1,0 +1,346 @@
+// Flotte: Raumschiff (Flaggschiff), Raumstation und Kreuzer. Reine Logik, gibt neue Zustände zurück.
+//
+// Regeln (Owner 2026-12-10): Ohne Raumschiff kein Flug zu anderen Planeten (Hyperion, Galaxiekrieg).
+// Die Raumstation ist deutlich teurer und koordiniert mehrere Schiffe (Kreuzer mit eigener Crew fliegen
+// parallel eigene Operationen). Station in ein anderes System verlegen bleibt sehr teuer.
+//
+// state.fleet = { ship: true|false, plans: { ship, cruiser }, station: { system, moving: { to, left, total } } | null,
+//                 cruisers: [{ id, crew: [charId], op: null | { planet, idx, left, total, travel, power, team } }] }
+// Kreuzer-Operationen laufen in war.js (advanceWar) mit, Auflösung wie beim Flaggschiff.
+// Purge: Schiffe werden zerstört (Bauplan bleibt, Neubau günstiger), die Station überlebt und springt heim.
+import { zoneInfo, frontierReward, hasShip, spaceUnlocked, isAway, upgradeCost as levelUpCost, upgrade, teamMembers } from './engine.js';
+import { WORLD } from './data.js';
+import { SECTOR, SYSTEMS, HOME_SYSTEM, JUMPS } from './warData.js';
+import * as W from './war.js';
+
+export const FLEET = {
+  // Preise: das Größere aus (x Endboss-Belohnung von Kepler-7) und (x Kills der vordersten Zone),
+  // damit sie mit dem Fortschritt mitwachsen und nie zur Nebensache werden.
+  ship: { boss: 1.2, kills: 80 },
+  station: { boss: 12, kills: 800 },
+  // Kreuzer: Preis des n-ten Kreuzers
+  cruiser: [{ boss: 3, kills: 200 }, { boss: 5, kills: 330 }, { boss: 8, kills: 530 }],
+  // Station: Stufe = Dockplätze für Kreuzer. Ausbau auf Stufe 2/3 kostet x Stationspreis.
+  docks: [1, 2, 3],
+  upgrade: [0.8, 1.6],
+  repair: 0.4, // Reparatur nach dem Purge: x Stationspreis (vorher keine Kreuzer, keine Reichweite)
+  rebuild: 0.5, // Neubau eines Schiffs nach Bauplan (nach dem Purge): halber Preis
+  move: { mult: 3, time: 8 * 3600 }, // Station verlegen: x Stationspreis, Flugzeit
+  crew: 3, // Crew je Kreuzer
+  trainTo: 0.9, // Crew-Training: auf diesen Anteil des Einsatzteam-Durchschnittslevels
+  stationGarrison: 1.15, // Garnisonen im Stationssystem
+};
+
+export const SHIP_NAME = 'Vorhut';
+export const STATION_NAME = 'Bastion';
+
+export function getFleet(state) {
+  const f = state.fleet ?? {};
+  return { ship: hasShip(state), plans: f.plans ?? {}, station: f.station ?? null, cruisers: f.cruisers ?? [] };
+}
+
+const bossBase = () => {
+  const p = WORLD[0];
+  return zoneInfo(p.id, p.regions.at(-1).id, 20).bossReward;
+};
+const price = (state, c) => Math.round(Math.max(bossBase() * c.boss, frontierReward(state) * c.kills));
+
+// ---------- Raumschiff ----------
+
+export function shipCost(state) {
+  const f = getFleet(state);
+  return Math.round(price(state, FLEET.ship) * (f.plans.ship ? FLEET.rebuild : 1));
+}
+
+export const canBuildShip = (state) => spaceUnlocked(state) && !hasShip(state) && state.credits >= shipCost(state);
+
+export function buildShip(state) {
+  if (!canBuildShip(state)) return state;
+  const f = getFleet(state);
+  return {
+    ...state,
+    credits: state.credits - shipCost(state),
+    fleet: { ...(state.fleet ?? {}), ship: true, plans: { ...f.plans, ship: true } },
+  };
+}
+
+// ---------- Raumstation ----------
+
+/** Voraussetzung: Schiff, Krieg begonnen und ein ganzer Planet besetzt (HQ). */
+export function stationReady(state) {
+  const war = W.getWar(state);
+  return hasShip(state) && !!war.joined && SECTOR.planets.some((p) => war.sector[p.id]?.claimed);
+}
+
+export const stationCost = (state) => price(state, FLEET.station);
+export const hasStation = (state) => !!state.fleet?.station;
+export const stationDamaged = (state) => !!state.fleet?.station?.damaged;
+export const stationLevel = (state) => (hasStation(state) ? state.fleet.station.level ?? 1 : 0);
+/** Einsatzbereit: gebaut, nicht beschädigt, nicht unterwegs. */
+export const stationActive = (state) => hasStation(state) && !stationDamaged(state) && !state.fleet.station.moving;
+export const stationSystem = (state) => (stationActive(state) ? state.fleet.station.system : null);
+
+export const canBuildStation = (state) => stationReady(state) && !hasStation(state) && state.credits >= stationCost(state);
+
+/** Die Station wird über dem Heimatsystem gebaut. Verlegen ist die große, teure Entscheidung. */
+export function buildStation(state) {
+  if (!canBuildStation(state)) return state;
+  return {
+    ...state,
+    credits: state.credits - stationCost(state),
+    fleet: { ...(state.fleet ?? {}), station: { system: HOME_SYSTEM, level: 1, damaged: false, moving: null } },
+  };
+}
+
+/** Ausbau: mehr Dockplätze (Stufe 2, 3). */
+export function upgradeCost(state) {
+  const lvl = stationLevel(state);
+  const m = FLEET.upgrade[lvl - 1];
+  return m == null ? Infinity : Math.round(stationCost(state) * m);
+}
+export const canUpgradeStation = (state) => stationActive(state) && Number.isFinite(upgradeCost(state)) && state.credits >= upgradeCost(state);
+export function upgradeStation(state) {
+  if (!canUpgradeStation(state)) return state;
+  const st = state.fleet.station;
+  return { ...state, credits: state.credits - upgradeCost(state), fleet: { ...state.fleet, station: { ...st, level: (st.level ?? 1) + 1 } } };
+}
+
+/** Reparatur nach dem Purge. Braucht das Flaggschiff (die Techniker müssen hinkommen). */
+export const repairCost = (state) => Math.round(stationCost(state) * FLEET.repair);
+export const canRepairStation = (state) => stationDamaged(state) && hasShip(state) && state.credits >= repairCost(state);
+export function repairStation(state) {
+  if (!canRepairStation(state)) return state;
+  const repairs = (state.fleet.station.repairs ?? 0) + 1;
+  return { ...state, credits: state.credits - repairCost(state), fleet: { ...state.fleet, station: { ...state.fleet.station, damaged: false, repairs } } };
+}
+
+/** Systeme, in die die Station verlegt werden kann: dort muss dir ein ganzer Planet gehören. */
+export function moveTargets(state) {
+  const war = W.getWar(state);
+  const cur = state.fleet?.station?.system;
+  const out = new Set();
+  for (const p of SECTOR.planets) if (war.sector[p.id]?.claimed && p.system && p.system !== cur) out.add(p.system);
+  if (cur !== HOME_SYSTEM) out.add(HOME_SYSTEM);
+  return [...out];
+}
+
+export const moveCost = (state) => Math.round(stationCost(state) * FLEET.move.mult);
+
+export function canMoveStation(state, sys) {
+  const st = state.fleet?.station;
+  return !!st && stationActive(state) && moveTargets(state).includes(sys) && !getFleet(state).cruisers.some((c) => c.op) && state.credits >= moveCost(state);
+}
+
+export function moveStation(state, sys) {
+  if (!canMoveStation(state, sys)) return state;
+  const total = FLEET.move.time;
+  return {
+    ...state,
+    credits: state.credits - moveCost(state),
+    fleet: { ...state.fleet, station: { ...state.fleet.station, moving: { to: sys, left: total, total } } },
+  };
+}
+
+/** Stationsreichweite: Stationssystem und die Systeme direkt hinter einem offenen Sprungpunkt. */
+export function stationRange(state) {
+  const sys = stationSystem(state);
+  if (!sys) return [];
+  const out = new Set([sys]);
+  for (const [jid, j] of Object.entries(JUMPS)) {
+    if (!W.jumpOpen(state, jid)) continue;
+    const a = W.systemOf(j.from);
+    const b = W.systemOf(j.to);
+    if (a === sys) out.add(b);
+    if (b === sys) out.add(a);
+  }
+  return [...out];
+}
+
+/** Garnisonen im Stationssystem halten besser (Versorgung aus dem Orbit). */
+export const stationDefMult = (state, pid) => (stationSystem(state) && stationSystem(state) === W.systemOf(pid) ? FLEET.stationGarrison : 1);
+
+// ---------- Kreuzer ----------
+
+export const cruiserSlots = (state) => (hasStation(state) ? FLEET.docks[stationLevel(state) - 1] ?? FLEET.docks.at(-1) : 0);
+
+export function cruiserCost(state) {
+  const f = getFleet(state);
+  const n = f.cruisers.length;
+  if (n >= FLEET.cruiser.length) return Infinity;
+  return Math.round(price(state, FLEET.cruiser[n]) * ((f.plans.cruiser ?? 0) > n ? FLEET.rebuild : 1));
+}
+
+export const canBuildCruiser = (state) => stationActive(state) && getFleet(state).cruisers.length < cruiserSlots(state) && state.credits >= cruiserCost(state);
+
+export function buildCruiser(state) {
+  if (!canBuildCruiser(state)) return state;
+  const f = getFleet(state);
+  const seq = (state.fleet.seq ?? 0) + 1;
+  const cruisers = [...f.cruisers, { id: `k${seq}`, crew: [], op: null }];
+  return {
+    ...state,
+    credits: state.credits - cruiserCost(state),
+    fleet: { ...state.fleet, seq, cruisers, plans: { ...f.plans, cruiser: Math.max(f.plans.cruiser ?? 0, cruisers.length) } },
+  };
+}
+
+export const cruiserName = (i) => ['Kreuzer Speerspitze', 'Kreuzer Wachhund'][i] ?? `Kreuzer ${i + 1}`;
+export const cruiserOf = (state, charId) => getFleet(state).cruisers.find((c) => c.crew.includes(charId)) ?? null;
+export const onCruiser = (state, charId) => !!cruiserOf(state, charId);
+
+/** Figur auf einen Kreuzer setzen oder abziehen (nicht im Einsatzteam, nicht in Garnison, nicht unterwegs). */
+export function toggleCrew(state, cid, charId) {
+  const f = getFleet(state);
+  const k = f.cruisers.find((c) => c.id === cid);
+  if (!k || k.op) return state;
+  let crew;
+  if (k.crew.includes(charId)) crew = k.crew.filter((x) => x !== charId);
+  else {
+    const c = state.roster.find((x) => x.id === charId);
+    if (!c || state.team.includes(charId) || W.isGarrisoned(state, charId) || isAway(state, charId) || (state.base?.guards ?? []).includes(charId)) return state;
+    if (k.crew.length >= FLEET.crew) return state;
+    crew = [...k.crew, charId];
+  }
+  return { ...state, fleet: { ...state.fleet, cruisers: f.cruisers.map((c) => (c.id === cid ? { ...c, crew } : c)) } };
+}
+
+/** Ziel-Level fürs Crew-Training (Anteil am Durchschnitt des Einsatzteams). */
+export function trainLevel(state) {
+  const team = teamMembers(state);
+  if (!team.length) return 1;
+  return Math.max(1, Math.floor((team.reduce((n, c) => n + c.level, 0) / team.length) * FLEET.trainTo));
+}
+
+/** Kosten, um die Crew eines Kreuzers auf das Ziel-Level zu bringen (normale Upgrade-Preise). */
+export function trainCost(state, cid) {
+  const k = getFleet(state).cruisers.find((c) => c.id === cid);
+  if (!k) return 0;
+  const to = trainLevel(state);
+  return k.crew.reduce((sum, id) => {
+    const c = state.roster.find((x) => x.id === id);
+    return c && c.level < to ? sum + levelUpCost(c, to - c.level) : sum;
+  }, 0);
+}
+
+/** Crew trainieren: ein Knopf statt vieler Upgrades. Nur ganz, wenn bezahlbar. */
+export function trainCrew(state, cid) {
+  const cost = trainCost(state, cid);
+  if (cost <= 0 || state.credits < cost) return state;
+  const k = getFleet(state).cruisers.find((c) => c.id === cid);
+  const to = trainLevel(state);
+  let s = state;
+  for (const id of k.crew) {
+    const c = s.roster.find((x) => x.id === id);
+    if (c && c.level < to) s = upgrade(s, id, to - c.level);
+  }
+  return s;
+}
+
+/** Freie Figuren für die Crew (bester zuerst). */
+export function crewCandidates(state) {
+  return state.roster
+    .filter((c) => !state.team.includes(c.id) && !W.isGarrisoned(state, c.id) && !isAway(state, c.id) && !(state.base?.guards ?? []).includes(c.id))
+    .sort((a, b) => b.level - a.level);
+}
+
+const targetBusy = (state, pid, idx) => {
+  const war = W.getWar(state);
+  if (war.op?.planet === pid && war.op.idx === idx) return true;
+  return getFleet(state).cruisers.some((c) => c.op?.planet === pid && c.op.idx === idx);
+};
+
+/** Darf der Kreuzer dieses Gebiet angreifen? */
+export function canCruiserAttack(state, cid, pid, idx) {
+  const k = getFleet(state).cruisers.find((c) => c.id === cid);
+  if (!k || k.op || !k.crew.length || !stationSystem(state)) return false;
+  if (!stationRange(state).includes(W.systemOf(pid))) return false;
+  if (targetBusy(state, pid, idx)) return false;
+  return W.canAttack({ ...state, war: { ...W.getWar(state), op: null } }, pid, idx);
+}
+
+/** Kreuzer-Operation starten (eigene Crew, parallel zum Flaggschiff). */
+export function startCruiserOp(state, cid, pid, idx) {
+  if (!canCruiserAttack(state, cid, pid, idx)) return state;
+  const f = getFleet(state);
+  const k = f.cruisers.find((c) => c.id === cid);
+  const { toll } = W.routeTo(state, pid);
+  const fee = toll ? W.tollCost(pid, state) : 0;
+  const total = W.opDuration(state, pid);
+  const op = { planet: pid, idx, left: total, total, travel: W.opTravel(state, pid), power: W.groupPower(state, k.crew), team: [...k.crew], toll };
+  const p = W.planetDef(pid);
+  const war = { ...W.getWar(state) };
+  war.log = [`🚀 ${cruiserName(f.cruisers.indexOf(k))}: Operation gegen ${idx === W.HQ ? 'das Hauptquartier' : p.regions[idx]} (${p.name}).`, ...(war.log ?? [])].slice(0, 12);
+  return {
+    ...state,
+    credits: state.credits - fee,
+    war,
+    fleet: { ...state.fleet, cruisers: f.cruisers.map((c) => (c.id === cid ? { ...c, op } : c)) },
+  };
+}
+
+export function cancelCruiserOp(state, cid) {
+  const f = getFleet(state);
+  return { ...state, fleet: { ...state.fleet, cruisers: f.cruisers.map((c) => (c.id === cid ? { ...c, op: null } : c)) } };
+}
+
+/** Bester freier Kreuzer für ein Ziel (für den Knopf auf der Karte) oder null. */
+export function cruiserFor(state, pid, idx) {
+  const f = getFleet(state);
+  const ok = f.cruisers.filter((c) => canCruiserAttack(state, c.id, pid, idx));
+  ok.sort((a, b) => W.groupPower(state, b.crew) - W.groupPower(state, a.crew));
+  return ok[0] ?? null;
+}
+
+// ---------- Zeit ----------
+
+/** Station unterwegs: Zeit läuft (auch offline). Kreuzer-Operationen löst war.js auf. */
+export function advanceFleet(state, dt) {
+  const st = state.fleet?.station;
+  if (!st?.moving) return state;
+  const left = st.moving.left - dt;
+  if (left > 0) return { ...state, fleet: { ...state.fleet, station: { ...st, moving: { ...st.moving, left } } } };
+  const war = state.war ? { ...state.war, log: [`🛰️ Station ${STATION_NAME} im ${SYSTEMS[st.moving.to]?.name ?? 'Zielsystem'} angekommen.`, ...(state.war.log ?? [])].slice(0, 12) } : state.war;
+  return { ...state, war, fleet: { ...state.fleet, station: { ...st, system: st.moving.to, moving: null } } };
+}
+
+// ---------- Purge ----------
+
+/** Schiffe zerstört (Baupläne bleiben), Station überlebt beschädigt im Heimatsystem (Reparatur nötig, Stufe bleibt). */
+export function purgeFleet(state) {
+  if (!state.fleet && !state.war?.joined) return state.fleet;
+  const f = getFleet(state);
+  return {
+    plans: { ...f.plans, ship: f.plans.ship || f.ship, cruiser: Math.max(f.plans.cruiser ?? 0, f.cruisers.length) },
+    ship: false,
+    station: f.station ? { system: HOME_SYSTEM, level: f.station.level ?? 1, damaged: true, moving: null } : null,
+    cruisers: [],
+    seq: state.fleet?.seq ?? 0,
+  };
+}
+
+/** Kurzfassung für Anzeigen. */
+export function fleetSummary(state) {
+  const f = getFleet(state);
+  return {
+    ship: f.ship,
+    station: f.station,
+    cruisers: f.cruisers.length,
+    busy: f.cruisers.filter((c) => c.op).length,
+    stationSystemName: f.station ? SYSTEMS[f.station.system]?.name : null,
+  };
+}
+
+// ---------- Zwischensequenzen (cutscenes.js) ----------
+
+/** Nächste ungesehene Flotten-Sequenz: Station ausgebaut, repariert (Schiff/Station gebaut zeigt cutscenes.js über die Lagerstufen camp-ship/camp-station). */
+export function fleetCutscene(state, seen) {
+  const f = state.fleet;
+  if (!f) return null;
+  const st = f.station;
+  const list = [
+    st && (st.level ?? 1) >= 2 && { id: 'station-up-2', title: 'Neue Docks', text: `Schweißer arbeiten im Dreischichtbetrieb. ${STATION_NAME} bekommt einen zweiten Dockring, Platz für einen weiteren Kreuzer.`, themes: ['repair', 'station'] },
+    st && (st.level ?? 1) >= 3 && { id: 'station-up-3', title: 'Flottenbasis', text: `Der dritte Ring schließt sich. ${STATION_NAME} ist jetzt eine echte Flottenbasis, und drei Kreuzer können gleichzeitig ausrücken.`, themes: ['repair', 'station'] },
+    st && (st.repairs ?? 0) > 0 && { id: `station-repair-${st.repairs}`, title: `${STATION_NAME} lebt wieder`, text: `Die Verheerer haben die Station aufgerissen, aber nicht zerstört. Die Techniker flicken Hüllen und zünden die Reaktoren neu. ${STATION_NAME} ist zurück im Dienst.`, themes: ['repair', 'station'] },
+  ].filter(Boolean);
+  return list.find((c) => !seen(c.id)) ?? null;
+}
