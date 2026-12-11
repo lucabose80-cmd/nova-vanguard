@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.100';
+export const APP_VERSION = '0.9.101';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.101',
+    date: '2026-12-11',
+    changes: [
+      'Rivalen-Stationen sind stärker abgestuft: Starke Rivalen brauchen deutlich höhere Schiffsstufen und mehr Schiffe, schwache bleiben leicht. Vier Schiffe auf Stufe 2 schlagen nicht mehr fast alles',
+      'Das Flaggschiff verteidigt die eigene Station mit, wenn es im Dock liegt (kein Raum- oder Bodeneinsatz) und heil ist. Erlittene Schäden gehen in seine Reparatur',
+    ],
+  },
   {
     version: '0.9.100',
     date: '2026-12-11',

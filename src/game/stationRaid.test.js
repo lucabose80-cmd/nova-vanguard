@@ -81,3 +81,18 @@ describe('Angriffe auf die eigene Station', () => {
     expect(r.state.siege?.raid?.inc ?? null).toBe(null);
   });
 });
+
+describe('Flaggschiff als Verteidiger', () => {
+  it('verteidigt im Dock mit, nicht aber im Einsatz, und bekommt Schäden', () => {
+    const s = setup(0);
+    expect(R.stationDefenders(s).map((c) => c.id)).toEqual([FL.FLAG_ID]);
+    const busy = { ...s, war: { ...s.war, op: { planet: 'h1', left: 100, total: 100 } } };
+    expect(R.stationDefenders(busy)).toEqual([]);
+    const away = { ...s, fleet: { ...s.fleet, flag: { op: { kind: 'siege', left: 5, total: 5 } } } };
+    expect(R.stationDefenders(away)).toEqual([]);
+    const weak = { ...s, fleet: { ...s.fleet, flag: { level: 1, escorts: [] } } };
+    const r = R.resolveRaid(forceInc(weak, { rid: 'r1' }));
+    expect(r.war.spaceLog[0].kind).toBe('raid');
+    expect(r.fleet.flag).toBeTruthy();
+  });
+});
