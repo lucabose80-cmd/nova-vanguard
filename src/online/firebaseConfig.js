@@ -6,12 +6,12 @@
  * Optional per Umgebungsvariablen überschreibbar (VITE_FIREBASE_API_KEY usw.).
  */
 const committed = {
-  apiKey: '',
-  authDomain: '',
-  projectId: '',
-  storageBucket: '',
-  messagingSenderId: '',
-  appId: '',
+  apiKey: 'AIzaSyAS_EckRk9QCdQ9mrUnQOTOEiT1xdI-xmE',
+  authDomain: 'nova-vanguard-ddaa6.firebaseapp.com',
+  projectId: 'nova-vanguard-ddaa6',
+  storageBucket: 'nova-vanguard-ddaa6.firebasestorage.app',
+  messagingSenderId: '417267281288',
+  appId: '1:417267281288:web:4352108d24315635cd9e3d',
 };
 
 const env = import.meta.env ?? {};
