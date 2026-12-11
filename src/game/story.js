@@ -10,6 +10,7 @@
 import * as S from './season.js';
 import { WORLD_CHRONICLE, PREHISTORY, STORY_EXTRA } from './chronicleData.js';
 import { SECTOR } from './warData.js';
+import { withHome } from './startWorld.js';
 import { PLAYER_ID, hqOwner } from './war.js';
 
 export const YEAR_ZERO = 411; // Jahr vor Saison 1
@@ -45,7 +46,7 @@ export function decline(name, kase) {
   return [art[kase], ...rest].join(' ');
 }
 /** Platzhalter füllen; ein Name mit Artikel mitten im Satz beginnt klein ("trieben die Verheerer zurück"). */
-const fill = (t, v) => String(t ?? '').replace(/\{(\w+)\}/g, (_, k, at, str) => {
+const fill = (t, v) => withHome(String(t ?? '')).replace(/\{(\w+)\}/g, (_, k, at, str) => {
   const x = String(v[k] ?? '');
   const head = str.slice(0, at).trimEnd();
   const midSentence = head.length > 0 && !/[.!?:]$/.test(head);

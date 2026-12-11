@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { homeName } from '../../game/startWorld.js';
 import * as W from '../../game/war.js';
 import { PLAYER, FACTIONS, JUMPS, SYSTEMS, WAR } from '../../game/warData.js';
 import { SYSTEM_MAPS, systemOfBody, starfield } from './mapLayout.js';
@@ -162,7 +163,7 @@ function JumpInfo({ game, jump, power, actions }) {
       {!open && (
         <>
           <p className="muted">{f?.icon} {f?.name} blockieren den Sprung (Abwehr {fmt(def)}).</p>
-          {!war.joined && <p className="muted">🔒 Erst nach ganz Kepler-7 und dem Beitritt zum Krieg.</p>}
+          {!war.joined && <p className="muted">🔒 Erst nach ganz {homeName()} und dem Beitritt zum Krieg.</p>}
           {war.joined && !side && <p className="muted">🔒 Erst einen Planeten an diesem Sprungpunkt halten.</p>}
           <button className="btn btn-primary rm-go" disabled={!W.canBuildGate(game, jump.id)} onClick={() => actions.buildGate(jump.id)}>
             ⛩ Sprungtor bauen <small>💰 {fmt(cost)}</small>

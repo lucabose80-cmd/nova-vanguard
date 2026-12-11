@@ -5,6 +5,7 @@
 import { ZONES_PER_REGION, ZONES_PER_SECTION } from '../../game/data.js';
 import { hash } from '../../pixel/biomes.js';
 import { MOONS } from '../../game/planetData.js';
+import { onStartApplied } from '../../game/startWorld.js';
 
 const MOON_PARENT = Object.fromEntries(MOONS.map((m) => [m.id, m.moonOf]));
 
@@ -291,6 +292,9 @@ export const SYSTEM_MAPS = [
     ],
   },
 ];
+
+// Das Heimatsystem folgt dem Startplaneten des Spielers (startWorld.js)
+onStartApplied((w) => { Object.assign(SYSTEM_MAPS[0], { name: w.system, pos: w.pos }); SYSTEM_MAPS[0].star.name = w.star; });
 
 export const GALAXIES = [
   { id: 'g1', name: 'Nova-Galaxie', color: '#9fb8ff', core: '#ffe6b0', systems: SYSTEM_MAPS, system: SYSTEM_MAPS[0] },
