@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.103';
+export const APP_VERSION = '0.9.104';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.104',
+    date: '2026-12-11',
+    changes: [
+      'Karten lesbarer: Die Basis (Feldlager, Außenposten, Festung) und das Hauptquartier sind jetzt echte Pixel-Grafiken mit Namensschild statt Emojis, das eigene HQ ist klar vom fremden zu unterscheiden',
+      'Systemkarte: Planeten überlappen sich nicht mehr, Namen und Sprungpunkt-Beschriftungen werden ohne Überlappung gesetzt (nur der gewählte Planet zeigt die Zusatzzeile am Handy). Größere Tippflächen und Schrift auf Karten',
+    ],
+  },
   {
     version: '0.9.103',
     date: '2026-12-11',
