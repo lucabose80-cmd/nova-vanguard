@@ -71,3 +71,20 @@ describe('Kriegschronik', () => {
     expect(war.chronicle).toHaveLength(C.CHRONICLE_MAX);
   });
 });
+
+describe('Angriffe auf eroberte Planeten in der Chronik', () => {
+  it('Ergebnis eines Planetenangriffs steht im Kriegsbericht', async () => {
+    const OR = await import('./occupationRaid.js');
+    let s = G.newGame();
+    const zones = {};
+    for (const r of WORLD[1].regions) zones[G.zoneKey('p2', r.id, 20)] = { kills: 0, cleared: true };
+    s = { ...s, zones, war: W.newWar() };
+    s = { ...s, occRaid: { ...OR.getOccRaid(s), seen: { p2: -1e6 }, inc: { id: 1, pid: 'p2', faction: 'raiders', name: 'Banden', icon: '☠', from: 0, arrive: 0, alarm: false, roll: 1 } } };
+    const r = G.tick(s, 5, () => 0);
+    const next = r.state ?? r;
+    const e = C.chronicleOf(next).find((x) => x.kind === 'occ-held' || x.kind === 'occ-hit');
+    expect(e).toBeDefined();
+    expect(C.EVENT_KINDS[e.kind].line(e)).toContain('Banden');
+    expect(C.hasUnseen(next)).toBe(true);
+  });
+});

@@ -36,6 +36,8 @@ export const EVENT_KINDS = {
   'station-hit': { icon: '💥', title: 'Station getroffen', tone: 'bad', important: true, line: (e) => `${e.name ?? 'Angreifer'} haben die Station getroffen: geplündert, Schaden.` },
   'siege-won': { icon: '🏴', title: 'Station zerschlagen', tone: 'good', line: (e) => `${e.name ?? 'Rivale'}: Station gestürmt, sie liegt als Wrack.` },
   'siege-lost': { icon: '↩️', title: 'Stationsangriff gescheitert', tone: 'bad', line: (e) => `${e.name ?? 'Rivale'}: Die Station hielt, die Kreuzer fliegen zurück.` },
+  'occ-held': { icon: '🛡️', title: 'Planet verteidigt', tone: 'good', line: (e) => e.line ?? 'Banden an einem eroberten Planeten abgewehrt.' },
+  'occ-hit': { icon: '💥', title: 'Planet überfallen', tone: 'bad', important: true, line: (e) => e.line ?? 'Banden haben einen eroberten Planeten geplündert.' },
   captured: { icon: '✅', title: 'Gebiet erobert', tone: 'good', line: (e) => `${placeOf(e)} erobert.` },
   'op-failed': { icon: '❌', title: 'Angriff gescheitert', tone: 'bad', line: (e) => `Angriff auf ${placeOf(e)} abgewehrt.` },
 };
@@ -94,7 +96,7 @@ export function awayReport(state) {
   return {
     events,
     lost: lost.length,
-    held: count((e) => e.kind === 'ground-held' || e.kind === 'gate-held' || e.kind === 'station-held' || (e.kind === 'intercept' && e.replay?.won)),
+    held: count((e) => e.kind === 'ground-held' || e.kind === 'gate-held' || e.kind === 'station-held' || e.kind === 'occ-held' || (e.kind === 'intercept' && e.replay?.won)),
     captured: count((e) => e.kind === 'captured'),
     spaceBattles: count((e) => e.replay?.type === 'space'),
     planets,

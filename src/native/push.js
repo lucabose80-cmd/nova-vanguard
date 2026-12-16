@@ -14,6 +14,8 @@ export async function startPush(uid, saveToken, onPush) {
     let p = await PushNotifications.checkPermissions();
     if (p.receive !== 'granted') p = await PushNotifications.requestPermissions();
     if (p.receive !== 'granted') return false;
+    // Kanal 'default' anlegen, den api/push.js als channel_id verwendet (Android 8+: hohe Dringlichkeit, Ton, Vibration)
+    await PushNotifications.createChannel({ id: 'default', name: 'Angriffe und Alarme', description: 'Angriffe von Mitspielern auf deine Station und Planeten', importance: 5, visibility: 1, vibration: true }).catch(() => {});
     await PushNotifications.removeAllListeners();
     await PushNotifications.addListener('registration', (t) => saveToken(uid, t.value).catch(() => {}));
     await PushNotifications.addListener('registrationError', (e) => console.warn('[push]', e));
