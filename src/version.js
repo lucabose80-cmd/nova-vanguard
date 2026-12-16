@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.144';
+export const APP_VERSION = '0.9.145';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.145',
+    date: '2026-12-16',
+    changes: [
+      'Karten: Symbole (🚀 Anflug, Orbit-Marken, Flottenmarker) erscheinen jetzt in der Pixel-Schrift statt als System-Emoji',
+    ],
+  },
   {
     version: '0.9.144',
     date: '2026-12-16',
