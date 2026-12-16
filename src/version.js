@@ -1,11 +1,26 @@
-export const APP_VERSION = '0.9.129';
+export const APP_VERSION = '0.9.131';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.131',
+    date: '2026-12-16',
+    changes: [
+      'Fahrzeug-Armeen: Mit Kreuzern kannst du weitere Bodenfahrzeuge als Begleiter mit in den Kampf nehmen (🚙+ im Hangar). Pro Kreuzer ein Platz, bis zu 3. Jeder Begleiter gibt 50 % seines Bonus, belegt keinen Truppenplatz. Gleiche Fahrzeuge zweimal brauchen ein zweites Exemplar. Fahrzeuge auf Mission oder als Verteidiger sind nicht gleichzeitig Begleiter',
+    ],
+  },
+  {
+    version: '0.9.130',
+    date: '2026-12-16',
+    changes: [
+      'Besatzung: Ein Kampagnenplanet (Kepler-7, Hyperion), den du Zone für Zone erobert hast, will besetzt werden. Seine Weltkarte zeigt nun statt des Zonen-Fortschritts die Besatzung: Garnison aus dem Kader, Bonus (nur mit Garnison, voll bei voller Besetzung) und Haltezeit',
+      'Hyperion lässt sich wie Kriegsplaneten für Skillpunkte opfern (auch vor einer Verheerung): die Gebiete gehen zurück, die Garnison wird frei. Kepler-7 bleibt als Heimatwelt',
+    ],
+  },
   {
     version: '0.9.129',
     date: '2026-12-16',
     changes: [
-      'Fahrzeug-Armeen: Mit Kreuzern kannst du weitere Bodenfahrzeuge als Begleiter mit in den Kampf nehmen (🚙+ im Hangar). Pro Kreuzer ein Platz, bis zu 3. Jeder Begleiter gibt 50 % seines Bonus, belegt keinen Truppenplatz. Gleiche Fahrzeuge zweimal brauchen ein zweites Exemplar. Fahrzeuge auf Mission oder als Verteidiger sind nicht gleichzeitig Begleiter',
+      'System- und Planetenkarte ruhiger: im Sonnensystem nur noch Namen (Flotten, Ringe und Zusatzzeilen erst beim Gewählten), keine Sternenbeschriftung und keine Bahnen unerforschter Körper. Auf dem Globus zeigen nicht gewählte Gebiete nur noch eine kleine Marke, Name und Fortschritt nur beim gewählten Gebiet; Gebietsinfo kompakter',
     ],
   },
   {

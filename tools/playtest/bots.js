@@ -311,7 +311,8 @@ function warStep(s, ctx, { attack = true, garrison = true, skills = true } = {})
   }
   if (garrison) {
     const bench = s.roster.filter((c) => !s.team.includes(c.id) && !isGarrisoned(s, c.id) && !G.isAway(s, c.id)).sort((a, b) => b.level - a.level);
-    for (const pid of W.heldPlanets(s)) {
+    const camp = ['p1', 'p2'].filter((pid) => G.planetCleared(s, pid)); // Kampagnenplaneten besetzen (ab 0.9.130)
+    for (const pid of [...camp, ...W.heldPlanets(s)]) {
       while (W.garrisonOf(s, pid).length < ctx.WAR.garrisonSize && bench.length) {
         s = ctx.act('toggleGarrison', W.toggleGarrison, s, pid, bench.shift().id);
       }

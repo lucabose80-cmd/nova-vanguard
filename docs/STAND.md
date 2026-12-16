@@ -5,7 +5,7 @@ Sie soll so geschrieben sein, dass jemand (Mensch oder KI, auch in einer neuen S
 
 **Pflicht bei jedem PR:** Wer etwas Neues baut, ändert oder abschließt, trägt es hier ein (Abschnitt Features, Änderungen an Regeln, Offen-Liste). Siehe auch `CLAUDE.md`.
 
-- Stand dieser Datei: Version **0.9.122** (develop, 2026-12-16)
+- Stand dieser Datei: Version **0.9.130** (develop, 2026-12-16)
 - Changelog: `src/version.js` (`CHANGELOG`, neueste Version oben)
 - Detaildokumente zu einzelnen Systemen: `docs/` (Spielleiter, Fortschrittskurve, Push/APK-Anmeldung, Widgets)
 
@@ -72,7 +72,7 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Laufende Einsätze (Angriffe, Landungen, Belagerungen, Rückflüge) als Streifen über der Karte mit Restzeit; Flug als Linie mit Schiffspfeil (v0.9.114).
 - Reisezeit und Anflugwarnung im Krieg (`travel.md`, PR 98, v0.9.72).
 - Karten-Etiketten ohne Überlappung, Lesbarkeitstest unter `tools/readability` (PR 140).
-- Karten aufgeräumt (v0.9.126): Galaxiekarte nur mit Systemnamen, Zusatzzeile/Flottenmarker nur im Infofenster (`FleetLine` in `GalaxySystemsMap.jsx`), Warn-/Fertig-Marker 🚨/✔ am System. Gebietskarte (`RegionMap.jsx`) im Stil von Galaxie/System: runde Zonen, Abschnittsetiketten (`.rm-pill`), ohne Raster/Schraffur/Kompass/Scanlinien. Neue Karten-Elemente mit `tools/readability/check.mjs` prüfen.
+- Karten aufgeräumt (v0.9.126): Galaxiekarte nur mit Systemnamen, Zusatzzeile/Flottenmarker nur im Infofenster (`FleetLine` in `GalaxySystemsMap.jsx`), Warn-/Fertig-Marker 🚨/✔ am System. Gebietskarte (`RegionMap.jsx`) im Stil von Galaxie/System: runde Zonen, Abschnittsetiketten (`.rm-pill`), ohne Raster/Schraffur/Kompass/Scanlinien. Neue Karten-Elemente mit `tools/readability/check.mjs` prüfen. v0.9.129: Systemkarte zeigt Flotten/Freigabering/Zusatzzeile nur beim gewählten Körper; Globus (`PlanetGlobe.jsx`) mit kompakten Marken für nicht gewählte Gebiete und ohne Basis-Tags, `PlanetMap.jsx` Info mit Gegner-Icons statt Abschnittsliste.
 - Haupt-Tabs am Handy: Kampf, Crew/Markt, Lager, Karte, Optionen u. a.
 
 ### 3.4 Lager, Basis, Fahrzeuge
@@ -80,10 +80,12 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Fünf antippbare Gebäude: Kommando (Missionen), Wache, Hangar, Labor (Forschung), Aufträge (`CAMP_BUILDINGS`, `campScene.js`, PR 102, v0.9.73).
 - Missionen: Aufklärung zu Fuß, Versorgung (Transporter), Sturm (Läufer, Bresche am Boss), Rettung (Sanitätsgleiter), Schlag (Kanonenboot, 12 h Überfallschutz) und weitere (fortify, calibrate, sapper, airlift, bounty, firesupport, logistics). Details: `base.md`, `vehicles.md`.
 - Fahrzeugtypen mit eigenen Boni und Sprites (`vehicleArt.js`, Fraktions-Skins), Stampfer, Prisma-Panzer, Minenraupe, Sanitätsgleiter, Kanonenboot, Landungsschiff, Jagdbike, Schwebe-Artillerie, Drohnenträger (PR 84/85, v0.9.57/0.9.59).
-- Auto-Upgrade (`engine.js`): Ziel Crew/Fahrzeuge/beides (`autoUpgradeTarget`), Ausnahmen je Figur (Steckbrief) und Fahrzeug (Hangar, `autoUpgradeSkip`). Ein gewähltes Fahrzeug (`base.defender`, 🛡️ im Hangar, sonst das stärkste geparkte) gibt Verteidigern +6 % +1,5 %/Stufe, max +25 % (`vehicleDefense`, `defenderVehicle`, `setDefenderVehicle`). Spielertexte sagen nur „Invasion“ (nie „Purge“/„Finale“). Mehrere Exemplare je Fahrzeug über Kreuzer (`vehicles.count`, `vehicleCopyCap`, max 4, ➕ im Hangar). **Fahrzeug-Armee (v0.9.129):** `vehicles.army` (Liste Fahrzeug-IDs), Plätze = Kreuzer (`armySlots`, max `ARMY_MAX` 3), nur Bodenfahrzeuge. `armyList` kürzt zur Laufzeit auf freie Exemplare (nicht aktiv, nicht auf Mission, nicht doppelt) und Plätze; `armyBonus` gibt jedem Begleiter `ARMY_SHARE` 50 % seines Bonus (additiv in `teamStats`), keine Truppenplätze/Slots. `addToArmy`/`removeFromArmy`, Hangar-Knöpfe 🚙+/🚙−, Zeile „Armee n/m“, Eintrag in der Bonusliste (`bonusFx.js`). Geparkte Verteidiger zählen Begleiter nicht mit (`parkedVehicles`). Bot (`bots.js`) füllt freie Plätze. Test in `base.test.js`. Offen: Begleiter-Sprites in der Kampfszene, Missionen wechseln Begleiter automatisch (Armee wird nur gekürzt).
+- Auto-Upgrade (`engine.js`): Ziel Crew/Fahrzeuge/beides (`autoUpgradeTarget`), Ausnahmen je Figur (Steckbrief) und Fahrzeug (Hangar, `autoUpgradeSkip`). Ein gewähltes Fahrzeug (`base.defender`, 🛡️ im Hangar, sonst das stärkste geparkte) gibt Verteidigern +6 % +1,5 %/Stufe, max +25 % (`vehicleDefense`, `defenderVehicle`, `setDefenderVehicle`). Spielertexte sagen nur „Invasion“ (nie „Purge“/„Finale“). Mehrere Exemplare je Fahrzeug über Kreuzer (`vehicles.count`, `vehicleCopyCap`, max 4, ➕ im Hangar). **Fahrzeug-Armee (v0.9.131):** `vehicles.army` (Liste Fahrzeug-IDs), Plätze = Kreuzer (`armySlots`, max `ARMY_MAX` 3), nur Bodenfahrzeuge. `armyList` kürzt zur Laufzeit auf freie Exemplare (nicht aktiv, nicht auf Mission, nicht doppelt) und Plätze; `armyBonus` gibt jedem Begleiter `ARMY_SHARE` 50 % seines Bonus (additiv in `teamStats`), keine Truppenplätze/Slots. `addToArmy`/`removeFromArmy`, Hangar-Knöpfe 🚙+/🚙−, Zeile „Armee n/m“, Eintrag in der Bonusliste (`bonusFx.js`). Geparkte Verteidiger zählen Begleiter nicht mit (`parkedVehicles`). Bot (`bots.js`) füllt freie Plätze. Test in `base.test.js`. Offen: Begleiter-Sprites in der Kampfszene, Missionen wechseln Begleiter automatisch (Armee wird nur gekürzt).
 - Überfälle alle 4 h, auch offline; Angreifer skaliert mit der Basis (`base.js`, `RAID`).
 - Wachen fest einteilbar (v0.9.56).
 - Wrack-/Neubau-Animationen und Zwischensequenzen (`cutscenes.js`, `cutsceneArt`).
+
+- Besatzung der Kampagnenplaneten (v0.9.130, `src/game/occupation.js`, UI `PlanetMap.jsx`): Ist Kepler-7/Hyperion ganz erobert, zeigt die Planetenkarte die Besatzung statt Zonen-Fortschritt. Garnison nutzt `war.garrisons[pid]` (`toggleGarrison` erlaubt Kampagnenplaneten), Bonus `OCC_BONUS` (nur mit Garnison, ab 40 % bei einem Posten, voll bei voller Garnison, fließt über `warBonus` ein), Haltezeit `state.occ[pid].since`. `sacrificePlanet` (Hyperion, nicht die Heimatwelt): Punkte wie `abandonPoints`, Zonen werden zurückgesetzt, Garnison frei. Bot besetzt die Planeten. Offen: unbesetzte Planeten werden noch nicht von Ereignissen angegriffen.
 
 ### 3.5 Raumfahrt: Schiff, Station, Kreuzer, Flotten
 - Raumschiff: nach ganz Kepler-7, Pflicht für Hyperion und den Krieg (`fleet.js`, v0.9.78).
@@ -227,7 +229,7 @@ Noch offen:
 9. (v0.9.120 teilweise) Tippen auf Boni/Eigenschaften erklärt Wirkung und Herkunft; Sterne (⭐ im Team) in Legende. Karte/Krieg: Legende per ?-Knopf (v0.9.121).
 10. (v0.9.122 weitgehend erledigt) Schrift größer, Karte/Krieg mit Tipp-Chips und Legende; Restpolitur nach Owner-Test.
 11. ~~Fahrzeuge verteidigen die Basis mit~~ erledigt (v0.9.116, `vehicleDefense` in `base.js`, max +25 %).
-12. Mehrere gleiche Fahrzeuge erledigt (v0.9.116, mit Kreuzern, max 4). Echte Armeen erledigt (v0.9.129, siehe Abschnitt Fahrzeuge).
+12. Mehrere gleiche Fahrzeuge erledigt (v0.9.116, mit Kreuzern, max 4). Echte Armeen erledigt (v0.9.131, siehe Abschnitt Fahrzeuge).
 13. ~~Auto-Upgrade für Fahrzeuge, wählbar~~ erledigt (v0.9.116 Ziel Crew/Fahrzeuge/beides, v0.9.121 einzelne Figuren/Fahrzeuge abwählbar: `autoUpgradeSkip`).
 14. Begleitschiffe im Lager und beim Angriff kaum sichtbar. (v0.9.125: Szenen-Look vereinheitlicht und Zeichenschleife abgesichert, siehe 7.) Offen: weitere Cutscenes je Ereignis.
 15. Doku: Alles Abgeschlossene in dieser Datei und in `CLAUDE.md` pflegen (Regel gilt, siehe `CLAUDE.md`).
@@ -255,4 +257,6 @@ Noch offen:
 - 2026-12-16 (0.9.117): Telemetrie auf Opt-out umgestellt (`initTelemetryMeta`, `noticeSeen`, Hinweis statt Ja/Nein-Abfrage), PR 157.
 - 2026-12-16 (0.9.125): Szenen-Vereinheitlichung. Gemeinsame abgesicherte Zeichenschleife `src/pixel/sceneLoop.js` (`startLoop`, try/catch je Bild, immer nächstes Bild geplant) in Kampf, Lager, Raumschlacht und Cutscene. `cutsceneArt.finish()` gibt allen 40 Cutscene-Themen denselben Abschluss (Verlauf-Himmel, Horizontdunst, Korn, Raster, Vignette, Balken oben und unten). Cutscene blendet zwischen Bildern über, Fortschrittspunkte. CSS am Ende von `styles.css`: gleiche Vignette/Innenkante für `.arena`, `.camp-view`, `.space-canvas-wrap`. Neue Szenen: nur Thema in `cutsceneArt.js` ergänzen, der Look kommt automatisch.
 - 2026-12-16 (0.9.126): Karten aufgeräumt (Galaxie entrümpelt, Gebietskarte angeglichen).
-- 2026-12-16 (0.9.129): Fahrzeug-Armeen (Begleitfahrzeuge über Kreuzer-Plätze, 50 % Bonus), siehe Fahrzeuge.
+- 2026-12-16 (0.9.129): System- und Planetenkarte beruhigt.
+- 2026-12-16 (0.9.130): Besatzung der Kampagnenplaneten, Opfern von Hyperion.
+- 2026-12-16 (0.9.131): Fahrzeug-Armeen (Begleitfahrzeuge über Kreuzer-Plätze, 50 % Bonus), siehe Fahrzeuge.

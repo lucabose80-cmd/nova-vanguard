@@ -111,7 +111,7 @@
 .pm-scan line { stroke: #3ee0ff; stroke-opacity: 0.35; stroke-width: 1.5; }
 .pm-scan { animation: zn-spin 8s linear infinite; }
 .pm-label { cursor: pointer; }
-.pm-label rect { fill: #05070fcc; stroke: #ffffff33; }
+.pm-label rect { fill: #05070fb8; stroke: #ffffff2e; }
 .pm-label.sel rect { stroke: #3ee0ff; }
 .pm-name { fill: #e8ecff; font-size: 10px; font-weight: 800; letter-spacing: 0.08em; }
 .pm-pct { fill: #9fe8ff; font-size: 9px; }
@@ -122,7 +122,7 @@
 /* Sternenkarte */
 .sm-grid line { stroke: #9fe8ff; stroke-opacity: 0.07; }
 .sm-route { stroke: #ffffff; stroke-opacity: 0.25; stroke-width: 1.5; stroke-dasharray: 2 6; }
-.sm-route.open { stroke: #3ee0ff; stroke-opacity: 0.7; stroke-dasharray: 8 5; animation: sm-flow 1.2s linear infinite; }
+.sm-route.open { stroke: #3ee0ff; stroke-opacity: 0.45; stroke-dasharray: 3 6; }
 @keyframes sm-flow { to { stroke-dashoffset: -13; } }
 .sm-planet { cursor: pointer; }
 
@@ -140,7 +140,7 @@
 .sm-orbitline { fill: none; stroke: #ffffff; stroke-opacity: 0.1; stroke-dasharray: 2 5; }
 .sm-orbitline.known { stroke: #3ee0ff; stroke-opacity: 0.28; stroke-dasharray: none; }
 .sm-orbitline.sel { stroke-opacity: 0.6; }
-.sm-belt circle { fill: #a89a8a; opacity: 0.55; }
+.sm-belt circle { fill: #a89a8a; opacity: 0.3; }
 .sm-sunglow { animation: sm-glow 4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes sm-glow { 50% { transform: scale(1.08); } }
 .sm-unknown { fill: #11141e; stroke: #5a6078; stroke-dasharray: 2 2; }
