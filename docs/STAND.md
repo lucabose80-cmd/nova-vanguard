@@ -49,7 +49,7 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 
 ### 3.1 Kern: Kämpfe, Team, Anwerben
 - Rekrutieren über Markt mit fünf sichtbaren Kandidaten, Auffrischung alle 10 Min. oder gegen Credits (v0.5.0).
-- 6 Klassen mit je 2 Unterklassen, Fraktionen (6, siehe 3.7), 12 Eigenschaften (z. B. Schilde, Drohnen, Jetpack), Team: 4 Bodenplätze + 1 Luftplatz, Kader bis 20 (v0.5.0).
+- 6 Klassen mit je 2 Unterklassen, Fraktionen (9, siehe 3.7), 12 Eigenschaften (z. B. Schilde, Drohnen, Jetpack), Team: 4 Bodenplätze + 1 Luftplatz, Kader bis 20 (v0.5.0).
 - Teamsynergien (v0.7.x/0.9.8). Regel: Jeder Bonus braucht eine eigene, sichtbare Mechanik; ein Test verbietet doppelte Werteschlüssel (`engine.test.js`).
 - Gegnerangriffe mit Konter-Logik (Schilde, Bollwerk blockt Nahkampf, Sanitäter gegen Gift, unblockbare Angriffe, unterbrechbare Ladeangriffe). Boss-Aufklärung zeigt Konter vor dem Kampf. (`data.js` ATTACKS/BOSS_ATTACKS, `engine.js` resolveAttack, `BossIntel.jsx`; v0.7.0)
 - Rückzug-Softlock-Schutz: 3 Niederlagen ohne Abschuss führen eine Zone zurück (v0.9.1).
@@ -108,11 +108,17 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Kriegskampf in `warCombat.js` (Fraktions-Kampfstile, Klassenmatrix).
 
 ### 3.7 Fraktionen
-6 Fraktionen (vier vertieft plus Aschenorden und Helix-Konzern, PR 47/54, v0.9.34), mit Looks, Steckbriefen und Konterring. Daten in `warData.js` und `factions`-Notizen (`src/game/data.js`).
+9 Fraktionen, mit Looks, Steckbriefen und Konterring. Daten: `ORIGINS`/`SYNERGIES` in `src/game/data.js`, Texte `FACTION_LORE` in `lore.js`, Looks `ORIGIN_LOOKS` in `src/pixel/rig/factionLooks.js`, Fahrzeug-Lack `SKINS` in `vehicleArt.js`, Ring und Kriegsdoktrin in `matchup.js`, Stilblätter `tools/imagegen/factions/*.json`.
+- Legion, Androiden, Xeno, Piraten (Grundstock), Aschenorden und Helix-Konzern (PR 47/54, v0.9.34).
+- Neu in v0.9.152 (Owner 2026-12-16), jede mit eigener Mechanik und eigenem Bonus-Schlüssel (`engine.js`, Konstanten `DIVIDEND`, `ENTRENCH`, `VENOM`; Effekte in `bonusScene.js`, Chips im Synergie-Panel):
+  - **Freihändler-Gilde** (`guild`, Synergie Handelsbund, `dividend`): jeder normale Abschuss +2/3/4,5 % Schaden, bis 10 Stapel, verfällt beim Rückzug.
+  - **Grenzsiedler-Miliz** (`militia`, Schanzwerk, `entrench`): baut in 15 s im Gefecht bis −15/25/35 % erlittenen Schaden auf und schießt aus der Stellung mit vier Fünfteln davon mehr Schaden; endet beim Rückzug.
+  - **Schattensyndikat** (`syndicate`, Nervengift, `venom`): Gegner verlieren 0,8/1,4/2,1 % ihres Lebens pro Sekunde an der Panzerung vorbei, Bosse gut ein Drittel davon. Abgrenzung zu den Stummen: immer sichtbare Magenta-Signale.
+- Ring (jede schlägt genau die nächste): Legion > Xeno > Helix > Androiden > Miliz > Piraten > Gilde > Syndikat > Orden > Legion. `ORIGIN_DOCTRINE` gleicht Rohstärke aus; Matchup-Scan (`tools/playtest/matchup-scan.js`, Test in `matchup.test.js`) hält alle Fraktionen bei 47-53 % Siegquote (Stand 0.9.152: 48,8-51,3 %). Kepler-7-Archetypen (`balance.js`) für die neuen drei: 9-12 h, im Rahmen der übrigen.
 
 ### 3.8 Saisons, Invasions-Ereignis und Story
 - Saison = 30 Tage. Phasen: Funkstille (2 Tage, kein PvP), Rückeroberung (21 Tage), Vorboten (4 Tage), Invasion (3 Tage). In der Invasion keine Spielerkämpfe (`season.js`, `EVENT_PHASES`, v0.9.44 ff.).
-- Ereignis = Invasions-Art, zufällig für alle gleich, feste Rotation, letzte zwei Arten gesperrt (`purgeKinds.js`): swarm (Basis), ashstorm (Bastion x1,5), silence (Funk x3), return (Spenden x1,5), hunt (härtere Wellen), collapse (Sternbruch, die Karte ändert sich).
+- Ereignis = Invasions-Art, zufällig für alle gleich, feste Rotation, letzte zwei Arten gesperrt (`purgeKinds.js`): swarm (Basis), ashstorm (Bastion x1,5, Gegner „Die Glutbrut“, bis 0.9.151 „Aschenbrut“), silence (Funk x3), return (Spenden x1,5), hunt (härtere Wellen), collapse (Sternbruch, die Karte ändert sich).
 - Wellen mit Tageslimit 12/Tag, Bastion, Spenden, Funkdienst, Stufen mit Belohnungen (Titel, Banner, Trophäen, Kommandopunkte) (PR 69, v0.9.47).
 - Überlebende: min(halbe Crew, Kontingent); Level-Deckel 40 bzw. 100 im Bunker; Credits-Höchstbetrag (PR 63, v0.9.44). Zusätzlich Schonfrist für Neue (Kontingent 9).
 - Chronik, Zeitrechnung NZ (Saison 1 = 412 NZ), Annalen von Kepler als Story-Archiv (PR 125, v0.9.92), Ehrentitel statt Ranglisten.
@@ -279,7 +285,7 @@ Noch offen:
 - Telemetrie-Entscheidung: Owner hat auf Opt-out umgestellt (standardmäßig an, Hinweis einmal, Abschalten in den Optionen). Offen ist nur, ob Zähler ganz ohne Schalter laufen sollen.
 - Ideen aus dem Backlog: Statistik-Seite, Offline-Benachrichtigungen, Expeditionen-Reste, Bank-Kader auf Missionen.
 - Saisonlänge, Heimatplanet-Schutz (vorgeschlagen: verschont), Kommandopunkte gedeckelt (offen, aber teils umgesetzt).
-- KI-Grafik (Nano Banana, `docs/bildgenerierung.md`): Fraktions-Stilblätter erzeugen (`tools/imagegen/factions/`, alle 6 Fraktionen; Vorschlag Umbenennung Aschenbrut, weitere Fraktionen als Vorschlag im Doc), Owner wählt Stil (3 Proben), prüft ob das Guthaben für die Gemini API gilt, Modell-ID, Budget-Alarm; Entscheidung zur eigenen Mechanik des Frontkämpfers; danach Pilot Rostwüste, dann Überarbeitung aller Ebenen (Vollbild-Karte, Gebietsszenen, Kampf-Gegenüberstellung, Klasseneffekte aller Unterklassen).
+- KI-Grafik (Nano Banana, `docs/bildgenerierung.md`): Fraktions-Stilblätter erzeugen (`tools/imagegen/factions/`, alle 9 Fraktionen; Gilde, Miliz, Syndikat seit 0.9.152 noch ohne Bild), Owner wählt Stil (3 Proben), prüft ob das Guthaben für die Gemini API gilt, Modell-ID, Budget-Alarm; Entscheidung zur eigenen Mechanik des Frontkämpfers; danach Pilot Rostwüste, dann Überarbeitung aller Ebenen (Vollbild-Karte, Gebietsszenen, Kampf-Gegenüberstellung, Klasseneffekte aller Unterklassen).
 - Invasions-Teile offen: Nachfolger-Anwerbung, Kosmetik vererben, Ortskenntnis, Seitwärts-Upgrades, Story-Texte je Saison.
 - Netzwerk-Spiel: serverseitige Kämpfe nicht geplant, PvP-Ergebnisse bleiben clientseitig mit Gegenprüfung.
 
@@ -319,3 +325,4 @@ Noch offen:
 - 2026-12-16 (0.9.149): Fraktions-Stilblätter (`tools/imagegen/factions/*.json`, `stilblatt.mjs`, Gruppe `stilblatt` in `plan-lib.mjs`): alle 6 Fraktionen nach Owner-Archetypen (Legion = Diktatur schwarz/rot, Androiden = gefährliche Maschinen, Helix = Kopfgeldjäger, Piraten = Scavenger, Orden = spirituell, Xeno = kristallines Alien), Abgrenzung zu Invasionen in `docs/bildgenerierung.md`, Formensprache, Material, Palette, Erkennungsmerkmal und Motiven Einheit/Fahrzeug/Raumschiff/Station; Sci-Fi statt Realwelt-Vorbilder. Noch nichts erzeugt.
 - 2026-12-16 (0.9.150): Bild-Pipeline `--proxy-key` (Zugang in der Claude-Umgebung ohne Variable), Zugang geprüft: Modelle erreichbar, Erzeugung scheitert an der AI-Studio-Ausgabenobergrenze (429), Owner muss sie unter aistudio.google.com/spend setzen.
 - 2026-12-16 (0.9.151): Erste KI-Bilder: 6 Fraktions-Stilblätter (`--style konzept`, `tools/imagegen/styles/konzept/`), Projektordner `nova-vanguard/stilblaetter/`, ca. 0,34 $ plus Denk-Tokens. Node-Aufruf in der Claude-Umgebung mit `NODE_USE_ENV_PROXY=1`. Noch nichts im Spiel; Owner prüft die Blätter.
+- 2026-12-16 (0.9.152): Drei neue Fraktionen Freihändler-Gilde, Grenzsiedler-Miliz, Schattensyndikat (Abschnitt 3.7: Mechaniken Dividende/Eingraben/Nervengift, Ring mit 9, Doktrin neu abgeglichen, Looks, Lore, Stilblätter, Scan-Test). Invasionsgegner „Aschenbrut“ heißt jetzt „Glutbrut“. Kurzer Playtest (optimizer, chaos, casual, brute) ohne neue Befunde; der Befund „Volle Wache verliert mehr Überfälle“ besteht auch auf develop (18:24) und ist kein Effekt dieses PRs.

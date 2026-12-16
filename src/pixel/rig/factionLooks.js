@@ -258,6 +258,124 @@ TORSOS.helix = {
 PAULDRONS.helix = { anchor: [1, 1], rows: ['.333.', '33311', '1a112', '.122.'] };
 BACKS.helixPack = { anchor: [2, 0], rows: ['.22.', '2112', '21a2', '21a2', '2112', '.22.'] };
 
+// ---------- Freihändler-Gilde: Kappe mit Schutzbrille, Händlerweste, Frachtkiste ----------
+HEADS.trader = {
+  anchor: [4, 9],
+  rows: [
+    '...1111...',
+    '..133111..',
+    '.13311111.',
+    '.awwaawwa.',
+    '..sssssss.',
+    '..Sssssess',
+    '..Sssssss.',
+    '...Scccccc',
+    '....cccc..',
+    '....sS....',
+  ],
+};
+HEADS.traderHeavy = {
+  anchor: [5, 9],
+  rows: [
+    '.....w......',
+    '...11a111...',
+    '..13333111..',
+    '.1333111111.',
+    '133111111111',
+    '1311vvvvvvv1',
+    '13111vwvv112',
+    '1111aa1aa122',
+    '.1111222222.',
+    '..222222....',
+  ],
+};
+TORSOS.trader = {
+  anchor: [3, 8],
+  shoulder: [3, 1],
+  neck: [3, 0],
+  rows: ['.11111.', '1c3c112', '1c11c12', '1a11a12', '1111112', '.1a1a2.', 'bbbabbb', '.ppppp.', '.ppppp.'],
+};
+BACKS.crate = { anchor: [3, 0], rows: ['22222', '2a3a2', '21112', '2a1a2', '22222'] };
+
+// ---------- Grenzsiedler-Miliz: Grubenhelm mit Stirnlampe, Arbeitsjacke, Halstuch ----------
+HEADS.miner = {
+  anchor: [4, 9],
+  rows: [
+    '...1111...',
+    '..133311..',
+    '.13331111w',
+    '1aaaaaaaaw',
+    '..sssssss.',
+    '..Sssssess',
+    '..Sssssss.',
+    '...Scccc..',
+    '....ccc...',
+    '....sS....',
+  ],
+};
+HEADS.welder = {
+  anchor: [5, 9],
+  rows: [
+    '...111111...',
+    '..13333111..',
+    '.1333111111.',
+    '133111111111',
+    '13111kkkkkk1',
+    '1311kvvvvvk2',
+    '13111kkkkk12',
+    '1111aa111122',
+    '.1111222222.',
+    '..222222....',
+  ],
+};
+TORSOS.workwear = {
+  anchor: [3, 8],
+  shoulder: [3, 1],
+  neck: [3, 0],
+  rows: ['.11111.', '13c1112', '131c112', '1311c12', '11111c2', '.11122.', 'bbbbbbb', '.ppppp.', '.ppppp.'],
+};
+PAULDRONS.pad = { anchor: [1, 1], rows: ['.cc.', 'c111', '1112', '.22.'] };
+BACKS.toolPack = { anchor: [3, 2], rows: ['...3.', '...3.', '.222.', '21112', '2a112', '21112', '.222.'] };
+
+// ---------- Schattensyndikat: glatte Maske mit Magenta-Schlitz, Mantel mit hohem Kragen ----------
+HEADS.shade = {
+  anchor: [4, 9],
+  rows: [
+    '...kkkk...',
+    '..kkkkkk..',
+    '.kk11111..',
+    '.k1333111.',
+    '.k1331111.',
+    '..1vvvvvv.',
+    '..1111111.',
+    '..k11111..',
+    '...cccc...',
+    '...cc.....',
+  ],
+};
+HEADS.shadeHeavy = {
+  anchor: [5, 9],
+  rows: [
+    '...111111...',
+    '..13333111..',
+    '.1333111111.',
+    '133111111111',
+    '131111111111',
+    '1311vvvvvvv2',
+    '131111111122',
+    '.c1111112222',
+    '.cc11222222.',
+    '..cc2222....',
+  ],
+};
+TORSOS.coat = {
+  anchor: [3, 8],
+  shoulder: [3, 1],
+  neck: [3, 0],
+  rows: ['.ccccc.', 'c31a11c', '13a1112', '1a11112', '1111112', '1111122', 'bbbabbb', '1ppppp2', '1ppppp2'],
+};
+PAULDRONS.shade = { anchor: [1, 1], rows: ['.kk.', 'k111', '1112', '.22.'] };
+
 // ---------- Zuordnung ----------
 // heads: Kopf je Klasse (default für alle übrigen). torso/pauldron/back ersetzen nur die
 // Standardteile der Klasse (armor, plate/spiked, pack), damit Bollwerk, Mantel, Umhang und
@@ -308,6 +426,28 @@ export const ORIGIN_LOOKS = {
     pal: { 1: '#d8dee6', 2: '#9aa6b4', 3: '#ffffff', a: '#2fd6c4', v: '#2fd6c4', w: '#e6fffb', k: '#2a3038', s: '#d8dee6', S: '#9aa6b4', b: '#3a4048', p: '#3a4048', e: '#2fd6c4' },
     limbs: { arm: '#d8dee6', armShade: '#9aa6b4', fore: '#3a4048', foreShade: '#2a3038', hand: '#3a4048', handShade: '#2a3038', leg: '#3a4048', legShade: '#2a3038', boot: '#d8dee6', bootShade: '#9aa6b4' },
     shieldPal: { 1: '#d8dee6', 2: '#9aa6b4', 3: '#ffffff', w: '#e6fffb', a: '#2fd6c4' },
+  },
+  guild: {
+    heads: { default: 'trader', guardian: 'traderHeavy' },
+    torso: 'trader', back: 'crate',
+    pal: { 1: '#2f6b4f', 2: '#1f4a37', 3: '#5c9a78', a: '#e8b84a', v: '#ffd27a', w: '#fff4d6', c: '#e8dcc0', k: '#14261d', b: '#3a2e20', p: '#2a3a30', e: '#2a1d14' },
+    limbs: { arm: '#e8dcc0', armShade: '#b8ab90', fore: '#2f6b4f', foreShade: '#1f4a37', hand: '#5a4632', handShade: '#3d2f22', leg: '#3a4a3e', legShade: '#28342b', boot: '#3a2e20', bootShade: '#271f16' },
+    shieldPal: { 1: '#2f6b4f', 2: '#1f4a37', 3: '#5c9a78', w: '#fff4d6', a: '#e8b84a' },
+  },
+  militia: {
+    heads: { default: 'miner', guardian: 'welder', sniper: 'hoodScarf' },
+    torso: 'workwear', pauldron: 'pad', back: 'toolPack',
+    pal: { 1: '#6b6a3a', 2: '#4a4928', 3: '#9a9660', a: '#d94a2a', v: '#ffd98a', w: '#fffbe6', c: '#c0392b', k: '#24231a', s: '#d9a87e', S: '#b0805c', b: '#4a3524', p: '#4a4632', e: '#2a1d14' },
+    limbs: { arm: '#6b6a3a', armShade: '#4a4928', fore: '#8a7a5a', foreShade: '#5e533e', hand: '#5a4632', handShade: '#3d2f22', leg: '#4a4632', legShade: '#353224', boot: '#3a2a1c', bootShade: '#271c12' },
+    skeleton: { legW: 1 },
+    shieldPal: { 1: '#7a7468', 2: '#4f4b42', 3: '#a8a294', w: '#e6e0cf', a: '#d94a2a' },
+  },
+  syndicate: {
+    heads: { default: 'shade', guardian: 'shadeHeavy' },
+    torso: 'coat', pauldron: 'shade', robe: true,
+    pal: { 1: '#3a3a46', 2: '#24242c', 3: '#62627a', a: '#ff3d9a', v: '#ff3d9a', w: '#ffd0e8', c: '#1c1c24', k: '#121218', s: '#c9b8b0', S: '#9c8a82', b: '#1c1c24', p: '#24242c', e: '#ff3d9a' },
+    limbs: { arm: '#3a3a46', armShade: '#24242c', fore: '#2a2a34', foreShade: '#1c1c24', hand: '#1c1c24', handShade: '#121218', leg: '#24242c', legShade: '#1a1a20', boot: '#1c1c24', bootShade: '#121218' },
+    shieldPal: { 1: '#3a3a46', 2: '#24242c', 3: '#62627a', w: '#ffd0e8', a: '#ff3d9a' },
   },
 };
 

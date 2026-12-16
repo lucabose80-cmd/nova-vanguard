@@ -60,3 +60,19 @@ describe('Gefechtsvorteile (PvP/Krieg)', () => {
     }
   });
 });
+
+describe('Matchup-Scan mit 9 Fraktionen (0.9.150)', () => {
+  it('jede Fraktion gewinnt 47-53 % der Duelle, keine dominante Aufstellung', async () => {
+    const { scanMatchups } = await import('../../tools/playtest/matchup-scan.js');
+    const r = scanMatchups();
+    const by = {};
+    for (const x of r.rows) (by[x.origin] ??= []).push(x.winRate);
+    expect(Object.keys(by)).toHaveLength(ORIGIN_RING.length);
+    for (const [o, v] of Object.entries(by)) {
+      const wr = v.reduce((a, b) => a + b, 0) / v.length;
+      expect(wr, o).toBeGreaterThan(0.47);
+      expect(wr, o).toBeLessThan(0.53);
+    }
+    expect(r.findings).toEqual([]);
+  });
+});

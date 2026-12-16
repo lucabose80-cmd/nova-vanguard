@@ -6,7 +6,7 @@ const out = document.getElementById('out');
 const S = 5;
 
 // Fraktionen x Klassen/Unterklassen (Look-Vergleich)
-for (const origin of ['terran', 'android', 'xeno', 'pirate', 'order', 'helix']) {
+for (const origin of ['terran', 'android', 'xeno', 'pirate', 'order', 'helix', 'guild', 'militia', 'syndicate']) {
   const row = document.createElement('div');
   row.className = 'row';
   row.id = 'faction-' + origin;
@@ -310,7 +310,7 @@ for (const id of Object.keys(CHARACTERS)) {
     ctx.setTransform(4, 0, 0, 4, 0, 0);
     const sc = sceneFor({ planet: 'p1', region: 'r1', zone: 'z3', zoneIndex: 3 });
     drawBiome(ctx, W + 2, H + 2, groundY, 40, 1, sc);
-    const chars = ['soldier', 'guardian', 'sniper', 'medic', 'hunter', 'engineer'].map((classId, i) => ({ id: 'c' + i, classId, origin: ['terran', 'android', 'xeno', 'pirate', 'order', 'helix'][i], traits: [] }));
+    const chars = ['soldier', 'guardian', 'sniper', 'medic', 'hunter', 'engineer'].map((classId, i) => ({ id: 'c' + i, classId, origin: ['terran', 'android', 'xeno', 'pirate', 'order', 'helix', 'guild', 'militia', 'syndicate'][i], traits: [] }));
     let bd = drawBase(ctx, tier, groundY);
     if (raidOpts) {
       const raid = startRaid(raidOpts, chars, tier === 'fortress' ? 12 : 6, 5);

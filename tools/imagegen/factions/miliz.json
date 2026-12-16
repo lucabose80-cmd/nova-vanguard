@@ -1,0 +1,23 @@
+{
+  "id": "miliz",
+  "origin": "militia",
+  "archetyp": "Underdog-Fraktion",
+  "name": "Grenzsiedler-Miliz",
+  "kern": "Kolonisten der Randwelten, die sich selbst schützen: zäh, bodenständig, zusammenhaltend; kämpfen mit Bergbaugerät und halten jede Stellung.",
+  "form": "Robust und erdverbunden: breite, niedrige Silhouetten, Sandsäcke, Stützbalken, Schaufeln und Bohrer als Waffenteile, Stirnlampen; alles wirkt selbst gebaut, aber solide.",
+  "material": "Olivgrüner Arbeitsstoff, gewachstes Leder, abgenutzter Stahl mit Lackresten, Holz und Segeltuch, Staub und Erde an Stiefeln und Ketten.",
+  "palette": {
+    "haupt": "#6b6a3a",
+    "schatten": "#4a4928",
+    "licht": "#9a9660",
+    "akzent": "#d94a2a",
+    "lampe": "#ffd98a",
+    "leder": "#4a3524"
+  },
+  "merkmal": "Gelbweiße Stirnlampen und Scheinwerfer, rotes Halstuch als Erkennungszeichen, aufgemaltes Siedlungswappen (Haus unter einem Stern) auf Helmen und Rümpfen.",
+  "einheit": "Milizionärin in olivfarbener Arbeitsjacke, Grubenhelm mit Stirnlampe, rotes Halstuch, Werkzeug und Spitzhacke am Rücken, Gewehr im Anschlag hinter einem Sandsack.",
+  "fahrzeug": "Umgebauter Bergbau-Raupenschlepper mit Räumschaufel vorn, aufgesetztem Geschütz, Scheinwerferbatterie und Sandsäcken auf dem Dach.",
+  "raumschiff": "Klobiger Erzfrachter mit Bohrkopf am Bug, nachgerüsteten Geschützen, Scheinwerfern und Siedlungswappen, warme gelbe Triebwerke.",
+  "station": "Ausgebaute Bergbauplattform an einem Asteroiden: Förderbänder, Wohnmodule mit warmem Licht, Sandsack-Wälle und Geschützstände an den Zugängen.",
+  "vermeiden": "Keine Zombies, Verfall oder zerfetzte Uniformen (das sind die Wiedergänger); keine Rost-Schrott-Optik mit Warnstreifen (das sind die Piraten); keine echten Armeen, Bauernkriege oder Flaggen als Kopie; keine Vorbilder aus Filmen oder Spielen."
+}

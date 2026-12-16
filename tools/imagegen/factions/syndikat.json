@@ -1,0 +1,23 @@
+{
+  "id": "syndikat",
+  "origin": "syndicate",
+  "archetyp": "Spionage-Fraktion",
+  "name": "Schattensyndikat",
+  "kern": "Ein Netz aus Spionen, Schmugglern und Giftmischern: elegant, geduldig, gefährlich; kämpft mit Täuschung, Gift und Insiderwissen statt mit roher Gewalt.",
+  "form": "Schlank und elegant: lange Mäntel mit hohem Kragen, glatte Masken, schmale Klingen und Nadelwaffen, scharfe Diagonalen; alles wirkt maßgeschneidert und diskret.",
+  "material": "Matter Anthrazitstoff, schwarz lackiertes Leder, polierte Nadeln und Phiolen, dünne magentafarbene Leuchtlinien als Signale.",
+  "palette": {
+    "haupt": "#3a3a46",
+    "schatten": "#24242c",
+    "licht": "#62627a",
+    "akzent": "#ff3d9a",
+    "signal": "#ffd0e8",
+    "tuch": "#1c1c24"
+  },
+  "merkmal": "Glatte Maske mit einem einzigen magentafarbenen Sehschlitz, magentafarbene Leuchtzeichen (Schlüssel im Kreis) als Erkennung unter Eingeweihten, Giftphiolen am Gürtel.",
+  "einheit": "Agentin im Anthrazitmantel mit hohem Kragen, glatte Maske mit magentafarbenem Sehschlitz, Nadelpistole und Phiolengurt, lauernde, elegante Haltung.",
+  "fahrzeug": "Flacher, schneller Schwebegleiter in mattem Anthrazit mit magentafarbenen Leuchtkanten, Nadelwerfer unter dem Bug, getönte Kanzel.",
+  "raumschiff": "Schlankes Kurierschiff mit spitzem Bug und scharfen Flügelkanten, matte Rumpfplatten, magentafarbene Positionslichter und Triebwerke.",
+  "station": "Unauffälliger Umschlagplatz im Asteroidengürtel: getarnte Docks, schmale Türme mit magentafarbenen Signalfenstern, Schmugglerbuchten.",
+  "vermeiden": "Nie lichtlos, unsichtbar oder gesichtslos-schattenhaft (das sind die Stummen): Syndikat zeigt immer seine magentafarbenen Signale und eine klare Figur; kein grünes Gift, kein Chitin, nichts Organisches (das sind die Verheerer); keine echten Verbrecherorganisationen, Geheimdienste oder Vorbilder aus Filmen oder Spielen."
+}

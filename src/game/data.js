@@ -43,6 +43,9 @@ export const ORIGINS = {
   pirate: { name: 'Randwelt-Piraten', short: 'Piraten', icon: '\uE110', desc: 'Plündern alles, was nicht festgeschraubt ist' },
   order: { name: 'Aschenorden', short: 'Orden', icon: '🔥', desc: 'Kriegermönche mit Glutklingen, die Treffern ausweichen' },
   helix: { name: 'Helix-Konzern', short: 'Helix', icon: '🧬', desc: 'Elite-Konzernsöldner mit Zielrechnern für kritische Treffer' },
+  guild: { name: 'Freihändler-Gilde', short: 'Gilde', icon: '🤝', desc: 'Händler mit Geleitschutz, deren Einsatz sich mit jedem Abschuss mehr auszahlt' },
+  militia: { name: 'Grenzsiedler-Miliz', short: 'Miliz', icon: '🏠', desc: 'Zähe Kolonisten, die sich eingraben und jede Stellung halten' },
+  syndicate: { name: 'Schattensyndikat', short: 'Syndikat', icon: '🗝️', desc: 'Spione und Giftmischer, deren Nervengift jeden Gegner langsam zersetzt' },
 };
 
 // Eigenschaften: jeder Charakter hat 1 (Episch: 2). Werte werden in engine.js ausgewertet.
@@ -94,6 +97,21 @@ export const SYNERGIES = [
     { count: 2, bonus: { crit: 0.1 }, text: '10 % kritische Treffer (×2,5), Krits durchschlagen Panzerung' },
     { count: 3, bonus: { crit: 0.18 }, text: '18 % kritische Treffer (×2,5), Krits durchschlagen Panzerung' },
     { count: 4, bonus: { crit: 0.28 }, text: '28 % kritische Treffer (×2,5), Krits durchschlagen Panzerung' },
+  ] },
+  { id: 'guild', kind: 'origin', key: 'guild', name: 'Handelsbund', tiers: [
+    { count: 2, bonus: { dividend: 0.02 }, text: 'Dividende: jeder Abschuss +2 % Schaden (bis 10×), verfällt beim Rückzug' },
+    { count: 3, bonus: { dividend: 0.03 }, text: 'Dividende: jeder Abschuss +3 % Schaden (bis 10×), verfällt beim Rückzug' },
+    { count: 4, bonus: { dividend: 0.045 }, text: 'Dividende: jeder Abschuss +4,5 % Schaden (bis 10×), verfällt beim Rückzug' },
+  ] },
+  { id: 'militia', kind: 'origin', key: 'militia', name: 'Schanzwerk', tiers: [
+    { count: 2, bonus: { entrench: 0.15 }, text: 'Eingraben: nach 15 s im Gefecht −15 % erlittener und +12 % eigener Schaden, endet beim Rückzug' },
+    { count: 3, bonus: { entrench: 0.25 }, text: 'Eingraben: bis −25 % erlittener und +20 % eigener Schaden (voll nach 15 s), endet beim Rückzug' },
+    { count: 4, bonus: { entrench: 0.35 }, text: 'Eingraben: bis −35 % erlittener und +28 % eigener Schaden (voll nach 15 s), endet beim Rückzug' },
+  ] },
+  { id: 'syndicate', kind: 'origin', key: 'syndicate', name: 'Nervengift', tiers: [
+    { count: 2, bonus: { venom: 0.008 }, text: 'Gift: Gegner verlieren 0,8 % ihres Lebens pro Sekunde (Bosse ein Drittel), ignoriert Panzerung' },
+    { count: 3, bonus: { venom: 0.014 }, text: 'Gift: 1,4 % Leben pro Sekunde (Bosse ein Drittel), ignoriert Panzerung' },
+    { count: 4, bonus: { venom: 0.021 }, text: 'Gift: 2,1 % Leben pro Sekunde (Bosse ein Drittel), ignoriert Panzerung' },
   ] },
   { id: 'soldier', kind: 'class', key: 'soldier', name: 'Feuerlinie', tiers: [
     { count: 2, bonus: { trash: 0.3 }, text: 'Wellenbrecher: +30 % Schaden gegen normale Gegner (nicht Bosse)' },

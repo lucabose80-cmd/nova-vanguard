@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.151';
+export const APP_VERSION = '0.9.152';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.152',
+    date: '2026-12-16',
+    changes: [
+      'Drei neue Fraktionen auf dem Markt: Freihändler-Gilde 🤝 (Handelsbund: jeder Abschuss gibt mehr Schaden, bis zum Rückzug), Grenzsiedler-Miliz 🏠 (Schanzwerk: graben sich im Gefecht ein, nehmen weniger und machen mehr Schaden) und Schattensyndikat 🗝️ (Nervengift: Gegner verlieren laufend Leben, an der Panzerung vorbei)',
+      'Fraktionsring mit neun Fraktionen: Legion > Xeno > Helix > Androiden > Miliz > Piraten > Gilde > Syndikat > Orden > Legion, alle Fraktionen im Krieg gleich stark (48-51 % Siegquote)',
+      'Der Invasionsgegner des Glutsturms heißt jetzt „Die Glutbrut“ (vorher Aschenbrut), damit er nicht mit dem Aschenorden verwechselt wird',
+    ],
+  },
   {
     version: '0.9.151',
     date: '2026-12-16',

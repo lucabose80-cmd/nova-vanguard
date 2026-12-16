@@ -159,23 +159,26 @@ Archetypen vom Owner, zugeordnet zu den 6 Fraktionen im Spiel (Namen und Werte b
 | Scavenger | Randwelt-Piraten | zusammengestückelt, schief, angeschweißt | Rost, Ocker, Warngelb | Warnstreifen, Wimpel, aufgemaltes Grinsen |
 | Spirituell | Aschenorden | Kutten, Spitzbögen, Ringe, ruhig | Aschestein, Goldweiß, Dunkelrot | Glutmaske, gebändigtes Feuer in Laternen und Klingen |
 | Alien | Xeno-Söldner | hoch, elegant, kristallin, schwebende Teile | Saphirblau, Perlmutt, Gold | Kristallkrone, goldene Lichtadern |
+| Händler | Freihändler-Gilde | Container, Frachtgestelle, modular, gepflegt | Händlergrün, Creme, Messing | Gildenzeichen (Ringe mit Waagebalken), Leuchtschilder, Frachtkiste |
+| Underdog | Grenzsiedler-Miliz | breit, niedrig, Bergbaugerät, Sandsäcke | Oliv, Leder, Signalrot | Stirnlampen, rotes Halstuch, Siedlungswappen |
+| Spionage | Schattensyndikat | schlank, lange Mäntel, glatte Masken | Anthrazit, Magenta | Maske mit magentafarbenem Sehschlitz, Leuchtzeichen, Giftphiolen |
 
 **Abgrenzung zu den Invasionen** (geprüft gegen `src/game/purgeKinds.js`, `src/pixel/rig/purge.js`, `devourer.js`): Jede Fraktion hat ein „Vermeiden“-Feld, das die Invasions-Merkmale ausschließt.
 
 | Invasion | Look | Mögliche Überschneidung | Lösung |
 |---|---|---|---|
 | Verheerer (Verheerung) | violettes Chitin, grünes Gift, Schwarm | **Xeno hatte genau diesen Look** | Xeno neu: kristallin, elegant, Blau/Gold, nie Schwarm oder Insekt |
-| Aschenbrut (Glutsturm), Kernfresser (Sternbruch) | Feuer, Sporen, schwarze Schlacke mit Magmarissen | Aschenorden (Glut, Orange) | Orden: gebändigtes, goldweißes Feuer in geordneten Formen, nie Lava, Risse, Sporen |
+| Glutbrut (Glutsturm), Kernfresser (Sternbruch) | Feuer, Sporen, schwarze Schlacke mit Magmarissen | Aschenorden (Glut, Orange) | Orden: gebändigtes, goldweißes Feuer in geordneten Formen, nie Lava, Risse, Sporen |
 | Wiedergänger (Wiederkehr) | gefallene Soldaten, die wieder aufstehen | Legion (Soldaten in Schwarz) | Legion: makellos, poliert, geordnet; nie Verfall oder zerfetzte Rüstung |
 | Nestkönige (Treibjagd) | Bestien, die Trophäen jagen | Kopfgeldjäger mit Trophäen | Helix: Technik, Kopfgeld-Plaketten, Fangnetz; keine Zähne, Klauen, Tier-Trophäen |
 | Die Stummen (Große Stille) | Funkstille, unsichtbare Angreifer | Androiden (kalte Maschinen) | Androiden: laut leuchtend (Cyan), sichtbar; Stumme bleiben schattenhaft ohne Licht |
 
-Hinweis: Die Namen „Aschenorden“ und „Aschenbrut“ sind sich sehr ähnlich. Vorschlag: die Invasionsbrut später umbenennen (z. B. „Glutbrut“), Entscheidung beim Owner.
+Umbenennung (Owner 2026-12-16, v0.9.152): Die Invasionsbrut des Glutsturms heißt jetzt **Glutbrut** statt „Aschenbrut“, damit sie nicht mit dem Aschenorden verwechselt wird.
 
-**Weitere Fraktionen (Vorschläge, nicht angelegt):**
-- **Freihändler-Gilde:** neutrale Händlerflotten, Containerschiffe, Leuchtreklame; passt zum Markt (Anwerbung, Händlerkontakte).
-- **Grenzsiedler-Miliz:** zähe Kolonisten mit Arbeitsgerät als Waffen, Bergbaufahrzeuge; passt zum Underdog-Gedanken (Späteinsteiger).
-- **Schattensyndikat:** Spione und Saboteure, Tarnfelder, wenig Licht; passt zur Unterklasse Saboteur. Grenzt sich aber nur knapp von den Stummen ab.
+**Drei neue Fraktionen (Owner 2026-12-16, v0.9.150, angelegt):**
+- **Freihändler-Gilde** (`guild`): Stilblatt `factions/gilde.json`; grenzt sich von Piraten (kein Rost, keine Warnstreifen) und Helix (kein Konzern-Weiß) ab.
+- **Grenzsiedler-Miliz** (`militia`): Stilblatt `factions/miliz.json`; grenzt sich von den Wiedergängern (kein Verfall) und Piraten ab.
+- **Schattensyndikat** (`syndicate`): Stilblatt `factions/syndikat.json`; Abgrenzung zu den **Stummen**: das Syndikat ist nie lichtlos oder unsichtbar, sondern zeigt immer magentafarbene Signale und eine klare Figur; sein Gift ist magenta, nie grün oder organisch (Verheerer).
 
 Bedienung:
 - Prompts ohne Kosten ansehen oder in Google AI Studio einfügen: `node tools/imagegen/stilblatt.mjs` (neutraler Konzeptblatt-Look) oder mit `--style stil2`.
