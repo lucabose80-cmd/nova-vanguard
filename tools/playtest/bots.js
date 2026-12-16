@@ -1,6 +1,7 @@
 // Bot-Spieler mit unterschiedlichen Strategien. Jeder Bot bekommt in step() den Zustand
 // und gibt einen neuen zurück. Aktionen laufen über ctx.act(), damit der Runner zählt,
 // prüft und bei Fehlern die letzte Aktion kennt.
+import * as OR from '../../src/game/occupationRaid.js';
 import * as G from '../../src/game/engine.js';
 import { RARITIES, VEHICLES, WORLD } from '../../src/game/data.js';
 import * as B from '../../src/game/balance.js';
@@ -309,6 +310,8 @@ function warStep(s, ctx, { attack = true, garrison = true, skills = true } = {})
       }
     }
   }
+  // Anflug auf einen schwach besetzten Planeten: Alarm geben (occupationRaid.js)
+  if (OR.canAlarm(s)) s = ctx.act('occAlarm', OR.occAlarm, s);
   if (garrison) {
     const bench = s.roster.filter((c) => !s.team.includes(c.id) && !isGarrisoned(s, c.id) && !G.isAway(s, c.id)).sort((a, b) => b.level - a.level);
     const camp = ['p1', 'p2'].filter((pid) => G.planetCleared(s, pid)); // Kampagnenplaneten besetzen (ab 0.9.130)

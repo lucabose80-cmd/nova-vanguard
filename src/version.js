@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.140';
+export const APP_VERSION = '0.9.141';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.141',
+    date: '2026-12-16',
+    changes: [
+      'Eroberte Planeten ohne oder mit nur einem Posten werden gelegentlich von Banden überfallen, in den Vorboten der Invasion auch von Verheerern',
+      'Anflug wird angekündigt (Punkt am Karten-Tab, Countdown, Haltechance, Alarm); ab zwei Posten ist der Planet sicher',
+      'Folgen sind mild: kein Zonenverlust, bei Niederlage ruht der Besatzungsbonus 4 Std. und ein Teil der Credits fehlt',
+    ],
+  },
   {
     version: '0.9.140',
     date: '2026-12-16',

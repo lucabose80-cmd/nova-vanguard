@@ -5,7 +5,7 @@ Sie soll so geschrieben sein, dass jemand (Mensch oder KI, auch in einer neuen S
 
 **Pflicht bei jedem PR:** Wer etwas Neues baut, ändert oder abschließt, trägt es hier ein (Abschnitt Features, Änderungen an Regeln, Offen-Liste). Siehe auch `CLAUDE.md`.
 
-- Stand dieser Datei: Version **0.9.140** (develop, 2026-12-16)
+- Stand dieser Datei: Version **0.9.141** (develop, 2026-12-16)
 - Changelog: `src/version.js` (`CHANGELOG`, neueste Version oben)
 - Detaildokumente zu einzelnen Systemen: `docs/` (Spielleiter, Fortschrittskurve, Push/APK-Anmeldung, Widgets)
 
@@ -85,7 +85,8 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Wachen fest einteilbar (v0.9.56).
 - Wrack-/Neubau-Animationen und Zwischensequenzen (`cutscenes.js`, `cutsceneArt`).
 
-- Besatzung der Kampagnenplaneten (v0.9.130, `src/game/occupation.js`, UI `PlanetMap.jsx`): Ist Kepler-7/Hyperion ganz erobert, zeigt die Planetenkarte die Besatzung statt Zonen-Fortschritt. Garnison nutzt `war.garrisons[pid]` (`toggleGarrison` erlaubt Kampagnenplaneten), Bonus `OCC_BONUS` (nur mit Garnison, ab 40 % bei einem Posten, voll bei voller Garnison, fließt über `warBonus` ein), Haltezeit `state.occ[pid].since`. `sacrificePlanet` (Hyperion, nicht die Heimatwelt): Punkte wie `abandonPoints`, Zonen werden zurückgesetzt, Garnison frei. Bot besetzt die Planeten. Offen: unbesetzte Planeten werden noch nicht von Ereignissen angegriffen.
+- Besatzung der Kampagnenplaneten (v0.9.130, `src/game/occupation.js`, UI `PlanetMap.jsx`): Ist Kepler-7/Hyperion ganz erobert, zeigt die Planetenkarte die Besatzung statt Zonen-Fortschritt. Garnison nutzt `war.garrisons[pid]` (`toggleGarrison` erlaubt Kampagnenplaneten), Bonus `OCC_BONUS` (nur mit Garnison, ab 40 % bei einem Posten, voll bei voller Garnison, fließt über `warBonus` ein), Haltezeit `state.occ[pid].since`. `sacrificePlanet` (Hyperion, nicht die Heimatwelt): Punkte wie `abandonPoints`, Zonen werden zurückgesetzt, Garnison frei. Bot besetzt die Planeten. 
+- Ereignisse bedrohen schwach besetzte Planeten (v0.9.141, `src/game/occupationRaid.js` + Test, UI `OccThreat` in `PlanetMap.jsx`, Tab-Punkt über `badges.js`, APK-Meldung id 391 in `native/notify.js`, Aufruf in `engine.tickCore`, Bot-Alarm in `tools/playtest/bots.js`): Eroberte Kampagnenplaneten (Kepler-7, Hyperion) mit weniger als 2 Garnisonsposten (`OCC_RAID.safePosts`) werden gelegentlich von KI-Banden angegriffen (in den Vorboten der Invasion von Verheerern), leere Planeten bevorzugt. Läuft in echter Zeit, auch offline, Zustand `state.occRaid` {t, clock, inc, day, lastEnd, seen, hurt, history}. Ablauf: alle 3 h Wurf (40 %), Anflug 8-15 Min mit Warnung (Karten-Tab-Punkt, Karte zeigt Countdown, Haltechance, Knopf Alarm = Garnison +30 %), Garnison einteilen wirkt sofort. Fairness: Schonfrist 2 h nach Eroberung, 6 h Pause nach einem Angriff, höchstens 2 am Tag, keine Angriffe in der Ruhephase, Stärke höchstens 0,8 x Teamkraft, Underdog-Schutz, Folgen mild: nie Zonenverlust; Niederlage = 10 % Credits (gedeckelt) und Besatzungsbonus ruht 4 Std.; Sieg = Beute. Opfern bleibt jederzeit möglich. Ab 2 Posten ist der Planet sicher. Offen: Kriegsplaneten haben ihre eigenen KI-Angriffe (war.js) und sind nicht betroffen; Chronik-Eintrag und Replay für diese Angriffe fehlen noch.
 
 ### 3.5 Raumfahrt: Schiff, Station, Kreuzer, Flotten
 - Raumschiff: nach ganz Kepler-7, Pflicht für Hyperion und den Krieg (`fleet.js`, v0.9.78).
@@ -298,3 +299,4 @@ Noch offen:
 - 2026-12-16 (0.9.140): Live-Listener für Angriffe und Urteile, Replay springt sofort auf, siehe 3.11.
 - 2026-12-16 (0.9.139): PvP-Synchronität (Fingerabdruck, Urteil des Verteidigers, 30-s-Abgleich, detPow), siehe 3.11.
 - 2026-12-16 (0.9.138): Absturzschutz (SafeBoundary), Rendertest und Browser-Rauchtest eingetragen (3.15).
+- 2026-12-16 (0.9.141): Ereignisse greifen unbesetzte und schwach besetzte Kampagnenplaneten an (3.x Besatzung, `occupationRaid.js`).
