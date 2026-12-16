@@ -25,7 +25,7 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
   const home = systemOfBody(game.location.planet);
   const [sel, setSel] = useState({ kind: 'system', id: home.id });
   const stars = useMemo(() => starfield('nova-gal', Wd, H, wide ? 160 : 120), [Wd, H, wide]);
-  const at = (sys) => ({ x: (0.08 + sys.pos.x * 0.84) * Wd, y: (0.1 + sys.pos.y * 0.8) * H });
+  const at = (sys) => ({ x: (0.14 + sys.pos.x * 0.72) * Wd, y: (0.1 + sys.pos.y * 0.8) * H });
   const power = W.teamPower(game);
 
   const sysInfo = (sys) => {
@@ -39,7 +39,7 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
     const el = wrapRef.current;
     const h = SYSTEM_MAPS.find((s) => s.id === home.id);
     if (!el || !h) return;
-    const pt = { x: (0.08 + h.pos.x * 0.84) / 1, y: (0.1 + h.pos.y * 0.8) / 1 };
+    const pt = { x: (0.14 + h.pos.x * 0.72) / 1, y: (0.1 + h.pos.y * 0.8) / 1 };
     el.scrollLeft = Math.max(0, pt.x * el.scrollWidth - el.clientWidth / 2);
     el.scrollTop = Math.max(0, pt.y * el.scrollHeight - el.clientHeight / 2);
   }, [home.id]);
@@ -119,15 +119,14 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
                     );
                   })}
                   {sys.id === home.id && <path d={`M${x},${y - 24} l-6,-9 h12 Z`} className="zn-squad" />}
-                  {[fleetMap[sys.id]?.station ?? fleetMap[sys.id]?.wreck, ...(fleetMap[sys.id]?.rivals ?? []), fleetMap[sys.id]?.own, fleetMap[sys.id]?.incoming, fleetMap[sys.id]?.guard].filter(Boolean).slice(0, 5).map((m, k) => (
-                    <text key={m.id} x={x + 22} y={y - 14 + k * 11} className={`sm-fleet ${m.kind}`}>
-                      {MARKER_ICON[m.kind] ?? '🛸'}{m.level}
+                  {(fleetMap[sys.id]?.incoming) && <text x={x + 20} y={y - 12} className="sm-fleet incoming">🚨</text>}
+                  {info.ids.length > 0 && info.mine === info.ids.length && <text x={x + 20} y={y + 4} className="sm-fleet own">✔</text>}
+                  <text x={x} y={y + 34} textAnchor="middle" className="sm-name">{sys.name.replace(/[- ]?(Grenz)?system$/i, '').toUpperCase()}</text>
+                  {(sel.kind === 'system' && sel.id === sys.id) && (
+                    <text x={x} y={y + 46} textAnchor="middle" className="sm-sub">
+                      {info.mine}/{info.ids.length} Planeten{W.systemProgress(game, sys.id).active ? ' ★' : ''}
                     </text>
-                  ))}
-                  <text x={x} y={y + 34} textAnchor="middle" className="sm-name">{sys.name.toUpperCase()}</text>
-                  <text x={x} y={y + 45} textAnchor="middle" className="sm-sub">
-                    {SYSTEMS[sys.id]?.home ? 'HEIMAT · ' : ''}{info.mine}/{info.ids.length} Planeten{W.systemProgress(game, sys.id).active ? ' ★' : ''}
-                  </text>
+                  )}
                 </g>
               );
             })}
@@ -143,6 +142,7 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
               </div>
               <p className="muted">{SYSTEMS[curSys.id]?.desc}</p>
               <SystemBonusLine game={game} sysId={curSys.id} />
+              <FleetLine fleets={fleetMap[curSys.id]} />
               <button className="btn btn-primary rm-go" onClick={() => onOpen(curSys.id)}>☀ System öffnen</button>
             </>
           )}
@@ -157,6 +157,13 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
 function doomSys(game) {
   const id = collapseOutlook(game)?.shattered?.id;
   return id ? SECTOR.planets.find((p) => p.id === id)?.system ?? null : null;
+}
+
+function FleetLine({ fleets }) {
+  if (!fleets) return null;
+  const list = [fleets.station ?? fleets.wreck, ...(fleets.rivals ?? []), fleets.own, fleets.incoming, fleets.guard].filter(Boolean);
+  if (!list.length) return null;
+  return <p className="muted">{list.map((m) => `${MARKER_ICON[m.kind] ?? '🛸'} ${m.level}`).join('  ·  ')}</p>;
 }
 
 export function SystemBonusLine({ game, sysId }) {

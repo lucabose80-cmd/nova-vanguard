@@ -72,6 +72,7 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Laufende Einsätze (Angriffe, Landungen, Belagerungen, Rückflüge) als Streifen über der Karte mit Restzeit; Flug als Linie mit Schiffspfeil (v0.9.114).
 - Reisezeit und Anflugwarnung im Krieg (`travel.md`, PR 98, v0.9.72).
 - Karten-Etiketten ohne Überlappung, Lesbarkeitstest unter `tools/readability` (PR 140).
+- Karten aufgeräumt (v0.9.126): Galaxiekarte nur mit Systemnamen, Zusatzzeile/Flottenmarker nur im Infofenster (`FleetLine` in `GalaxySystemsMap.jsx`), Warn-/Fertig-Marker 🚨/✔ am System. Gebietskarte (`RegionMap.jsx`) im Stil von Galaxie/System: runde Zonen, Abschnittsetiketten (`.rm-pill`), ohne Raster/Schraffur/Kompass/Scanlinien. Neue Karten-Elemente mit `tools/readability/check.mjs` prüfen.
 - Haupt-Tabs am Handy: Kampf, Crew/Markt, Lager, Karte, Optionen u. a.
 
 ### 3.4 Lager, Basis, Fahrzeuge
@@ -167,7 +168,8 @@ Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16:
 - **Umschalter** mit mehreren Ansichten: `.war-switch` (gleich breite Segmente, bei vier Einträgen der letzte als volle Zeile). Kennzahlen: `TipChips` (`Tips.jsx`).
 - **Details auf Tippen**: Sheets (`Sheet.jsx`), Einführungen (`GuideCard`), Zwischensequenzen immer über `Cutscene.jsx` (gleiches Layout für alle Ereignisse).
 - **Robustheit**: Die Kampfzeichenschleife (`PixelBattle.jsx`) fängt Zeichenfehler ab und läuft weiter; `frameAt` fällt bei fehlender Animation auf idle zurück (Boss-Hänger, 0.9.124).
-- Offen: Crew/Markt/Lager-Kacheln auf dieselben Tokens umstellen, Sheets der Flotte/Belagerung vereinheitlichen, Karten (macht ein eigener Thread).
+- Teil 2 (0.9.125): Kacheln (`.tile`, `.camp-tile`, `.offer`), `.fleet-card`, Belagerungsliste (`.siege-mods`) und Flotten-Überschriften nutzen dieselben Tokens (CSS-Block „Designsystem Teil 2“ am Ende von `styles.css`).
+- Offen: Kartenansichten (eigener Thread), Feinschliff kleiner Schriften in Karten-Etiketten.
 
 ## 4. Wichtige Dateien
 
@@ -252,3 +254,4 @@ Noch offen:
 - 2026-12-16 (0.9.122): Karte/Krieg-Erklärungen (Tips.jsx) eingetragen.
 - 2026-12-16 (0.9.117): Telemetrie auf Opt-out umgestellt (`initTelemetryMeta`, `noticeSeen`, Hinweis statt Ja/Nein-Abfrage), PR 157.
 - 2026-12-16 (0.9.125): Szenen-Vereinheitlichung. Gemeinsame abgesicherte Zeichenschleife `src/pixel/sceneLoop.js` (`startLoop`, try/catch je Bild, immer nächstes Bild geplant) in Kampf, Lager, Raumschlacht und Cutscene. `cutsceneArt.finish()` gibt allen 40 Cutscene-Themen denselben Abschluss (Verlauf-Himmel, Horizontdunst, Korn, Raster, Vignette, Balken oben und unten). Cutscene blendet zwischen Bildern über, Fortschrittspunkte. CSS am Ende von `styles.css`: gleiche Vignette/Innenkante für `.arena`, `.camp-view`, `.space-canvas-wrap`. Neue Szenen: nur Thema in `cutsceneArt.js` ergänzen, der Look kommt automatisch.
+- 2026-12-16 (0.9.126): Karten aufgeräumt (Galaxie entrümpelt, Gebietskarte angeglichen).

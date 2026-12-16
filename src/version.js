@@ -1,13 +1,34 @@
-export const APP_VERSION = '0.9.125';
+export const APP_VERSION = '0.9.128';
 
 export const CHANGELOG = [
   {
-    version: '0.9.125',
+    version: '0.9.128',
     date: '2026-12-16',
     changes: [
       'Einheitlicher Szenen-Look: Zwischensequenzen, Kampf, Lager und Raumschlacht teilen jetzt Vignette, feines Raster, Innenkante und gleiche Rahmen. Cutscenes haben weiche Himmelsverläufe, Horizontdunst, Filmkorn und gleich hohe Balken oben und unten',
       'Zwischensequenzen blenden zwischen den Bildern weich über, zeigen Fortschrittspunkte und färben Gefahren-Szenen rot',
       'Stabilität: Alle Pixelszenen (Kampf, Lager, Raumschlacht, Zwischensequenz) laufen in einer gemeinsamen abgesicherten Zeichenschleife. Ein Fehler in einem Bild (z. B. fehlende Boss-Animation) kann die Szene nicht mehr einfrieren',
+    ],
+  },
+  {
+    version: '0.9.127',
+    date: '2026-12-16',
+    changes: [
+      'Fenster von unten (Flotte, Belagerung, Statistik …) und Steckbriefe haben wieder einen deckenden Hintergrund statt durchzuscheinen',
+    ],
+  },
+  {
+    version: '0.9.126',
+    date: '2026-12-16',
+    changes: [
+      'Karten aufgeräumt: Galaxiekarte zeigt nur noch Systemnamen (Details beim Antippen im Infofenster), weniger Marker, nichts mehr am Rand abgeschnitten. Gebietskarte im selben ruhigen Stil wie Galaxie und System: runde Zonen, keine Scanlinien, kein Raster, keine Schraffur, Abschnitte als Etiketten',
+    ],
+  },
+  {
+    version: '0.9.125',
+    date: '2026-12-16',
+    changes: [
+      'Kacheln in Crew, Markt und Lager sowie die Flotten- und Belagerungs-Fenster haben jetzt gleiche Flächen, Abstände und Überschriften; Belagerungs-Boni stehen als übersichtliche Liste',
     ],
   },
   {
