@@ -12,6 +12,7 @@ export default function HangarPanel({ game, actions }) {
   return (
     <div className="card hangar">
       <h3>Hangar <span className="muted">1 Fahrzeugplatz</span></h3>
+      {unlocked && <p className="base-help">🚚 Das eingesetzte Fahrzeug gibt deinem Trupp Boni im Kampf. Ein Fahrzeug auf Basis-Mission ist nicht im Kampf. Mit ⬆️ machst du es stärker.</p>}
       {!unlocked && <p className="muted">🔒 Wird freigeschaltet, sobald du den Gebietsboss der Rostwüste besiegt hast. Ohne Bodenfahrzeug kommst du nicht in weitere Gebiete.</p>}
       {unlocked && (
         <p className="muted">🛡️ Geparkte Fahrzeuge helfen bei der Basisverteidigung{B.vehicleDefense(game) > 0 ? ` (aktuell +${Math.round(B.vehicleDefense(game) * 100)} %)` : ''}. Zweites Exemplar ➕: braucht je einen Kreuzer ({G.vehicleCopyCap(game)}/{G.VEHICLE_MAX_COPIES} möglich).</p>

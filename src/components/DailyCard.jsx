@@ -7,8 +7,8 @@ import { fmt } from './format.js';
 export function DailyChip({ game, onClick }) {
   const ready = dailyList(game).filter((q) => q.ready).length;
   return (
-    <button className="btn chip" onClick={onClick} aria-label="Aufträge und Erfolge">
-      📅 {ready > 0 ? <b className="dot-alert">{ready}</b> : <b>{dailyList(game).filter((q) => !q.claimed).length}</b>}
+    <button className="btn chip" data-guide="daily-chip" onClick={onClick} aria-label="Aufträge und Erfolge">
+      📅 <span className="chip-label">Aufträge</span> {ready > 0 ? <b className="dot-alert">{ready}</b> : <b>{dailyList(game).filter((q) => !q.claimed).length}</b>}
     </button>
   );
 }

@@ -69,6 +69,7 @@ export default function BaseSheet({ game, actions, onClose, part = 'all' }) {
     <Sheet title={part === 'missions' ? `${tier.icon} Kommando: Missionen` : part === 'guard' ? `🛡️ Wache: ${B.baseName(game)}` : `${tier.icon} ${B.baseName(game)}`} onClose={onClose}>
       <div className="base-sheet">
         {showGuard && <>
+        <p className="base-help">🛡️ Wache: Figuren, die weder im Trupp noch unterwegs sind, verteidigen die Basis bei Überfällen. Mehr Verteidiger = höhere Abwehrchance. 📌 teilt jemanden fest ein.</p>
         <p className="muted base-desc">{tier.desc}{hint ? ` Nächste Stufe: ${hint}.` : ''}</p>
 
         <div className="base-def">
@@ -118,6 +119,8 @@ export default function BaseSheet({ game, actions, onClose, part = 'all' }) {
             })}
           </div>
         )}
+
+        {showMissions && <p className="base-help">🧭 Missionen: Schicke freie Figuren für einige Stunden los und hol danach die Belohnung ab. Wer unterwegs ist, fehlt in der Wache. Mit Fahrzeug gibt es bessere Missionen.</p>}
 
         {showMissions && <div className="base-new">
           <div className="seg base-types" role="group" aria-label="Missionsart">
