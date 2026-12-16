@@ -3,6 +3,7 @@
 // Gezeichnet wird in kleiner Auflösung (W x H) und per CSS hochskaliert (pixelated).
 import { hash, mix } from './biomes.js';
 import { TEAM_COLORS } from '../game/shipData.js';
+import { surfaceTexture, renderSphere } from './planetSurface.js';
 
 export const SPACE_W = 220;
 export const SPACE_H = 124;
@@ -209,6 +210,11 @@ function shipImage(spec, palKey, flip, team = null) {
   return out;
 }
 
+/** Schiff als Bild für andere Szenen (Lager/Station): cls 'capital' = Kreuzer, sonst Begleitschiffklasse. Eigenes Team (blauer Rand). */
+export function dockedShipImage(cls, { level = 1, type = null, flip = false, pal = 'player' } = {}) {
+  return shipImage({ cls, design: DESIGN[pal] ?? 'rust', type, level, v: 0 }, pal, flip, 'me');
+}
+
 /** Rasterzeilen eines Schiffs (für Tests und Vorschau). */
 export const shipGrid = (cls, palKey, level = 1, v = 0, ctype = null) => buildGrid(cls, DESIGN[palKey] ?? 'rust', level, v, ctype);
 export const shipSize = (cls) => { const g = buildGrid(cls, 'player', 1, 0); return { w: g[0].length, h: g.length }; };
@@ -315,36 +321,42 @@ function step(sc, dt) {
   if (sc.t >= sc.endT) sc.done = true;
 }
 
+let bgLayer = null;
+/** Feste Ebene: weicher Himmelsverlauf, Nebel und der Planet unten mit echter Oberfläche (einmal gezeichnet). */
+function staticBackdrop() {
+  if (bgLayer) return bgLayer;
+  const cv = document.createElement('canvas');
+  cv.width = SPACE_W; cv.height = SPACE_H;
+  const g = cv.getContext('2d');
+  for (let y = 0; y < SPACE_H; y++) { g.fillStyle = mix('#02030a', '#0b1430', y / SPACE_H); g.fillRect(0, y, SPACE_W, 1); }
+  // Nebel: weiche Farbwolken statt Kästchen
+  for (const [x, y, r, c] of [[0.22, 0.3, 70, '120,60,170'], [0.72, 0.25, 60, '40,110,170'], [0.5, 0.6, 80, '150,50,110']]) {
+    const gr = g.createRadialGradient(SPACE_W * x, SPACE_H * y, 0, SPACE_W * x, SPACE_H * y, r);
+    gr.addColorStop(0, `rgba(${c},0.16)`); gr.addColorStop(1, `rgba(${c},0)`);
+    g.fillStyle = gr; g.fillRect(0, 0, SPACE_W, SPACE_H);
+  }
+  // Planet: Kugelrand unten
+  const R = 230, size = 2 * R + 4;
+  const pc = document.createElement('canvas');
+  pc.width = pc.height = size;
+  const pg = pc.getContext('2d');
+  const img = pg.createImageData(size, size);
+  renderSphere(img, size, surfaceTexture('ocean', ['#9fe6ff', '#2a74b8', '#061428'], 'space-bg'), { yaw: 150, tilt: -18, R, rimAmt: 0.5 });
+  pg.putImageData(img, 0, 0);
+  g.drawImage(pc, Math.round(SPACE_W / 2 - size / 2), Math.round(SPACE_H - 15 - 2));
+  bgLayer = cv;
+  return cv;
+}
+
 function backdrop(ctx, t) {
-  const bands = 16;
-  for (let i = 0; i < bands; i++) {
-    ctx.fillStyle = mix('#02030a', '#0b1430', i / bands);
-    ctx.fillRect(0, Math.floor((i * SPACE_H) / bands), SPACE_W, Math.ceil(SPACE_H / bands) + 1);
-  }
-  // Nebel
-  for (let i = 0; i < 40; i++) {
-    const x = hash(i * 5.1) * SPACE_W;
-    const y = hash(i * 9.3) * SPACE_H;
-    ctx.fillStyle = 'rgba(120,60,160,0.05)';
-    ctx.fillRect(Math.round(x), Math.round(y), 14, 6);
-  }
+  ctx.drawImage(staticBackdrop(), 0, 0);
   // Sterne, langsam ziehend
   for (let i = 0; i < 90; i++) {
     const sp = 2 + hash(i * 2.3) * 6;
     const x = (hash(i * 3.1) * SPACE_W - t * sp + SPACE_W * 10) % SPACE_W;
-    const y = hash(i * 7.7) * SPACE_H;
+    const y = hash(i * 7.7) * (SPACE_H - 16);
     ctx.fillStyle = mix('#303a5a', '#ffffff', hash(i * 1.3) * (0.6 + 0.4 * Math.sin(t * 2 + i)));
     ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
-  }
-  // Planetenrand unten mit Atmosphärenschimmer
-  for (let x = 0; x < SPACE_W; x++) {
-    const h = 6 + Math.sqrt(Math.max(0, 1 - ((x - SPACE_W / 2) / (SPACE_W * 0.8)) ** 2)) * 8;
-    ctx.fillStyle = '#1a2a48';
-    ctx.fillRect(x, SPACE_H - h, 1, h);
-    ctx.fillStyle = '#3a6aa0';
-    ctx.fillRect(x, SPACE_H - h, 1, 1);
-    ctx.fillStyle = 'rgba(90,160,255,0.16)';
-    ctx.fillRect(x, SPACE_H - h - 2, 1, 2);
   }
 }
 

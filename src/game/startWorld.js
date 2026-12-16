@@ -25,10 +25,20 @@ export const START_WORLDS = [
 const BY_ID = Object.fromEntries(START_WORLDS.map((w) => [w.id, w]));
 const DEFAULT_ID = 'k7';
 
-/** Zieht einen Startplaneten (rnd 0-1 injizierbar für Tests). Es sind so viele Startwelten frei, wie Spieler da sind (mindestens 8). */
-export function rollStart(rnd = Math.random(), players = getPlayerCount()) {
+let takenSource = () => new Set();
+/** Belegte Startwelten anderer Spieler (online.js setzt die Quelle aus Firestore). */
+export const setTakenStartsSource = (fn) => { takenSource = typeof fn === 'function' ? fn : () => new Set(fn ?? []); };
+
+/**
+ * Zieht einen Startplaneten (rnd 0-1 injizierbar für Tests). Es sind so viele Startwelten frei, wie Spieler da sind (mindestens 8).
+ * Belegte Startwelten (online) werden übersprungen; sind alle freigegebenen belegt, auch die Reserve, notfalls doppelt.
+ */
+export function rollStart(rnd = Math.random(), players = getPlayerCount(), taken = takenSource()) {
   const n = Math.min(START_WORLDS.length, startCountFor(players));
-  return START_WORLDS[Math.min(n - 1, Math.floor(rnd * n))].id;
+  let pool = START_WORLDS.slice(0, n).filter((w) => !taken.has(w.id));
+  if (!pool.length) pool = START_WORLDS.filter((w) => !taken.has(w.id));
+  if (!pool.length) pool = START_WORLDS.slice(0, n);
+  return pool[Math.min(pool.length - 1, Math.floor(rnd * pool.length))].id;
 }
 
 export const startOf = (state) => BY_ID[state?.account?.start] ?? BY_ID[DEFAULT_ID];

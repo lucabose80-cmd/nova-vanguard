@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as B from '../game/base.js';
 import * as G from '../game/engine.js';
-import { CAMP_STAGES, CAMP_BUILDINGS, campStage, campNextHint, campStationView } from '../game/camp.js';
+import { CAMP_STAGES, CAMP_BUILDINGS, campStage, campNextHint, campStationView, campFleetView } from '../game/camp.js';
 import * as SR from '../game/stationRaid.js';
 import { CAMP_W, CAMP_H, drawCamp, campHotspots, campDesc, startCampGroundRaid, startSpaceRaid, newBanner } from '../pixel/campScene.js';
 import Sheet from './Sheet.jsx';
@@ -38,6 +38,8 @@ function CampCanvas({ game, stageIdx }) {
       if (ms - last < 90) return; // ~11 Bilder pro Sekunde reichen für Pixelkunst und sparen Akku
       const dt = Math.min(0.25, last ? (ms - last) / 1000 : 0.09);
       last = ms;
+      // Liegt eine Zwischensequenz darüber, bleibt die Animation stehen und wird danach abgespielt
+      if (document.querySelector('.cutscene')) return;
       const px = fit();
       const g = gameRef.current;
       const cur = campStage(g);
@@ -64,14 +66,14 @@ function CampCanvas({ game, stageIdx }) {
       if (sKey !== rt.stSeen) {
         rt.stSeen = sKey;
         if (h0 && !document.hidden) {
-          if (stage.id === 'station' && stageIdx === cur && !rt.raid) rt.raid = startSpaceRaid({ won: h0.won, src: h0.src }, Math.floor(ms / 100));
+          if (stage.id === 'station' && stageIdx === cur && !rt.raid) rt.raid = startSpaceRaid({ won: h0.won, src: h0.src }, Math.floor(ms / 100), campFleetView(g));
           else rt.banner = newBanner(h0.won ? 'Station verteidigt' : 'Station getroffen', h0.won ? 'good' : 'danger');
         }
       }
       const sv = campStationView(g, SR);
       ctx.setTransform(px, 0, 0, px, 0, 0);
       ctx.imageSmoothingEnabled = false;
-      const view = { guards, vehicles: ids, raid: rt.raid, banner: rt.banner, dt, hurt: sv.hurt, wreck: sv.wreck && stage.id !== 'camp' && !ground, inc: stageIdx === cur ? sv.inc : null };
+      const view = { fleet: stage.id === 'station' ? campFleetView(g) : null, guards, vehicles: ids, raid: rt.raid, banner: rt.banner, dt, hurt: sv.hurt, wreck: sv.wreck && stage.id !== 'camp' && !ground, inc: stageIdx === cur ? sv.inc : null };
       drawCamp(ctx, stage.id, stage, view, ms / 1000);
       if (rt.raid?.done) rt.raid = null;
       if (rt.banner && rt.banner.t > 3.2) rt.banner = null;

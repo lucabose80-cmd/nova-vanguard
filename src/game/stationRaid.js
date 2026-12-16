@@ -77,7 +77,8 @@ export function defenseSide(state, alarm = false) {
   if (m !== 0) { up += m; list.push({ id: 'morale', good: m > 0, icon: m > 0 ? '🔥' : '💤', name: m > 0 ? 'Siegesmoral' : 'Gedrückte Moral', text: `${m > 0 ? '+' : ''}${m} Stufen`, levels: m }); }
   if (!used.length) list.push({ id: 'empty', good: false, icon: '⚓', name: 'Nur Stationswache', text: 'Flaggschiff und Kreuzer im Dock (frei, repariert, Kreuzer mit Crew, nicht stationiert) verstärken die Abwehr.', levels: 0 });
   const lift = (f, d) => ({ ...f, capital: { ...f.capital, level: Math.max(1, (f.capital?.level ?? 1) + d) }, ships: f.ships.map((s) => ({ ...s, level: Math.max(1, s.level + d) })) });
-  return { fleet: lift(fleet, up), owners, lead, list, defenders: used };
+  // base = Verband ohne Stufen-Boni (für den Online-Schnappschuss: Angreifer rechnen Türme selbst dazu)
+  return { fleet: lift(fleet, up), base: fleet, owners, lead, list, defenders: used };
 }
 
 /**
@@ -204,7 +205,9 @@ export function resolveRaid(state) {
 function pickSource(state, rng) {
   const out = [];
   const pvp = pvpOpen(state);
-  if (pvp) for (const r of SG.RIVALS) if (!SG.rivalDown(state, r.id) && SG.stationReach(state, r.id)) out.push({ src: 'rival', rid: r.id, name: `${r.name}`, icon: r.icon, w: RAID.weights.rival / SG.RIVALS.length });
+  // Nur Stellvertreter würfeln Angriffe: echte Spieler greifen selbst an (Ereignis über online.js, applyPlayerAttack)
+  const ghosts = SG.RIVALS.filter((r) => !r.real);
+  if (pvp) for (const r of ghosts) if (!SG.rivalDown(state, r.id) && SG.stationReach(state, r.id)) out.push({ src: 'rival', rid: r.id, name: `${r.name}`, icon: r.icon, w: RAID.weights.rival / SG.GHOSTS.length });
   if (!calmOn(state)) {
     const fac = RAID.eventFactions[Math.floor(rng() * RAID.eventFactions.length)];
     out.push({ src: 'event', faction: fac, name: FL.factionFleet(fac, 1).name, icon: '☠️', w: RAID.weights.event });
@@ -261,4 +264,66 @@ export function advanceRaids(state, dt, rng = Math.random, events = {}) {
     raid.lastEnd = Math.max(raid.lastEnd, fireTime);
   }
   return withRaid(s, raid);
+}
+
+// ---------- Angriffe echter Spieler (online.js) ----------
+
+/**
+ * Der Angreifer hat die Schlacht auf seinem Gerät ausgetragen (deterministisch aus Flotten + Seed) und meldet das Ergebnis.
+ * Der Verteidiger prüft es nach: Die Schlacht muss mit denselben Daten genauso ausgehen, die angegriffene Flotte darf nicht
+ * künstlich schwach sein, die Fairness-Regeln (70 %) müssen stimmen. Plünderung und Schaden rechnet der Verteidiger selbst
+ * (gedeckelt wie bei jedem Angriff), ein manipuliertes Ereignis kann also höchstens einen normalen Angriff vortäuschen.
+ * ev = { id, aName, aIcon, won (Angreifer siegte), seed, a, b, hpB, atkPower, defPower }
+ * Gibt { state, ok, won (du hast gehalten) } zurück. ok = false: Ereignis verworfen (nichts passiert).
+ */
+export function checkPlayerAttack(state, ev) {
+  if (!ev || !ev.a?.ships || !ev.b?.ships || !Number.isFinite(ev.seed)) return 'unvollständig';
+  if (!(ev.hpB >= 1 && ev.hpB <= 3)) return 'Underdog-Schutz verändert';
+  const res = simulateBattle(ev.a, ev.b, ev.seed, { hpB: ev.hpB });
+  if ((res.winner === 'a') !== !!ev.won) return 'Ergebnis passt nicht zur Schlacht';
+  const mine = fleetPower(pvpFleet(defenseSide(state).fleet));
+  if (fleetPower(ev.b) < mine * 0.6) return 'Verteidigung zu schwach angesetzt';
+  if (!W.canTargetPlayer(ev.atkPower ?? 0, ev.defPower ?? 0)) return '70-%-Regel verletzt';
+  return null;
+}
+
+export function applyPlayerAttack(state, ev) {
+  const siege0 = SG.getSiege(state);
+  const seen = siege0.seenAttacks ?? [];
+  if (seen.includes(ev?.id)) return { state, ok: false, reason: 'schon verbucht' };
+  const mark = (s) => ({ ...s, siege: { ...SG.getSiege(s), seenAttacks: [ev?.id, ...seen].slice(0, 30) } });
+  if (!state.war?.joined || !F.hasStation(state)) return { state: mark(state), ok: false, reason: 'keine Station' };
+  const bad = checkPlayerAttack(state, ev);
+  if (bad) return { state: mark(state), ok: false, reason: bad };
+  const now = warTime(state);
+  const held = !ev.won;
+  const name = String(ev.aName ?? 'Eine Kompanie').slice(0, 40);
+  const bounty = bountyOf(state, { src: 'player' }, ev.atkPower, ev.defPower);
+  let credits = state.credits;
+  let station = state.fleet.station;
+  let line;
+  if (held) {
+    credits += bounty;
+    line = `✅ Angriff von ${name} an der Station abgewehrt! +${bounty} Credits Beute.`;
+  } else {
+    const plunder = Math.min(Math.round(credits * RAID.plunder), bounty * 2);
+    credits -= plunder;
+    station = { ...station, hurt: now + RAID.hurt };
+    line = `💥 ${name} hat die Station getroffen: ${plunder} Credits geplündert, Station ${Math.round(RAID.hurt / 3600)} h beschädigt (Reparatur im Lager).`;
+  }
+  const rep = { id: `${Math.floor(now)}-pvp-${ev.id}`, t: now, kind: 'raid', station: 'b', cid: null, pid: null, seed: ev.seed, a: ev.a, b: ev.b, opts: { hpB: ev.hpB }, won: ev.won, aName: name, bName: 'Deine Station', focus: FL.stationFocusId(state) };
+  const war = { ...state.war, log: [line, ...(state.war.log ?? [])].slice(0, 12), spaceLog: [rep, ...(state.war.spaceLog ?? [])].slice(0, 6) };
+  record(war, { kind: held ? 'station-held' : 'station-hit', name, src: 'player', replay: { type: 'space', a: ev.a, b: ev.b, seed: ev.seed, won: ev.won, aName: name, bName: 'Deine Station', opts: rep.opts, station: 'b', focus: rep.focus } });
+  const raid = getRaid(state);
+  const mor = SG.morale(state);
+  const m2 = Math.max(-SG.SIEGE.moraleMax, Math.min(SG.SIEGE.moraleMax, mor + (held ? 1 : -1)));
+  const history = [{ t: now, src: 'player', name, won: held }, ...(raid.history ?? [])].slice(0, RAID.keepHistory);
+  const next = {
+    ...state,
+    credits,
+    war,
+    fleet: { ...state.fleet, station },
+    siege: { ...siege0, seenAttacks: [ev.id, ...seen].slice(0, 30), morale: { v: m2, until: now + SG.SIEGE.moraleTime }, raid: { ...raid, lastEnd: now, day: { ...raid.day, count: raid.day.count + 1 }, history } },
+  };
+  return { state: next, ok: true, won: held };
 }

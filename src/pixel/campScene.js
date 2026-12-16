@@ -4,7 +4,9 @@
 import { Bitmap } from './rig/bitmap.js';
 import { frameAt, rigFor } from './rig/rig.js';
 import { drawnVehicle } from './rig/vehicleArt.js';
-import { hash } from './biomes.js';
+import { hash, mix } from './biomes.js';
+import { surfaceTexture, renderSphere } from './planetSurface.js';
+import { dockedShipImage } from './spaceScene.js';
 import { baseSprite, startRaid, drawRaid, BASE_COLORS as C, bmRect as rect, bmBags as bags, bmTent as tent, bmFlag as flag, bmTurret as turret, bmCrenel as crenel } from './baseScene.js';
 
 export const CAMP_W = 192;
@@ -119,6 +121,14 @@ const stationModule = (w, h) => mk(w, h, (bm) => {
   rect(bm, w / 2 - 1, 0, 2, 4, C.steelL);
 });
 
+/** Landeplattform unter dem Hangarmodul: Fahrzeuge stehen darauf statt mitten im Modul. */
+const dockPad = (w) => mk(w, 8, (bm) => {
+  rect(bm, 0, 3, w, 3, C.steelD); rect(bm, 0, 3, w, 1, C.steelL);
+  for (let x = 3; x < w - 3; x += 6) rect(bm, x, 4, 3, 1, C.warn);
+  rect(bm, 4, 0, 2, 4, C.steelD); rect(bm, w - 6, 0, 2, 4, C.steelD);
+  rect(bm, 2, 6, 2, 1, '#7fe9ff'); rect(bm, w - 4, 6, 2, 1, '#7fe9ff');
+});
+
 // ---------- Stufen: Aufbau, Standplätze, Antipp-Flächen ----------
 // hot: [x, y, w, h] je Gebäude. park: Standplätze für Fahrzeuge (Fuß). posts: Standplätze der Wachen (Fuß).
 const STAGE_SCENES = {
@@ -129,7 +139,7 @@ const STAGE_SCENES = {
       [() => board(), 142, G - 22], [() => mk(40, 34, (bm) => { for (const x of [1, 37]) rect(bm, x, 6, 2, 28, C.wood); for (let y = 0; y < 8; y++) for (let x = 0; x < 40; x++) if ((x + y) % 3) bm.set(x, y + (Math.abs(x - 20) < 12 ? 0 : 3), x % 2 ? C.tentD : C.tentL); }), 152, G - 34],
     ],
     hot: { lab: [4, 74, 34, 26], guard: [38, 82, 46, 18], hq: [84, 60, 50, 40], board: [142, 78, 14, 22], hangar: [152, 66, 40, 34] },
-    park: [[160, G - 1], [180, G - 1]], posts: [[48, G - 2], [57, G - 2], [66, G - 2], [75, G - 2], [118, G]], fire: [138, G - 2], bagsRow: [[0, 94, 38], [86, 95, 8]],
+    park: [[152, G + 10], [177, G + 10]], posts: [[48, G - 2], [57, G - 2], [66, G - 2], [75, G - 2], [118, G]], fire: [138, G - 2], bagsRow: [[0, 94, 38], [86, 95, 8]],
     desc: 'Zelte, Sandsäcke, ein Lagerfeuer',
   },
   outpost: {
@@ -138,7 +148,7 @@ const STAGE_SCENES = {
       [() => board(), 98, G - 22], [() => container(40, 30), 114, G - 30], [() => hangarShed(40, 34), 154, G - 34],
     ],
     hot: { guard: [0, 64, 62, 36], lab: [64, 76, 32, 24], board: [98, 78, 14, 22], hq: [114, 70, 40, 30], hangar: [154, 66, 38, 34] },
-    park: [[166, G - 1], [182, G - 1]], posts: null, postsFrom: 'outpost', fire: null,
+    park: [[150, G + 10], [176, G + 10]], posts: null, postsFrom: 'outpost', fire: null,
     desc: 'Bunker, Wachturm, Container und Fahrzeughalle',
   },
   fortress: {
@@ -147,7 +157,7 @@ const STAGE_SCENES = {
       [() => labBuilding(32, 28), 128, G - 28], [() => hangarShed(36, 40), 156, G - 40],
     ],
     hot: { guard: [0, 54, 66, 46], board: [70, 78, 14, 22], hq: [96, 38, 30, 62], lab: [128, 72, 32, 28], hangar: [156, 60, 36, 40] },
-    park: [[168, G - 1], [184, G - 1]], posts: null, postsFrom: 'fortress', fire: null,
+    park: [[152, G + 10], [177, G + 10]], posts: null, postsFrom: 'fortress', fire: null,
     desc: 'Mauern, Geschütztürme, Kommandoturm, Forschung und Hangar',
   },
   ship: {
@@ -157,9 +167,9 @@ const STAGE_SCENES = {
     desc: 'Eigenes Schiff: Brücke, Frachtraum, Labor',
   },
   station: {
-    items: [[() => stationHub(), 66, 22], [() => stationModule(44, 26), 14, 38], [() => stationModule(44, 26), 134, 38], [() => stationModule(34, 22), 76, 84], [() => board(), 8, 80]],
+    items: [[() => stationHub(), 66, 22], [() => stationModule(44, 26), 14, 38], [() => stationModule(44, 26), 134, 38], [() => stationModule(34, 22), 76, 84], [() => board(), 8, 80], [() => dockPad(56), 130, 66]],
     hot: { hq: [66, 22, 60, 50], lab: [14, 38, 44, 26], hangar: [134, 38, 44, 26], guard: [76, 84, 34, 22], board: [8, 80, 14, 22] },
-    park: [[148, 62], [166, 62]], posts: [[88, 104], [98, 104]], fire: null,
+    park: [[142, 67], [174, 67]], posts: [[88, 104], [98, 104]], fire: null,
     desc: 'Station im Orbit: Brücke, Labor, Dock',
   },
 };
@@ -167,23 +177,30 @@ const STAGE_SCENES = {
 const skyBands = ['#0b1030', '#131a46', '#1f2358', '#2f2a66', '#483a73', '#6a4a76'];
 function paintBackdrop(ctx, stage, seed) {
   const space = stage.env === 'space';
-  const bands = space ? ['#04060f', '#060a1a', '#0a1028'] : skyBands;
+  const bands = space ? ['#02030a', '#050818', '#0a1230'] : skyBands;
   const h = space ? CAMP_H : G;
-  bands.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(0, Math.floor((h * i) / bands.length), CAMP_W, Math.ceil(h / bands.length) + 1); });
+  // weicher Verlauf Zeile für Zeile statt harter Streifen
+  for (let y = 0; y < h; y++) {
+    const u = (y / Math.max(1, h - 1)) * (bands.length - 1), i = Math.min(bands.length - 2, Math.floor(u));
+    const f = u - i;
+    ctx.fillStyle = mix(bands[i], bands[i + 1], f * f * (3 - 2 * f));
+    ctx.fillRect(0, y, CAMP_W, 1);
+  }
   for (let i = 0; i < 70; i++) {
     const x = Math.floor(hash(seed + i) * CAMP_W), y = Math.floor(hash(seed + i * 3 + 1) * (space ? CAMP_H : G * 0.7));
     ctx.fillStyle = hash(i * 5) > 0.8 ? '#ffffffcc' : '#9fb4ff77';
     ctx.fillRect(x, y, 1, 1);
   }
   if (space) {
-    // Planet unten
-    const cx = 96, cy = 220, r = 128;
-    const g = ctx.createRadialGradient(cx, cy, r - 14, cx, cy, r);
-    g.addColorStop(0, '#2c5b7a'); g.addColorStop(1, '#8fd0ff');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffffff22';
-    for (let i = 0; i < 7; i++) ctx.fillRect(Math.floor(hash(i + 40) * CAMP_W), 112 + (i % 3) * 3, 20 + (i % 4) * 8, 1);
+    // Planet unten: echte Oberfläche mit Licht und Atmosphäre (gleicher Stil wie die Karten)
+    const R = 128, cx = 96, cy = 224;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 2 * R + 4;
+    const g2 = cv.getContext('2d');
+    const img = g2.createImageData(cv.width, cv.height);
+    renderSphere(img, cv.width, surfaceTexture('ocean', ['#9fe6ff', '#2a74b8', '#061428'], 'camp'), { yaw: 25, tilt: 12, R, rimAmt: 0.8 });
+    g2.putImageData(img, 0, 0);
+    ctx.drawImage(cv, cx - R - 2, cy - R - 2);
     return;
   }
   // Mond
@@ -228,6 +245,37 @@ const drawF = (ctx, f, x, y, scale, flip = false) => {
   else ctx.drawImage(f.img, Math.round(x - f.ax * scale), Math.round(y - f.ay * scale), w, h);
 };
 
+// ---------- Eigene Kreuzer und Begleitschiffe an der Station ----------
+const DOCKS = [[46, 101], [146, 101]];
+const CR_SCALE = 0.55; // Kreuzer in Lagergröße
+const escortHome = (i, t) => {
+  const a = t * 0.28 + (i * Math.PI * 2) / 6;
+  return { x: 96 + Math.cos(a) * 80, y: 24 + Math.sin(a) * 13, face: Math.sin(a) > 0 };
+};
+/** Position eines Begleitschiffs im Gefecht: vor der Station, aufgefächert. */
+const escortFight = (i) => ({ x: 120 + (i % 3) * 11, y: 26 + ((i * 17) % 58) });
+function drawDockedFleet(ctx, fleet, t, raid) {
+  (fleet.cruisers ?? []).slice(0, DOCKS.length).forEach((c, i) => {
+    const im = dockedShipImage('capital', { level: c.level, type: c.type, flip: false });
+    if (!im?.img) return;
+    const [x, y] = DOCKS[i];
+    const bob = Math.round(Math.sin(t * 1.4 + i * 2) * 0.6);
+    const w = Math.round(im.w * CR_SCALE), h = Math.round(im.h * CR_SCALE);
+    ctx.drawImage(im.img, Math.round(x - w / 2), Math.round(y - h / 2) + bob, w, h);
+  });
+  (fleet.escorts ?? []).slice(0, 6).forEach((e, i) => {
+    if (raid?.escDead?.[i]) return;
+    const fight = raid && raid.t > 1.6;
+    const pos = fight ? escortFight(i) : escortHome(i, t);
+    const face = fight ? false : pos.face;
+    const im = dockedShipImage(e.cls, { level: e.level, flip: face });
+    if (!im?.img) return;
+    ctx.fillStyle = '#9fe9ff';
+    if (Math.floor(t * 6 + i) % 2) ctx.fillRect(Math.round(pos.x + (face ? -im.w / 2 - 1 : im.w / 2)), Math.round(pos.y), 1, 1);
+    ctx.drawImage(im.img, Math.round(pos.x - im.w / 2), Math.round(pos.y - im.h / 2));
+  });
+}
+
 /**
  * Eine Animationsbild zeichnen. view = { stageId, guards: [Figuren], vehicles: [Fahrzeug-IDs], skin }.
  * t in Sekunden.
@@ -265,8 +313,19 @@ export function drawCamp(ctx, stageId, stage, view, t) {
     const f = v.idle[Math.floor(t * 2 + i) % v.idle.length];
     const sc2 = 0.25;
     const bob = v.hover || v.float ? Math.round(Math.sin(t * 2 + i) * 1) : 0;
+    if (stageId !== 'ship' && stageId !== 'station') {
+      // Bodenkontakt: weicher Schatten unter dem Fahrzeug, Schwebende werfen ihn etwas kleiner
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      const sw = v.hover || v.float ? 14 : 20;
+      ctx.fillRect(Math.round(sc.park[i][0] - sw / 2), sc.park[i][1] + 1, sw, 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.18)';
+      ctx.fillRect(Math.round(sc.park[i][0] - sw / 2 - 2), sc.park[i][1] + 1, sw + 4, 1);
+    }
     drawF(ctx, f, sc.park[i][0], sc.park[i][1] + bob, sc2);
   });
+
+  // Eigene Schiffe an der Station: Kreuzer liegen in den Docks, Begleitschiffe patrouillieren (im Angriff fliegen sie raus und kämpfen)
+  if (stageId === 'station' && view.fleet) drawDockedFleet(ctx, view.fleet, t, view.raid?.kind === 'space' ? view.raid : null);
 
   // Zustand der Station und Überfälle
   if (stageId === 'station' || stageId === 'ship') drawStationState(ctx, stageId, view, t);
@@ -365,13 +424,13 @@ const HUB = [96, 52];
 const line = (ctx, x0, y0, x1, y1, c) => { ctx.strokeStyle = c; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
 
 /** Angriff auf die Station. result = { won, src, name } aus siege.raid.history[0]. */
-export function startSpaceRaid(result, seed = 1) {
+export function startSpaceRaid(result, seed = 1, fleet = null) {
   const n = 3 + Math.floor(hash(seed) * 3);
   const ships = Array.from({ length: n }, (_, i) => ({
     delay: i * 0.4, y: 22 + ((i * 17 + Math.floor(hash(seed + i) * 9)) % 56), stop: 132 + (i % 3) * 10,
     dieAt: result.won ? 4.6 + i * 0.75 : 1e9, dead: false, shot: hash(seed + i * 3) * 0.5,
   }));
-  return { kind: 'space', t: 0, won: !!result.won, src: result.src ?? 'event', ships, fx: fxNew(), total: result.won ? 4.6 + n * 0.75 + 1.4 : 10.5, hit: 0, banner: newBanner('ANGRIFF!', 'danger'), lasers: [] };
+  return { kind: 'space', fleet, escDead: {}, t: 0, won: !!result.won, src: result.src ?? 'event', ships, fx: fxNew(), total: result.won ? 4.6 + n * 0.75 + 1.4 : 10.5, hit: 0, banner: newBanner('ANGRIFF!', 'danger'), lasers: [] };
 }
 export function drawSpaceRaid(ctx, raid, dt) {
   raid.t += dt;
@@ -398,6 +457,27 @@ export function drawSpaceRaid(ctx, raid, dt) {
       raid.fireAt = 0.35;
       const tgt = raid.ships.filter((s) => !s.dead && t > 1 + s.delay + 1.5);
       if (tgt.length) { const a = tgt[Math.floor(hash(Math.floor(t * 7)) * tgt.length)]; raid.lasers.push({ x0: hx + 24, y0: hy - 4 + (Math.floor(t * 5) % 3) * 6, x1: a.stop, y1: a.y, life: 0.1, c: '#7fe9ff' }); }
+    }
+  }
+  // Eigene Begleitschiffe und Kreuzer greifen ein: Feuer auf die nächsten Angreifer, bei einer Niederlage fallen einige
+  if (raid.fleet && t > 2.2 && t < raid.total - 1.2) {
+    raid.escAt = (raid.escAt ?? 0) - dt;
+    if (raid.escAt <= 0) {
+      raid.escAt = 0.28;
+      const alive = raid.ships.filter((s) => !s.dead && t > 1 + s.delay + 1.5);
+      if (alive.length) {
+        const k = raid.escK = ((raid.escK ?? 0) + 1) % 997;
+        const esc = (raid.fleet.escorts ?? []).slice(0, 6);
+        const src = k % (esc.length + (raid.fleet.cruisers?.length ?? 0) || 1);
+        const a = alive[k % alive.length];
+        if (src < esc.length) { if (!raid.escDead[src]) { const p = escortFight(src); raid.lasers.push({ x0: p.x + 4, y0: p.y, x1: a.stop - 4, y1: a.y, life: 0.1, c: '#9fe9ff' }); } }
+        else { const [dx, dy] = DOCKS[src - esc.length] ?? DOCKS[0]; raid.lasers.push({ x0: dx + 10, y0: dy - 2, x1: a.stop - 4, y1: a.y, life: 0.1, c: '#7fe9ff' }); }
+      }
+    }
+    if (!raid.won) {
+      (raid.fleet.escorts ?? []).slice(0, 2).forEach((e, i) => {
+        if (!raid.escDead[i] && t > raid.total - 5.2 + i * 0.9) { raid.escDead[i] = true; const p = escortFight(i); fxBurst(raid.fx, p.x, p.y, ['#ffffff', '#9fe9ff', '#ff8a3d'], 14, 40); }
+      });
     }
   }
   raid.lasers = raid.lasers.filter((l) => (l.life -= dt) > 0);

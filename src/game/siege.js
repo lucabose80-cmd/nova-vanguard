@@ -39,7 +39,8 @@ export const SIEGE = {
   chanceSims: 12,
 };
 
-export const RIVALS = [
+/** Stellvertreter-Rivalen (Geisterflotten). Bleiben als Ersatz, solange online wenige echte Spieler da sind. */
+export const GHOSTS = [
   { id: 'r1', name: 'Nachtfalken', icon: '🦅', pid: 'w2', level: 1, mult: 1.0, ships: ['fighter', 'frigate', 'destroyer', 'fighter'], look: 'falcon', focus: 'yard' },
   { id: 'r2', name: 'Graue Lanzen', icon: '🔱', pid: 'w5', level: 2, mult: 1.7, ships: ['destroyer', 'bomber', 'frigate', 'fighter', 'destroyer'], look: 'lance', focus: 'fort' },
   { id: 'r3', name: 'Orion-Syndikat', icon: '🌠', pid: 'w6', level: 3, mult: 2.6, ships: ['bomber', 'destroyer', 'fighter', 'frigate', 'bomber', 'destroyer'], look: 'orion', focus: 'command' },
@@ -50,7 +51,18 @@ export const RIVALS = [
   { id: 'r8', name: 'Corvane-Garde', icon: '🦾', pid: 's8b', level: 3, mult: 4.5, ships: ['destroyer', 'bomber', 'frigate', 'fighter', 'destroyer', 'bomber'], look: 'lance', focus: 'command' },
   { id: 'r7', name: 'Kobalt-Kartell', icon: '💠', pid: 's9a', level: 2, mult: 2.1, ships: ['bomber', 'fighter', 'destroyer', 'frigate', 'bomber'], look: 'orion', focus: 'yard' },
 ];
-export const rivalDef = (rid) => RIVALS.find((r) => r.id === rid);
+/**
+ * Aktuelle Rivalen: echte Spieler (online.js, real: true, fleet = Verteidigung aus ihrem Schnappschuss) plus
+ * Stellvertreter als Ersatz. Wird an Ort und Stelle getauscht (setRivals), damit alle Importe aktuell bleiben.
+ */
+export const RIVALS = [...GHOSTS];
+const KNOWN = new Map(GHOSTS.map((r) => [r.id, r]));
+/** Rivalenliste tauschen (online.js). Bekannte Rivalen bleiben auffindbar, damit laufende Angriffe sie noch kennen. */
+export function setRivals(list) {
+  RIVALS.splice(0, RIVALS.length, ...list);
+  for (const r of list) KNOWN.set(r.id, r);
+}
+export const rivalDef = (rid) => RIVALS.find((r) => r.id === rid) ?? KNOWN.get(rid);
 const planetDef = (pid) => SECTOR.planets.find((p) => p.id === pid);
 export const rivalSystem = (r) => planetDef(r.pid)?.system;
 
@@ -72,6 +84,8 @@ function refPower(state) {
 /** Verteidigungsflotte der Rivalen-Station (ohne Boni): Stufe so gewählt, dass die Kraft mult x deiner Vergleichsstärke trifft. */
 export function rivalFleet(state, rid, scale = 1) {
   const r = rivalDef(rid);
+  // Echter Spieler: seine veröffentlichte Verteidigung (Stationswache oder Kreuzerverband), unverändert
+  if (r.fleet) return { ...r.fleet, name: r.name, look: r.look };
   const target = r.mult * scale * refPower(state);
   let best = null;
   for (let L = 1; L <= SHIPS.maxLevel; L++) {
@@ -82,6 +96,8 @@ export function rivalFleet(state, rid, scale = 1) {
   return best.f;
 }
 
+/** Echter Spieler, der gerade unter Schutz steht (Schonzeit nach einem Angriff, Neuling). */
+export const rivalShielded = (rid, now = Date.now()) => (rivalDef(rid)?.shieldUntil ?? 0) > now;
 export const rivalStatus = (state, rid) => getSiege(state).rivals?.[rid] ?? {};
 export const rivalDown = (state, rid) => (rivalStatus(state, rid).down ?? 0) > warTime(state);
 export const rivalAlert = (state, rid) => (rivalStatus(state, rid).alert ?? 0) > warTime(state);
@@ -142,6 +158,10 @@ export function siegeMods(state, rid, cids) {
   const t = Math.max(0, (SIEGE.towers[r.level] ?? 1) + rfoc.towers);
   def += t;
   list.push({ id: 'towers', good: false, icon: '🗼', name: 'Stationsabwehr', text: `Geschütztürme der Station: +${t} Stufen für den Verteidiger${rfoc.towers ? ` (${rfoc.icon} ${rfoc.name})` : ''}`, levels: -t });
+  if (r.bonus) {
+    def += r.bonus;
+    list.push({ id: 'state', good: r.bonus < 0, icon: r.bonus < 0 ? '🔧' : '🔥', name: r.bonus < 0 ? 'Station angeschlagen' : 'Siegesmoral', text: `Zustand der Station: ${r.bonus > 0 ? '+' : ''}${r.bonus} Stufen für den Verteidiger`, levels: -r.bonus });
+  }
   if (rivalAlert(state, rid)) {
     def += SIEGE.alertLevels;
     list.push({ id: 'alert', good: false, icon: '🚨', name: 'Alarmbereitschaft', text: `Kürzlich angegriffen: +${SIEGE.alertLevels} Stufe für den Verteidiger`, levels: -SIEGE.alertLevels });
@@ -215,6 +235,7 @@ export function siegePreview(state, rid, cids) {
   if (!state.war?.joined || !F.stationActive(state)) reason = 'Erst die Station bauen';
   else if (!pvpOpen(state)) reason = 'Spielerkämpfe ruhen (Funkstille und Finale)';
   else if (rivalDown(state, rid)) reason = 'Station liegt als Wrack, wird gerade neu gebaut';
+  else if (rivalShielded(rid)) reason = 'Station steht nach einem Angriff unter Schutz';
   else if (!stationReach(state, rid)) reason = 'Außerhalb der Stationsreichweite';
   else if (cs.length < SIEGE.minCruisers) reason = `Mindestens ${SIEGE.minCruisers} Kreuzer wählen`;
   else if (cs.some((c) => cruiserBlock(state, c))) reason = 'Ein Kreuzer ist nicht bereit';
@@ -303,7 +324,7 @@ export function resolveSiege(state, war, cruisers, group, rng = Math.random) {
   // Waffen frei: die Schiffe lösen sich aus ihrer Operation, Boni/Mali werden vom Stand beim Eintreffen bestimmt
   const cids = members.map((c) => c.id);
   const free = { ...s0, fleet: mapUnits(s0.fleet, (c) => (cids.includes(c.id) ? { ...c, op: null } : c)) };
-  if (!r || rivalDown(free, rid)) {
+  if (!r || rivalDown(free, rid) || rivalShielded(rid)) {
     return { fleet: free.fleet, war: { ...war, log: [`🛰️ Angriff abgebrochen: Station der ${r?.name ?? 'Rivalen'} ist nicht mehr angreifbar.`, ...(war.log ?? [])].slice(0, 12) }, credits: 0, siege: state.siege };
   }
   const sim = simulateSiege(free, rid, cids, 0);
@@ -331,7 +352,11 @@ export function resolveSiege(state, war, cruisers, group, rng = Math.random) {
   const mor = morale(state);
   const m2 = Math.max(-SIEGE.moraleMax, Math.min(SIEGE.moraleMax, mor + (sim.won ? 1 : -1)));
   const rivals = { ...siege0.rivals, [rid]: { ...(siege0.rivals?.[rid] ?? {}), alert: now + SIEGE.alert, ...(sim.won ? { down: now + SIEGE.down } : {}) } };
-  const siege = { ...siege0, rivals, morale: { v: m2, until: now + SIEGE.moraleTime }, wins: (siege0.wins ?? 0) + (sim.won ? 1 : 0), raids: (siege0.raids ?? 0) + 1 };
+  // Echter Spieler: Ergebnis in den Postausgang, die Online-Schicht meldet es dem Verteidiger (online.js)
+  const outbox = r.real
+    ? [...(siege0.outbox ?? []), { id: `${Math.floor(now)}-${rid}`, target: r.uid, won: sim.won, seed: seedOf(free, rid, 0), a: pvpFleet(sim.mine), b: pvpFleet(sim.foe), hpB: sim.mods.hp, atkPower: sim.mods.atkPower, defPower: sim.mods.defPower }].slice(-5)
+    : siege0.outbox;
+  const siege = { ...siege0, rivals, morale: { v: m2, until: now + SIEGE.moraleTime }, wins: (siege0.wins ?? 0) + (sim.won ? 1 : 0), raids: (siege0.raids ?? 0) + 1, ...(outbox ? { outbox } : {}) };
   let credits = 0;
   const names = cids.length;
   if (sim.won) {

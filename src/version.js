@@ -1,12 +1,55 @@
-export const APP_VERSION = '0.9.109';
+export const APP_VERSION = '0.9.114';
 
 export const CHANGELOG = [
   {
-    version: '0.9.109',
+    version: '0.9.114',
     date: '2026-12-16',
     changes: [
       'Laufende Einsätze sind jetzt auf der Karte sichtbar: Über der Karte zeigt ein Streifen jeden Angriff, jede Landung, Belagerung und jeden Rückflug mit Restzeit und Fortschrittsbalken, Antippen springt zum Zielsystem. Feindliche Flotten im Anflug erscheinen als pulsierender roter Ring mit Ankunftszeit',
       'Galaxie- und Systemkarte zeichnen den Flug als Linie mit Schiffspfeil und Restzeit',
+    ],
+  },
+  {
+    version: '0.9.113',
+    date: '2026-12-16',
+    changes: [
+      'Echte Mitspieler: Wer angemeldet ist, erscheint mit seiner Kompanie und Station bei den anderen auf der Galaxiekarte und kann von ihnen angegriffen werden. Die Stellvertreter-Rivalen bleiben, solange nur wenige Spieler da sind',
+      'Angriffe auf echte Spieler werden auf deinem Gerät ausgetragen und dem Verteidiger gemeldet; sein Spiel prüft das Ergebnis nach. Nach einem Angriff steht eine Station 6 Stunden unter Schutz, alle Fairness-Regeln (70 %, Underdog-Schutz, PvP-Deckel) gelten weiter',
+      'Galaxie-Ergebnis zählt die Beiträge aller Spieler zusammen, Ehrentitel in den Annalen kommen aus echten Werten, die Galaxie wächst mit der Zahl der Spieler, jede Startwelt gibt es nur einmal',
+      'Optionen: Online-Spielstand wieder sichtbar (Anmelden mit Google oder als Gast), dazu dein Kompanie-Name zum Umbenennen',
+    ],
+  },
+  {
+    version: '0.9.112',
+    date: '2026-12-16',
+    changes: [
+      'Zwischensequenzen verschlucken keine Lager-Animationen mehr: Überfall- und Stationsanimationen warten, bis die Sequenz geschlossen ist, und laufen dann ab',
+    ],
+  },
+  {
+    version: '0.9.111',
+    date: '2026-12-16',
+    changes: [
+      'Galaxiekarte: Sterne leuchten mit Strahlenkranz, ihre Planeten sind kleine Kugeln mit echter Oberfläche (Besitzerfarbe als Ring), dazu Nebel im Hintergrund',
+      'Fahrzeuge in Feldlager, Außenposten und Festung stehen vor dem Hangar auf dem Boden mit Schatten und verdecken keine Gebäude mehr',
+      'Raumschlachten: Himmel als weicher Verlauf mit Nebelwolken, der Planet unten mit echter Oberfläche und Atmosphäre',
+    ],
+  },
+  {
+    version: '0.9.110',
+    date: '2026-12-16',
+    changes: [
+      'Auto-Upgrade gibt es nur noch über den Kommando-Skill (vorher schon nach zwei Gebietsbossen, also viel zu früh)',
+      'Nach einem Gebietsboss geht es nie mehr automatisch zum nächsten Planeten: Der Flug startet nur noch über den Weiter-Knopf',
+      'Test-Freischaltungen (Krieg und Gratis-Raumschiff aus dem Test-Modus) werden im normalen Spiel zurückgenommen, solange Kepler-7 nicht erobert ist, damit keine frühen Angriffe auf Gebiete möglich sind',
+    ],
+  },
+  {
+    version: '0.9.109',
+    date: '2026-12-16',
+    changes: [
+      'Station im Lager: Deine Kreuzer liegen in den Docks, die Begleitschiffe patrouillieren um die Station, und bei einem Angriff fliegen sie raus, feuern auf die Angreifer und können fallen. Fahrzeuge stehen auf einer Landeplattform statt mitten im Hangarmodul',
+      'Weicher Verlauf statt harter Farbstreifen im Himmel (Kampfszene, Lager, Station); der Planet unter der Station hat eine echte Oberfläche, der Mond in der Kampfszene sitzt mit Lichtsaum im Himmel',
     ],
   },
   {
