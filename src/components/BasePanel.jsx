@@ -1,3 +1,4 @@
+import { TipChips } from './Tips.jsx';
 import { useState } from 'react';
 import * as B from '../game/base.js';
 import { VEHICLES } from '../game/data.js';
@@ -72,19 +73,18 @@ export default function BaseSheet({ game, actions, onClose, part = 'all' }) {
         <p className="base-help">🛡️ Wache: Figuren, die weder im Trupp noch unterwegs sind, verteidigen die Basis bei Überfällen. Mehr Verteidiger = höhere Abwehrchance. 📌 teilt jemanden fest ein.</p>
         <p className="muted base-desc">{tier.desc}{hint ? ` Nächste Stufe: ${hint}.` : ''}</p>
 
-        <div className="base-def">
-          <span title="Verteidiger: freie Figuren, die nicht im Trupp, in einer Garnison oder auf Mission sind">🛡️ {sum.defenders}/{tier.defenders}</span>
-          <span title="Anlauf: so lange schießen deine Verteidiger, bevor Angreifer heran sind">🏃 {tier.approach} s Anlauf</span>
-          {sum.raids ? (
-            sum.shield > 0
-              ? <span>🎯 Schutz {fmtDuration(sum.shield)}</span>
-              : <span title="Abwehrchance gegen den nächsten Überfall">⚔️ {pct(raid.chance)} · ⏱️ {fmtDuration(sum.nextRaid)}</span>
-          ) : <span className="muted">Noch keine Überfälle</span>}
-          {sum.retreat > 0 && <span title="Die nächste Niederlage kostet keine Rückzugszeit">☄️ bereit</span>}
-          {sum.fort > 0 && <span title="Der nächste Überfall trifft eine schwächere Angreifertruppe">🏗️ −{pct(sum.fort)}</span>}
-          {sum.discount > 0 && <span title="Das nächste Fahrzeug-Upgrade ist günstiger">🧨 −{pct(sum.discount)}</span>}
-          {sum.breach > 0 && <span title="Der nächste Gebietsboss startet mit weniger Leben">💣 −{pct(sum.breach)}</span>}
-        </div>
+        <TipChips className="base-def" items={[
+          { id: 'def', icon: '🛡️', label: `${sum.defenders}/${tier.defenders}`, tip: 'Verteidiger: freie Figuren, die nicht im Trupp, in einer Garnison oder auf Mission sind. Mehr Verteidiger = höhere Abwehrchance.' },
+          { id: 'app', icon: '🏃', label: `${tier.approach} s`, tip: `Anlauf: ${tier.approach} Sekunden schießen deine Verteidiger, bevor Angreifer heran sind.` },
+          sum.raids ? (sum.shield > 0
+            ? { id: 'raid', icon: '🎯', label: `Schutz ${fmtDuration(sum.shield)}`, tip: 'Schutz: Solange er läuft, gibt es keine Überfälle auf die Basis.' }
+            : { id: 'raid', icon: '⚔️', label: `${pct(raid.chance)} · ⏱️ ${fmtDuration(sum.nextRaid)}`, tip: 'Abwehrchance gegen den nächsten Überfall und Zeit bis zu seinem Beginn.' })
+            : { id: 'raid', icon: '🕊️', label: 'Ruhig', tip: 'Noch keine Überfälle auf die Basis.' },
+          sum.retreat > 0 && { id: 'ret', icon: '☄️', label: 'bereit', tip: 'Die nächste Niederlage kostet keine Rückzugszeit.' },
+          sum.fort > 0 && { id: 'fort', icon: '🏗️', label: `−${pct(sum.fort)}`, tip: 'Der nächste Überfall trifft eine schwächere Angreifertruppe.' },
+          sum.discount > 0 && { id: 'disc', icon: '🧨', label: `−${pct(sum.discount)}`, tip: 'Das nächste Fahrzeug-Upgrade ist günstiger.' },
+          sum.breach > 0 && { id: 'br', icon: '💣', label: `−${pct(sum.breach)}`, tip: 'Der nächste Gebietsboss startet mit weniger Leben.' },
+        ]} />
 
         <div className="base-guard">
           <b>🛡️ Wache</b> <small className="muted">{sum.raids ? 'Tippen = fest einteilen, freie Plätze füllt die Basis selbst' : 'Noch keine Überfälle, aber die Wache steht schon. Tippen = fest einteilen'}</small>

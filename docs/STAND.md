@@ -5,7 +5,7 @@ Sie soll so geschrieben sein, dass jemand (Mensch oder KI, auch in einer neuen S
 
 **Pflicht bei jedem PR:** Wer etwas Neues baut, ändert oder abschließt, trägt es hier ein (Abschnitt Features, Änderungen an Regeln, Offen-Liste). Siehe auch `CLAUDE.md`.
 
-- Stand dieser Datei: Version **0.9.120** (develop, 2026-12-16)
+- Stand dieser Datei: Version **0.9.121** (develop, 2026-12-16)
 - Changelog: `src/version.js` (`CHANGELOG`, neueste Version oben)
 - Detaildokumente zu einzelnen Systemen: `docs/` (Spielleiter, Fortschrittskurve, Push/APK-Anmeldung, Widgets)
 
@@ -127,7 +127,7 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Lokale Benachrichtigungen in der APK (`notify.js`, v0.9.63).
 - Onboarding-Hinweise (`hints.js`, v0.9.21, Erweiterung 0.9.64).
 - Einführungen Flotte/Krieg als GuideCard, wieder aufrufbar in den Optionen (PR 121, v0.9.90).
-- Verständlichkeit (Thread „Einstieg, Erklärungen und Menüs“, PR 158 v0.9.118 und v0.9.120): Guides `start` (Erste Schritte), `camp`, `daily`, `garage`, `auto` in `guide.js` (Ziele per `data-guide`, CSS-Selektoren am Ende der guide-target-Liste in `styles.css`, Text max. 150 Zeichen). Lager-Kacheln (`CampPanel.jsx`, `.camp-tile`), beschriftete Crew-Chips, Hilfetexte (`.base-help`) in Missionen/Wache/Hangar. Teamboni als Chips mit Herkunft (`SynergyPanel.jsx` BuffChips), Eigenschaften/Herkunft per Tippen erklärt (`CharTags.jsx`, `.tip-box`). Kleine Schrift auf mindestens 0,8 rem. Neue Features: Hilfe als Tipp-Erklärung statt `title`/Hover, Text kurz.
+- Verständlichkeit (Thread „Einstieg, Erklärungen und Menüs“, PR 158 v0.9.118 und v0.9.120): Guides `start` (Erste Schritte), `camp`, `daily`, `garage`, `auto` in `guide.js` (Ziele per `data-guide`, CSS-Selektoren am Ende der guide-target-Liste in `styles.css`, Text max. 150 Zeichen). Lager-Kacheln (`CampPanel.jsx`, `.camp-tile`), beschriftete Crew-Chips, Hilfetexte (`.base-help`) in Missionen/Wache/Hangar. Teamboni als Chips mit Herkunft (`SynergyPanel.jsx` BuffChips), Eigenschaften/Herkunft per Tippen erklärt (`CharTags.jsx`, `.tip-box`). Kleine Schrift auf mindestens 0,8 rem. Karte/Krieg (v0.9.121): `Tips.jsx` (`TipChips` für antippbare Kennzahlen, `Legend` für Zeichenerklärung), ?-Knopf in `MapPanel.jsx`, Kennzahlen in `WarPanel.jsx`/`BasePanel.jsx` als Chips. Neue Features: Hilfe als Tipp-Erklärung statt `title`/Hover, Text kurz.
 - Erfolgs-Banner (`moments.js`, `MomentToasts.jsx`).
 - Spielstand-Export (PR 25, v0.9.13).
 - Test-Modus: `?dev=1` oder siebenmal auf die Versionsnummer tippen (`dev.js`, `DevPanel.jsx`). Dort neue Funktionen mit Cheat ergänzen.
@@ -211,8 +211,8 @@ Noch offen:
 6. (v0.9.118 erledigt) Fahrzeuge: Chip „Fahrzeuge“, Guide `garage`, Hilfetext im Hangar.
 7. (v0.9.118 erledigt) Lager-Kacheln unter der Szene.
 8. (v0.9.118 erledigt) Guide `auto`, Chip mit Name.
-9. (v0.9.120 teilweise) Tippen auf Boni/Eigenschaften erklärt Wirkung und Herkunft; Sterne (⭐ im Team) in Legende. Offen: weitere Symbole (Karte, Krieg).
-10. (v0.9.120 teilweise) Schrift größer; weiter polieren (Karte/Krieg-Menüs, Tippflächen prüfen).
+9. (v0.9.120 teilweise) Tippen auf Boni/Eigenschaften erklärt Wirkung und Herkunft; Sterne (⭐ im Team) in Legende. Karte/Krieg: Legende per ?-Knopf (v0.9.121).
+10. (v0.9.121 weitgehend erledigt) Schrift größer, Karte/Krieg mit Tipp-Chips und Legende; Restpolitur nach Owner-Test.
 11. Fahrzeuge sollen die Basis teilweise verteidigen helfen, aber nicht zu stark.
 12. Später: gleiches Fahrzeug mehrfach einsetzbar (Armeen aus Kreuzern usw.).
 13. Auto-Upgrade soll auch für Fahrzeuge gelten, und man soll festlegen können, was verbessert wird.
@@ -237,3 +237,4 @@ Noch offen:
 - 2026-12-16 (0.9.114): erstmals angelegt, aus Projektgedächtnis, Changelog und Repo-Dokumenten zusammengeführt. Rückmeldungen des Owners zu 0.9.105 aufgenommen.
 - 2026-12-16 (0.9.115): Offen-Liste mit bereits umgesetzten Punkten aus PR 146–153 abgeglichen.
 - 2026-12-16 (0.9.120): Verständlichkeits-Arbeit (Guides, Lager-Kacheln, Bonus-Chips) eingetragen, Offen-Punkte 3–10 aktualisiert.
+- 2026-12-16 (0.9.121): Karte/Krieg-Erklärungen (Tips.jsx) eingetragen.

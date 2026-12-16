@@ -1,3 +1,4 @@
+import { TipChips } from './Tips.jsx';
 import PlanetGlobe from './map/PlanetGlobe.jsx';
 import RaidCard from './RaidCard.jsx';
 import { homeName } from '../game/startWorld.js';
@@ -72,12 +73,12 @@ export function WarBar({ game, actions, view, onView }) {
   const over = W.overextension(game);
   return (
     <div className="card war-bar">
-      <div className="war-stats">
-        <span title="Kampfkraft deines Einsatzteams">💪 {fmt(W.teamPower(game))}</span>
-        <span title={`Planeten mit eigenen Gebieten / Kommandolimit (höchstens ${cap})`} className={over ? 'danger' : ''}>🪐 {held}/{limit}</span>
-        <span title="Skillpunkte">⭐ {cmd.points}</span>
-        <span title="Feindliche Angriffe auf dich heute">⚠️ {war.window.count}/{WAR.aiDailyCap}</span>
-      </div>
+      <TipChips className="war-stats" items={[
+        { id: 'pow', icon: '💪', label: fmt(W.teamPower(game)), tip: 'Kampfkraft deines Einsatzteams. Je höher, desto leichter fallen Angriffe auf Planeten.' },
+        { id: 'held', icon: '🪐', label: `${held}/${limit}`, danger: !!over, tip: `Planeten mit eigenen Gebieten / Kommandolimit (höchstens ${cap}). Mehr Limit gibt der Logistik-Skill im Kommando.` },
+        { id: 'pts', icon: '⭐', label: `${cmd.points}`, tip: 'Skillpunkte. Du bekommst sie durch Aufgeben von Planeten oder Veteranen im Ruhestand und gibst sie im Kommando aus.' },
+        { id: 'ai', icon: '⚠️', label: `${war.window.count}/${WAR.aiDailyCap}`, tip: 'Feindliche Angriffe auf dich heute. Es gibt eine Tagesgrenze, danach lässt die KI dich in Ruhe.' },
+      ]} />
       {over > 0 && <div className="war-warn">Überdehnt: Garnisonen −{pct(Math.min(1 - WAR.overextendFloor, WAR.overextendPenalty * over))}<span className="war-warn-more">, Fraktionen greifen härter an. Gib einen Planeten auf oder skille Logistik.</span></div>}
       {held >= cap && <div className="muted">🪐 Planetengrenze erreicht ({cap}). Für neue Planeten: einen aufgeben (Prestige), Logistik skillen oder Saisons überstehen.</div>}
       <IncomingStatus war={war} onAlarm={actions.callAlarm} />

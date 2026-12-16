@@ -1,3 +1,5 @@
+import Sheet from './Sheet.jsx';
+import { Legend } from './Tips.jsx';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { findRegion } from '../game/data.js';
 import * as W from '../game/war.js';
@@ -37,6 +39,7 @@ export default function MapPanel({ game, actions }) {
   const [view, setView] = useState({ level: 'region', planet: loc.planet, region: loc.region, system: systemOfBody(loc.planet).id });
   const [warView, setWarView] = useState('map');
   const [full, setFull] = useState(false);
+  const [legend, setLegend] = useState(false);
   const [box, setBox] = useState(null);
   const width = useWidth(box);
   const wide = width >= 760; // quer nur, wenn genug Platz ist (Vollbild am PC)
@@ -86,10 +89,29 @@ export default function MapPanel({ game, actions }) {
         >
           ⌖
         </button>
+        <button className="warmap-icon" onClick={() => setLegend(true)} aria-label="Zeichenerklärung">?</button>
         <button className="warmap-icon" onClick={() => setFull(!full)} title={full ? 'Vollbild schließen' : 'Vollbild'}>
           {full ? '✕' : '⛶'}
         </button>
       </div>
+
+      {legend && (
+        <Sheet title="Karte: Zeichen erklärt" onClose={() => setLegend(false)}>
+          <Legend rows={[
+            ['⌖', 'Einsatzort', 'Springt zu dem Gebiet, in dem dein Trupp gerade kämpft.'],
+            ['⛶', 'Vollbild', 'Die Karte füllt den ganzen Bildschirm.'],
+            ['🔒', 'Gesperrt', 'Noch nicht erreichbar: erst Nachbarplanet halten, Raumschiff bauen oder dem Krieg beitreten.'],
+            ['🏠', 'Heimatsystem', 'Dein Startsystem. Hier lernst du das Spiel, Angriffe von Rivalen gibt es noch nicht.'],
+            ['⚔️', 'Umkämpft', 'Dieses System ist im Krieg: Du und andere Fraktionen greifen Planeten an.'],
+            ['🛰️', 'Deine Station', 'Deine Raumstation, sie koordiniert Kreuzer. Die Zahl ist ihre Stufe.'],
+            ['🚢', 'Deine Flotte', 'Kreuzer von dir, unterwegs oder im Orbit.'],
+            ['🛸', 'Wache', 'Ein Kreuzer, der einen Planeten verteidigt.'],
+            ['🏴', 'Rivalen-Station', 'Station eines Rivalen. Mit mehreren Kreuzern kannst du sie gemeinsam angreifen.'],
+            ['🔩', 'Wrack', 'Zerstörte Station. Sie baut sich nach einer Weile neu auf.'],
+            ['🚨', 'Anflug', 'Feindliche Flotte im Anflug. Tippe auf 📯 Alarm, um die Abwehr zu stärken.'],
+          ]} />
+        </Sheet>
+      )}
 
       <WarBar game={game} actions={actions} view={warView} onView={setWarView} />
 

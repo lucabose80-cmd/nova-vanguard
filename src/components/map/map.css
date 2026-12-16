@@ -4,12 +4,12 @@
 .warmap-crumbs { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font-size: 0.8rem; }
 .warmap-crumbs button {
   background: #ffffff0a; border: 1px solid var(--panel-border); color: var(--muted);
-  border-radius: 6px; padding: 5px 8px; font: inherit; cursor: pointer; letter-spacing: 0.02em;
+  border-radius: 6px; padding: 8px 10px; min-height: 36px; font: inherit; cursor: pointer; letter-spacing: 0.02em;
 }
 .warmap-crumbs button.on { color: var(--accent2); border-color: #3ee0ff66; background: #3ee0ff14; }
 .warmap-crumbs .sep { color: var(--muted); margin: 0 3px; }
 .warmap-icon {
-  flex: none; width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--panel-border);
+  flex: none; width: 42px; height: 42px; border-radius: 8px; border: 1px solid var(--panel-border);
   background: #ffffff0a; color: var(--text); font-size: 1.05rem; cursor: pointer;
 }
 .warmap-body { min-width: 0; }
