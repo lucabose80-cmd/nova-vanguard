@@ -176,7 +176,12 @@ Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16:
 - **Details auf Tippen**: Sheets (`Sheet.jsx`), Einführungen (`GuideCard`), Zwischensequenzen immer über `Cutscene.jsx` (gleiches Layout für alle Ereignisse).
 - **Robustheit**: Die Kampfzeichenschleife (`PixelBattle.jsx`) fängt Zeichenfehler ab und läuft weiter; `frameAt` fällt bei fehlender Animation auf idle zurück (Boss-Hänger, 0.9.124).
 - Teil 2 (0.9.125): Kacheln (`.tile`, `.camp-tile`, `.offer`), `.fleet-card`, Belagerungsliste (`.siege-mods`) und Flotten-Überschriften nutzen dieselben Tokens (CSS-Block „Designsystem Teil 2“ am Ende von `styles.css`).
-- Offen: Kartenansichten (eigener Thread), Feinschliff kleiner Schriften in Karten-Etiketten.
+- **Teil 3 – Redesign (0.9.135+, Owner: „überladen, Kacheln, weniger scrollen“)**. Konzept und Vorher-/Entwurfsbilder im Projektordner `nova-vanguard/redesign/`. Regeln:
+  - Ein Bildschirm = eine Hauptaufgabe: oben das Hauptbild (Karte, Szene, Raster), darunter höchstens ein Kachelraster. Keine Fließtexte im Tab, Erklärungen hinter `?` oder Antippen.
+  - Bausteine in `src/components/ui.jsx` (CSS `src/ui.css`): `HubGrid`/`HubTile` (Kachel: Symbol, Titel, eine Statuszeile, Badge, optional Fortschritt; `cols={3}` kleine Kacheln, `className="is-bar"` Kachelleiste), `Pill`/`PillRow` (Kennzahlen, `tone="alert"` für Warnungen, mit `onClick` → Erklär-Sheet), `List`/`ListRow` (Einstellungs-/Listenzeilen mit Wert rechts), `Segment` (Reiter in Sheets), `input.switch` (Schalter).
+  - Am Handy ist `PageHead` ausgeblendet (die Tab-Leiste benennt den Tab), am PC bleibt er.
+  - Karte: Kopf = Zurück-Pfeil + Ortsname (+ Ebene darüber) + ⌖ ? ⛶; Kriegslage als Pillen (`WarBar`), Einsätze als eine Pille (`ActivityPill`), Kommando/Meldungen/Bericht als Kachelleiste (`WarTiles`) mit Sheets. Die Kopfzeilen der Kartenansichten (`.rm-head`) sind in der Karte ausgeblendet.
+  - Kommando: Segment Skills/Ruhestand, Skills als 3er-Kacheln mit Stufenbalken, Detail + Kauf unter dem Raster.
 
 ## 4. Wichtige Dateien
 
