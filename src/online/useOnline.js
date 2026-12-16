@@ -31,7 +31,11 @@ export function useOnline(gameRef, cloud, apply, notify) {
   const notifyRef = useRef(notify);
   notifyRef.current = notify;
   const uid = cloud.user?.uid ?? null;
-  const ready = onlineEnabled && !!uid && cloud.status === 'synced';
+  // Erst nach dem ersten Abgleich (sonst würde ein alter lokaler Stand veröffentlicht); danach bleibt es an,
+  // auch wenn der Abgleich kurz auf "syncing" steht.
+  const [syncedUid, setSyncedUid] = useState(null);
+  useEffect(() => { if (cloud.status === 'synced' && uid) setSyncedUid(uid); }, [cloud.status, uid]);
+  const ready = onlineEnabled && !!uid && syncedUid === uid;
 
   useEffect(() => {
     if (!ready) {

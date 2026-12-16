@@ -92,7 +92,7 @@ service cloud.firestore {
         && request.resource.data.attacker == request.auth.uid
         && request.resource.data.target is string
         && request.resource.data.target != request.auth.uid
-        && id == request.resource.data.target + '_' + string(math.floor(request.time.toMillis() / 21600000))
+        && id == request.resource.data.target + '_' + string(int(request.time.toMillis() / 21600000))
         && request.resource.data.won is bool
         && request.resource.data.seed is int
         && request.resource.data.hpB is number && request.resource.data.hpB >= 1 && request.resource.data.hpB <= 3
