@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.121';
+export const APP_VERSION = '0.9.122';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.122',
+    date: '2026-12-16',
+    changes: [
+      'Karte und Krieg verständlicher: Die Kennzahlen im Kriegsbalken und in der Basis (Kampfkraft, Planeten, Skillpunkte, Angriffe, Verteidiger, Abwehrchance) sind antippbare Chips mit Erklärung. Auf der Karte erklärt ein ?-Knopf alle Zeichen (Station, Flotte, Wrack, Anflug, Sperre). Größere Tippflächen an Karte und Kriegsknöpfen',
+    ],
+  },
   {
     version: '0.9.121',
     date: '2026-12-16',
