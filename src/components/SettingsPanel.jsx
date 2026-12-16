@@ -5,6 +5,7 @@ import { OTA, useOta, checkForUpdate, applyUpdate, otaSupported } from '../nativ
 import { fmt, fmtDuration, NOTATIONS, getNotation } from './format.js';
 import { notifySupported, notifyEnabled, setNotifyEnabled } from '../native/notify.js';
 import CloudCard from './CloudCard.jsx';
+import { Group } from './PageHead.jsx';
 import Sheet from './Sheet.jsx';
 import { statsGroups } from '../game/stats.js';
 import { unlockedGuides } from '../game/guide.js';
@@ -189,6 +190,7 @@ export default function SettingsPanel({ game, actions, cloud, telemetry, online 
         <div className="card stat"><b>{game.roster.length}</b><span>👥 Crew</span></div>
       </div>
 
+      <Group title="Konto und Spielstand">
       <CloudCard cloud={cloud} online={online} game={game} onRename={actions.renameCompany} />
 
       <div className="card">
@@ -217,10 +219,10 @@ export default function SettingsPanel({ game, actions, cloud, telemetry, online 
         </div>
         <SaveTransfer actions={actions} />
       </div>
+      </Group>
 
+      <Group title="Anzeige und Ton">
       <SoundRow />
-      <GuideRow game={game} actions={actions} />
-      <CutsceneRow game={game} actions={actions} />
       <NotifyRow />
 
       <div className="card">
@@ -233,7 +235,14 @@ export default function SettingsPanel({ game, actions, cloud, telemetry, online 
           </div>
         </div>
       </div>
+      </Group>
 
+      <Group title="Hilfe und Geschichte">
+      <GuideRow game={game} actions={actions} />
+      <CutsceneRow game={game} actions={actions} />
+      </Group>
+
+      <Group title="Über das Spiel">
       {telemetry?.available && <TelemetryRow telemetry={telemetry} />}
 
       <div className="card">
@@ -265,6 +274,7 @@ export default function SettingsPanel({ game, actions, cloud, telemetry, online 
           </button>
         )}
       </div>
+      </Group>
     </div>
   );
 }

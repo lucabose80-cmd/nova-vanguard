@@ -506,7 +506,9 @@ export function getRig(id, detail) {
 
 /** Bild einer Animation zum Zeitpunkt t (Sekunden), mit fps. */
 export function frameAt(anims, name, t, fps = 10, loop = true) {
-  const list = anims[name];
+  // Fehlt eine Animation (z. B. bei einem Boss-Rig), fällt es auf idle/walk zurück statt abzustürzen
+  const list = anims[name] ?? anims.idle ?? anims.walk ?? Object.values(anims).find(Array.isArray);
+  if (!list?.length) return null;
   let i = Math.floor(t * fps);
   i = loop ? i % list.length : Math.min(i, list.length - 1);
   return list[i];

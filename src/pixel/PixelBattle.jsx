@@ -37,6 +37,7 @@ function shadow(ctx, cx, y, w) {
 
 
 function drawFrame(ctx, f, x, y, { flip = false, scale = 1, white = false, alpha = 1 } = {}) {
+  if (!f) return;
   const img = white ? f.white : f.img;
   const w = f.w * scale;
   const h = f.h * scale;
@@ -156,11 +157,18 @@ export default function PixelBattle({ game }) {
 
     // Handy: 30 statt 60 Bilder/s (halbiert die Zeichenlast, Pixelart wirkt gleich flüssig genug)
     const minFrameMs = window.matchMedia?.('(pointer: coarse)').matches ? 30 : 0;
+    // Ein Zeichenfehler darf die Szene nie einfrieren: Schleife läuft immer weiter, Fehler wird einmal gemeldet
+    let errored = false;
     const frame = (now) => {
-      if (now - last < minFrameMs) {
-        raf = requestAnimationFrame(frame);
-        return;
+      try {
+        drawFrameOnce(now);
+      } catch (err) {
+        if (!errored) { errored = true; console.error('Kampfszene: Zeichenfehler', err); }
       }
+      raf = requestAnimationFrame(frame);
+    };
+    const drawFrameOnce = (now) => {
+      if (now - last < minFrameMs) return;
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
       vs.t += dt;
@@ -829,8 +837,6 @@ export default function PixelBattle({ game }) {
       ctx.globalAlpha = 1;
 
       if (vs.trans) drawSnapshotWipe(ctx, canvas, vs.trans);
-
-      raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     return () => {

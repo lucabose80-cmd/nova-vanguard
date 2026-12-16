@@ -34,6 +34,7 @@ import { tabBadges } from './game/badges.js';
 import { onboardingHint } from './game/hints.js';
 import { pendingGuide, markGuideSeen, skipAllGuides, enableGuides, guideOf } from './game/guide.js';
 import GuideCard from './components/GuideCard.jsx';
+import PageHead from './components/PageHead.jsx';
 import { fmt, setNotation } from './components/format.js';
 import { scheduleFor, cancelAll, askPermission, notifyEnabled } from './native/notify.js';
 import { play, unlockAudio } from './audio.js';
@@ -385,6 +386,7 @@ export default function App() {
           </nav>
           {!battleMode && (
             <div className="panel-scroll">
+              <PageHead tab={tab} />
               {tab === 'crew' && <MCrew game={slowGame} actions={actions} />}
               {tab === 'camp' && <MCamp game={slowGame} actions={actions} />}
               {tab === 'market' && <MMarket game={slowGame} actions={actions} />}
