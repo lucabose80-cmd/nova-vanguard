@@ -13,18 +13,25 @@ import { RIGS, CHAR_POS, SEQ, LOOP, pose, shipPose, shipLayout, hitStops, finish
 const BASE = import.meta.env?.BASE_URL || './';
 const artUrl = (n) => window.PILOT_ART?.[n] ?? `${BASE}pilot/art/${n}`;
 const canvas = document.getElementById('scene');
-const ctx = canvas.getContext('2d');
+const screenCtx = canvas.getContext('2d');
+let ctx = screenCtx;
 const label = document.getElementById('label');
 const info = document.getElementById('info');
 
 const INFO = {
   alt: 'Heutiger Stand: Pixel-Figuren aus dem Code-Rig. Effekte wie in A und B.',
-  a: 'A: KI-Bilder in Einzelteilen (Kopf, Torso, Arme, Beine, Waffe, Schild), im Code bewegt: Atmen, Rückstoß, Ausholen, Taumeln. Jede Bewegung kostet keine neuen Bilder.',
+  a: 'KI-Look: KI-Bilder in Einzelteilen (Kopf, Torso, Arme, Beine, Waffe, Schild), im Code bewegt: Atmen, Rückstoß, Ausholen, Taumeln. Jede Bewegung kostet keine neuen Bilder.',
+  hand: 'Handgezeichnet: dieselben Teile, umgezeichnet als Tusche-Comic mit flachen Farben, harten Schatten und weniger Kleinkram. Gleiche Teile-Animation.',
+  pixel: 'Pixel-Art: dieselben Teile als hochwertige Pixel-Art (feste Palette, echtes Raster, keine weichen Kanten). Die ganze Szene läuft auf dem Pixelraster, auch Drehungen und Effekte. Gleiche Teile-Animation.',
   b: 'B: KI malt 8 fertige Einzelbilder je Figur (4 Stand, 4 Angriff). Jede neue Bewegung braucht neue Bilder, kleine Abweichungen zwischen den Bildern sind möglich.',
 };
 
 // ---------- Bilder laden ----------
 const imgs = {};
+// Ansichten mit Teile-Rig und ihr Bildsatz (Dateipräfix)
+const PARTS_VIEWS = new Set(['a', 'hand', 'pixel']);
+const PRE = { hand: 'hand-', pixel: 'pixel-' };
+const SET = { hand: 'hand', pixel: 'pixel' };
 let meta = null;
 function load(name) {
   return new Promise((res) => {
@@ -36,10 +43,10 @@ function load(name) {
 }
 async function loadAll() {
   meta = window.PILOT_RIG ?? (await (await fetch(artUrl('rig.json'))).json());
-  const names = ['bg-rostwueste.webp'];
+  const names = ['bg-rostwueste.webp', 'hand-bg-rostwueste.webp', 'pixel-bg-rostwueste.webp'];
   for (const [ch, parts] of Object.entries(meta)) {
     if (ch.startsWith('_')) continue;
-    for (const p of Object.keys(parts)) names.push(`${ch}-${p}.webp`);
+    for (const p of Object.keys(parts)) for (const pre of ['', 'hand-', 'pixel-']) names.push(`${pre}${ch}-${p}.webp`);
     names.push(`${ch}-frames.webp`);
   }
   await Promise.all(names.map(load));
@@ -110,11 +117,14 @@ function drawRigA(c, id, p, foot, scale, flip = false) {
   const list = Object.entries(R.parts).sort((a, b) => (p[a[0]]?.z ?? a[1].z) - (p[b[0]]?.z ?? b[1].z));
   for (const [name] of list) {
     if (p[name]?.hide) continue;
-    const im = imgs[`${id}-${name}.webp`];
+    const im = imgs[`${PRE[view] ?? ''}${id}-${name}.webp`] ?? imgs[`${id}-${name}.webp`];
     if (!im) continue;
     const m = mats[name];
     c.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
-    c.drawImage(im, 0, 0);
+    // Umgezeichnete Teile (Handzeichnung, Pixel-Art) im Maßstab der Original-Teile, damit die Gelenke passen
+    const sz = meta._sets?.[SET[view]]?.[id]?.[name];
+    if (sz) c.drawImage(im, 0, 0, sz.w, sz.h);
+    else c.drawImage(im, 0, 0);
   }
   c.setTransform(1, 0, 0, 1, 0, 0);
   return mats;
@@ -136,7 +146,7 @@ function drawFigure(c, id, T, L, tAnim) {
   const figH = L.figH * (pos.size ?? 1);
   const p = pose(id, tAnim);
   const pts = {};
-  if (view === 'a') {
+  if (PARTS_VIEWS.has(view)) {
     const R = RIGS[id];
     const scale = figH / R.height;
     const mats = drawRigA(c, id, p, foot, scale);
@@ -186,7 +196,7 @@ function drawBackground(T, shake) {
     ctx.imageSmoothingEnabled = true;
     return;
   }
-  const bg = imgs['bg-rostwueste.webp'];
+  const bg = imgs[`${PRE[view] ?? ''}bg-rostwueste.webp`];
   if (!bg) return;
   // „cover“, Bodenlinie des Bildes (ca. 86 %) auf die Bodenlinie der Szene
   const s = Math.max(W / bg.width, H / bg.height) * 1.04;
@@ -199,7 +209,8 @@ function drawBackground(T, shake) {
 const figLayer = document.createElement('canvas');
 const figCtx = figLayer.getContext('2d');
 function grade(c) {
-  if (view === 'alt') return;
+  // Pixel-Art behält ihre feste Palette, kein Verlauf darüber
+  if (view === 'alt' || view === 'pixel') return;
   c.save();
   c.globalCompositeOperation = 'source-atop';
   const g = c.createLinearGradient(0, 0, W, H);
@@ -340,7 +351,7 @@ function drawShip(T, L) {
   const sp = shipLayout(T, W, H, L);
   if (!sp) return;
   const sw = Math.min(W * 0.4, H * 0.75);
-  if (view === 'a') {
+  if (PARTS_VIEWS.has(view)) {
     const scale = sw / 976;
     const p = shipPose(T);
     const mats = rigMatrices('schiff', p, { x: sp.x, y: sp.y }, scale, false);
@@ -356,7 +367,11 @@ function drawShip(T, L) {
     for (const [name] of order) {
       const m = mats[name];
       ctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
-      ctx.drawImage(imgs[`schiff-${name}.webp`], name === 'tuer' ? (p.tuer?.slide ?? 0) : 0, 0);
+      const im = imgs[`${PRE[view] ?? ''}schiff-${name}.webp`] ?? imgs[`schiff-${name}.webp`];
+      const sz = meta._sets?.[SET[view]]?.schiff?.[name];
+      const ox = name === 'tuer' ? (p.tuer?.slide ?? 0) : 0;
+      if (sz) ctx.drawImage(im, ox, 0, sz.w, sz.h);
+      else ctx.drawImage(im, ox, 0);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     flameFx(flames, sw, T, sp.thrust);
@@ -410,6 +425,26 @@ function flameFx(flames, sw, T, thrust) {
 }
 
 // ---------- Ein Bild der Szene ----------
+// Pixel-Art: die ganze Szene auf einem kleinen Raster zeichnen (Figur ca. 160 Pixel hoch) und hart vergrößern,
+// so bleiben auch gedrehte Teile und Effekte auf demselben Pixelraster.
+const lowCanvas = document.createElement('canvas');
+function renderView(Traw) {
+  if (view !== 'pixel') { render(Traw); return; }
+  const sW = W, sH = H;
+  const k = Math.min(1, 160 / layout().figH);
+  const lw = Math.max(120, Math.round(sW * k)), lh = Math.max(90, Math.round(sH * k));
+  if (lowCanvas.width !== lw || lowCanvas.height !== lh) { lowCanvas.width = lw; lowCanvas.height = lh; }
+  const lc = lowCanvas.getContext('2d');
+  lc.imageSmoothingEnabled = false;
+  figCtx.imageSmoothingEnabled = false;
+  ctx = lc; W = lw; H = lh;
+  try { render(Traw); } finally { ctx = screenCtx; W = sW; H = sH; figCtx.imageSmoothingEnabled = true; }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(lowCanvas, 0, 0, W, H);
+  ctx.imageSmoothingEnabled = true;
+}
+
 function render(Traw) {
   const T = ((Traw % LOOP) + LOOP) % LOOP;
   const L = layout();
@@ -428,6 +463,7 @@ function render(Traw) {
   // Figuren: erst Schatten, dann alle Figuren in eine Ebene, Licht drüberlegen, einsetzen
   if (figLayer.width !== W || figLayer.height !== H) { figLayer.width = W; figLayer.height = H; }
   figCtx.setTransform(1, 0, 0, 1, 0, 0);
+  figCtx.imageSmoothingEnabled = view !== 'pixel';
   figCtx.clearRect(0, 0, W, H);
   figCtx.save();
   figCtx.translate(shake.x, shake.y);
@@ -452,7 +488,7 @@ function render(Traw) {
 
   effects(T, L, crew);
   ambient(T, L);
-  label.textContent = { alt: 'Alt · Pixel-Rig', a: 'A · KI-Teile am Rig', b: 'B · KI-Sprite-Frames' }[view] + `  ·  ${T.toFixed(1)} s`;
+  label.textContent = { alt: 'Alt · Pixel-Rig', a: 'KI-Look · Teile am Rig', hand: 'Handgezeichnet · Teile am Rig', pixel: 'Pixel-Art · Teile am Rig', b: 'B · KI-Einzelbilder' }[view] + `  ·  ${T.toFixed(1)} s`;
 }
 
 function effects(T, L, crew) {
@@ -711,14 +747,14 @@ let manual = params.has('manual');
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (!manual) { T += dt * speed; render(T); }
+  if (!manual) { T += dt * speed; renderView(T); }
   requestAnimationFrame(frame);
 }
 
 window.pilot = {
-  render: (t) => { manual = true; T = t; render(t); },
+  render: (t) => { manual = true; T = t; renderView(t); },
   setView,
-  resize: () => { resize(); render(T); },
+  resize: () => { resize(); renderView(T); },
   loop: LOOP,
 };
 

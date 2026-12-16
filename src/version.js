@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.153';
+export const APP_VERSION = '0.9.154';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.154',
+    date: '2026-12-16',
+    changes: [
+      'Grafik-Pilot (Vergleichsseite, noch nicht im Spiel): zwei weitere Stile mit derselben Teile-Animation: handgezeichnet (Tusche-Comic, flache Farben) und hochwertige Pixel-Art (feste Palette, ganze Szene auf dem Pixelraster)',
+    ],
+  },
   {
     version: '0.9.153',
     date: '2026-12-16',

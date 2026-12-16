@@ -152,7 +152,16 @@ Owner 2026-12-16: Stilblätter gefallen, Pilot animiert testen, einmal mit Einze
 - **Bilder:** `tools/imagegen/pilot.mjs` (16 Bilder: Hintergrund, 4 ganze Figuren + Schiff mit Fraktions-Stilblatt als Referenz; danach je Figur Teile-Bogen und Frame-Bogen mit der ganzen Figur als Referenz). `pilot_build.py` stellt frei (Magenta-Saum wird entfernt), zerlegt die Teile-Bögen automatisch nach Flächen und richtet Frames auf eine Fußlinie aus. Ergebnis `public/pilot/art/` (~2 MB WebP, nicht im OTA-Paket). Kosten ca. 1 $ (Listenpreis 0,85 $ plus Denk-Tokens).
 - **Integration:** Szenenlicht (warm von oben links, Sand-Rückstrahlung unten) wird auf alle Figuren gelegt, weiche Kontaktschatten, Staub, Treffer mit Licht.
 - **Erkenntnisse:** Die KI liefert Teile-Bögen erstaunlich sauber (8 getrennte Teile, gleiche Rüstung und Farben wie die ganze Figur). Automatisches Einpassen der Teile in die ganze Figur klappt nicht (Teile sind in anderer Pose gezeichnet); die Gelenkpunkte werden je Figur einmal von Hand gesetzt (rund 10 Minuten je Figur). Die Kugelgelenke der hinteren Arme müssen hinter den Torso. Sprite-Frames (B) sind schnell, aber Bewegungen sind auf die 8 gemalten Bilder begrenzt und wirken ruckeliger.
-- **Empfehlung:** A für Figuren, Gegner, Bosse und Fahrzeuge; B höchstens für Effekte. Entscheidung beim Owner.
+- **Empfehlung:** A für Figuren, Gegner, Bosse und Fahrzeuge; B höchstens für Effekte. Owner (2026-12-16): **A gefällt besser**, wirkt aber noch zu sehr nach KI.
+
+### Stilvergleich (0.9.154)
+
+Owner wollte Varianten, die weniger nach KI aussehen, und hochwertige Pixel-Art. Stufe 3 in `pilot.mjs`: die fertigen Teile-Bögen, Hintergrund und Schiff werden per Bild-zu-Bild **umgezeichnet**, Lage und Größe der Teile bleiben gleich. `pilot_build.py` ordnet die Teile über ihre Lage im Original-Bogen zu, dadurch passen dieselben Gelenke ohne neue Handarbeit. 12 Bilder, ca. 0,65 $.
+
+- **Handgezeichnet** (`hand-*`): Tusche-Comic, Linienstärke wechselt, flache Farben mit harten Schatten, weniger Kleinkram, kein Glanz.
+- **Pixel-Art** (`pixel-*`): KI-„Pixel-Art“ liegt nicht auf einem echten Raster. Daher nachschärfen, auf Figurenhöhe ca. 160 Pixel verkleinern, feste Palette (28 Farben, kein Dithering), harte Alphakante, dunkle Innenkontur. Die ganze Szene wird auf einem kleinen Raster gezeichnet und hart vergrößert, damit gedrehte Teile und Effekte auf demselben Pixelraster bleiben. Kein Farbverlauf über den Figuren (Palette bleibt).
+- Vergleichsvideo `nova-vanguard/grafik-pilot/vergleich-stile.mp4`.
+- Kosten: Ein neuer Stil für eine Figur kostet ein Bild (~0,05 $), solange die Teile-Bögen stehen.
 
 ## Fraktions-Stilblätter (v0.9.149)
 
