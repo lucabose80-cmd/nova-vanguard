@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.143';
+export const APP_VERSION = '0.9.144';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.144',
+    date: '2026-12-16',
+    changes: [
+      'Karte: eigene Flotten im Anflug sind jetzt sichtbar (🚀 mit Stufe und Restzeit am Zielplaneten), im Orbit zeigt der Ring die stationierten Kreuzer wie bisher',
+      'Playtest: Kurz-Tests mit 60 s Zeitgrenze statt 5 s, Fahrzeug-Probe meldet keine Schein-Ausreißer mehr, Bericht des großen Flotten-Laufs in den Projektdateien',
+    ],
+  },
   {
     version: '0.9.143',
     date: '2026-12-16',

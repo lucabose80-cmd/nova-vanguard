@@ -318,9 +318,9 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                     );
                   })()}
                   {lab(b.key, 'name') && <text x={lab(b.key, 'name').x} y={lab(b.key, 'name').y} textAnchor="middle" className="sm-name">{nameText(b)}</text>}
-                  {(b.key === sel ? fleets[b.key] ?? [] : []).slice(0, 4).map((m, k) => (
+                  {(fleets[b.key] ?? []).filter((m) => b.key === sel || m.flying).slice(0, 4).map((m, k) => (
                     <text key={m.id} x={b.x + r + 3} y={b.y - r + 2 + k * 11} className={`sm-fleet ${m.kind}`}>
-                      {m.posted ? '🛡️' : MARKER_ICON[m.kind] ?? '🛸'}{m.level}
+                      {m.flying ? '🚀' : m.posted ? '🛡️' : MARKER_ICON[m.kind] ?? '🛸'}{m.level}{m.flying ? ` ⏱${Math.ceil(m.eta / 60)}m` : ''}
                     </text>
                   ))}
                   {lab(b.key, 'sub') && <text x={lab(b.key, 'sub').x} y={lab(b.key, 'sub').y} textAnchor="middle" className="sm-sub">{subText(b)}</text>}

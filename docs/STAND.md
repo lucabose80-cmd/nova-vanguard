@@ -309,3 +309,4 @@ Noch offen:
 - 2026-12-16 (0.9.141): Ereignisse greifen unbesetzte und schwach besetzte Kampagnenplaneten an (3.x Besatzung, `occupationRaid.js`).
 - 2026-12-16 (0.9.142): Pixel-Schrift statt Emojis, Missionsauswahl mit Porträts/Klasse, keine schwebenden Figuren im Schiff/Station, Begleitflotte im Hintergrund, Orbit-Markierungen auf der Karte (3.16).
 - 2026-12-16 (0.9.143): Chronik-Einträge für Angriffe auf eroberte Planeten, Push-Kanal `default` in der APK, APK-Prüfung (Stand siehe `docs/push-und-apk-anmeldung.md`).
+- 2026-12-16 (0.9.144): Karte zeigt eigene Flotten im Anflug (`flotilla.mapFleets`: `flying`, `eta`; 🚀-Marker in `SystemMap.jsx`), Orbit-Ring unverändert; großer Bot-Lauf mit Flotten ohne Abstürze (Bericht `playtest/flotten-lauf-0.9.143.md`), Playtest-Test-Timeout 60 s, Fahrzeug-Probe ohne Schein-Ausreißer.

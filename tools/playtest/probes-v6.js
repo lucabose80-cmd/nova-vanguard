@@ -83,7 +83,8 @@ export function runProbesV6() {
           const x = withV(lvl, id);
           const a = advance(x, 300);
           const b = scout(x, { boss: true, maxSec: 400 });
-          const inc = a.credits / Math.max(1, none.credits);
+          // Ohne Fahrzeug 0 Abschüsse: Verhältnis sinnlos (Teiler ~0), nicht als Ausreißer melden
+          const inc = none.kills < 1 ? 1 : a.credits / Math.max(1, none.credits);
           (resBy[`${id}#${lvl}`] ??= []).push({ label, inc, win: b.win });
           rows.push(`| ${VEHICLES[id].name} | ${label} | ${lvl} | ${fmt(VEHICLES[id].cost)} | ${inc.toFixed(2)} | ${a.kills}/${none.kills} | ${b.win ? b.time.toFixed(0) + ' s' : 'Boss hält'} | ${x.team.length} |`);
           for (const v of checkState(a.s)) find(`veh-${id}-${v.code}`, 'hart', `Fahrzeug ${id}: ${v.msg}`);
