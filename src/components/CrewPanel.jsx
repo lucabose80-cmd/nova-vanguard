@@ -108,6 +108,8 @@ export default function CrewPanel({ game, actions }) {
         })}
       </ul>
 
+      <p className="muted tile-legend">⭐ im Team · 🏰 in Garnison · Figur antippen: Steckbrief, Eigenschaften, Team</p>
+
       {panel === 'syn' && (
         <Sheet title="Synergien" onClose={() => setPanel(null)}>
           <SynergyPanel game={game} />

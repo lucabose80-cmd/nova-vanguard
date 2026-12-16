@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.119';
+export const APP_VERSION = '0.9.120';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.120',
+    date: '2026-12-16',
+    changes: [
+      'Erste Schritte: Neue Spieler bekommen eine kurze Einführung (Kampf, Crew, Markt, Ziel), die die Tabs markiert und in den Optionen wiederholbar ist',
+      'Boni verständlicher: Im Synergien-Fenster sind die Teamboni kurze Chips; Antippen zeigt, was der Bonus tut und woher er kommt (Figur, Eigenschaft, Synergie). Eigenschaften und Herkunft einer Figur erklären sich beim Antippen (am Handy ohne Hover). Nächste Synergie-Stufe eingeklappt',
+      'Kleine Schrift auf Handy und PC größer (mindestens 0,8 rem), Erklärung der Szene im Lager',
+    ],
+  },
   {
     version: '0.9.119',
     date: '2026-12-16',

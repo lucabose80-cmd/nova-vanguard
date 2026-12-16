@@ -374,7 +374,7 @@ export default function App() {
         <section className="side-col">
           <nav className="tabs">
             {TABS.filter((t) => !(wide && t.phoneOnly)).map((t) => (
-              <button key={t.id} className={tab === t.id ? 'tab active' : 'tab'} onClick={() => setTab(t.id)}>
+              <button key={t.id} data-guide={`tab-${t.id}`} className={tab === t.id ? 'tab active' : 'tab'} onClick={() => setTab(t.id)}>
                 <span className="tab-icon">{t.icon}</span>
                 <span>{t.label}</span>
                 {badges[t.id] && tab !== t.id && <i className="tab-badge" aria-label="Neu" />}

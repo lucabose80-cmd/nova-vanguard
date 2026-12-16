@@ -5,7 +5,7 @@ Sie soll so geschrieben sein, dass jemand (Mensch oder KI, auch in einer neuen S
 
 **Pflicht bei jedem PR:** Wer etwas Neues baut, ändert oder abschließt, trägt es hier ein (Abschnitt Features, Änderungen an Regeln, Offen-Liste). Siehe auch `CLAUDE.md`.
 
-- Stand dieser Datei: Version **0.9.115** (develop, 2026-12-16)
+- Stand dieser Datei: Version **0.9.120** (develop, 2026-12-16)
 - Changelog: `src/version.js` (`CHANGELOG`, neueste Version oben)
 - Detaildokumente zu einzelnen Systemen: `docs/` (Spielleiter, Fortschrittskurve, Push/APK-Anmeldung, Widgets)
 
@@ -127,6 +127,7 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Lokale Benachrichtigungen in der APK (`notify.js`, v0.9.63).
 - Onboarding-Hinweise (`hints.js`, v0.9.21, Erweiterung 0.9.64).
 - Einführungen Flotte/Krieg als GuideCard, wieder aufrufbar in den Optionen (PR 121, v0.9.90).
+- Verständlichkeit (Thread „Einstieg, Erklärungen und Menüs“, PR 158 v0.9.118 und v0.9.120): Guides `start` (Erste Schritte), `camp`, `daily`, `garage`, `auto` in `guide.js` (Ziele per `data-guide`, CSS-Selektoren am Ende der guide-target-Liste in `styles.css`, Text max. 150 Zeichen). Lager-Kacheln (`CampPanel.jsx`, `.camp-tile`), beschriftete Crew-Chips, Hilfetexte (`.base-help`) in Missionen/Wache/Hangar. Teamboni als Chips mit Herkunft (`SynergyPanel.jsx` BuffChips), Eigenschaften/Herkunft per Tippen erklärt (`CharTags.jsx`, `.tip-box`). Kleine Schrift auf mindestens 0,8 rem. Neue Features: Hilfe als Tipp-Erklärung statt `title`/Hover, Text kurz.
 - Erfolgs-Banner (`moments.js`, `MomentToasts.jsx`).
 - Spielstand-Export (PR 25, v0.9.13).
 - Test-Modus: `?dev=1` oder siebenmal auf die Versionsnummer tippen (`dev.js`, `DevPanel.jsx`). Dort neue Funktionen mit Cheat ergänzen.
@@ -204,14 +205,14 @@ Erledigt (in develop):
 Noch offen:
 1. Schild-Bonus „Schildkuppen“ wirkt nicht erkennbar; Bonus „Bollwerk“ soll mit zwei Schilden zusammenspielen, damit es Sinn ergibt.
 2. Mit Heiler und Bollwerk im Team spürt man den Schaden nicht. Dazu: Siege beim ersten Versuch (Schwierigkeit fühlt sich zu leicht an).
-3. Basis-Bedienung (Missionen schicken, Verteidigung) ist schwer zu verstehen.
-4. Tagesaufträge: Abholort nicht erkennbar.
-5. Zu wenig Tutorial, zu viel Text, Buff-Zeilen werden nicht verstanden.
-6. Fahrzeug-Tab wird kaum gefunden, wenig Erklärung.
-7. Basis-Bildschirm wirkt leer; Schaltflächen sollen als Kacheln nach unten.
-8. Auto-Upgrade-Roboter tauchte ohne Erklärung auf (Erklärung fehlt noch).
-9. Hover/Tippen auf Sterne und Symbole soll erklären, wie man etwas bekommt.
-10. Menüs wirken unpoliert, verschachtelt, kleine Symbole und Schrift.
+3. (v0.9.118 erledigt) Basis-Bedienung: Lager-Kacheln, Hilfetexte, Guide `camp`.
+4. (v0.9.118 erledigt) Tagesaufträge: Chip „Aufträge“, Kachel mit Zahl, Guide `daily`.
+5. (v0.9.120 weitgehend erledigt) Tutorial „Erste Schritte“, Buff-Chips mit Herkunft. Restlich: Tutorial nach den ersten 10 Min. beobachten.
+6. (v0.9.118 erledigt) Fahrzeuge: Chip „Fahrzeuge“, Guide `garage`, Hilfetext im Hangar.
+7. (v0.9.118 erledigt) Lager-Kacheln unter der Szene.
+8. (v0.9.118 erledigt) Guide `auto`, Chip mit Name.
+9. (v0.9.120 teilweise) Tippen auf Boni/Eigenschaften erklärt Wirkung und Herkunft; Sterne (⭐ im Team) in Legende. Offen: weitere Symbole (Karte, Krieg).
+10. (v0.9.120 teilweise) Schrift größer; weiter polieren (Karte/Krieg-Menüs, Tippflächen prüfen).
 11. Fahrzeuge sollen die Basis teilweise verteidigen helfen, aber nicht zu stark.
 12. Später: gleiches Fahrzeug mehrfach einsetzbar (Armeen aus Kreuzern usw.).
 13. Auto-Upgrade soll auch für Fahrzeuge gelten, und man soll festlegen können, was verbessert wird.
@@ -235,3 +236,4 @@ Noch offen:
 ## 7. Änderungsverlauf dieser Datei
 - 2026-12-16 (0.9.114): erstmals angelegt, aus Projektgedächtnis, Changelog und Repo-Dokumenten zusammengeführt. Rückmeldungen des Owners zu 0.9.105 aufgenommen.
 - 2026-12-16 (0.9.115): Offen-Liste mit bereits umgesetzten Punkten aus PR 146–153 abgeglichen.
+- 2026-12-16 (0.9.120): Verständlichkeits-Arbeit (Guides, Lager-Kacheln, Bonus-Chips) eingetragen, Offen-Punkte 3–10 aktualisiert.
