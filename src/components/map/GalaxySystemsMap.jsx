@@ -5,8 +5,12 @@ import { PLAYER, FACTIONS, JUMPS, SYSTEMS, WAR } from '../../game/warData.js';
 import { SYSTEM_MAPS, systemOfBody, starfield } from './mapLayout.js';
 import { fmt, fmtDuration } from '../format.js';
 import { markersBySystem as fleetsBySystem, MARKER_ICON } from '../../game/siege.js';
+import { GalaxyActivity } from './ActivityLayer.jsx';
+import { mapActivity } from '../../game/activity.js';
 import { collapseOutlook } from '../../game/season.js';
 import { SECTOR } from '../../game/warData.js';
+import { lookOf, typeOf } from '../../game/world.js';
+import { planetImageUrl } from '../../pixel/planetSurface.js';
 
 const ownerColor = (o) => (o === PLAYER ? '#3ee0ff' : FACTIONS[o]?.color ?? '#888');
 const pct = (x) => `${Math.round(x * 100)} %`;
@@ -21,7 +25,7 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
   const home = systemOfBody(game.location.planet);
   const [sel, setSel] = useState({ kind: 'system', id: home.id });
   const stars = useMemo(() => starfield('nova-gal', Wd, H, wide ? 160 : 120), [Wd, H, wide]);
-  const at = (sys) => ({ x: (0.08 + sys.pos.x * 0.84) * Wd, y: (0.1 + sys.pos.y * 0.8) * H });
+  const at = (sys) => ({ x: (0.14 + sys.pos.x * 0.72) * Wd, y: (0.1 + sys.pos.y * 0.8) * H });
   const power = W.teamPower(game);
 
   const sysInfo = (sys) => {
@@ -35,7 +39,7 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
     const el = wrapRef.current;
     const h = SYSTEM_MAPS.find((s) => s.id === home.id);
     if (!el || !h) return;
-    const pt = { x: (0.08 + h.pos.x * 0.84) / 1, y: (0.1 + h.pos.y * 0.8) / 1 };
+    const pt = { x: (0.14 + h.pos.x * 0.72) / 1, y: (0.1 + h.pos.y * 0.8) / 1 };
     el.scrollLeft = Math.max(0, pt.x * el.scrollWidth - el.clientWidth / 2);
     el.scrollTop = Math.max(0, pt.y * el.scrollHeight - el.clientHeight / 2);
   }, [home.id]);
@@ -54,7 +58,22 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
       <div className="rm-layout">
         <div className="rm-svgwrap gal-scroll" ref={wrapRef}>
           <svg viewBox={`0 0 ${Wd} ${H}`} width={Wd} height={H} className="sm-svg" role="img" aria-label="Galaxiekarte mit Systemen">
+            <defs>
+              <radialGradient id="gal-neb-a"><stop offset="0" stopColor="#5a3cc8" stopOpacity="0.22" /><stop offset="1" stopColor="#5a3cc8" stopOpacity="0" /></radialGradient>
+              <radialGradient id="gal-neb-b"><stop offset="0" stopColor="#1f7a9a" stopOpacity="0.18" /><stop offset="1" stopColor="#1f7a9a" stopOpacity="0" /></radialGradient>
+              <radialGradient id="gal-neb-c"><stop offset="0" stopColor="#a8365a" stopOpacity="0.12" /><stop offset="1" stopColor="#a8365a" stopOpacity="0" /></radialGradient>
+              {SYSTEM_MAPS.map((sys) => (
+                <radialGradient key={sys.id} id={`gal-glow-${sys.id}`}>
+                  <stop offset="0" stopColor={sys.star.colors[0]} stopOpacity="0.85" />
+                  <stop offset="0.25" stopColor={sys.star.colors[1]} stopOpacity="0.4" />
+                  <stop offset="1" stopColor={sys.star.colors[2]} stopOpacity="0" />
+                </radialGradient>
+              ))}
+            </defs>
             <rect width={Wd} height={H} fill="#020309" />
+            <ellipse cx={Wd * 0.3} cy={H * 0.3} rx={Wd * 0.45} ry={H * 0.35} fill="url(#gal-neb-a)" />
+            <ellipse cx={Wd * 0.75} cy={H * 0.6} rx={Wd * 0.4} ry={H * 0.4} fill="url(#gal-neb-b)" />
+            <ellipse cx={Wd * 0.45} cy={H * 0.85} rx={Wd * 0.35} ry={H * 0.25} fill="url(#gal-neb-c)" />
             {stars.map((s, i) => <circle key={i} cx={s.x} cy={s.y} r={s.r * 0.8} fill="#fff" opacity={s.o * 0.6} />)}
             {Object.entries(JUMPS).map(([jid, j]) => {
               const a = at(systemOfBody(j.from));
@@ -72,6 +91,7 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
                 </g>
               );
             })}
+            <GalaxyActivity list={mapActivity(game)} at={at} bySys={(id) => SYSTEM_MAPS.find((s) => s.id === id)} />
             {SYSTEM_MAPS.map((sys) => {
               const { x, y } = at(sys);
               const info = sysInfo(sys);
@@ -79,26 +99,34 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
               return (
                 <g key={sys.id} className="sm-planet" onClick={() => setSel({ kind: 'system', id: sys.id })}>
                   <circle cx={x} cy={y} r={30} fill="transparent" />
-                  <circle cx={x} cy={y} r={18} fill={c1} opacity="0.25" />
-                  <circle cx={x} cy={y} r={8} fill={c0} />
+                  <circle cx={x} cy={y} r={34} fill={`url(#gal-glow-${sys.id})`} pointerEvents="none" />
+                  <line x1={x - 14} y1={y} x2={x + 14} y2={y} stroke={c0} strokeOpacity="0.45" strokeWidth="0.8" pointerEvents="none" />
+                  <line x1={x} y1={y - 14} x2={x} y2={y + 14} stroke={c0} strokeOpacity="0.45" strokeWidth="0.8" pointerEvents="none" />
+                  <circle cx={x} cy={y} r={6} fill={c0} />
+                  <circle cx={x} cy={y} r={3} fill="#fff" opacity="0.9" />
                   {sel.kind === 'system' && sel.id === sys.id && <circle cx={x} cy={y} r={22} className="zn-selring" />}
                   {sys.orbits.filter((o) => o.war && war.sector[o.war]).map((o, k, arr) => {
                     const a = (k / arr.length) * Math.PI * 2 - Math.PI / 2;
                     const owners = war.sector[o.war].owners;
                     const mine = owners.filter((w) => w === PLAYER).length;
                     const col = mine * 2 > owners.length ? ownerColor(PLAYER) : ownerColor(owners.find((w) => w !== PLAYER) ?? PLAYER);
-                    return <circle key={o.war} cx={x + Math.cos(a) * 15} cy={y + Math.sin(a) * 15} r={3.2} fill={col} stroke="#000" strokeWidth="0.8" />;
+                    const px = x + Math.cos(a) * 17, py = y + Math.sin(a) * 17;
+                    return (
+                      <g key={o.war}>
+                        <image href={planetImageUrl(typeOf(o.war), lookOf(o.war)?.colors, o.war, { size: 32 })} x={px - 3.6} y={py - 3.6} width="7.2" height="7.2" />
+                        <circle cx={px} cy={py} r={4.6} fill="none" stroke={col} strokeWidth="1.3" />
+                      </g>
+                    );
                   })}
                   {sys.id === home.id && <path d={`M${x},${y - 24} l-6,-9 h12 Z`} className="zn-squad" />}
-                  {[fleetMap[sys.id]?.station ?? fleetMap[sys.id]?.wreck, ...(fleetMap[sys.id]?.rivals ?? []), fleetMap[sys.id]?.own, fleetMap[sys.id]?.incoming, fleetMap[sys.id]?.guard].filter(Boolean).slice(0, 5).map((m, k) => (
-                    <text key={m.id} x={x + 22} y={y - 14 + k * 11} className={`sm-fleet ${m.kind}`}>
-                      {MARKER_ICON[m.kind] ?? '🛸'}{m.level}
+                  {(fleetMap[sys.id]?.incoming) && <text x={x + 20} y={y - 12} className="sm-fleet incoming">🚨</text>}
+                  {info.ids.length > 0 && info.mine === info.ids.length && <text x={x + 20} y={y + 4} className="sm-fleet own">✔</text>}
+                  <text x={x} y={y + 34} textAnchor="middle" className="sm-name">{sys.name.replace(/[- ]?(Grenz)?system$/i, '').toUpperCase()}</text>
+                  {(sel.kind === 'system' && sel.id === sys.id) && (
+                    <text x={x} y={y + 46} textAnchor="middle" className="sm-sub">
+                      {info.mine}/{info.ids.length} Planeten{W.systemProgress(game, sys.id).active ? ' ★' : ''}
                     </text>
-                  ))}
-                  <text x={x} y={y + 34} textAnchor="middle" className="sm-name">{sys.name.toUpperCase()}</text>
-                  <text x={x} y={y + 45} textAnchor="middle" className="sm-sub">
-                    {SYSTEMS[sys.id]?.home ? 'HEIMAT · ' : ''}{info.mine}/{info.ids.length} Planeten{W.systemProgress(game, sys.id).active ? ' ★' : ''}
-                  </text>
+                  )}
                 </g>
               );
             })}
@@ -114,6 +142,7 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
               </div>
               <p className="muted">{SYSTEMS[curSys.id]?.desc}</p>
               <SystemBonusLine game={game} sysId={curSys.id} />
+              <FleetLine fleets={fleetMap[curSys.id]} />
               <button className="btn btn-primary rm-go" onClick={() => onOpen(curSys.id)}>☀ System öffnen</button>
             </>
           )}
@@ -130,6 +159,13 @@ function doomSys(game) {
   return id ? SECTOR.planets.find((p) => p.id === id)?.system ?? null : null;
 }
 
+function FleetLine({ fleets }) {
+  if (!fleets) return null;
+  const list = [fleets.station ?? fleets.wreck, ...(fleets.rivals ?? []), fleets.own, fleets.incoming, fleets.guard].filter(Boolean);
+  if (!list.length) return null;
+  return <p className="muted">{list.map((m) => `${MARKER_ICON[m.kind] ?? '🛸'} ${m.level}`).join('  ·  ')}</p>;
+}
+
 export function SystemBonusLine({ game, sysId }) {
   const pr = W.systemProgress(game, sysId);
   if (!pr.bonus) return null;
@@ -137,8 +173,8 @@ export function SystemBonusLine({ game, sysId }) {
   return (
     <p className={pr.active ? '' : 'muted'}>
       {icon} <b>{name}</b> ({pr.owned}/{pr.total} Planeten besetzt): {W.formatBonus(b)}
-      {pr.broken ? ' 💥 eingebrochen, bis Saisonende kein Bonus' : pr.active ? ' ✔ aktiv, hilft auch gegen den Purge (Bollwerk)' : ' · alle Planeten besetzen (HQ + Gebietsmehrheit)'}
-      {!pr.broken && doomSys(game) === sysId && <><br />⚠️ Kernbeben: Bricht im Finale ein Planet hier ein, fällt das ganze System in einer Kettenreaktion (Bonus weg, Stellungen verloren).</>}
+      {pr.broken ? ' 💥 eingebrochen, bis Saisonende kein Bonus' : pr.active ? ' ✔ aktiv, hilft auch gegen die Invasion (Bollwerk)' : ' · alle Planeten besetzen (HQ + Gebietsmehrheit)'}
+      {!pr.broken && doomSys(game) === sysId && <><br />⚠️ Kernbeben: Bricht in der Invasion ein Planet hier ein, fällt das ganze System in einer Kettenreaktion (Bonus weg, Stellungen verloren).</>}
     </p>
   );
 }

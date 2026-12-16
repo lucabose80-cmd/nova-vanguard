@@ -67,7 +67,8 @@ export function shiftHue(hex, deg) {
 
 /** Aussehen eines Planeten: Typ-Look mit dem Farbton des Planeten (p.hue, nur erzeugte Welten). */
 export function lookOf(pid) {
-  const look = typeInfo(pid).look;
+  const base = typeInfo(pid).look;
+  const look = base && { ...base, kind: typeOf(pid) };
   const hue = SECTOR.planets.find((p) => p.id === pid)?.hue;
   if (!hue || !look) return look;
   return { ...look, colors: look.colors.map((c) => shiftHue(c, hue)), bands: look.bands?.map((c) => shiftHue(c, hue)), glow: look.glow && shiftHue(look.glow, hue) };
@@ -119,7 +120,7 @@ export function quakeMult(war, pid) {
 }
 
 /**
- * Kettenreaktion: Planet pid bricht ein (Finale eines Sternbruchs). Gibt { war, lost } zurück:
+ * Kettenreaktion: Planet pid bricht ein (Invasion eines Sternbruchs). Gibt { war, lost } zurück:
  * pid geht ganz an den Gegner, jeder andere Körper im System verliert QUAKE.regionsLost Gebiete des Spielers
  * (Hauptquartiere fallen, wenn die Mehrheit weg ist), war.quake merkt sich das System bis zum Saisonende.
  */

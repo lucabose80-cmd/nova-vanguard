@@ -172,6 +172,8 @@ export function teamStats(state, opts = {}) {
   const syn = synergyBonuses(members);
   const vb = vehicleBonus(state);
   for (const [k, v] of Object.entries(vb)) syn[k] = (syn[k] ?? 0) + v;
+  // Fahrzeug-Armee: Begleitfahrzeuge steuern einen Teil ihres Bonus bei
+  for (const [k, v] of Object.entries(armyBonus(state))) syn[k] = (syn[k] ?? 0) + v;
   // Galaxiekrieg (Herrschaftsboni) und Kommando-Baum
   for (const [k, v] of Object.entries(prestigeBonus(state, opts))) syn[k] = (syn[k] ?? 0) + v;
   // Forschung und Relikte (dauerhaft, überleben den Purge)
@@ -202,7 +204,7 @@ export function teamStats(state, opts = {}) {
     bossAtk: bossAtk * atkMult * (1 + syn.boss),
     // Eigene Mechaniken (jede nur aus einer Quelle)
     burst: burst * atkMult, // Überladungsschuss alle BURST.every Sekunden
-    barrier: sumTeam(members, 'barrier') * hp, // Barriere-Pool (Schildgenerator)
+    barrier: Math.min(BARRIER.cap, sumTeam(members, 'barrier')) * hp * (syn.chargeBlock > 0 ? 1 : BARRIER.soloShare), // Barriere-Pool (Schildgenerator): volle Kuppel erst mit Schildwall (2 Bollwerke)
     intercept: sumTeam(members, 'intercept'), // abgefangene Geschosse pro Salve
     reflect: syn.reflect, // Anteil zurückgeworfener Treffer (Androiden)
     dodge: Math.min(0.5, syn.dodge), // Anteil ausgewichener Treffer (Aschenorden)
@@ -243,7 +245,7 @@ export const STAGGER = { time: 4, mult: 1.75 }; // unterbrochener Boss taumelt u
 // Eigene Bonus-Mechaniken (siehe TRAITS/SYNERGIES in data.js)
 export const BURST = { every: 6 }; // Überladung: Schuss alle 6 s
 export const RUSH = { time: 10, mult: 1.4 }; // Anführer: Sturmangriff
-export const BARRIER = { delay: 4, rate: 0.25 }; // Barriere lädt nach 4 s ohne Treffer mit 25 %/s
+export const BARRIER = { delay: 4, rate: 0.25, soloShare: 0.5, cap: 0.4 }; // Barriere lädt nach 4 s ohne Treffer mit 25 %/s
 export const EXECUTE = { trash: 0.25, boss: 0.05 }; // Jäger-Synergie
 export const CRIT = { mult: 2.5 }; // Helix: kritischer Treffer
 export const SCOUT_CAP = 0.7; // Späh-Gleiter: höchstens 70 % kürzere Wartezeit
@@ -382,7 +384,33 @@ export function threatReport(attacks, enemyAtk, ts) {
 // pro Zone (LEVEL.exp 1,053); deren Kosten (COST.growth^2) wachsen etwas schneller als die Belohnung
 // (+16 %/Zone), deshalb werden Zonen sanft länger statt an einer Wand zu enden.
 // Skalierung pro Zone (über alle Gebiete fortlaufend)
-export const SCALE = { waves: WAVES_PER_ZONE, hp: 1.15, atk: 1.15, reward: 1.16, regionSteps: [4, 2, 1.15], bossHp: 10, bossAtk: 2.5, bossRelief: { hp: 0.8, atk: 0.8 }, bossReward: 60 };
+export const SCALE = { waves: WAVES_PER_ZONE, hp: 1.15, atk: 1.15, reward: 1.16, regionSteps: [4, 2, 1.15], trashAtk: { start: 16, rise: 3, fade: 40 }, bossHp: 10, bossAtk: 2.5, bossRelief: { hp: 0.8, atk: 0.8 }, bossReward: 60 };
+
+/**
+ * Ab dem zweiten Planeten (Gebiet from = 5, Hyperion) wachsen die Gegner langsamer: Dort sind Trupp, Fahrzeuge,
+ * Synergien und Meilensteine ausgereizt, jede Zone kostet nur noch Level. Mit +15 %/Zone wurde jedes Hyperion-Gebiet
+ * ~2,5x länger als das vorige (Optimierer: 11 h, 24 h, >24 h). Mit zone ~+9,5 % und ohne Gebietssprung wächst die
+ * Kampfkraft pro Gebiet ~x6 statt ~x19, das passt zu Kriegsstufe x5 (ungefähr eine Stufe je Hyperion-Gebiet).
+ * Zielkurve: docs/progress-curve.md.
+ */
+export const LATE_SCALE = { from: 5, hp: 1.1, atk: 1.1, regionStep: 1 };
+
+/**
+ * Normale Gegner schlagen in den ersten Gebieten härter zu (Faktor start; steigt über die ersten rise Zonen an, damit der Einstieg sanft bleibt, und läuft über fade Zonen auf 1 aus).
+ * Grund (Owner-Test 0.9.105): Heilung wuchs schneller als der Gegnerangriff, ab Zone 3 war das Team nie in Gefahr
+ * (Heilung 4-5x Gegner-DPS). Bosse und spätere Gebiete bleiben unverändert.
+ */
+export function trashAtkMult(g) {
+  const { start, rise, fade } = SCALE.trashAtk;
+  return 1 + (start - 1) * Math.min(1, g / rise) * Math.max(0, 1 - g / fade);
+}
+
+/** Zonen-Wachstum der Gegner bis zur g-ten Zone (über alle Gebiete fortlaufend), Leben und Angriff getrennt. */
+export function enemyGrowth(g) {
+  const early = Math.min(g, LATE_SCALE.from * ZONES_PER_REGION);
+  const late = Math.max(0, g - early);
+  return { hp: Math.pow(SCALE.hp, early) * Math.pow(LATE_SCALE.hp, late), atk: Math.pow(SCALE.atk, early) * Math.pow(LATE_SCALE.atk, late) };
+}
 
 /**
  * Zusätzlicher Faktor auf Gegnerleben/-angriff ab dem n-ten Gebiet. SCALE.regionSteps[i] ist der
@@ -392,7 +420,7 @@ export const SCALE = { waves: WAVES_PER_ZONE, hp: 1.15, atk: 1.15, reward: 1.16,
 export function regionDifficulty(ordinal) {
   let f = 1;
   const steps = SCALE.regionSteps;
-  for (let i = 0; i < ordinal; i++) f *= steps[Math.min(i, steps.length - 1)];
+  for (let i = 0; i < ordinal; i++) f *= i + 1 >= LATE_SCALE.from ? LATE_SCALE.regionStep : steps[Math.min(i, steps.length - 1)];
   return f;
 }
 
@@ -419,8 +447,9 @@ export function zoneInfo(planetId, regionId, index) {
   // Jedes neue Gebiet macht einen Sprung (regionStep), damit Gebiete zunehmend länger dauern,
   // obwohl Team, Fahrzeuge und Synergien früh große Einmal-Schübe bringen.
   const step = regionDifficulty(ord);
-  const hp = 60 * Math.pow(SCALE.hp, g) * step;
-  const atk = 3 * Math.pow(SCALE.atk, g) * step;
+  const grow = enemyGrowth(g);
+  const hp = 60 * grow.hp * step;
+  const atk = 3 * grow.atk * step;
   const isBossZone = index === ZONES_PER_REGION;
   return {
     id: zoneKey(planetId, regionId, index),
@@ -428,7 +457,7 @@ export function zoneInfo(planetId, regionId, index) {
     planet, region, index, section,
     name: sec.name,
     waves: SCALE.waves,
-    enemy: { sprite: sec.enemy, name: type.name, icon: type.icon, hp: hp * type.hp, atk: atk * type.atk, attacks: type.attacks ?? ['claw'] },
+    enemy: { sprite: sec.enemy, name: type.name, icon: type.icon, hp: hp * type.hp, atk: atk * type.atk * trashAtkMult(g), attacks: type.attacks ?? ['claw'] },
     boss: isBossZone
       ? { sprite: region.boss.sprite, name: region.boss.name, icon: region.boss.icon, hp: hp * SCALE.bossHp * bossRelief(ord).hp, atk: atk * SCALE.bossAtk * bossRelief(ord).atk, attacks: region.boss.attacks ?? ['buttStrike', 'chaingun'] }
       : null,
@@ -574,27 +603,56 @@ export function setAutoAdvance(state, on) {
 // Mit Schalter an und freigeschaltetem Skill gibt das Spiel Credits über der Rücklage
 // automatisch für das günstigste Teammitglied aus. Höchstens perTick Upgrades pro Tick.
 export const AUTO_UPGRADE = { reserve: 0.2, perTick: 20 };
+export const AUTO_TARGETS = ['both', 'crew', 'vehicles'];
 
 export function setAutoUpgrade(state, on) {
   return { ...state, autoUpgrade: !!on };
 }
 
-/** Auto-Upgrade ist per Kommando-Skill frei oder schon nach den ersten zwei Gebietsbossen (Handy: weniger Antippen). */
-export const autoUpgradeUnlocked = (state) => autopilotUnlocked(state) || (state.stats?.bossKills ?? 0) >= 2;
+/** Was Auto-Upgrade hochstuft: Crew, Fahrzeuge oder beides (Standard). */
+export const autoUpgradeTarget = (state) => (AUTO_TARGETS.includes(state.autoUpgradeTarget) ? state.autoUpgradeTarget : 'both');
+export function setAutoUpgradeTarget(state, target) {
+  return AUTO_TARGETS.includes(target) ? { ...state, autoUpgradeTarget: target } : state;
+}
+
+/** Einzelne Figuren/Fahrzeuge vom Auto-Upgrade ausnehmen (Liste von IDs in state.autoUpgradeSkip). */
+export const autoUpgradeSkipped = (state, id) => (state.autoUpgradeSkip ?? []).includes(id);
+export function toggleAutoUpgradeSkip(state, id) {
+  const cur = state.autoUpgradeSkip ?? [];
+  return { ...state, autoUpgradeSkip: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] };
+}
+
+/** Auto-Upgrade gibt es nur über den Kommando-Skill (nicht schon durch frühe Bosskills). */
+export const autoUpgradeUnlocked = (state) => autopilotUnlocked(state);
 
 export function autoUpgrade(state) {
   if (!state.autoUpgrade || !autoUpgradeUnlocked(state)) return state;
+  // Vor einem Pflichtkauf (Raumschiff zum nächsten Planeten, Fahrzeug fürs nächste Gebiet) spart Auto-Upgrade:
+  // Sonst frisst es jedes Einkommen, und Gelegenheits-/Idle-Spieler warteten bis zu 18 h vor Hyperion.
+  const step = nextRegionStep(state);
+  if (step && (step.kind === 'ship' || step.kind === 'poor')) return state;
+  const target = autoUpgradeTarget(state);
   let s = state;
   for (let i = 0; i < AUTO_UPGRADE.perTick; i++) {
     let best = null;
     let bestCost = Infinity;
-    for (const c of teamMembers(s)) {
-      const cost = upgradeCost(c, 1);
-      if (cost < bestCost) { best = c; bestCost = cost; }
+    if (target !== 'vehicles') {
+      for (const c of teamMembers(s)) {
+        if (autoUpgradeSkipped(s, c.id)) continue;
+        const cost = upgradeCost(c, 1);
+        if (cost < bestCost) { best = { kind: 'char', id: c.id }; bestCost = cost; }
+      }
+    }
+    if (target !== 'crew') {
+      for (const [id, level] of Object.entries(garage(s).owned)) {
+        if (!VEHICLES[id] || level >= VEHICLE_MAX_LEVEL || autoUpgradeSkipped(s, id)) continue;
+        const cost = vehicleUpgradeCost(id, level, s);
+        if (cost < bestCost) { best = { kind: 'vehicle', id }; bestCost = cost; }
+      }
     }
     // Nur ausgeben, wenn danach noch die Rücklage übrig bleibt
     if (!best || bestCost > s.credits * (1 - AUTO_UPGRADE.reserve)) break;
-    const next = upgrade(s, best.id, 1);
+    const next = best.kind === 'char' ? upgrade(s, best.id, 1) : upgradeVehicle(s, best.id);
     if (next === s) break;
     s = next;
   }
@@ -1036,13 +1094,8 @@ function tickCore(state, dt, rdt, rng) {
         b.enemy = spawnEnemy(currentZone(s), false);
         events.advanced = true;
         addLog(b, `🚙 Weiter nach ${next.name}!`);
-      } else if (!next && hasShip(s) && nextPlanetOf(planet) && !regionLock(s, nextPlanetOf(planet).id, nextPlanetOf(planet).regions[0].id)) {
-        const np = nextPlanetOf(planet);
-        s.location = { planet: np.id, region: np.regions[0].id, zone: 'z1', zoneIndex: 1 };
-        b.enemy = spawnEnemy(currentZone(s), false);
-        events.advanced = true;
-        addLog(b, `🚀 Flug nach ${np.name}!`);
       }
+      // Planetenwechsel nie automatisch: Flug zum nächsten Planeten startet der Spieler selbst (Weiter-Knopf)
     }
     // Rückzug ins vorige Gebiet: genug gefarmt, neuer Versuch in Zone 1 des schweren Gebiets
     if (!events.advanced && b.retreatRegion && s.autoAdvance !== false && (b.farmKills ?? 0) >= RETREAT.retryKills) {
@@ -1421,7 +1474,57 @@ export function vehicleBonus(state, v = activeVehicle(state)) {
   return Object.fromEntries(Object.entries(VEHICLES[v.id].bonus).map(([k, x]) => [k, x * scale]));
 }
 
-/** Preis eines Fahrzeugs. Mit Bauplan (nach einem Purge zerstört) kostet der Neubau nur einen Teil. */
+// ---------- Fahrzeug-Armee ----------
+/** Begleitfahrzeuge im Kampf: Plätze = Kreuzer (max 3), jedes gibt 50 % seines Bonus. Kein Zusatzplatz fürs Team. */
+export const ARMY_MAX = 3;
+export const ARMY_SHARE = 0.5;
+export const armySlots = (state) => Math.min(ARMY_MAX, state.fleet?.cruisers?.length ?? 0);
+
+/** Wirksame Armee: gespeicherte Wahl, gekürzt auf freie Exemplare (nicht aktiv, nicht auf Mission) und Plätze. */
+export function armyList(state) {
+  const g = garage(state);
+  const picks = g.army ?? [];
+  const used = {};
+  const out = [];
+  for (const id of picks) {
+    if (out.length >= armySlots(state)) break;
+    if (!VEHICLES[id] || !g.owned[id] || VEHICLES[id].kind !== 'ground') continue;
+    const free = vehicleCount(state, id) - vehiclesOnMission(state, id) - (g.active === id ? 1 : 0) - (used[id] ?? 0);
+    if (free <= 0) continue;
+    used[id] = (used[id] ?? 0) + 1;
+    out.push(id);
+  }
+  return out;
+}
+
+export function armyBonus(state) {
+  const total = {};
+  for (const id of armyList(state)) {
+    const b = vehicleBonus(state, { id, level: garage(state).owned[id] });
+    for (const [k, v] of Object.entries(b)) total[k] = (total[k] ?? 0) + v * ARMY_SHARE;
+  }
+  return total;
+}
+
+/** Nächstes Exemplar als Begleiter einteilen (id) bzw. ein Exemplar abziehen. */
+export function addToArmy(state, id) {
+  const g = garage(state);
+  const cur = armyList(state);
+  if (cur.length >= armySlots(state) || !VEHICLES[id] || VEHICLES[id].kind !== 'ground') return state;
+  const next = [...cur, id];
+  if (armyList({ ...state, vehicles: { ...g, army: next } }).length !== next.length) return state;
+  return withTeamHpScaled(state, { ...state, vehicles: { ...g, army: next } });
+}
+
+export function removeFromArmy(state, id) {
+  const g = garage(state);
+  const cur = armyList(state);
+  const i = cur.lastIndexOf(id);
+  if (i < 0) return state;
+  return withTeamHpScaled(state, { ...state, vehicles: { ...g, army: cur.filter((_, j) => j !== i) } });
+}
+
+/** Preis eines Fahrzeugs. Mit Bauplan (nach einem Invasion zerstört) kostet der Neubau nur einen Teil. */
 export function vehicleCost(id, state = null) {
   const base = VEHICLES[id].cost;
   return state?.account?.blueprints?.includes(id) ? Math.ceil(base * SEASON.rebuildCost) : base;
@@ -1442,6 +1545,26 @@ export function fitTeam(state) {
   while (team.length > 1 && !fits(team)) team = team.slice(0, -1);
   return team;
 }
+
+/** Wie viele Exemplare eines Fahrzeugs gehören dir (alle teilen sich die Stufe). */
+export const vehicleCount = (state, id) => (garage(state).owned[id] ? garage(state).count?.[id] ?? 1 : 0);
+
+/** Mehrere gleiche Fahrzeuge braucht Kreuzer als Träger: höchstens 1 + Kreuzer, bis 4. */
+export const VEHICLE_MAX_COPIES = 4;
+export const vehicleCopyCap = (state) => Math.min(VEHICLE_MAX_COPIES, 1 + (state.fleet?.cruisers?.length ?? 0));
+export const vehicleCopyCost = (id, state) => Math.ceil(vehicleCost(id, state) * 1.5 * vehicleCount(state, id));
+export const canBuyCopy = (state, id) => vehicleCount(state, id) >= 1 && vehicleCount(state, id) < vehicleCopyCap(state);
+
+export function buyVehicleCopy(state, id) {
+  if (!canBuyCopy(state, id)) return state;
+  const cost = vehicleCopyCost(id, state);
+  if (state.credits < cost) return state;
+  const g = garage(state);
+  return { ...state, credits: state.credits - cost, vehicles: { ...g, count: { ...(g.count ?? {}), [id]: vehicleCount(state, id) + 1 } } };
+}
+
+/** Exemplare, die gerade auf Mission sind. */
+export const vehiclesOnMission = (state, id) => (state.expeditions ?? []).filter((e) => e.vehicle === id).length;
 
 export function buyVehicle(state, id) {
   const g = garage(state);
@@ -1468,7 +1591,7 @@ export function setVehicle(state, id) {
   if (id !== null && !g.owned[id]) return state;
   if (g.active === id) return state;
   // Fahrzeug auf einer Basis-Mission ist nicht verfügbar
-  if (id !== null && (state.expeditions ?? []).some((e) => e.vehicle === id)) return state;
+  if (id !== null && vehiclesOnMission(state, id) >= vehicleCount(state, id)) return state;
   const next = { ...state, vehicles: { ...g, active: id } };
   return withTeamHpScaled(state, { ...next, team: fitTeam(next) });
 }

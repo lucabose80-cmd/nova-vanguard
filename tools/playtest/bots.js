@@ -311,7 +311,8 @@ function warStep(s, ctx, { attack = true, garrison = true, skills = true } = {})
   }
   if (garrison) {
     const bench = s.roster.filter((c) => !s.team.includes(c.id) && !isGarrisoned(s, c.id) && !G.isAway(s, c.id)).sort((a, b) => b.level - a.level);
-    for (const pid of W.heldPlanets(s)) {
+    const camp = ['p1', 'p2'].filter((pid) => G.planetCleared(s, pid)); // Kampagnenplaneten besetzen (ab 0.9.130)
+    for (const pid of [...camp, ...W.heldPlanets(s)]) {
       while (W.garrisonOf(s, pid).length < ctx.WAR.garrisonSize && bench.length) {
         s = ctx.act('toggleGarrison', W.toggleGarrison, s, pid, bench.shift().id);
       }
@@ -375,6 +376,12 @@ function makeOptimizer({ id, label, tactics, schedule, auto, season, warmup, sea
         if (best && best.vid !== G.garage(s).active) { s = ctx.act('setVehicle', G.setVehicle, s, best.vid); mem.lastTeam = -1e9; }
       }
       if (av && av.level < 10 && s.credits > G.vehicleUpgradeCost(av.id, av.level) * 3) s = ctx.act('upgradeVehicle', G.upgradeVehicle, s, av.id);
+      // Fahrzeug-Armee: freie Plätze mit den stärksten Bodenfahrzeugen füllen
+      for (let i = 0; i < G.ARMY_MAX && G.armyList(s).length < G.armySlots(s); i++) {
+        const pick = Object.keys(G.garage(s).owned).filter((vid) => VEHICLES[vid].kind === 'ground' && G.addToArmy(s, vid) !== s).sort((a, b) => G.garage(s).owned[b] - G.garage(s).owned[a])[0];
+        if (!pick) break;
+        s = ctx.act('addToArmy', G.addToArmy, s, pick);
+      }
     }
 
     // Rekrutieren: beste Seltenheit, passend zur Team-Herkunft, wenn bezahlbar mit Reserve

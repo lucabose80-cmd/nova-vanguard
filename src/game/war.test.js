@@ -146,8 +146,22 @@ describe('Galaxiekrieg', () => {
     const before = W.playerGarrisonPower(s, 'w1');
     s = capture(s, 'w2', 0);
     s = capture(s, 'w4', 0);
+    s = capture(s, 'h1', 0);
     expect(W.overextension(s)).toBe(1);
     expect(W.playerGarrisonPower(s, 'w1')).toBeLessThan(before);
+  });
+
+  it('Planetengrenze: über Kommandolimit + overreach keine neuen Planeten, Veteranen-Saisons heben sie', () => {
+    let s = joinOpen(320);
+    expect(W.planetCap(s)).toBe(WAR.baseCommandLimit + WAR.overreach);
+    for (const pid of ['w1', 'w2', 'w4', 'h1']) s = capture(s, pid, 0);
+    expect(W.heldCount(s)).toBe(W.planetCap(s));
+    expect(W.canExpandTo(s, 'h2')).toBe(false);
+    expect(W.canAttack(s, 'h2', 0)).toBe(false);
+    expect(W.canExpandTo(s, 'w1')).toBe(true); // gehaltene Planeten bleiben angreifbar (Rest-Gebiete, HQ)
+    const vet = { ...s, account: { ...s.account, veteran: 5 } };
+    expect(W.commandLimit(vet)).toBe(WAR.baseCommandLimit + WAR.veteranCommandMax * WAR.veteranCommand);
+    expect(W.canExpandTo(vet, 'h2')).toBe(true);
   });
 
   it('KI greift höchstens aiDailyCap mal pro Tag an', () => {
@@ -523,5 +537,43 @@ describe('Reisezeit und Anflugwarnung', () => {
     const s = joinOpen();
     expect(W.opTravel(s, W.HOME_PLANET)).toBe(0);
     expect(W.opTravel(s, 'w1')).toBe(W.systemOf('w1') === W.systemOf(W.HOME_PLANET) ? 0 : WAR.travel.systemHop);
+  });
+});
+
+describe('Besatzung der Kampagnenplaneten', () => {
+  const clearPlanet = (s, pid) => {
+    const zones = { ...s.zones };
+    for (const r of WORLD.find((p) => p.id === pid).regions) zones[G.zoneKey(pid, r.id, 20)] = { kills: 0, cleared: true };
+    return { ...s, zones };
+  };
+  it('erobert ohne Garnison: kein Bonus; mit Garnison Bonus und Haltezeit', async () => {
+    const O = await import('./occupation.js');
+    let s = clearPlanet(G.newGame(), 'p1');
+    expect(O.isUnmanned(s, 'p1')).toBe(true);
+    expect(O.occBonus(s)).toEqual({});
+    const free = s.roster.find((c) => !s.team.includes(c.id)) ?? null;
+    if (!free) {
+      s = { ...s, roster: [...s.roster, { ...s.roster[0], id: 'x1' }] };
+    }
+    const id = s.roster.find((c) => !s.team.includes(c.id)).id;
+    s = W.toggleGarrison(s, 'p1', id);
+    expect(O.isUnmanned(s, 'p1')).toBe(false);
+    expect(O.occBonus(s).credits).toBeGreaterThan(0);
+    expect(O.heldSeconds(s, 'p1', Date.now() + 1000)).toBeGreaterThan(0);
+  });
+  it('Opfern: Hyperion gibt Punkte und setzt Zonen zurück, Kepler-7 nicht', async () => {
+    const O = await import('./occupation.js');
+    let s = clearPlanet(clearPlanet(G.newGame(), 'p1'), 'p2');
+    s = { ...s, roster: [...s.roster, { ...s.roster[0], id: 'x1' }] };
+    s = W.toggleGarrison(s, 'p2', 'x1');
+    const later = Date.now() + 30 * 3600 * 1000;
+    expect(O.sacrificePoints(s, 'p1', later)).toBe(0);
+    expect(O.sacrificePlanet(s, 'p1', later)).toBe(s);
+    const pts = O.sacrificePoints(s, 'p2', later);
+    expect(pts).toBeGreaterThan(0);
+    s = O.sacrificePlanet(s, 'p2', later);
+    expect(s.command.points).toBe(pts);
+    expect(G.planetCleared(s, 'p2')).toBe(false);
+    expect(W.garrisonOf(s, 'p2')).toEqual([]);
   });
 });

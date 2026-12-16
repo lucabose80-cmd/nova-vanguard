@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { drawText, shortNum } from './sprites.js';
+import { startLoop } from './sceneLoop.js';
 import { getRig, rigFor, frameAt, hasCharacter, CHARACTERS } from './rig/rig.js';
 import './rig/enemies.js';
 import './rig/purge.js';
@@ -13,7 +14,7 @@ import { glow, glowLine } from './softFx.js';
 import { bonusFlags, fxBack, fxFront, fxEnemy, fxSky, stepAirBomb, decorateShot, onKill, playEvents } from './bonusScene.js';
 import { drawBase, startRaid, drawRaid } from './baseScene.js';
 import { baseTier, defenders as baseDefenders } from '../game/base.js';
-import { charStats, teamMembers, SPAWN_DELAY } from '../game/engine.js';
+import { charStats, teamMembers, armyList, SPAWN_DELAY } from '../game/engine.js';
 
 // Logische Höhe der Szene in Pixelart-Pixeln. Die Breite ergibt sich aus dem Platz.
 const LOGICAL_H = 112;
@@ -37,6 +38,7 @@ function shadow(ctx, cx, y, w) {
 
 
 function drawFrame(ctx, f, x, y, { flip = false, scale = 1, white = false, alpha = 1 } = {}) {
+  if (!f) return;
   const img = white ? f.white : f.img;
   const w = f.w * scale;
   const h = f.h * scale;
@@ -146,7 +148,6 @@ export default function PixelBattle({ game }) {
     };
 
     let last = performance.now();
-    let raf;
     // Test-Modus: Fahrzeug-Ankunft ansehen, ohne das Gebiet zu wechseln
     const onArrival = () => {
       const vid = gameRef.current.vehicles?.active;
@@ -157,10 +158,7 @@ export default function PixelBattle({ game }) {
     // Handy: 30 statt 60 Bilder/s (halbiert die Zeichenlast, Pixelart wirkt gleich flüssig genug)
     const minFrameMs = window.matchMedia?.('(pointer: coarse)').matches ? 30 : 0;
     const frame = (now) => {
-      if (now - last < minFrameMs) {
-        raf = requestAnimationFrame(frame);
-        return;
-      }
+      if (now - last < minFrameMs) return;
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
       vs.t += dt;
@@ -272,6 +270,7 @@ export default function PixelBattle({ game }) {
       }
 
       // Fahrzeug: Position und Aktionen (rein optisch, die Werte rechnet die Spiellogik)
+      const armyIds = armyList(g).slice(0, 3);
       const vid = g.vehicles?.active ?? null;
       const veh = vid ? getVehicle(vid, vehicleSkin(g)) : null;
       let vPos = null;
@@ -586,6 +585,22 @@ export default function PixelBattle({ game }) {
         drawFrame(ctx, f, c.x, c.y, { flip: true, scale: c.scale, alpha: Math.min(1, (1.1 - c.t) * 3) });
       }
 
+      // Fahrzeug-Armee: Begleiter stehen kleiner und leicht höher (Tiefe) hinter dem Hauptfahrzeug, dieselbe Fahrt wie dieses
+      if (armyIds.length) {
+        const moving = traveling || (vs.trans && vs.trans.t < TRANS.drive);
+        armyIds.forEach((aid, i) => {
+          const av = getVehicle(aid, vehicleSkin(g));
+          if (!av) return;
+          const k = 0.82 - i * 0.05;
+          const sp = vehicleSpot(av, aid, { W, groundY, t: vs.t + i * 1.3, traveling, trans: vs.trans });
+          const dx = Math.max(-60, (vPos ? vPos.x : sp.x) - 34 * (i + 1) - 6);
+          const y = sp.groundY - 3 * (i + 1);
+          const f = vehicleFrame(av, { moving, attackT: fighting ? ((vs.t * 0.7 + i * 0.4) % 1.6) : 9, t: vs.t + i * 0.7 });
+          shadow(ctx, dx, y, Math.round(f.w * av.scale * k * 0.6));
+          drawFrame(ctx, f, dx, y, { scale: av.scale * k, alpha: 0.92 });
+        });
+      }
+
       // Fahrzeug (große Maschine im Hintergrund, hinter dem Team)
       if (veh && vPos) {
         const moving = traveling || (vs.trans && vs.trans.t < TRANS.drive);
@@ -829,12 +844,10 @@ export default function PixelBattle({ game }) {
       ctx.globalAlpha = 1;
 
       if (vs.trans) drawSnapshotWipe(ctx, canvas, vs.trans);
-
-      raf = requestAnimationFrame(frame);
     };
-    raf = requestAnimationFrame(frame);
+    const stopLoop = startLoop(frame, { onError: () => { last = performance.now(); } });
     return () => {
-      cancelAnimationFrame(raf);
+      stopLoop();
       window.removeEventListener('nv-veh-arrival', onArrival);
       ro.disconnect();
     };

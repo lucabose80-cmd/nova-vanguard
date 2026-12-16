@@ -4,6 +4,7 @@
 import { achievementList } from './achievements.js';
 import { RELICS } from './meta.js';
 import { EVENT_KINDS, eventTone } from './chronicle.js';
+import * as W from './war.js';
 
 // Chronik-Arten, die ein Banner bekommen (Rest bleibt im Bericht). sound: Name aus audio.SOUNDS
 const WAR_MOMENTS = {
@@ -28,7 +29,9 @@ const SCENES = {
   'siege-won': { theme: 'station-won', title: 'Station zerschlagen', text: 'Die Rivalen-Station bricht auseinander. Deine Kreuzer halten das Feld.' },
   'station-hit': { theme: 'station-lost', title: 'Station getroffen', text: 'Die Angreifer reißen Löcher in den Ring. Reparatur ist nötig.', danger: true },
 };
-const mkScene = (id, sc) => ({ key: sc.theme, id, title: sc.title, frames: [{ theme: sc.theme, text: sc.text }], danger: !!sc.danger });
+const mkScene = (id, sc, place = null) => ({ key: sc.theme, id, title: sc.title, frames: [{ theme: sc.theme, text: sc.text }], danger: !!sc.danger, ...(place ? { place } : {}) });
+// Ort einer Kriegsszene: Planet des Ereignisses (und Gebiet), damit die Szene zeigt, wo es geschah
+const warPlace = (e) => (e.pid ? { pid: e.pid, regionName: e.idx >= 0 ? W.planetDef(e.pid)?.regions?.[e.idx] ?? null : e.idx === -1 ? 'Hauptquartier' : null } : null);
 
 const count = (o) => Object.keys(o ?? {}).length;
 const doneAch = (s) => new Set(achievementList(s).filter((a) => a.done).map((a) => a.id));
@@ -71,7 +74,7 @@ export function detectMoments(prev, next) {
     const cfg = WAR_MOMENTS[e.kind];
     if (!cfg) continue;
     const k = EVENT_KINDS[e.kind];
-    push({ id: `war-${e.id}`, icon: k.icon, title: k.title, text: k.line(e), tone: eventTone(e), sound: cfg.sound, hold: cfg.hold ?? 3200, ...(SCENES[e.kind] ? { scene: mkScene(`war-${e.id}`, SCENES[e.kind]) } : {}) });
+    push({ id: `war-${e.id}`, icon: k.icon, title: k.title, text: k.line(e), tone: eventTone(e), sound: cfg.sound, hold: cfg.hold ?? 3200, ...(SCENES[e.kind] ? { scene: mkScene(`war-${e.id}`, { ...SCENES[e.kind], text: `${k.line(e)} ${SCENES[e.kind].text}` }, warPlace(e)) } : {}) });
   }
   // Flotte: Raumschiff und Kreuzer gebaut (Station hat eigene Szene)
   const cr = (s) => s.fleet?.cruisers?.length ?? 0;

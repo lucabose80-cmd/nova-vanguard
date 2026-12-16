@@ -89,7 +89,7 @@ export const frontDaysLeft = (state, now = Date.now()) => Math.max(0, CATCHUP.fr
 
 // ---------- Schonfrist ----------
 
-/** Kam der Spieler erst kurz vor dem Ende dieser Saison? Dann gilt beim Purge die Schonfrist. */
+/** Kam der Spieler erst kurz vor dem Ende dieser Saison? Dann gilt beim Invasion die Schonfrist. */
 export function inGrace(state) {
   const s = getSeason(state);
   return joinedAt(state) > seasonEnd(s.id) - CATCHUP.graceDays * DAY;

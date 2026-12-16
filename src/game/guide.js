@@ -1,10 +1,52 @@
 // Einführungen für Flotte und Krieg: erscheinen einmal, sobald das jeweilige System freigeschaltet ist.
 // Jedes Thema hat wenige kurze Schritte; ein Schritt kann einen Tab öffnen und einen Knopf hervorheben
 // (data-guide="<target>" im Markup). Gesehen/übersprungen: state.guide.seen[id]. Erneut aufrufbar in den Optionen.
-import { hasShip } from './engine.js';
+import { hasShip, hangarUnlocked, autoUpgradeUnlocked } from './engine.js';
+import { dailyList } from './daily.js';
 import { hasStation } from './fleet.js';
 
 export const GUIDES = [
+  {
+    id: 'start', icon: '🚀', title: 'Erste Schritte',
+    when: (s) => (s.stats?.kills ?? 0) < 60 && (s.stats?.zones ?? 0) < 2 && (s.roster?.length ?? 0) <= 2,
+    steps: [
+      { text: 'Dein Trupp kämpft von allein. Jeder Abschuss bringt Credits 💰.', tab: 'battle' },
+      { text: 'Crew: Mit ⬆ verstärkst du Figuren. Tippe eine Figur an für Steckbrief und Eigenschaften.', tab: 'crew', target: 'tab-crew' },
+      { text: 'Markt: Wirb neue Söldner an. Mehr Figuren machen den Trupp stärker.', tab: 'market', target: 'tab-market' },
+      { text: 'Räume Zone für Zone bis zum Gebietsboss. Danach öffnen sich Hangar und Lager.', tab: 'battle' },
+      { text: 'Der Streifen oben gibt Tipps. Diese Einführungen findest du in den Optionen wieder.', tab: 'settings', target: 'tab-settings' },
+    ],
+  },
+  {
+    id: 'camp', icon: '🏕️', title: 'Dein Lager',
+    when: (s) => (s.stats?.kills ?? 0) >= 15,
+    steps: [
+      { text: 'Im Lager-Tab liegt alles rund um die Basis als Kacheln: Kommando, Wache, Hangar, Labor, Aufträge.', tab: 'camp', target: 'camp-tiles' },
+      { text: 'Kommando: Figuren auf Mission schicken. Wache: Wer frei ist, verteidigt die Basis bei Überfällen.', tab: 'camp', target: 'camp-tiles' },
+    ],
+  },
+  {
+    id: 'daily', icon: '📅', title: 'Tagesaufträge',
+    when: (s) => dailyList(s).some((q) => q.ready) && (s.stats?.kills ?? 0) >= 10,
+    steps: [
+      { text: 'Ein Auftrag ist erfüllt. Tippe auf 📅 Aufträge und hol die Belohnung ab.', tab: 'crew', target: 'daily-chip' },
+    ],
+  },
+  {
+    id: 'garage', icon: '🚚', title: 'Fahrzeuge',
+    when: (s) => hangarUnlocked(s),
+    steps: [
+      { text: 'Im Hangar kaufst du Fahrzeuge. Das eingesetzte gibt dem Trupp Boni. Ohne eins kommst du nicht weiter.', tab: 'crew', target: 'hangar-chip' },
+      { text: 'Fahrzeuge fahren auch Basis-Missionen, dann sind sie nicht im Kampf.', tab: 'camp', target: 'camp-tiles' },
+    ],
+  },
+  {
+    id: 'auto', icon: '🤖', title: 'Auto-Upgrade',
+    when: (s) => autoUpgradeUnlocked(s),
+    steps: [
+      { text: 'Der Roboter 🤖 verstärkt dein Team automatisch (20 % Credits bleiben Rücklage). Hier schaltest du ihn ein/aus.', tab: 'crew', target: 'auto-chip' },
+    ],
+  },
   {
     id: 'ship', icon: '🚀', title: 'Dein Raumschiff',
     when: (s) => hasShip(s),

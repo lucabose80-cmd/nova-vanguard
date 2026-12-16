@@ -9,6 +9,7 @@ import { useWide } from './useWide.js';
 import { ATTACKS, ATTACK_KINDS } from '../game/data.js';
 import { warpMax, warpFactor } from '../game/war.js';
 import { fmt } from './format.js';
+import '../ui-kampf.css';
 
 /** Fasst gleiche Zeilen in Folge zusammen ("Team besiegt. Rückzug! ×6"), damit das Log am Handy nicht zugemüllt wird. */
 export function collapseLog(log) {
@@ -21,10 +22,11 @@ export function collapseLog(log) {
   return out;
 }
 
-function BattleLog({ log }) {
+function BattleLog({ log, limit }) {
+  const rows = collapseLog(log);
   return (
     <ul className="log">
-      {collapseLog(log).map((l, i) => (
+      {(limit ? rows.slice(-limit) : rows).map((l, i) => (
         <li key={i}>{l.text}{l.n > 1 ? ` ×${l.n}` : ''}</li>
       ))}
     </ul>
@@ -99,7 +101,7 @@ export default function BattlePanel({ game, actions }) {
         </div>
       </div>
 
-      <div className="action-bar">
+      <div className={`action-bar ${wide ? '' : 'is-stacked'}`}>
         {main ? (
           <button className={`btn btn-main btn-main-${main.kind}`} onClick={main.onClick} disabled={!!main.disabled}>
             <span className="btn-main-label">{main.icon} {(!wide && main.short) || main.label}</span>
@@ -108,6 +110,7 @@ export default function BattlePanel({ game, actions }) {
         ) : (
           <div className={`auto-note muted ${G.rallyStatus(game).phase === 'active' ? 'rally-on' : ''}`}>{rallyNote(game) ?? '⚙️ Kampf läuft automatisch'}</div>
         )}
+        <div className="action-chips">
         {G.dropAvailable(game) && (
           <button className="btn chip drop-chip" onClick={actions.claimDrop} aria-label="Versorgungsabwurf bergen">
             📦 +{fmt(G.dropReward(game))} <small>{Math.ceil(game.drop.left)} s</small>
@@ -133,10 +136,22 @@ export default function BattlePanel({ game, actions }) {
             🔎 <b>{intelCount}</b>
           </button>
         )}
+        {!wide && b.log.length > 3 && (
+          <button className="btn chip log-chip" onClick={() => setSheet('log')} aria-label="Alle Kampfmeldungen">
+            📜
+          </button>
+        )}
+        </div>
       </div>
 
       {wide && showIntel && <BossIntel game={game} boss={zone.boss} />}
-      <BattleLog log={b.log} />
+      <BattleLog log={b.log} limit={wide ? 0 : 3} />
+
+      {!wide && sheet === 'log' && (
+        <Sheet title="📜 Kampfmeldungen" onClose={() => setSheet(null)}>
+          <BattleLog log={b.log} />
+        </Sheet>
+      )}
 
       {!wide && sheet === 'intel' && showIntel && (
         <Sheet title="Boss-Aufklärung" onClose={() => setSheet(null)}>

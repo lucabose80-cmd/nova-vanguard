@@ -5,7 +5,7 @@ import { fleetLevel } from '../game/spaceBattle.js';
 import { FleetMix } from './SpaceBattleView.jsx';
 import { fmt, fmtDuration } from './format.js';
 
-const SRC = { rival: 'Spieler', event: 'Raubflotte', purge: 'Purge' };
+const SRC = { rival: 'Spieler', event: 'Raubflotte', purge: 'Invasion' };
 
 /** compact = nur die Warnung (für Kriegsleiste), sonst mit Vorschau und Verlauf. */
 export default function RaidCard({ game, actions, compact = false }) {
@@ -34,7 +34,7 @@ export default function RaidCard({ game, actions, compact = false }) {
               <ul className="siege-mods">
                 {pv.defense.list.map((m) => <li key={m.id} className={m.good ? 'good' : 'bad'}>{m.good ? '✅' : '⚠️'} <b>{m.icon} {m.name}</b> <small className="muted">{m.text}</small></li>)}
               </ul>
-              <div className="muted">Freie Kreuzer im Dock verteidigen automatisch. Bei Niederlage: Plünderung und beschädigte Station, nichts geht endgültig verloren.</div>
+              <div className="muted">Freie Kreuzer im Dock verteidigen automatisch.</div>
             </>
           )}
           <button className="btn" disabled={inc.alarm} onClick={actions.raidAlarm}>{inc.alarm ? '📯 Alarm gegeben' : `📯 Alarm (+${R.RAID.alarmLevels} Stufe)`}</button>
@@ -46,7 +46,7 @@ export default function RaidCard({ game, actions, compact = false }) {
           <button className="btn" disabled={!R.canRepairStation(game)} onClick={actions.repairStation}>🔧 Sofort reparieren <small>💰 {fmt(R.stationRepairCost(game))}</small></button>
         </>
       )}
-      {!compact && !inc && !hurt && <div className="muted">Ruhig. Spieler, Raubflotten und in den Vorboten der Purge können die Station angreifen (höchstens {R.RAID.dayCap}x am Tag, du bekommst vorher eine Warnung).</div>}
+      {!compact && !inc && !hurt && <div className="muted">✅ Ruhig. Du wirst vor jedem Angriff gewarnt (höchstens {R.RAID.dayCap}x am Tag).</div>}
       {!compact && raid.history.length > 0 && (
         <div className="muted">Zuletzt: {raid.history.slice(0, 3).map((h) => `${h.won ? '✅' : '💥'} ${h.name}`).join(' · ')}</div>
       )}

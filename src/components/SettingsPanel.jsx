@@ -4,11 +4,13 @@ import { APP_VERSION, CHANGELOG } from '../version.js';
 import { OTA, useOta, checkForUpdate, applyUpdate, otaSupported } from '../native/ota.js';
 import { fmt, fmtDuration, NOTATIONS, getNotation } from './format.js';
 import { notifySupported, notifyEnabled, setNotifyEnabled } from '../native/notify.js';
-import CloudCard from './CloudCard.jsx';
+import { CloudRow } from './CloudCard.jsx';
+import { List, ListRow } from './ui.jsx';
+import '../ui-optionen.css';
 import Sheet from './Sheet.jsx';
 import { statsGroups } from '../game/stats.js';
 import { unlockedGuides } from '../game/guide.js';
-import { AnnalsButton } from './Annals.jsx';
+import { AnnalsSheet } from './Annals.jsx';
 import { cutscenesEnabled, setCutscenesEnabled, onCutsceneSetting } from '../game/cutscenes.js';
 
 /** Statistik-Fenster: Gruppen mit Symbolen und Zahlen, Details gibt es nicht. */
@@ -83,186 +85,184 @@ function SaveTransfer({ actions }) {
   );
 }
 
-function TelemetryRow({ telemetry }) {
-  const [info, setInfo] = useState(false);
-  const on = telemetry.consent === 'yes';
+/** Zeile mit Schalter (ganze Zeile antippbar). */
+function SwitchRow({ icon, title, sub, checked, onChange, ...rest }) {
   return (
-    <div className="card">
-      <div className="setting-row">
-        <span>📊 Anonyme Spieldaten <small className="muted">{on ? 'an' : 'aus'}</small></span>
-        <button className="btn btn-small btn-ghost" onClick={() => telemetry.choose(on ? 'no' : 'yes')}>{on ? 'Ausschalten' : 'Einschalten'}</button>
-      </div>
-      <button className="btn btn-small btn-ghost" onClick={() => setInfo(!info)}>{info ? 'Weniger' : 'Was wird gesendet?'}</button>
-      {info && (
-        <p className="muted">
-          Nur Zähler (Gegner, Bosse, Sturmbefehle …), Zeitpunkte erreichter Zonen, verlorene Bosskämpfe, genutzte Funktionen,
-          Teamzusammensetzung (Fraktion/Klasse) und die Spielversion. Keine Namen, keine E-Mail, keine Konto-ID. Eine zufällige
-          Geräte-Kennung ordnet Sitzungen zu; beim Ausschalten wird sie gelöscht. Hilft, Engpässe im Spiel zu finden.
-        </p>
-      )}
-    </div>
+    <label className="list-row lr-switch" {...rest}>
+      <span className="lr-icon" aria-hidden="true">{icon}</span>
+      <span className="lr-text"><b>{title}</b>{sub && <small>{sub}</small>}</span>
+      <input type="checkbox" className="switch" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    </label>
   );
 }
 
-function GuideRow({ game, actions }) {
-  const list = unlockedGuides(game);
-  if (!list.length) return null;
-  return (
-    <div className="card">
-      <div className="setting-row"><span>🎓 Einführungen</span>
-        <div className="row">
-          {list.map((g) => <button key={g.id} className="btn btn-small btn-ghost" title={g.title} aria-label={g.title} onClick={() => actions.replayGuide?.(g.id)}>{g.icon}</button>)}
-        </div>
-      </div>
-      {game.guide?.off && <button className="btn btn-small" onClick={() => actions.enableGuides?.()}>Einführungen wieder einschalten</button>}
-    </div>
-  );
-}
+const onOff = (b) => (b ? 'an' : 'aus');
 
-function CutsceneRow({ game, actions }) {
-  const [on, setOn] = useState(cutscenesEnabled);
-  useEffect(() => onCutsceneSetting(setOn), []);
-  return (
-    <div className="card">
-      <div className="setting-row">
-        <span>🎬 Zwischensequenzen</span>
-        <div className="row">
-          <button className={`btn btn-small ${on ? '' : 'btn-ghost'}`} aria-pressed={on} onClick={() => setCutscenesEnabled(!on)}>{on ? 'an' : 'aus'}</button>
-          <button className="btn btn-small btn-ghost" onClick={() => actions.replayCutscene?.()}>Aktuelles Kapitel ansehen</button>
-        </div>
-      </div>
-      <div className="setting-row"><span>📖 Story-Archiv</span><AnnalsButton game={game} actions={actions} /></div>
-    </div>
-  );
-}
-
-function SoundRow() {
+function SoundSheet({ onClose }) {
   const [a, setA] = useState(getAudio);
   useEffect(() => onAudioChange(setA), []);
-  const Toggle = ({ k, icon, label }) => (
-    <button className={`btn btn-small ${a[k] ? '' : 'btn-ghost'}`} aria-pressed={a[k]} onClick={() => setAudio({ [k]: !a[k] })}>
-      {icon} {label} <b>{a[k] ? 'an' : 'aus'}</b>
-    </button>
-  );
   return (
-    <div className="card">
-      <div className="setting-row">
-        <span>🔊 Ton</span>
-        <div className="row">
-          <Toggle k="sfx" icon="🔔" label="Effekte" />
-          <Toggle k="music" icon="🎵" label="Musik" />
-        </div>
+    <Sheet title="🔊 Ton" onClose={onClose}>
+      <div className="list-box">
+        <SwitchRow icon="🔔" title="Effekte" checked={!!a.sfx} onChange={(v) => setAudio({ sfx: v })} />
+        <SwitchRow icon="🎵" title="Musik" checked={!!a.music} onChange={(v) => setAudio({ music: v })} />
       </div>
-    </div>
+    </Sheet>
   );
 }
 
-function NotifyRow() {
-  const [on, setOn] = useState(notifyEnabled);
-  if (!notifySupported()) return null;
+function NotationSheet({ actions, onClose }) {
+  const [cur, setCur] = useState(getNotation);
   return (
-    <div className="card">
-      <div className="setting-row">
-        <span>🔔 Meldungen <small className="muted">Mission fertig, Basis überfallen</small></span>
-        <button className={`btn btn-small ${on ? '' : 'btn-ghost'}`} aria-pressed={on} onClick={() => { setNotifyEnabled(!on); setOn(!on); }}>{on ? 'an' : 'aus'}</button>
+    <Sheet title="🔢 Zahlen" onClose={onClose}>
+      <div className="list-box">
+        {NOTATIONS.map((x) => (
+          <ListRow key={x.id} title={x.label} value={cur === x.id ? '✓' : ''} chevron={false}
+            onClick={() => { actions.setNotation(x.id); setCur(x.id); }} />
+        ))}
       </div>
-    </div>
+    </Sheet>
   );
 }
 
-export default function SettingsPanel({ game, actions, cloud, telemetry }) {
+function GuideSheet({ game, actions, onClose }) {
+  const list = unlockedGuides(game);
+  const off = !!game.guide?.off;
+  return (
+    <Sheet title="🎓 Einführungen" onClose={onClose}>
+      <div className="list-box">
+        <SwitchRow icon="🎓" title="Einführungen zeigen" checked={!off} onChange={(v) => (v ? actions.enableGuides?.() : actions.skipAllGuides?.())} />
+        {list.map((g) => (
+          <ListRow key={g.id} icon={g.icon} title={g.title} value="Ansehen" onClick={() => { onClose(); actions.replayGuide?.(g.id); }} />
+        ))}
+      </div>
+    </Sheet>
+  );
+}
+
+function SavesSheet({ actions, onClose }) {
   const [confirm, setConfirm] = useState(false);
-  const [taps, setTaps] = useState(0);
+  return (
+    <Sheet title="💾 Spielstand" onClose={onClose}>
+      <p className="muted">Wird automatisch auf diesem Gerät gespeichert.</p>
+      <SaveTransfer actions={actions} />
+      <div className="list-box">
+        {confirm ? (
+          <div className="list-row">
+            <span className="lr-text"><b>Wirklich alles löschen?</b></span>
+            <button className="btn btn-danger" onClick={() => { actions.reset(); setConfirm(false); onClose(); }}>Löschen</button>
+            <button className="btn btn-ghost" onClick={() => setConfirm(false)}>Abbrechen</button>
+          </div>
+        ) : (
+          <ListRow icon="🗑️" title="Zurücksetzen" tone="alert" onClick={() => setConfirm(true)} />
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+function TelemetrySheet({ telemetry, onClose }) {
+  const on = telemetry.consent === 'yes';
+  return (
+    <Sheet title="📈 Anonyme Spieldaten" onClose={onClose}>
+      <div className="list-box">
+        <SwitchRow icon="📈" title="Spieldaten senden" checked={on} onChange={(v) => telemetry.choose(v ? 'yes' : 'no')} />
+      </div>
+      <p className="muted">
+        Nur Zähler (Gegner, Bosse, Sturmbefehle …), Zeitpunkte erreichter Zonen, verlorene Bosskämpfe, genutzte Funktionen,
+        Teamzusammensetzung (Fraktion/Klasse) und die Spielversion. Keine Namen, keine E-Mail, keine Konto-ID. Eine zufällige
+        Geräte-Kennung ordnet Sitzungen zu; beim Ausschalten wird sie gelöscht. Hilft, Engpässe im Spiel zu finden.
+      </p>
+    </Sheet>
+  );
+}
+
+function VersionSheet({ onClose, onTap }) {
   const [showAll, setShowAll] = useState(false);
-  const [statsOpen, setStatsOpen] = useState(false);
-  // Versteckt: 7x auf die Versionsnummer tippen schaltet den Test-Modus um
   const ota = useOta();
+  return (
+    <Sheet title={`🆕 Version ${APP_VERSION}`} onClose={onClose}>
+      <div className="muted" style={{ fontSize: 12, marginBottom: 6, userSelect: 'none' }} onClick={onTap}>
+        OTA {OTA.id}{OTA.time ? ` · ${new Date(OTA.time).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}` : ''}
+      </div>
+      {otaSupported() && (
+        <div className="row" style={{ marginBottom: 8 }}>
+          {ota.status === 'ready'
+            ? <button className="btn btn-small" onClick={applyUpdate}>Update {ota.version} jetzt laden</button>
+            : <button className="btn btn-small btn-ghost" disabled={ota.status === 'checking' || ota.status === 'downloading'} onClick={() => checkForUpdate({ manual: true })}>Nach Updates suchen</button>}
+          <span className="muted" style={{ fontSize: 12 }}>
+            {{ checking: 'Suche …', downloading: 'Lade Update …', current: 'Aktuell', error: `Fehler: ${ota.error}` }[ota.status] ?? ''}
+          </span>
+        </div>
+      )}
+      {CHANGELOG.slice(0, showAll ? CHANGELOG.length : 1).map((e) => (
+        <div key={e.version} className="changelog">
+          <b>{e.version}</b> <span className="muted">{e.date}</span>
+          <ul>{e.changes.map((c) => <li key={c}>{c}</li>)}</ul>
+        </div>
+      ))}
+      {CHANGELOG.length > 1 && (
+        <button className="btn btn-small btn-ghost" onClick={() => setShowAll(!showAll)}>
+          {showAll ? 'Weniger' : `Ältere Versionen (${CHANGELOG.length - 1})`}
+        </button>
+      )}
+    </Sheet>
+  );
+}
+
+export default function SettingsPanel({ game, actions, cloud, telemetry, online }) {
+  const [sheet, setSheet] = useState(null);
+  const [taps, setTaps] = useState(0);
+  const [cut, setCut] = useState(cutscenesEnabled);
+  const [notify, setNotify] = useState(notifyEnabled);
+  const [a, setA] = useState(getAudio);
+  const [notation, setNotationState] = useState(getNotation);
+  useEffect(() => onCutsceneSetting(setCut), []);
+  useEffect(() => onAudioChange(setA), []);
+  useEffect(() => { if (sheet == null) setNotationState(getNotation()); }, [sheet]);
+  const close = () => setSheet(null);
+  const guideOn = !game.guide?.off;
+  const hasGuides = unlockedGuides(game).length > 0;
   const tapVersion = () => {
     const n = taps + 1;
     if (n >= 7) { actions.toggleDev?.(); setTaps(0); } else setTaps(n);
   };
+  const sound = [a.sfx && 'Effekte', a.music && 'Musik'].filter(Boolean).join(' · ');
   return (
-    <div className="settings">
-      <div className="stat-row">
-        <div className="card stat"><b>{fmt(game.stats.kills)}</b><span>💀 Gegner</span></div>
-        <div className="card stat"><b>{fmt(game.stats.bossKills)}</b><span>👹 Bosse</span></div>
-        <div className="card stat"><b>{game.roster.length}</b><span>👥 Crew</span></div>
-      </div>
+    <div className="settings opt-list">
+      <List>
+        <CloudRow cloud={cloud} online={online} game={game} onRename={actions.renameCompany} />
+      </List>
 
-      <div className="card">
-        <button className="btn btn-ghost stats-open" onClick={() => setStatsOpen(true)}>📊 Statistik</button>
-      </div>
-
-      {statsOpen && (
-        <Sheet title="📊 Statistik" onClose={() => setStatsOpen(false)}>
-          <StatsSheet game={game} />
-        </Sheet>
-      )}
-
-      <div className="card">
-        <div className="setting-row">
-          <span>💾 Spielstand <small className="muted">automatisch auf diesem Gerät</small></span>
-        {confirm ? (
-          <div className="row">
-            <button className="btn btn-small btn-danger" onClick={() => { actions.reset(); setConfirm(false); }}>
-              Löschen
-            </button>
-            <button className="btn btn-small btn-ghost" onClick={() => setConfirm(false)}>✕</button>
-          </div>
-        ) : (
-          <button className="btn btn-small btn-ghost" onClick={() => setConfirm(true)}>Zurücksetzen</button>
+      <List>
+        <ListRow icon="🔊" title="Ton" value={sound || 'aus'} onClick={() => setSheet('sound')} />
+        <ListRow icon="🔢" title="Zahlen" value={NOTATIONS.find((x) => x.id === notation)?.label} onClick={() => setSheet('notation')} />
+        <SwitchRow icon="🎬" title="Zwischensequenzen" checked={cut} onChange={setCutscenesEnabled} />
+        {hasGuides && <ListRow icon="🎓" title="Einführungen" value={onOff(guideOn)} onClick={() => setSheet('guide')} />}
+        {notifySupported() && (
+          <SwitchRow icon="🔔" title="Benachrichtigungen" sub="Mission fertig, Basis überfallen" checked={notify} onChange={(v) => { setNotifyEnabled(v); setNotify(v); }} />
         )}
-        </div>
-        <SaveTransfer actions={actions} />
-      </div>
+      </List>
 
-      <SoundRow />
-      <GuideRow game={game} actions={actions} />
-      <CutsceneRow game={game} actions={actions} />
-      <NotifyRow />
+      <List>
+        <ListRow icon="📊" title="Statistik" onClick={() => setSheet('stats')} />
+        <ListRow icon="📖" title="Story & Annalen" onClick={() => setSheet('annals')} />
+        <ListRow icon="💾" title="Spielstand" value="Export · Import" onClick={() => setSheet('saves')} />
+        {telemetry?.available && <ListRow icon="📈" title="Anonyme Spieldaten" value={onOff(telemetry.consent === 'yes')} onClick={() => setSheet('telemetry')} />}
+      </List>
 
-      <div className="card">
-        <div className="setting-row">
-          <span>🔢 Zahlen</span>
-          <div className="seg" role="group" aria-label="Zahlen-Schreibweise">
-            {NOTATIONS.map((x) => (
-              <button key={x.id} className={getNotation() === x.id ? 'on' : ''} onClick={() => actions.setNotation(x.id)}>{x.label}</button>
-            ))}
-          </div>
-        </div>
-      </div>
+      <List>
+        <ListRow icon="🆕" title={`Version ${APP_VERSION}`} sub="Neuigkeiten und Updates" onClick={() => setSheet('version')} />
+      </List>
 
-      {telemetry?.available && <TelemetryRow telemetry={telemetry} />}
-
-      <div className="card">
-        <h3 onClick={tapVersion} style={{ userSelect: 'none' }}>Version {APP_VERSION}</h3>
-        <div className="muted" style={{ fontSize: 12, marginBottom: 6 }}>
-          OTA {OTA.id}{OTA.time ? ` · ${new Date(OTA.time).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}` : ''}
-        </div>
-        {otaSupported() && (
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
-            {ota.status === 'ready'
-              ? <button className="btn btn-small" onClick={applyUpdate}>Update {ota.version} jetzt laden</button>
-              : <button className="btn btn-small btn-ghost" disabled={ota.status === 'checking' || ota.status === 'downloading'} onClick={() => checkForUpdate({ manual: true })}>Nach Updates suchen</button>}
-            <span className="muted" style={{ fontSize: 12 }}>
-              {{ checking: 'Suche …', downloading: 'Lade Update …', current: 'Aktuell', error: `Fehler: ${ota.error}` }[ota.status] ?? ''}
-            </span>
-          </div>
-        )}
-        {CHANGELOG.slice(0, showAll ? CHANGELOG.length : 1).map((e) => (
-          <div key={e.version} className="changelog">
-            <b>{e.version}</b> <span className="muted">{e.date}</span>
-            <ul>
-              {e.changes.map((c) => <li key={c}>{c}</li>)}
-            </ul>
-          </div>
-        ))}
-        {CHANGELOG.length > 1 && (
-          <button className="btn btn-small btn-ghost" onClick={() => setShowAll(!showAll)}>
-            {showAll ? 'Weniger' : `Ältere Versionen (${CHANGELOG.length - 1})`}
-          </button>
-        )}
-      </div>
+      {sheet === 'sound' && <SoundSheet onClose={close} />}
+      {sheet === 'notation' && <NotationSheet actions={actions} onClose={close} />}
+      {sheet === 'guide' && <GuideSheet game={game} actions={actions} onClose={close} />}
+      {sheet === 'stats' && <Sheet title="📊 Statistik" onClose={close}><StatsSheet game={game} /></Sheet>}
+      {sheet === 'annals' && <AnnalsSheet game={game} actions={actions} onClose={close} />}
+      {sheet === 'saves' && <SavesSheet actions={actions} onClose={close} />}
+      {sheet === 'telemetry' && <TelemetrySheet telemetry={telemetry} onClose={close} />}
+      {sheet === 'version' && <VersionSheet onClose={close} onTap={tapVersion} />}
     </div>
   );
 }

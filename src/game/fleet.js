@@ -27,8 +27,8 @@ export const FLEET = {
   // Station: Stufe = Dockplätze für Kreuzer. Ausbau auf Stufe 2/3 kostet x Stationspreis.
   docks: [1, 2, 3],
   upgrade: [0.8, 1.6],
-  rebuild: 0.5, // Neubau eines Schiffs nach Bauplan (nach dem Purge): halber Preis
-  rebuildStation: 0.6, // Neubau der Station nach dem Purge: x Stationspreis (Stufe 1)
+  rebuild: 0.5, // Neubau eines Schiffs nach Bauplan (nach der Invasion): halber Preis
+  rebuildStation: 0.6, // Neubau der Station nach der Invasion: x Stationspreis (Stufe 1)
   rebuildUpgrade: 0.5, // Ausbau bis zur früheren Stufe: halber Ausbaupreis, darüber voller Preis
   postGarrison: 1.1, // Garnison eines Planeten mit stationierter Verteidigungsflotte
   move: { mult: 3, time: 8 * 3600 }, // Station verlegen: x Stationspreis, Flugzeit
@@ -91,7 +91,7 @@ export const stationLevel = (state) => (hasStation(state) ? state.fleet.station.
 export const stationActive = (state) => hasStation(state) && !state.fleet.station.moving;
 export const stationSystem = (state) => (stationActive(state) ? state.fleet.station.system : null);
 
-/** Wrack der zerstörten Station (Purge): bleibt sichtbar an der alten Position, bis die Station neu gebaut ist. Alte Spielstände: beschädigte Station. */
+/** Wrack der zerstörten Station (Invasion): bleibt sichtbar an der alten Position, bis die Station neu gebaut ist. Alte Spielstände: beschädigte Station. */
 export function stationWreck(state) {
   const f = state.fleet;
   if (!f || hasStation(state)) return null;
@@ -109,7 +109,7 @@ export function rebuildSystem(state) {
 
 export const canBuildStation = (state) => stationReady(state) && !hasStation(state) && state.credits >= stationCost(state);
 
-/** Die Station wird über dem Heimatsystem gebaut (nach dem Purge am Wrack, falls dort noch ein Planet dir gehört). Verlegen ist die große, teure Entscheidung. */
+/** Die Station wird über dem Heimatsystem gebaut (nach der Invasion am Wrack, falls dort noch ein Planet dir gehört). Verlegen ist die große, teure Entscheidung. */
 export function buildStation(state) {
   if (!canBuildStation(state)) return state;
   const f = getFleet(state);

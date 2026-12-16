@@ -1,4 +1,5 @@
 import MomentToasts from './components/MomentToasts.jsx';
+import { SafeBoundary } from './safe.jsx';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import * as G from './game/engine.js';
 import { loadGame, saveGame, deleteSave, exportCode, importCode } from './game/save.js';
@@ -15,8 +16,11 @@ import { startOta } from './native/ota.js';
 import CloudChoiceModal from './components/CloudChoiceModal.jsx';
 import { useCloudSync } from './online/useCloudSync.js';
 import { useTelemetry } from './online/useTelemetry.js';
+import { useOnline } from './online/useOnline.js';
+import * as ON from './game/online.js';
 import DevPanel from './components/DevPanel.jsx';
 import * as W from './game/war.js';
+import * as O from './game/occupation.js';
 import * as F from './game/fleet.js';
 import * as FL from './game/flotilla.js';
 import * as SG from './game/siege.js';
@@ -25,13 +29,14 @@ import * as D from './game/dev.js';
 import { syncDaily, claimDaily } from './game/daily.js';
 import { startResearch, syncResearch, seeRelics } from './game/meta.js';
 import { sendExpedition, claimExpedition } from './game/expedition.js';
-import { sendMission, toggleGuard } from './game/base.js';
+import { sendMission, toggleGuard, setDefenderVehicle } from './game/base.js';
 import { autoTeam } from './game/balance.js';
 import CampPanel from './components/CampPanel.jsx';
 import { tabBadges } from './game/badges.js';
 import { onboardingHint } from './game/hints.js';
 import { pendingGuide, markGuideSeen, skipAllGuides, enableGuides, guideOf } from './game/guide.js';
 import GuideCard from './components/GuideCard.jsx';
+import PageHead from './components/PageHead.jsx';
 import { fmt, setNotation } from './components/format.js';
 import { scheduleFor, cancelAll, askPermission, notifyEnabled } from './native/notify.js';
 import { play, unlockAudio } from './audio.js';
@@ -42,6 +47,7 @@ import SeasonChip from './components/SeasonChip.jsx';
 import { markStoryRead } from './game/story.js';
 import { pendingCutscene, markCutsceneSeen, replayCutscene, onCutsceneSetting } from './game/cutscenes.js';
 import Cutscene from './components/Cutscene.jsx';
+import { placeNow } from './game/place.js';
 import WarReport from './components/WarReport.jsx';
 import { markSeen as markWarSeen, hasUnseen as warHasUnseen } from './game/chronicle.js';
 import { rollStart } from './game/startWorld.js';
@@ -49,7 +55,7 @@ import { rollStart } from './game/startWorld.js';
 const PANEL_MS = 500; // Takt für Panels außerhalb des Kampfs
 const OFFLINE_THRESHOLD = 10; // Sekunden: längere Lücken zählen als Offline-Zeit
 
-/** Holt einen geladenen Spielstand auf die Gegenwart: Saisonwechsel (Purge) und Offline-Zeit. */
+/** Holt einen geladenen Spielstand auf die Gegenwart: Saisonwechsel (Invasion) und Offline-Zeit. */
 function catchUp(saved, now = Date.now()) {
   const chk = checkSeason(saved, now);
   const base = chk.state;
@@ -63,7 +69,8 @@ function catchUp(saved, now = Date.now()) {
 
 function initGame() {
   const now = Date.now();
-  const saved = loadGame();
+  let saved = loadGame();
+  if (saved && !D.devEnabledFromUrl(window.location.search, readStore(D.DEV_FLAG_KEY))) saved = D.stripTestUnlocks(saved);
   if (!saved) return { game: { ...G.newGame(now, rollStart()), lastTick: now }, offline: null };
   return catchUp(saved, now);
 }
@@ -144,6 +151,8 @@ export default function App() {
   });
 
   const telemetry = useTelemetry(gameRef, cloud.user, wide);
+  // Echte Mitspieler: Schnappschüsse, Rivalen, Angriffe, Startwelt (online.js)
+  const online = useOnline(gameRef, cloud, (fn) => { forceRef.current = true; setGame((g) => fn(g)); });
 
   const toggleDev = () => setDev(dev.on ? { on: false, speed: 1, infinite: false } : { ...dev, on: true });
 
@@ -238,6 +247,11 @@ export default function App() {
     travel: act(G.travel),
     setAutoAdvance: act(G.setAutoAdvance),
     setAutoUpgrade: act(G.setAutoUpgrade),
+    toggleAutoUpgradeSkip: act(G.toggleAutoUpgradeSkip),
+    setAutoUpgradeTarget: act(G.setAutoUpgradeTarget),
+    buyVehicleCopy: act(G.buyVehicleCopy),
+    addToArmy: act(G.addToArmy),
+    removeFromArmy: act(G.removeFromArmy),
     openMarket: () => setTab('market'),
     upgrade: act(G.upgrade, 'upgrade'),
     toggleTeam: act(G.toggleTeam),
@@ -252,6 +266,7 @@ export default function App() {
     claimExpedition: act(claimExpedition, 'claim'),
     sendMission: act((g, ...a) => { if (notifyEnabled()) askPermission(); return sendMission(g, ...a); }),
     toggleGuard: act(toggleGuard),
+    setDefenderVehicle: act(setDefenderVehicle),
     hintsOff: act((s) => ({ ...s, hintsOff: true })),
     markGuideSeen: act((s, id) => markGuideSeen(s, id)),
     skipAllGuides: act(skipAllGuides),
@@ -275,6 +290,7 @@ export default function App() {
     toggleGarrison: act(W.toggleGarrison),
     callAlarm: act(W.callAlarm),
     abandonPlanet: act(W.abandonPlanet),
+    sacrificePlanet: act(O.sacrificePlanet),
     retireVeteran: act(W.retireVeteran),
     buySkill: act(W.buySkill),
     setWarp: act(W.setWarp),
@@ -301,6 +317,7 @@ export default function App() {
     upgradeEscort: act(FL.upgradeEscort),
     upgradeCruiser: act(FL.upgradeCruiser),
     repairFleet: act(FL.repairAll),
+    renameCompany: act(ON.setCompanyName),
     setNotation: (id) => { setNotation(id); forceRef.current = true; setGame((g) => ({ ...g })); },
     toggleDev: () => toggleDevRef.current(),
     exportSave: () => exportCode(gameRef.current),
@@ -332,7 +349,7 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="logo">
-          <span className="logo-mark">◉</span> NOVA <b>VANGUARD</b>
+          <span className="logo-mark">◉</span><span className="logo-text"> NOVA <b>VANGUARD</b></span>
         </div>
         <div className="topbar-right">
           <SeasonChip game={slowGame} actions={actions} />
@@ -342,11 +359,10 @@ export default function App() {
         </div>
       </header>
 
-      {telemetry.available && telemetry.consent == null && game.stats.kills >= 30 && (
+      {telemetry.showNotice && (
         <div className="hint-bar">
-          <span className="hint-text">📊 Anonyme Spieldaten senden, um das Spiel zu verbessern? Jederzeit in den Optionen änderbar.</span>
-          <button className="btn btn-small" onClick={() => telemetry.choose('yes')}>Ja</button>
-          <button className="btn btn-small btn-ghost" onClick={() => telemetry.choose('no')}>Nein</button>
+          <span className="hint-text" title="Anonyme Spieldaten helfen, das Spiel zu verbessern. Abschalten geht jederzeit in den Optionen.">📊 Anonyme Spieldaten aktiv</span>
+          <button className="btn btn-small" onClick={telemetry.acknowledge}>Verstanden</button>
         </div>
       )}
       {hint && (
@@ -359,15 +375,15 @@ export default function App() {
       <main className={`layout ${battleMode ? 'mode-battle' : 'mode-panel'}`}>
         <section className="battle-col">
           {wide || battleMode ? (
-            <BattlePanel game={game} actions={actions} />
+            <SafeBoundary name="kampf-tab"><BattlePanel game={game} actions={actions} /></SafeBoundary>
           ) : (
-            <BattleStrip game={game} actions={actions} onOpen={() => setTab('battle')} />
+            <SafeBoundary name="kampfleiste" silent><BattleStrip game={game} actions={actions} onOpen={() => setTab('battle')} /></SafeBoundary>
           )}
         </section>
         <section className="side-col">
           <nav className="tabs">
             {TABS.filter((t) => !(wide && t.phoneOnly)).map((t) => (
-              <button key={t.id} className={tab === t.id ? 'tab active' : 'tab'} onClick={() => setTab(t.id)}>
+              <button key={t.id} data-guide={`tab-${t.id}`} className={tab === t.id ? 'tab active' : 'tab'} onClick={() => setTab(t.id)}>
                 <span className="tab-icon">{t.icon}</span>
                 <span>{t.label}</span>
                 {badges[t.id] && tab !== t.id && <i className="tab-badge" aria-label="Neu" />}
@@ -376,11 +392,14 @@ export default function App() {
           </nav>
           {!battleMode && (
             <div className="panel-scroll">
+              <PageHead tab={tab} />
+              <SafeBoundary name={`tab:${tab}`} resetKey={tab}>
               {tab === 'crew' && <MCrew game={slowGame} actions={actions} />}
               {tab === 'camp' && <MCamp game={slowGame} actions={actions} />}
               {tab === 'market' && <MMarket game={slowGame} actions={actions} />}
               {tab === 'map' && <MMap game={slowGame} actions={actions} />}
-              {tab === 'settings' && <SettingsPanel game={slowGame} actions={actions} cloud={cloud} telemetry={telemetry} />}
+              {tab === 'settings' && <SettingsPanel game={slowGame} actions={actions} cloud={cloud} telemetry={telemetry} online={online} />}
+              </SafeBoundary>
             </div>
           )}
         </section>
@@ -404,10 +423,13 @@ export default function App() {
 
       {cloud.choice && <CloudChoiceModal choice={cloud.choice} onPick={cloud.resolveChoice} />}
       <OtaUpdate />
-      <MomentToasts game={game} onScene={(sc) => setReplay((r) => r ?? sc)} hold={!!(cutscene || showGuide || awayOpen || offline || cloud.choice)} />
-      {showGuide && <GuideCard key={guide.id} guide={guide} onTab={setTab} onDone={() => { if (guideReplay) setGuideReplay(null); else actions.markGuideSeen(guide.id); }} onSkipAll={() => { setGuideReplay(null); actions.skipAllGuides(); }} />}
-      {cutscene && !cloud.choice && !offline && <Cutscene key={cutscene.id} scene={cutscene} onDone={() => { if (replay) setReplay(null); else { setCutDone((d) => [...d, cutscene.id]); actions.markCutsceneSeen(cutscene.id); } }} />}
-      {awayOpen && !offline && <WarReport game={game} onClose={() => { setAwayOpen(false); actions.markWarSeen(); }} />}
+      <SafeBoundary name="toasts" silent><MomentToasts game={game} onScene={(sc) => setReplay((r) => r ?? sc)} hold={!!(cutscene || showGuide || awayOpen || offline || cloud.choice)} /></SafeBoundary>
+      {showGuide && <SafeBoundary name="einfuehrung" silent><GuideCard key={guide.id} guide={guide} onTab={setTab} onDone={() => { if (guideReplay) setGuideReplay(null); else actions.markGuideSeen(guide.id); }} onSkipAll={() => { setGuideReplay(null); actions.skipAllGuides(); }} /></SafeBoundary>}
+      {cutscene && !cloud.choice && !offline && (() => {
+        const done = () => { if (replay) setReplay(null); else { setCutDone((d) => [...d, cutscene.id]); actions.markCutsceneSeen(cutscene.id); } };
+        return <SafeBoundary name="zwischensequenz" silent key={cutscene.id} onError={done}><Cutscene key={cutscene.id} scene={cutscene} placeFor={(theme, o) => placeNow(gameRef.current, { theme, ...(o ?? {}) })} onDone={done} /></SafeBoundary>;
+      })()}
+      {awayOpen && !offline && <SafeBoundary name="kriegsbericht" silent onError={() => { setAwayOpen(false); actions.markWarSeen(); }}><WarReport game={game} onClose={() => { setAwayOpen(false); actions.markWarSeen(); }} /></SafeBoundary>}
       {!cloud.choice && offline && <OfflineModal
         summary={offline}
         game={game}

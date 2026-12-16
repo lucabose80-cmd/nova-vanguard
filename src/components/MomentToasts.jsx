@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { detectMoments, MOMENT_MAX_QUEUE } from '../game/moments.js';
 import { play } from '../audio.js';
 import { cutscenesEnabled } from '../game/cutscenes.js';
+import { onNewsToast, newsText, newsIcon } from '../game/news.js';
 
 // Szenen: je Art das erste Mal immer, danach höchstens alle 20 Minuten (sonst nur Banner). Gemerkt im Browser.
 const LS = 'nova-vanguard-moment-scenes';
@@ -47,6 +48,12 @@ export default function MomentToasts({ game, hold, onScene }) {
     }
     if (rest.length) setQueue((q) => [...q, ...rest].slice(0, MOMENT_MAX_QUEUE));
   }, [game]);
+
+  // Galaxie-Meldungen anderer Kompanien kommen als Banner dazu
+  useEffect(() => onNewsToast((items) => {
+    const ms = items.slice(-2).map((n) => ({ id: `news-${n.id}`, icon: newsIcon(n), title: 'Galaxie-Meldung', text: newsText(n), tone: 'neutral', sound: null, hold: 4200 }));
+    setQueue((q) => [...q, ...ms].slice(0, MOMENT_MAX_QUEUE));
+  }), []);
 
   const id = cur?.id;
   useEffect(() => {

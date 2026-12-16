@@ -38,8 +38,8 @@ export function annals(state, now = Date.now()) {
 
 /** Zwischensequenz für einen Eintrag: Kapiteltext, Ehrentitel, eigene Gefallene. */
 export function annalScene(entry) {
-  if (entry.prehistory) return build(`annal-pre-${entry.year}`, `${entry.year} NZ: ${entry.title}`, entry.text, ['ruins', 'dusk'], { replay: true });
+  if (entry.prehistory) return build(`annal-pre-${entry.year}`, `${entry.year} NZ: ${entry.title}`, entry.text, ['ruins', 'dusk'], { replay: true, noPlace: true });
   const text = [entry.text, ...(entry.honors ?? []).map((h) => h.line), entry.fallenLine].filter(Boolean).join(' ');
   const theme = entry.outcome == null ? 'dawn' : OUTCOME_THEME[entry.outcome];
-  return build(`annal-${entry.seasonId}`, `${entry.year} NZ: ${entry.title}`, text, ['dusk', theme, 'camp'], { replay: true });
+  return build(`annal-${entry.seasonId}`, `${entry.year} NZ: ${entry.title}`, text, ['dusk', theme, 'camp'], { replay: true, noPlace: true });
 }

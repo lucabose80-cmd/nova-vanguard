@@ -51,6 +51,18 @@ function describeUser(u) {
   };
 }
 
+/** Native Google-Anmeldung in der APK (das Web-Popup funktioniert in der WebView nicht). */
+async function nativeGoogleCredential(A) {
+  const { Capacitor } = await import('@capacitor/core');
+  if (!Capacitor.isNativePlatform()) return null;
+  const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+  // skipNativeAuth: nur das Google-Token holen, angemeldet wird mit dem Web-SDK (ein Konto, ein Zustand)
+  const res = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true });
+  const idToken = res.credential?.idToken;
+  if (!idToken) throw Object.assign(new Error('Kein Google-Token erhalten'), { code: 'native/no-token' });
+  return A.GoogleAuthProvider.credential(idToken, res.credential?.accessToken ?? undefined);
+}
+
 const POPUP_FALLBACK = new Set(['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment']);
 
 export async function signInWithGoogle() {
@@ -58,6 +70,19 @@ export async function signInWithGoogle() {
   const provider = new A.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   const current = auth.currentUser;
+  const native = await nativeGoogleCredential(A);
+  if (native) {
+    if (current?.isAnonymous) {
+      try {
+        await A.linkWithCredential(current, native);
+        return;
+      } catch (e) {
+        if (e.code !== 'auth/credential-already-in-use') throw e;
+      }
+    }
+    await A.signInWithCredential(auth, native);
+    return;
+  }
   try {
     if (current?.isAnonymous) {
       // Gastkonto in ein Google-Konto umwandeln, Spielstand bleibt erhalten
@@ -89,6 +114,10 @@ export async function signInAsGuest() {
 
 export async function signOutUser() {
   const { auth, A } = await load();
+  try {
+    const { Capacitor } = await import('@capacitor/core');
+    if (Capacitor.isNativePlatform()) (await import('@capacitor-firebase/authentication')).FirebaseAuthentication.signOut({}).catch(() => {});
+  } catch { /* ignore */ }
   await A.signOut(auth);
 }
 
@@ -137,4 +166,147 @@ export async function deleteCloud(uid) {
 export async function sendTelemetry(doc) {
   const { db, F } = await load();
   await F.setDoc(F.doc(db, 'telemetry', doc.sid), { ...doc, serverAt: F.serverTimestamp() });
+}
+
+// ---- Push / Angriffsmeldungen (siehe docs/push-und-apk-anmeldung.md) ----
+
+/** Eigenes Gerät für Push registrieren: ein Token pro Konto (zuletzt genutztes Gerät gewinnt). */
+export async function savePushToken(uid, token, platform = 'android') {
+  const { db, F } = await load();
+  await F.setDoc(F.doc(db, 'pushTokens', uid), { token, platform, updatedAt: F.serverTimestamp() });
+}
+
+export async function clearPushToken(uid) {
+  const { db, F } = await load();
+  await F.deleteDoc(F.doc(db, 'pushTokens', uid));
+}
+
+/** Aktuelles Firebase-ID-Token (für den Push-Versand über /api/push). */
+export async function getIdToken() {
+  const { auth } = await load();
+  return auth.currentUser ? auth.currentUser.getIdToken() : null;
+}
+
+/** Angreifer legt einen Alarm für den Verteidiger an. Rückgabe: Alarm-ID. */
+export async function createAlert(fromUid, targetUid, { kind, text, arriveAt }) {
+  const { db, F } = await load();
+  const ref = F.doc(F.collection(db, 'alerts', targetUid, 'items'));
+  await F.setDoc(ref, { from: fromUid, kind, text: String(text).slice(0, 140), arriveAt: arriveAt ?? null, pushed: false, createdAt: Date.now(), serverAt: F.serverTimestamp() });
+  return ref.id;
+}
+
+/** Neue Alarme für mich seit `since` (ms). Für Abfrage beim Öffnen/Zurückkehren. */
+export async function fetchAlerts(uid, since = 0) {
+  const { db, F } = await load();
+  const q = F.query(F.collection(db, 'alerts', uid, 'items'), F.where('createdAt', '>', since), F.orderBy('createdAt', 'desc'), F.limit(20));
+  const snap = await F.getDocs(q);
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+// ---------- Echte Mitspieler (src/game/online.js, useOnline.js) ----------
+
+const ATTACK_WINDOW = 6 * 3600e3; // höchstens ein Angriff je Ziel und 6-Stunden-Fenster (Dokument-ID, siehe firestore.rules)
+const toMs = (t) => (t && typeof t.toMillis === 'function' ? t.toMillis() : typeof t === 'number' ? t : 0);
+
+/** Eigenen Schnappschuss veröffentlichen (merge: lastAttack bleibt erhalten). */
+export async function publishSnapshot(uid, snap) {
+  const { db, F } = await load();
+  await F.setDoc(F.doc(db, 'players', uid), { ...snap, seen: F.serverTimestamp() }, { merge: true });
+}
+
+/** Alle Spieler, die seit sinceMs online waren (höchstens 60). seen in ms. */
+export async function fetchRoster(sinceMs) {
+  const { db, F } = await load();
+  const q = F.query(F.collection(db, 'players'), F.where('seen', '>=', F.Timestamp.fromMillis(sinceMs)), F.limit(60));
+  const snap = await F.getDocs(q);
+  return snap.docs.map((d) => ({ ...d.data(), uid: d.id, seen: toMs(d.data().seen), lastAttack: toMs(d.data().lastAttack) }));
+}
+
+/**
+ * Angriff melden: Ereignis für den Verteidiger plus Zeitstempel im eigenen Spielerdokument, in EINEM Schreibvorgang
+ * (die Regeln prüfen damit den Mindestabstand zwischen zwei Angriffen). Gibt die Ereignis-ID zurück.
+ */
+export async function sendAttack(uid, ev) {
+  const { db, F } = await load();
+  const id = `${ev.target}_${Math.floor(Date.now() / ATTACK_WINDOW)}`;
+  const batch = F.writeBatch(db);
+  batch.set(F.doc(db, 'players', uid), { lastAttack: F.serverTimestamp() }, { merge: true });
+  batch.set(F.doc(db, 'attacks', id), {
+    attacker: uid,
+    target: ev.target,
+    aName: ev.aName,
+    aIcon: ev.aIcon,
+    won: !!ev.won,
+    seed: ev.seed,
+    hpB: ev.hpB,
+    atkPower: ev.atkPower,
+    defPower: ev.defPower,
+    battle: JSON.stringify({ a: ev.a, b: ev.b }),
+    seen: false,
+    at: F.serverTimestamp(),
+  });
+  await batch.commit();
+  return id;
+}
+
+/** Ungelesene Angriffe auf dich. */
+export async function fetchIncoming(uid) {
+  const { db, F } = await load();
+  const q = F.query(F.collection(db, 'attacks'), F.where('target', '==', uid), F.where('seen', '==', false), F.limit(10));
+  const snap = await F.getDocs(q);
+  return snap.docs.map((d) => {
+    const x = d.data();
+    let battle = {};
+    try { battle = JSON.parse(x.battle); } catch { /* beschädigt: Prüfung verwirft es */ }
+    return { ...x, ...battle, id: d.id, at: toMs(x.at) };
+  });
+}
+
+export async function markAttackSeen(id) {
+  const { db, F } = await load();
+  await F.updateDoc(F.doc(db, 'attacks', id), { seen: true });
+}
+
+/** Startwelt beanspruchen (Transaktion): frei, eigene oder lange verwaist. Gibt { ok, owner } zurück. */
+export async function claimStart(uid, wid, release = null) {
+  const { db, F } = await load();
+  const ref = F.doc(db, 'starts', wid);
+  return F.runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const cur = snap.exists() ? snap.data() : null;
+    const stale = cur && toMs(cur.seen) < Date.now() - 21 * 24 * 3600e3;
+    if (cur && cur.uid !== uid && !stale) return { ok: false, owner: cur.uid };
+    if (release && release !== wid) {
+      const old = F.doc(db, 'starts', release);
+      const o = await tx.get(old);
+      if (o.exists() && o.data().uid === uid) tx.delete(old);
+    }
+    tx.set(ref, { uid, seen: F.serverTimestamp() });
+    return { ok: true, owner: uid };
+  });
+}
+
+/** Belegte Startwelten (ID -> { uid, seen }). */
+export async function fetchStarts() {
+  const { db, F } = await load();
+  const snap = await F.getDocs(F.collection(db, 'starts'));
+  return Object.fromEntries(snap.docs.map((d) => [d.id, { uid: d.data().uid, seen: toMs(d.data().seen) }]));
+}
+
+// ---------- Galaxie-Meldungen (src/game/news.js) ----------
+
+/** Meldung veröffentlichen (nur anlegen; die ID enthält die eigene UID, so wird nichts doppelt gemeldet). */
+export async function publishNews(uid, item, company) {
+  const { db, F } = await load();
+  const doc = { uid, name: company.name, icon: company.icon ?? '', kind: item.kind, pid: item.pid, planet: item.planet, at: F.serverTimestamp() };
+  if (item.target) doc.target = item.target;
+  await F.setDoc(F.doc(db, 'news', `${uid}_${item.key}`), doc);
+}
+
+/** Jüngste Meldungen ab sinceMs (höchstens 15, neueste zuerst). at in ms. */
+export async function fetchNews(sinceMs) {
+  const { db, F } = await load();
+  const q = F.query(F.collection(db, 'news'), F.where('at', '>', F.Timestamp.fromMillis(sinceMs)), F.orderBy('at', 'desc'), F.limit(15));
+  const snap = await F.getDocs(q);
+  return snap.docs.map((d) => ({ ...d.data(), id: d.id, at: toMs(d.data().at) }));
 }

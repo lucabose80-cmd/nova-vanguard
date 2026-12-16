@@ -123,6 +123,8 @@ ctx.frontierZone = (state) => {
 };
 
 const K7 = WORLD[0];
+const HYP = WORLD[1];
+const hyperionDone = (state) => !!HYP && HYP.regions.every((r) => state.zones[G.zoneKey(HYP.id, r.id, ZONES_PER_REGION)]?.cleared);
 const k7Done = (state) => K7.regions.every((r) => state.zones[G.zoneKey(K7.id, r.id, ZONES_PER_REGION)]?.cleared);
 
 /** Wie App.catchUp: Saison prüfen, Offline-Zeit, Bastion verbuchen. */
@@ -254,6 +256,8 @@ try {
       incomeWindow.push([t, earned]);
       while (incomeWindow.length > 1 && incomeWindow[1][0] <= t - 600) incomeWindow.shift();
       metrics.maxPlanets = Math.max(metrics.maxPlanets, W.heldPlanets(s).length);
+      metrics.maxSystems = Math.max(metrics.maxSystems ?? 0, W.systemBonusList(s).filter((x) => !WD.SYSTEMS[x.id]?.home).length);
+      if (!metrics.hyperionCleared && hyperionDone(s) && SE.getSeason(s).id === season) metrics.hyperionCleared = +((nowMs() - SE.seasonStart(season)) / 3600e3).toFixed(1);
       metrics.maxClaimed = Math.max(metrics.maxClaimed, WD.SECTOR.planets.filter((p) => s.war?.sector?.[p.id]?.claimed).length);
       if (!metrics.k7Cleared && k7Done(s) && SE.getSeason(s).id === season) metrics.k7Cleared = +((nowMs() - SE.seasonStart(season)) / 3600e3).toFixed(1);
       if (metrics.purgeT != null && !metrics.k7ClearedAfterPurge && k7Done(s)) metrics.k7ClearedAfterPurge = +((t - metrics.purgeT) / 3600).toFixed(1);

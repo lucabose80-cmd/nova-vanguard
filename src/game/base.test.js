@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as G from './engine.js';
 import * as B from './base.js';
-import { WORLD } from './data.js';
+import { WORLD, VEHICLES } from './data.js';
 
 const T0 = Date.UTC(2026, 11, 10, 12);
 const H = 3600e3;
@@ -233,5 +233,89 @@ describe('Balancing-Altlasten (0.9.102)', () => {
     const strong = { ...s, roster: s.roster.map((c) => (c.id === 'b7' ? { ...c, level: 300 } : c)) };
     const withCruiser = { ...strong, fleet: { cruisers: [{ id: 'k1', crew: ['b7'] }] } };
     expect(B.raidPower(withCruiser)).toBeLessThan(B.raidPower(strong));
+  });
+});
+
+describe('Fahrzeuge: Mehrfachbesitz, Basisverteidigung, Auto-Upgrade', () => {
+  const withBase = (extra = {}) => ({ ...setup({ regions: 3, vehicles: { walker: 2, transport: 1 } }), ...extra });
+
+  it('nur EIN Fahrzeug verteidigt: Wahl, sonst das stärkste geparkte; aktives gilt nicht', () => {
+    const s = withBase();
+    expect(B.defenderVehicle(s)).toBe('walker');
+    expect(B.vehicleDefense(s)).toBeCloseTo(0.06 + 0.015 * 2, 5);
+    const pick = B.setDefenderVehicle(s, 'transport');
+    expect(B.defenderVehicle(pick)).toBe('transport');
+    expect(B.vehicleDefense(pick)).toBeCloseTo(0.06 + 0.015, 5);
+    expect(B.defenderVehicle(B.setDefenderVehicle(pick, 'transport'))).toBe('walker');
+    expect(B.defenderVehicle({ ...pick, vehicles: { ...pick.vehicles, active: 'transport' } })).toBe('walker');
+    expect(B.vehicleDefense({ ...s, vehicles: { owned: { walker: 30 }, active: null } })).toBe(B.VEHICLE_DEFENSE.max);
+  });
+
+  it('Verteidigung erhöht die Abwehrchance', () => {
+    const s = withBase();
+    const none = { ...s, vehicles: { owned: {}, active: null } };
+    expect(B.raidClash(s, 1e6).chance).toBeGreaterThanOrEqual(B.raidClash(none, 1e6).chance);
+  });
+
+  it('zweites Exemplar braucht einen Kreuzer und zählt bei Missionen', () => {
+    let s = withBase({ credits: 1e12 });
+    expect(G.canBuyCopy(s, 'transport')).toBe(false);
+    expect(G.buyVehicleCopy(s, 'transport')).toBe(s);
+    s = { ...s, fleet: { ...(s.fleet ?? {}), cruisers: [{ id: 'k1', crew: [] }] } };
+    expect(G.vehicleCopyCap(s)).toBe(2);
+    const s2 = G.buyVehicleCopy(s, 'transport');
+    expect(G.vehicleCount(s2, 'transport')).toBe(2);
+    expect(G.canBuyCopy(s2, 'transport')).toBe(false);
+    const a = B.sendMission(s2, 'supply', ['b0'], 1, T0);
+    expect(a.expeditions).toHaveLength(1);
+    expect(B.missionBlock(a, 'supply', ['b1'])).toBeNull();
+    const b = B.sendMission(a, 'supply', ['b1'], 1, T0);
+    expect(B.missionBlock(b, 'supply', ['b2'])).toBeTruthy();
+  });
+
+  it('Fahrzeug-Armee: Plätze durch Kreuzer, 50 % Bonus, Exemplare werden nicht doppelt genutzt', () => {
+    let s = withBase({ credits: 1e12 });
+    expect(G.armySlots(s)).toBe(0);
+    expect(G.addToArmy(s, 'walker')).toBe(s);
+    s = { ...s, fleet: { ...(s.fleet ?? {}), cruisers: [{ id: 'k1', crew: [] }, { id: 'k2', crew: [] }] } };
+    expect(G.armySlots(s)).toBe(2);
+    const ids = Object.keys(s.vehicles.owned);
+    const other = ids.find((i) => i !== s.vehicles.active && VEHICLES[i].kind === 'ground');
+    if (other) {
+      const a = G.addToArmy(s, other);
+      expect(G.armyList(a)).toEqual([other]);
+      expect(G.addToArmy(a, other)).toBe(a); // kein zweites Exemplar
+      const key = Object.keys(VEHICLES[other].bonus)[0];
+      expect(G.armyBonus(a)[key]).toBeCloseTo(G.vehicleBonus(a, { id: other, level: a.vehicles.owned[other] })[key] * G.ARMY_SHARE);
+      expect(G.armyList(G.removeFromArmy(a, other))).toEqual([]);
+    }
+    // aktives Fahrzeug zweimal: Exemplar kaufen, dann darf eins als Begleiter mit
+    const act = 'walker';
+    s = { ...s, vehicles: { ...s.vehicles, active: act } };
+    const c = G.buyVehicleCopy(s, act);
+    expect(G.armyList(G.addToArmy(c, act))).toEqual([act]);
+    expect(G.armyList(G.addToArmy(s, act))).toEqual([]);
+  });
+
+  it('Auto-Upgrade wählt Ziel Crew, Fahrzeuge oder beides', () => {
+    const base = { ...withBase(), command: { points: 10, skills: { autopilot: 1 } }, autoUpgrade: true, credits: 1e9 };
+    const veh = G.autoUpgrade(G.setAutoUpgradeTarget(base, 'vehicles'));
+    expect(veh.roster[0].level).toBe(base.roster[0].level);
+    expect(veh.vehicles.owned.walker).toBeGreaterThan(2);
+    const crew = G.autoUpgrade(G.setAutoUpgradeTarget(base, 'crew'));
+    expect(crew.vehicles.owned.walker).toBe(2);
+    expect(G.setAutoUpgradeTarget(base, 'x')).toBe(base);
+  });
+});
+
+describe('Auto-Upgrade: Ausnahmen', () => {
+  it('übersprungene Fahrzeuge werden nicht aufgerüstet', () => {
+    const s0 = { ...setup({ regions: 3, vehicles: { walker: 2, transport: 2 } }), command: { points: 10, skills: { autopilot: 1 } }, autoUpgrade: true, autoUpgradeTarget: 'vehicles', credits: 1e9 };
+    const s = G.toggleAutoUpgradeSkip(s0, 'walker');
+    expect(G.autoUpgradeSkipped(s, 'walker')).toBe(true);
+    const n = G.autoUpgrade(s);
+    expect(n.vehicles.owned.walker).toBe(2);
+    expect(n.vehicles.owned.transport).toBeGreaterThan(2);
+    expect(G.autoUpgradeSkipped(G.toggleAutoUpgradeSkip(s, 'walker'), 'walker')).toBe(false);
   });
 });

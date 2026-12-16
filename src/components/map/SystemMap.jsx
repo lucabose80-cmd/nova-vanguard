@@ -13,8 +13,11 @@ import { PLANET_TYPES, BASE_TYPE, DORMANT, ORBIT } from '../../game/planetData.j
 import CoreBrood from '../CoreBrood.jsx';
 import { collapseOutlook } from '../../game/season.js';
 import { SystemBonusLine } from './GalaxySystemsMap.jsx';
+import { SystemActivity } from './ActivityLayer.jsx';
+import { mapActivity } from '../../game/activity.js';
 import { markersByPlanet as fleetsByPlanet, markersBySystem as fleetsBySystem, MARKER_ICON } from '../../game/siege.js';
 import { placeLabels, separate } from './mapLabels.js';
+import { planetImageUrl } from '../../pixel/planetSurface.js';
 import { SYSTEM_MAPS, systemOfBody, orbitPoint, rnd, starfield } from './mapLayout.js';
 
 const SUBW = 4.7;
@@ -25,6 +28,13 @@ const LOOK = {
   p1: ['#e09a48', '#8a4a2a', '#24131a'],
   p2: ['#c8d8ee', '#5a6a8a', '#10141f'],
 };
+/** Oberflächenbild (Kugel mit Licht) passend zum Planetentyp, für die Karte. */
+function surfaceOf(id, type, r) {
+  const t = type ?? BASE_TYPE[id] ?? 'rock';
+  const cols = lookOf(id, t);
+  const bands = worldLook(id)?.bands ?? PLANET_TYPES[t]?.look?.bands;
+  return planetImageUrl(t, cols, id, { size: r > 22 ? 128 : 96, bands, glow: PLANET_TYPES[t]?.look?.glow });
+}
 function lookOf(id, type) {
   if (LOOK[id]) return LOOK[id];
   const t = PLANET_TYPES[type ?? BASE_TYPE[id]];
@@ -57,6 +67,7 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
   const [sel, setSel] = useState(sys.orbits.find((o) => o.planet === loc.planet) ? loc.planet : (sys.orbits.find((o) => o.planet || o.war) ?? {}).planet ?? sys.orbits.find((o) => o.war)?.war);
   const war = War.getWar(game);
   const meta = SYSTEMS[sys.id] ?? {};
+  const activity = mapActivity(game).filter((a) => a.pid && (a.to === sys.id || a.from === sys.id));
 
   const cx = W / 2;
   const cy = H / 2;
@@ -151,8 +162,7 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
     .map((b) => ({ key: b.key, x: b.x, y: b.y, rad: b.rad ?? b.size, name: nameText(b), sub: subText(b), prio: b.key === sel ? 100 : b.mine || b.planet ? 50 : b.reach ? 30 : 10 }))];
   const obstacles = [
     { x: cx, y: cy, rad: wide ? 18 : 16 },
-    { x0: cx - 60, x1: cx + 60, y0: cy - (wide ? 36 : 33), y1: cy - (wide ? 18 : 16) },
-    ...bodies.filter((b) => b.moon).map((b) => ({ x: b.x, y: b.y, rad: 9 })),
+        ...bodies.filter((b) => b.moon).map((b) => ({ x: b.x, y: b.y, rad: 9 })),
     ...bodies.filter((b) => b.wp && !b.moon && b.sp).flatMap((b) => (fleets[b.key] ?? []).slice(0, 4).map((m, k) => ({ x0: b.x + b.size * (wide ? 1 : 0.85) + 2, x1: b.x + b.size * (wide ? 1 : 0.85) + 24, y0: b.y - b.size * (wide ? 1 : 0.85) + k * 11 - 8, y1: b.y - b.size * (wide ? 1 : 0.85) + k * 11 + 3 }))),
   ];
   const labels = placeLabels(labelItems, { obstacles, bounds: { x0: 2, y0: 2, x1: W - 2, y1: H - 2 }, subFor: (it) => wide || it.key === sel });
@@ -213,14 +223,13 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                   })}
                 </g>
               ) : b.moon ? null : (
-                <ellipse key={`o${b.i}`} cx={cx} cy={cy} rx={b.rx} ry={b.ry} className={`sm-orbitline ${b.planet ? 'known' : ''} ${b.key === sel ? 'sel' : ''}`} />
+                b.planet || b.wp ? <ellipse key={`o${b.i}`} cx={cx} cy={cy} rx={b.rx} ry={b.ry} className={`sm-orbitline ${b.planet ? 'known' : ''} ${b.key === sel ? 'sel' : ''}`} /> : null
               ),
             )}
 
             {/* Sonne */}
             <circle cx={cx} cy={cy} r={wide ? 48 : 40} fill="url(#sm-sun)" className="sm-sunglow" />
             <circle cx={cx} cy={cy} r={wide ? 15 : 13} fill={sys.star.colors[0]} />
-            <text x={cx} y={cy - (wide ? 24 : 21)} textAnchor="middle" className="sm-sub">{sys.star.name.toUpperCase()}</text>
 
             {/* Flugrouten und Sprungpunkte */}
             {lanes.map(([a, b]) => (
@@ -246,6 +255,7 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                 ))}
               </g>
             ))}
+            <SystemActivity list={activity} sysId={sys.id} bodies={bodies.filter((b) => b.wp && b.sp).map((b) => ({ key: b.key, x: b.x, y: b.y, size: b.size * (b.moon ? 1 : wide ? 1 : 0.85) }))} sun={{ x: cx, y: cy }} corner={{ x: 18, y: H - 18 }} />
             {bodies.filter((b) => b.wp).sort((a, c) => (a.key === sel) - (c.key === sel)).map((b) => {
               const r = b.size * (b.moon ? 1 : wide ? 1 : 0.85);
               const n = b.sp?.owners.length || 1;
@@ -263,11 +273,8 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                       <circle key={k} cx={b.x + (rnd(b.key, k) - 0.5) * r * 2.2} cy={b.y + (rnd(b.key, k + 30) - 0.5) * r * 1.6} r={1.2 + rnd(b.key, k + 60) * r * 0.32} fill={`url(#sm-pl-${b.key})`} />
                     ))
                   ) : (
-                    <circle cx={b.x} cy={b.y} r={r} fill={`url(#sm-pl-${b.key})`} className="sm-body" />
+                    <image href={surfaceOf(b.key, b.wp.type, r)} x={b.x - r} y={b.y - r} width={r * 2} height={r * 2} className="sm-body" />
                   )}
-                  {look.bands && !look.debris && Array.from({ length: 3 }, (_, k) => (
-                    <ellipse key={`bd${k}`} cx={b.x} cy={b.y + (k - 1) * r * 0.42} rx={r * Math.sqrt(1 - ((k - 1) * 0.42) ** 2) * 0.96} ry={r * 0.09} fill={look.bands[k * 2 + 1]} opacity="0.45" pointerEvents="none" />
-                  ))}
                   {look.rings && (
                     <>
                       <clipPath id={`sm-front-${b.key}`}>
@@ -293,9 +300,9 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                   {b.sp.owners.every((o) => o === 'purge') && iconUrl('nest') && (
                     <image href={iconUrl('nest')} x={b.x + r * 0.45} y={b.y - r - 12} width="18" height="18" className="sm-nest" style={{ imageRendering: 'pixelated' }} />
                   )}
-                  {b.sp.claimed && !b.moon && <text x={b.x} y={b.y + 4} textAnchor="middle" className="sm-lock">👑</text>}
+                  {b.sp.claimed && !b.moon && <text x={b.x + r * 0.8} y={b.y - r * 0.55} textAnchor="middle" className="sm-lock">👑</text>}
                   {lab(b.key, 'name') && <text x={lab(b.key, 'name').x} y={lab(b.key, 'name').y} textAnchor="middle" className="sm-name">{nameText(b)}</text>}
-                  {(fleets[b.key] ?? []).slice(0, 4).map((m, k) => (
+                  {(b.key === sel ? fleets[b.key] ?? [] : []).slice(0, 4).map((m, k) => (
                     <text key={m.id} x={b.x + r + 3} y={b.y - r + 2 + k * 11} className={`sm-fleet ${m.kind}`}>
                       {m.posted ? '🛡️' : MARKER_ICON[m.kind] ?? '🛸'}{m.level}
                     </text>
@@ -312,11 +319,11 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                   <circle cx={b.x} cy={b.y} r={r + 14} fill="transparent" />
                   {sel === b.key && <circle cx={b.x} cy={b.y} r={r + 7} className="zn-selring" />}
                   {b.planet ? (
-                    <circle cx={b.x} cy={b.y} r={r} fill={`url(#sm-pl-${b.key})`} className="sm-body" />
+                    <image href={surfaceOf(b.key, null, r)} x={b.x - r} y={b.y - r} width={r * 2} height={r * 2} className="sm-body" />
                   ) : (
                     <circle cx={b.x} cy={b.y} r={r} className="sm-unknown" />
                   )}
-                  {st && (
+                  {st && b.key === sel && (
                     <circle
                       cx={b.x}
                       cy={b.y}
@@ -327,7 +334,7 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                     />
                   )}
                   {!b.planet && <text x={b.x} y={b.y + 4} textAnchor="middle" className="sm-q">?</text>}
-                  {st?.lock && <text x={b.x} y={b.y + 4} textAnchor="middle" className="sm-lock">🔒</text>}
+                  {st?.lock && <text x={b.x + r * 0.8} y={b.y - r * 0.55} textAnchor="middle" className="sm-lock">🔒</text>}
                   {st?.here && <path d={`M${b.x},${b.y - r - 7} l-6,-9 h12 Z`} className="zn-squad" />}
                   {st?.here && (
                     <g pointerEvents="none">

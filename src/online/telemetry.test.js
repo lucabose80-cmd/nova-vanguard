@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as G from '../game/engine.js';
-import { createCollector, frontierOf, setConsent, loadTelemetryMeta, shouldSend, teamSignature } from './telemetry.js';
+import { createCollector, dismissNotice, frontierOf, initTelemetryMeta, needsNotice, setConsent, loadTelemetryMeta, shouldSend, teamSignature } from './telemetry.js';
 
 const mem = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; };
 const mk = (now = 0) => createCollector({ meta: { cid: 'c1', first: 0, active: 0, frontier: 0 }, appVersion: 't', now });
@@ -13,6 +13,28 @@ describe('Telemetrie-Zustimmung', () => {
     expect(yes.cid).toBeTruthy();
     expect(setConsent('no', 2000, st)).toEqual({ consent: 'no' });
     expect(loadTelemetryMeta(st).cid).toBeUndefined();
+  });
+  it('ist standardmäßig an (Opt-out) und zeigt den Hinweis genau einmal', () => {
+    const st = mem();
+    const m = initTelemetryMeta(1000, st);
+    expect(m.consent).toBe('yes');
+    expect(m.cid).toBeTruthy();
+    expect(needsNotice(m)).toBe(true);
+    expect(needsNotice(dismissNotice(st))).toBe(false);
+    // zweiter Start: nichts Neues, Kennung bleibt
+    const again = initTelemetryMeta(2000, st);
+    expect(again.cid).toBe(m.cid);
+    expect(needsNotice(again)).toBe(false);
+  });
+  it('respektiert ein Ausschalten und bestehende Zustimmungen ohne Hinweis', () => {
+    const off = mem();
+    setConsent('no', 1000, off);
+    expect(initTelemetryMeta(2000, off).consent).toBe('no');
+    const old = mem();
+    old.setItem('nova-vanguard-telemetry-v1', JSON.stringify({ consent: 'yes', cid: 'alt', first: 1 }));
+    const m = initTelemetryMeta(3000, old);
+    expect(m.cid).toBe('alt');
+    expect(needsNotice(m)).toBe(false);
   });
   it('sendet nur mit Zustimmung, Anmeldung und Daten', () => {
     const c = mk();

@@ -1,4 +1,9 @@
+import { useState } from 'react';
 import { fmtDuration } from './format.js';
+import { ownCompany } from '../game/online.js';
+import Sheet from './Sheet.jsx';
+import { ListRow } from './ui.jsx';
+import '../ui-optionen.css';
 
 const STATUS = {
   loading: 'Verbinde …',
@@ -18,7 +23,65 @@ const ERRORS = {
   unavailable: 'Server nicht erreichbar. Es wird später erneut versucht.',
 };
 
-export default function CloudCard({ cloud }) {
+/** Mitspieler: eigener Kompanie-Name (für andere sichtbar) und wie viele echte Rivalen gerade da sind. */
+function OnlineRow({ online, game, uid, onRename }) {
+  const [edit, setEdit] = useState(null);
+  const comp = ownCompany(game, uid);
+  return (
+    <div className="online-row">
+      {edit == null ? (
+        <p>
+          Deine Kompanie: <b>{comp.icon} {comp.name}</b>{' '}
+          {onRename && <button className="btn btn-ghost btn-small" onClick={() => setEdit(comp.name)}>Umbenennen</button>}
+        </p>
+      ) : (
+        <div className="row">
+          <input value={edit} maxLength={24} onChange={(e) => setEdit(e.target.value)} aria-label="Kompanie-Name" />
+          <button className="btn btn-primary btn-small" onClick={() => { onRename(edit); setEdit(null); }}>OK</button>
+          <button className="btn btn-ghost btn-small" onClick={() => setEdit(null)}>Abbrechen</button>
+        </div>
+      )}
+      <p className="muted">
+        {online?.at
+          ? online.real
+            ? `${online.real} echte Mitspieler als Rivalen auf der Karte, Galaxie für ${online.players} Spieler.`
+            : 'Noch keine Mitspieler mit Station: Stellvertreter-Rivalen halten die Stellung.'
+          : 'Mitspieler werden geladen …'}
+      </p>
+    </div>
+  );
+}
+
+const SHORT = { loading: 'Verbinde …', 'signed-out': 'Nicht angemeldet', syncing: 'Gleiche ab …', synced: 'Gespeichert', choose: 'Stand wählen', outdated: 'Update nötig', error: 'Fehler' };
+
+/** Eine Zeile für Konto/Online-Spielstand; Details und Erklärung im Sheet. */
+export function CloudRow({ cloud, online, game, onRename }) {
+  const [open, setOpen] = useState(false);
+  if (!cloud.enabled) return <ListRow icon="☁️" title="Spielstand" sub="Nur auf diesem Gerät" />;
+  const { user, status } = cloud;
+  const sub = user ? `${user.anonymous ? 'Gast' : (user.name ?? user.email ?? 'Angemeldet')} · ${SHORT[status] ?? status}` : (SHORT[status] ?? status);
+  const sheet = open && (
+    <Sheet title="☁️ Online-Spielstand" onClose={() => setOpen(false)}>
+      <CloudCard cloud={cloud} online={online} game={game} onRename={onRename} bare />
+    </Sheet>
+  );
+  if (user) return <><ListRow icon="☁️" title="Online-Spielstand" sub={sub} onClick={() => setOpen(true)} className={`cloud-${status}`} />{sheet}</>;
+  return (
+    <>
+      <div className="list-row" data-guide="cloud">
+        <button type="button" className="lr-main" onClick={() => setOpen(true)}>
+          <span className="lr-icon" aria-hidden="true">☁️</span>
+          <span className="lr-text"><b>Online-Spielstand</b><small>{sub}</small></span>
+        </button>
+        <button className="btn btn-primary" onClick={cloud.signInGoogle} disabled={status === 'loading'}>Anmelden</button>
+      </div>
+      {sheet}
+    </>
+  );
+}
+
+export default function CloudCard({ cloud, online, game, onRename, bare }) {
+  const wrapCls = bare ? 'cloud-card' : 'card cloud-card';
   if (!cloud.enabled) {
     return (
       <div className="card">
@@ -30,8 +93,8 @@ export default function CloudCard({ cloud }) {
   const { user, status, error, lastSync } = cloud;
   const ago = lastSync ? fmtDuration((Date.now() - lastSync) / 1000) : null;
   return (
-    <div className="card cloud-card">
-      <h3>☁️ Online-Spielstand</h3>
+    <div className={wrapCls}>
+      {!bare && <h3>☁️ Online-Spielstand</h3>}
       {user ? (
         <>
           <p>
@@ -42,6 +105,7 @@ export default function CloudCard({ cloud }) {
             {STATUS[status] ?? status}
             {status === 'synced' && ago && <span className="muted"> vor {ago}</span>}
           </p>
+          {game && <OnlineRow online={online} game={game} uid={user.uid} onRename={onRename} />}
           {user.anonymous && (
             <p className="muted">Gastkonten gelten nur auf diesem Gerät. Mit Google verknüpfen, um auf Handy und PC denselben Stand zu spielen.</p>
           )}

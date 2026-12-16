@@ -155,9 +155,9 @@ function SeasonSheet({ game, actions, onClose }) {
         </div>
         <div className="muted">
           {ph.index === C.phases.length - 1 ? `${C.enemyName} greifen an. ` : `Nächste Phase in ${left(ph.left)}. `}
-          Das Finale endet in {left(ph.seasonLeft)}.
+          Die Invasion endet in {left(ph.seasonLeft)}.
         </div>
-        {ph.id === 'purge' && <div className="muted">⚠️ Im Finale ruhen alle Kämpfe zwischen Spielern. Alle stehen gegen {C.enemyName}.</div>}
+        {ph.id === 'purge' && <div className="muted">⚠️ In der Invasion ruhen alle Kämpfe zwischen Spielern. Alle stehen gegen {C.enemyName}.</div>}
         {open && <Bar value={front} max={1} label={`Front: ${Math.round(front * 100)} %`} />}</>}
 
         {revealed && (open ? (
@@ -209,7 +209,7 @@ function SeasonSheet({ game, actions, onClose }) {
             <div className="muted">
               🛡️ Bollwerk: {sh.n > 0
                 ? `${sh.n} gehaltene${sh.n === 1 ? 's System' : ' Systeme'}: Wellen-Siegchance +${Math.round(sh.waveChance * 100)} %, Bastion +${Math.round((sh.bastion - 1) * 100)} %, +${sh.survivors} Überlebende.`
-                : `Halte ein ganzes System (Systembonus), dann hilft es gegen den Purge: je System Wellen +${Math.round(cs.waveChance * 100)} %, Bastion +${Math.round(cs.bastion * 100)} %, dazu +${cs.survivors} Überlebende.`}
+                : `Halte ein ganzes System (Systembonus), dann hilft es gegen die Invasion: je System Wellen +${Math.round(cs.waveChance * 100)} %, Bastion +${Math.round(cs.bastion * 100)} %, dazu +${cs.survivors} Überlebende.`}
             </div>
           );
         })()}
@@ -231,7 +231,7 @@ function SeasonSheet({ game, actions, onClose }) {
         </div>
 
         <details>
-          <summary>Was das Finale nimmt</summary>
+          <summary>Was die Invasion nimmt</summary>
           <ul>
             <li>Fahrzeuge werden zerstört{plan.hangar ? ', eines bleibt im Hangar' : ''}. Baupläne bleiben, Neubau kostet 25 %.</li>
             <li>Die Kampagne ist befallen, nur {homeName()} Gebiet 1 bleibt.</li>
