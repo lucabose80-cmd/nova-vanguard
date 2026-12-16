@@ -10,7 +10,7 @@
 // Kreuzer: c.op = { kind: 'siege', rid, group, planet, left, total } beim Anflug,
 //          c.op = { kind: 'retreat', planet, left, total, losses } beim Rückflug zur Station.
 import { FLEET as SHIPS, SHIP_CLASSES, focusDef } from './shipData.js';
-import { simulateBattle, fleetPower, fleetLevel, composition, pvpFleet } from './spaceBattle.js';
+import { simulateBattle, fleetPower, fleetLevel, composition, pvpFleet, battleDigest } from './spaceBattle.js';
 import * as FL from './flotilla.js';
 import * as F from './fleet.js';
 import * as W from './war.js';
@@ -354,7 +354,7 @@ export function resolveSiege(state, war, cruisers, group, rng = Math.random) {
   const rivals = { ...siege0.rivals, [rid]: { ...(siege0.rivals?.[rid] ?? {}), alert: now + SIEGE.alert, ...(sim.won ? { down: now + SIEGE.down } : {}) } };
   // Echter Spieler: Ergebnis in den Postausgang, die Online-Schicht meldet es dem Verteidiger (online.js)
   const outbox = r.real
-    ? [...(siege0.outbox ?? []), { id: `${Math.floor(now)}-${rid}`, target: r.uid, won: sim.won, seed: seedOf(free, rid, 0), a: pvpFleet(sim.mine), b: pvpFleet(sim.foe), hpB: sim.mods.hp, atkPower: sim.mods.atkPower, defPower: sim.mods.defPower }].slice(-5)
+    ? [...(siege0.outbox ?? []), { id: `${Math.floor(now)}-${rid}`, target: r.uid, won: sim.won, seed: seedOf(free, rid, 0), a: pvpFleet(sim.mine), b: pvpFleet(sim.foe), hpB: sim.mods.hp, atkPower: sim.mods.atkPower, defPower: sim.mods.defPower, dg: battleDigest(sim.res), rname: r.name }].slice(-5)
     : siege0.outbox;
   const siege = { ...siege0, rivals, morale: { v: m2, until: now + SIEGE.moraleTime }, wins: (siege0.wins ?? 0) + (sim.won ? 1 : 0), raids: (siege0.raids ?? 0) + 1, ...(outbox ? { outbox } : {}) };
   let credits = 0;

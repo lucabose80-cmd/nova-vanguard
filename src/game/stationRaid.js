@@ -9,7 +9,7 @@
 // Fairness: Angreifer greifen nur an, wenn deine Abwehr >= 70 % ihrer Kraft hat (canTargetPlayer); sonst kommen sie nicht.
 // Underdog-Schutz (mehr Rumpf für dich), PvP-Deckel (pvpFleet), höchstens zwei Angriffe je Tag, Pause zwischen Angriffen.
 import { FLEET as SHIPS } from './shipData.js';
-import { simulateBattle, fleetPower, pvpFleet } from './spaceBattle.js';
+import { simulateBattle, fleetPower, pvpFleet, battleDigest } from './spaceBattle.js';
 import * as FL from './flotilla.js';
 import * as F from './fleet.js';
 import * as W from './war.js';
@@ -281,6 +281,7 @@ export function checkPlayerAttack(state, ev) {
   if (!(ev.hpB >= 1 && ev.hpB <= 3)) return 'Underdog-Schutz verändert';
   const res = simulateBattle(ev.a, ev.b, ev.seed, { hpB: ev.hpB });
   if ((res.winner === 'a') !== !!ev.won) return 'Ergebnis passt nicht zur Schlacht';
+  if (ev.dg && ev.dg !== battleDigest(res)) return 'Schlacht rechnet anders (Spielversion?)';
   const mine = fleetPower(pvpFleet(defenseSide(state).fleet));
   if (fleetPower(ev.b) < mine * 0.6) return 'Verteidigung zu schwach angesetzt';
   if (!W.canTargetPlayer(ev.atkPower ?? 0, ev.defPower ?? 0)) return '70-%-Regel verletzt';

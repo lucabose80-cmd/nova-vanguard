@@ -1,6 +1,16 @@
-export const APP_VERSION = '0.9.138';
+export const APP_VERSION = '0.9.139';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.139',
+    date: '2026-12-16',
+    changes: [
+      'Angriffe zwischen Spielern: Angreifer und Verteidiger sehen jetzt garantiert dieselbe Schlacht (gleiche Daten, gleicher Ablauf, gleiche Wiederholung)',
+      'Der Verteidiger rechnet nach und meldet zurück: „bestätigt“ oder „nicht anerkannt“ mit Grund, beim Angreifer erscheint das im Kriegslog',
+      'Angriffe kommen fast live an (Abgleich alle 30 Sekunden statt 3 Minuten), solange das Spiel offen ist',
+      'Schiffsstärken werden auf allen Geräten bitgleich berechnet',
+    ],
+  },
   {
     version: '0.9.138',
     date: '2026-12-16',

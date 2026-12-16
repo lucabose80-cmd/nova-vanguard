@@ -5,7 +5,7 @@ Sie soll so geschrieben sein, dass jemand (Mensch oder KI, auch in einer neuen S
 
 **Pflicht bei jedem PR:** Wer etwas Neues baut, ändert oder abschließt, trägt es hier ein (Abschnitt Features, Änderungen an Regeln, Offen-Liste). Siehe auch `CLAUDE.md`.
 
-- Stand dieser Datei: Version **0.9.138** (develop, 2026-12-16)
+- Stand dieser Datei: Version **0.9.139** (develop, 2026-12-16)
 - Changelog: `src/version.js` (`CHANGELOG`, neueste Version oben)
 - Detaildokumente zu einzelnen Systemen: `docs/` (Spielleiter, Fortschrittskurve, Push/APK-Anmeldung, Widgets)
 
@@ -140,6 +140,7 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Firebase-Projekt `nova-vanguard-ddaa6` (Spark, kostenlos). Config in `src/online/firebaseConfig.js`. Regeln: `firestore.rules`.
 - Login mit Google oder anonym. Cloud-Spielstand `saves/{uid}`, Abgleich: das zuletzt aktiv gespielte Gerät gewinnt (`sync.js`, PR 3 bzw. v0.6.0; Einrichtung seit 2026-12-11).
 - Echte Mitspieler (PR 149, v0.9.113): öffentlicher Schnappschuss `players/{uid}`, Roster, Angriffe `attacks/{ziel}_{6h-Fenster}`, Startwelt-Claim `starts/{welt}`, Galaxie-Summe der Beiträge (`online.js`, `useOnline.js`).
+- PvP-Synchronität (0.9.139): Beide Seiten sehen dieselbe Schlacht. Der Angriff trägt a, b, seed, hpB und einen Fingerabdruck `dg` (`spaceBattle.battleDigest`). Der Verteidiger rechnet nach und vergleicht (`checkPlayerAttack`, bei Abweichung z. B. andere Spielversion: verworfen) und schreibt `verdict` ('ok'/'rejected') und `vcode` (Grund) ins Angriffsdokument. Der Angreifer holt das Urteil alle 45 s (`fetchVerdicts`, `state.siege.sent`, `online.applyVerdict`) und sieht es im Kriegslog. Schiffswerte rechnen mit `detPow` (nur +, *, sqrt) statt Math.pow, damit jede Engine bitgleich rechnet. Abgleich der Angriffe alle 30 s (Firestore lite hat keine Live-Listener, echtes Live-Replay gleichzeitig online ist offen). **Neue Firestore-Regeln nötig** (Update-Regel für attacks erlaubt `verdict`/`vcode`): `firestore.rules` veröffentlichen. Tests: `src/game/online.test.js`, Regeln `scripts/online-rules-test.mjs` (Emulator), Zwei-Konten-Test gegen die echte Datenbank `npx vite-node scripts/online-live-test.mjs` (räumt Konten und Spielerdokumente auf; `attacks/*` ist per Regel nicht löschbar).
 - PvP ohne Server: Der Angreifer rechnet die Schlacht, der Verteidiger prüft nach (`stationRaid.checkPlayerAttack`), 70-%-Regel, Schutz 6 h nach einem Angriff, 10 Min. Abstand zwischen Angriffen.
 - Telemetrie anonym, standardmäßig an (Opt-out, v0.9.117): einmaliger Hinweis beim ersten Start, Abschalten in den Optionen. Sammlung `telemetry/{sid}`, Auswertung `scripts/analyze-telemetry.mjs` (PR 55, v0.9.34; Opt-out PR 157).
 - Push-Nachrichten: Token in `pushTokens/{uid}`, Versand über `api/push.js` (Vercel-Funktion, Dienstkonto in den Umgebungsvariablen), Fallback Abfrage beim Öffnen. Owner-Schritte in `docs/push-und-apk-anmeldung.md` (PR 145, v0.9.106).
@@ -294,4 +295,5 @@ Noch offen:
 2. `dist/index.html` mit Python so umbauen, dass alle CSS- und JS-Dateien eingebettet sind (Firebase-Chunks sind lazy und laufen im Artifact nicht).
 3. Ergebnis nach `/home/claude` kopieren und mit `publish_files` auf den Artifact-Slug `fd0008f7-b20c-45ce-ba65-7e4768eae238` veröffentlichen (`base_version` aus `get_artifact`).
 - 2026-12-16 (0.9.134): Armee-Begleiter im Bodenlager in eigener Reihe vorn (`campScene.js` view.army, `CampPanel.jsx`).
+- 2026-12-16 (0.9.139): PvP-Synchronität (Fingerabdruck, Urteil des Verteidigers, 30-s-Abgleich, detPow), siehe 3.11.
 - 2026-12-16 (0.9.138): Absturzschutz (SafeBoundary), Rendertest und Browser-Rauchtest eingetragen (3.15).

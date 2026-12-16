@@ -241,7 +241,7 @@ export async function sendAttack(uid, ev) {
     hpB: ev.hpB,
     atkPower: ev.atkPower,
     defPower: ev.defPower,
-    battle: JSON.stringify({ a: ev.a, b: ev.b }),
+    battle: JSON.stringify({ a: ev.a, b: ev.b, dg: ev.dg ?? null, ver: ev.ver ?? null, rname: ev.rname ?? null }),
     seen: false,
     at: F.serverTimestamp(),
   });
@@ -262,9 +262,25 @@ export async function fetchIncoming(uid) {
   });
 }
 
-export async function markAttackSeen(id) {
+/** Als gelesen markieren und dem Angreifer das Urteil mitgeben: 'ok' (verbucht, gleiche Schlacht) oder 'rejected' + Grund. */
+export async function markAttackSeen(id, verdict = null, code = null) {
   const { db, F } = await load();
-  await F.updateDoc(F.doc(db, 'attacks', id), { seen: true });
+  const data = { seen: true };
+  if (verdict) { data.verdict = verdict; data.vcode = String(code ?? '').slice(0, 60); }
+  await F.updateDoc(F.doc(db, 'attacks', id), data);
+}
+
+/** Urteile zu meinen gesendeten Angriffen (ids = Dokument-IDs). Gibt { id: { seen, verdict, vcode } } zurück. */
+export async function fetchVerdicts(ids) {
+  const { db, F } = await load();
+  const out = {};
+  for (const id of ids) {
+    try {
+      const d = await F.getDoc(F.doc(db, 'attacks', id));
+      if (d.exists()) out[id] = { seen: !!d.data().seen, verdict: d.data().verdict ?? null, vcode: d.data().vcode ?? '' };
+    } catch (e) { if (e?.code !== 'permission-denied') throw e; }
+  }
+  return out;
 }
 
 /** Startwelt beanspruchen (Transaktion): frei, eigene oder lange verwaist. Gibt { ok, owner } zurück. */
