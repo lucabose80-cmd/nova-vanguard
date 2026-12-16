@@ -235,3 +235,46 @@ describe('Balancing-Altlasten (0.9.102)', () => {
     expect(B.raidPower(withCruiser)).toBeLessThan(B.raidPower(strong));
   });
 });
+
+describe('Fahrzeuge: Mehrfachbesitz, Basisverteidigung, Auto-Upgrade', () => {
+  const withBase = (extra = {}) => ({ ...setup({ regions: 3, vehicles: { walker: 2, transport: 1 } }), ...extra });
+
+  it('geparkte Fahrzeuge verteidigen, aktives und Missions-Fahrzeug nicht, gedeckelt', () => {
+    const s = withBase();
+    expect(B.vehicleDefense(s)).toBeCloseTo(0.06 + 0.05, 5);
+    expect(B.vehicleDefense({ ...s, vehicles: { ...s.vehicles, active: 'walker' } })).toBeCloseTo(0.05, 5);
+    expect(B.vehicleDefense({ ...s, vehicles: { owned: { walker: 10, transport: 10, medevac: 10, bike: 10 }, active: null } })).toBe(B.VEHICLE_DEFENSE.max);
+  });
+
+  it('Verteidigung erhöht die Abwehrchance', () => {
+    const s = withBase();
+    const none = { ...s, vehicles: { owned: {}, active: null } };
+    expect(B.raidClash(s, 1e6).chance).toBeGreaterThanOrEqual(B.raidClash(none, 1e6).chance);
+  });
+
+  it('zweites Exemplar braucht einen Kreuzer und zählt bei Missionen', () => {
+    let s = withBase({ credits: 1e12 });
+    expect(G.canBuyCopy(s, 'transport')).toBe(false);
+    expect(G.buyVehicleCopy(s, 'transport')).toBe(s);
+    s = { ...s, fleet: { ...(s.fleet ?? {}), cruisers: [{ id: 'k1', crew: [] }] } };
+    expect(G.vehicleCopyCap(s)).toBe(2);
+    const s2 = G.buyVehicleCopy(s, 'transport');
+    expect(G.vehicleCount(s2, 'transport')).toBe(2);
+    expect(G.canBuyCopy(s2, 'transport')).toBe(false);
+    const a = B.sendMission(s2, 'supply', ['b0'], 1, T0);
+    expect(a.expeditions).toHaveLength(1);
+    expect(B.missionBlock(a, 'supply', ['b1'])).toBeNull();
+    const b = B.sendMission(a, 'supply', ['b1'], 1, T0);
+    expect(B.missionBlock(b, 'supply', ['b2'])).toBeTruthy();
+  });
+
+  it('Auto-Upgrade wählt Ziel Crew, Fahrzeuge oder beides', () => {
+    const base = { ...withBase(), command: { points: 10, skills: { autopilot: 1 } }, autoUpgrade: true, credits: 1e9 };
+    const veh = G.autoUpgrade(G.setAutoUpgradeTarget(base, 'vehicles'));
+    expect(veh.roster[0].level).toBe(base.roster[0].level);
+    expect(veh.vehicles.owned.walker).toBeGreaterThan(2);
+    const crew = G.autoUpgrade(G.setAutoUpgradeTarget(base, 'crew'));
+    expect(crew.vehicles.owned.walker).toBe(2);
+    expect(G.setAutoUpgradeTarget(base, 'x')).toBe(base);
+  });
+});

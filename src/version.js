@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.114';
+export const APP_VERSION = '0.9.115';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.115',
+    date: '2026-12-16',
+    changes: [
+      'Auto-Upgrade rüstet jetzt auch Fahrzeuge auf. Neben dem 🤖-Knopf im Crew-Tab wählst du, was drankommt: 👥🚚 beides, 👥 nur Crew, 🚚 nur Fahrzeuge',
+      'Fahrzeuge in der Garage helfen bei der Basisverteidigung: jedes daheim geparkte Exemplar gibt den Verteidigern +4 % plus 1 % je Stufe, höchstens +25 %. Fahrzeuge im Einsatz beim Trupp oder auf Mission zählen nicht',
+      'Mehrere gleiche Fahrzeuge: Mit Kreuzern kannst du im Hangar (➕) weitere Exemplare kaufen, bis zu 4 (1 + Kreuzer). Sie teilen die Stufe und erlauben mehrere gleichartige Missionen gleichzeitig',
+    ],
+  },
   {
     version: '0.9.114',
     date: '2026-12-16',
