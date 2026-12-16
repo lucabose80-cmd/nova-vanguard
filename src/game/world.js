@@ -67,7 +67,8 @@ export function shiftHue(hex, deg) {
 
 /** Aussehen eines Planeten: Typ-Look mit dem Farbton des Planeten (p.hue, nur erzeugte Welten). */
 export function lookOf(pid) {
-  const look = typeInfo(pid).look;
+  const base = typeInfo(pid).look;
+  const look = base && { ...base, kind: typeOf(pid) };
   const hue = SECTOR.planets.find((p) => p.id === pid)?.hue;
   if (!hue || !look) return look;
   return { ...look, colors: look.colors.map((c) => shiftHue(c, hue)), bands: look.bands?.map((c) => shiftHue(c, hue)), glow: look.glow && shiftHue(look.glow, hue) };

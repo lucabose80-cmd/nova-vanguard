@@ -231,7 +231,25 @@ export function mentorMult(state, classId, { pvp = false } = {}) {
   return 1 + n * WAR.mentorBonus;
 }
 
-export const commandLimit = (state) => WAR.baseCommandLimit + skillValue(state, 'logistics');
+/**
+ * Kommandolimit: so viele Planeten (ohne Monde) ohne Überdehnung. Wächst mit Logistik (Kommando) und mit
+ * überstandenen Saisons (Veteran, Konto), damit Dauerfortschritt mehr Systeme erlaubt (docs/progress-curve.md).
+ */
+export const commandLimit = (state) => WAR.baseCommandLimit + skillValue(state, 'logistics') + veteranCommand(state);
+export const veteranCommand = (state) => Math.min(WAR.veteranCommandMax, Math.floor(state.account?.veteran ?? 0)) * WAR.veteranCommand;
+/**
+ * Planetengrenze: Über das Kommandolimit hinaus (mit Überdehnung) höchstens overreach weitere Planeten.
+ * Darüber keine neuen Planeten: So bleibt auf der gemeinsamen Karte Platz für alle (keiner muss kämpfen).
+ */
+export const planetCap = (state) => commandLimit(state) + WAR.overreach;
+export const heldCount = (state) => heldPlanets(state).filter((id) => !isMoon(id)).length;
+/** Darf auf diesem Planeten ein neuer Brückenkopf entstehen? Gehaltene Planeten und Monde gehen immer. */
+export function canExpandTo(state, pid) {
+  if (isMoon(pid)) return true;
+  const sp = getWar(state).sector[pid];
+  if (sp && (sp.owners.includes(PLAYER) || hqOwner(sp) === PLAYER)) return true;
+  return heldCount(state) < planetCap(state);
+}
 /** Zeitdehnung: gewählter Faktor, begrenzt auf die freigeschaltete Stufe (x2 / x4). Offline immer x1. */
 export const warpMax = (state) => 2 ** skillLevel(state, 'timewarp');
 export function warpFactor(state) {
@@ -272,7 +290,7 @@ export function heldPlanets(state) {
 
 export function overextension(state) {
   // Monde zählen nicht zur Überdehnung (kleine Außenposten im Orbit)
-  return Math.max(0, heldPlanets(state).filter((id) => !isMoon(id)).length - commandLimit(state));
+  return Math.max(0, heldCount(state) - commandLimit(state));
 }
 
 /**
@@ -492,6 +510,17 @@ export function callAlarm(state, incId) {
 }
 
 /**
+ * Spielerkampf soll sich lohnen, ist aber nie Pflicht (docs/progress-curve.md): Ein Gebiet von einem Spieler
+ * erobern bringt mehr Beute als von der KI, Zurückerobern (Vergeltungsrecht) mindestens so viel wie ein KI-Gebiet,
+ * und eine Abwehr gegen einen Spieler bringt ein Kopfgeld. kind: 'capture' | 'retake' | 'defend'.
+ * Echte Spielerkämpfe (serverseitig) rufen das auf; PvE allein erreicht die Zielkurve trotzdem.
+ */
+export function pvpLoot(pid, state, kind = 'capture') {
+  const mult = { capture: WAR.pvp.captureLoot, retake: WAR.pvp.retakeLoot, defend: WAR.pvp.defendBounty }[kind] ?? 0;
+  return Math.round(captureLoot(pid, state) * mult);
+}
+
+/**
  * Beute bei Eroberung: loot.kills Kills der vordersten Zone (x step je Planetenstufe), wächst also mit dem Fortschritt.
  * Die feste Boss-Belohnung von Planet 1 passte nur für Frühspieler. Die Maut ist ein Anteil der Beute.
  */
@@ -590,6 +619,7 @@ export function canAttack(state, pid, idx) {
   if (owner === PLAYER || owner === undefined) return false;
   if (sp.cooldown > 0) return false;
   if (idx === HQ && !holdsMajority(sp, PLAYER)) return false;
+  if (!canExpandTo(state, pid)) return false;
   const route = routeTo(state, pid);
   if (!route.ok) return false;
   return !route.toll || state.credits >= tollCost(pid, state);
