@@ -94,8 +94,10 @@ try {
   const same = JSON.stringify(simulateBattle(mine.a, mine.b, mine.seed, mine.opts)) === JSON.stringify(simulateBattle(theirs.a, theirs.b, theirs.seed, theirs.opts));
   ok('Schlacht-Wiederholung auf beiden Seiten identisch', same);
   ok('Sieger passt: Angreifer-Sieg = Verteidiger verliert', mine.won === !got.won);
-  await F.updateDoc(F.doc(B.db, 'attacks', ev.id), { seen: true });
-  ok('B markiert gelesen', true);
+  await F.updateDoc(F.doc(B.db, 'attacks', ev.id), { seen: true, verdict: 'ok', vcode: '' });
+  ok('B markiert gelesen mit Urteil (neue Regeln)', true);
+  const vd = (await F.getDoc(F.doc(A.db, 'attacks', ev.id))).data();
+  ok('A liest das Urteil', vd.verdict === 'ok');
   const after = (await F.getDocs(q)).docs.length;
   ok('danach keine ungelesenen mehr', after === 0);
 } catch (e) {
