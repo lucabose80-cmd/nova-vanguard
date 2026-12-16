@@ -1,0 +1,237 @@
+# Nova Vanguard: Stand des Spiels
+
+Diese Datei ist die zentrale Übersicht über das, was im Spiel steckt, wo es im Code liegt und was noch offen ist.
+Sie soll so geschrieben sein, dass jemand (Mensch oder KI, auch in einer neuen Sitzung oder mit einem anderen Modell) ohne Vorwissen weiterarbeiten kann.
+
+**Pflicht bei jedem PR:** Wer etwas Neues baut, ändert oder abschließt, trägt es hier ein (Abschnitt Features, Änderungen an Regeln, Offen-Liste). Siehe auch `CLAUDE.md`.
+
+- Stand dieser Datei: Version **0.9.115** (develop, 2026-12-16)
+- Changelog: `src/version.js` (`CHANGELOG`, neueste Version oben)
+- Detaildokumente zu einzelnen Systemen: `docs/` (Spielleiter, Fortschrittskurve, Push/APK-Anmeldung, Widgets)
+
+---
+
+## 1. Was das Spiel ist
+
+Ein Space Idle Game auf Deutsch. Spielerinnen und Spieler rekrutieren eine Kompanie aus Söldnern und Kopfgeldjägern, stellen Teams zusammen und erobern Planeten Zone für Zone. Das Spiel läuft im Browser (Handy hochkant, PC quer) und soll später als Android-APK mit eigenen Web-Updates erscheinen.
+
+Grundsätze, die der Owner festgelegt hat:
+
+- **Handy zuerst.** Jede neue Funktion muss am Handy übersichtlich und einfach bedienbar bleiben: Chips und Bottom-Sheets statt langer Textblöcke im Tab, Details erst auf Tippen.
+- **Idle-Spiel.** Aktives Spielen wird belohnt, aber schwächere oder weniger aktive Spieler dürfen nie aus dem Spiel gedrängt werden (Fairness, Schutzregeln, Späteinsteiger-Schutz).
+- **Keine Lootboxen.** Gezielte Anwerbung über den Markt, Eigenschaften und Teamsynergien.
+- **Militärischer Sci-Fi-Ton** (Söldner, Kopfgeldjäger, Gefechte), eigenständig, nichts kopiert.
+- **Story-Rahmen:** Zeitrechnung NZ („Nach dem Zusammenbruch“), wiederkehrende Saison-Ereignisse (Purge-Arten, siehe Abschnitt 5). Im Spiel heißt das Ereignis bisher „Purge“ bzw. „Die Verheerung“; der Owner will das Wort „Purge“ aus allen Spielertexten entfernen (Offen-Liste).
+
+---
+
+## 2. Spielschleife in Kürze
+
+| Ebene | Inhalt | Wo im Code |
+|---|---|---|
+| Kern | Anwerben, Team bilden, Gegner besiegen, Level/Upgrades, Credits | `src/game/engine.js`, `data.js` |
+| Welt | Galaxie > System > Planet > Gebiet > Zone (1–20, Gebietsboss in Zone 20) | `src/game/world.js`, `planetData.js`, `galaxyGen.js`, `galaxySize.js` |
+| Fahrzeuge | Bodenfahrzeuge (nach Gebiet 1 nötig), Luftfahrzeuge (nach Gebiet 3) | `src/game/data.js` (VEHICLES), `vehicleArt.js` |
+| Basis | Lager (Feldlager > Außenposten > Festung), Missionen, Wachen, Überfälle | `base.js`, `camp.js`, `components/CampPanel.jsx` |
+| Raumfahrt | Raumschiff (Pflicht für Hyperion/Krieg), Station mit Docks, Kreuzer, Flotten | `fleet.js`, `flotilla.js`, `shipData.js`, `FleetPanel.jsx` |
+| Galaxiekrieg | Gemeinsame Galaxiekarte, Planeten/HQ, Gebietsmehrheit, Systembonus, Reisezeit | `war.js`, `warData.js`, `warCombat.js`, `travel`-Logik in `war.js` |
+| Raumschlachten | Simulation, Konterring, Replay, Orbitalwachen | `spaceBattle.js`, `SpaceBattleView.jsx` |
+| Belagerung | Koordinierte Angriffe auf Rivalen-Stationen | `siege.js`, `SiegePanel.jsx` |
+| Saisons/Ereignis | Saison-Phasen, Wellen, Bastion, Spenden, Story-Ereignis | `season.js`, `purgeKinds.js`, `story.js`, `chronicle*.js` |
+| Langzeit | Forschung, Relikte, Erfolge, Ehrentitel, Annalen | `meta.js`, `achievements.js`, `honors.js`, `annals.js` |
+| Online | Firebase-Login, Cloud-Spielstand, echte Mitspieler, PvP-Angriffe, Alarme | `src/online/`, `online.js`, `stationRaid.js` |
+
+---
+
+## 3. Features nach Bereich (mit Versionen)
+
+Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas erst mit einem späteren Schritt vollständig war, steht das in der Offen-Liste.
+
+### 3.1 Kern: Kämpfe, Team, Anwerben
+- Rekrutieren über Markt mit fünf sichtbaren Kandidaten, Auffrischung alle 10 Min. oder gegen Credits (v0.5.0).
+- 6 Klassen mit je 2 Unterklassen, Fraktionen (6, siehe 3.7), 12 Eigenschaften (z. B. Schilde, Drohnen, Jetpack), Team: 4 Bodenplätze + 1 Luftplatz, Kader bis 20 (v0.5.0).
+- Teamsynergien (v0.7.x/0.9.8). Regel: Jeder Bonus braucht eine eigene, sichtbare Mechanik; ein Test verbietet doppelte Werteschlüssel (`engine.test.js`).
+- Gegnerangriffe mit Konter-Logik (Schilde, Bollwerk blockt Nahkampf, Sanitäter gegen Gift, unblockbare Angriffe, unterbrechbare Ladeangriffe). Boss-Aufklärung zeigt Konter vor dem Kampf. (`data.js` ATTACKS/BOSS_ATTACKS, `engine.js` resolveAttack, `BossIntel.jsx`; v0.7.0)
+- Rückzug-Softlock-Schutz: 3 Niederlagen ohne Abschuss führen eine Zone zurück (v0.9.1).
+- Gebietsboss-Zermürbung: jede verlorene Bossschlacht senkt das Boss-Leben, max. 70 % (`BOSS_WEAR`, v0.9.27).
+- Sturmbefehl (Aktiv-Bonus gegen normale Gegner), Versorgungsabwürfe alle 240 s (v0.9.20).
+- Matchup-Konter Fraktion und Klasse (`matchup.js`, ±20 % bzw. ±35 %; v0.9.10/0.9.12).
+- Level-Deckel 15 bzw. 50 (v0.9.89), Meilensteine x2 Schaden bei Level 25/50/100.
+
+### 3.2 Gebiete, Zonen, Grafik
+- Gebiete mit eigenem Hintergrund, der sich alle 5 Zonen verdüstert; Zone 20 mit rotem Bosshimmel (`src/pixel/biomes.js`, v0.5.2).
+- Gegner je Gebiet (`src/pixel/rig/enemies.js`).
+- Figuren als modularer Baukasten (`src/pixel/rig/`: Teile wie Kopf, Torso, Schulter, Waffe, Schild; gemeinsames Skelett mit Idle/Laufen/Angriff/Treffer/Tod; `CHARACTERS` in `rig.js`). Vorschau: `/preview.html` (v0.3.0 ff.).
+- Steckbriefe mit frontalem Porträt (`portraits.js`, `CharacterSheet.jsx`, v0.4.0).
+- Kampfszene als Pixelbild (`PixelBattle.jsx`).
+- Planeten als Globus (drehbar, Oberflächen je Planetentyp, Gasriesen mit Ringen; PR 82 und 140, v0.9.54/0.9.104). Offen: Browser bewegt sich beim Drehen (siehe Offen-Liste).
+
+### 3.3 Karten und Navigation
+- Galaxiekarte, Sonnensystemkarte, Planetenkarte, Gebietskarte (`components/map/`, `mapLayout.js`, v0.7.3). Galaxiekarte scrollbar, 13 erzeugte Systeme plus Halbstufen (PR 127, v0.9.93).
+- Sterne mit Strahlenkranz, Planeten als Kugeln mit Besitzerring, Nebel (v0.9.111).
+- Laufende Einsätze (Angriffe, Landungen, Belagerungen, Rückflüge) als Streifen über der Karte mit Restzeit; Flug als Linie mit Schiffspfeil (v0.9.114).
+- Reisezeit und Anflugwarnung im Krieg (`travel.md`, PR 98, v0.9.72).
+- Karten-Etiketten ohne Überlappung, Lesbarkeitstest unter `tools/readability` (PR 140).
+- Haupt-Tabs am Handy: Kampf, Crew/Markt, Lager, Karte, Optionen u. a.
+
+### 3.4 Lager, Basis, Fahrzeuge
+- Lager-Stufen: Feldlager (keine Überfälle), Außenposten (ab Gebiet 1), Festung (alle Gebiete); Schiff und Station als Lager-Stufen (v0.9.94).
+- Fünf antippbare Gebäude: Kommando (Missionen), Wache, Hangar, Labor (Forschung), Aufträge (`CAMP_BUILDINGS`, `campScene.js`, PR 102, v0.9.73).
+- Missionen: Aufklärung zu Fuß, Versorgung (Transporter), Sturm (Läufer, Bresche am Boss), Rettung (Sanitätsgleiter), Schlag (Kanonenboot, 12 h Überfallschutz) und weitere (fortify, calibrate, sapper, airlift, bounty, firesupport, logistics). Details: `base.md`, `vehicles.md`.
+- Fahrzeugtypen mit eigenen Boni und Sprites (`vehicleArt.js`, Fraktions-Skins), Stampfer, Prisma-Panzer, Minenraupe, Sanitätsgleiter, Kanonenboot, Landungsschiff, Jagdbike, Schwebe-Artillerie, Drohnenträger (PR 84/85, v0.9.57/0.9.59).
+- Überfälle alle 4 h, auch offline; Angreifer skaliert mit der Basis (`base.js`, `RAID`).
+- Wachen fest einteilbar (v0.9.56).
+- Wrack-/Neubau-Animationen und Zwischensequenzen (`cutscenes.js`, `cutsceneArt`).
+
+### 3.5 Raumfahrt: Schiff, Station, Kreuzer, Flotten
+- Raumschiff: nach ganz Kepler-7, Pflicht für Hyperion und den Krieg (`fleet.js`, v0.9.78).
+- Station mit 1–3 Docks, Ausbau, Verlegen (3x Stationspreis, 8 h), braucht einen ganz besetzten Kriegsplaneten.
+- Kreuzer (3/5/8x Bossen), Crew, Kaderplätze je Kreuzer, Crew trainieren. Verteidigungsflotten (Kreuzer stationiert auf einem Planeten, `flotilla.js`, v0.9.83).
+- Flaggschiff als Einheit `flag` mit Begleitschiffen (v0.9.98).
+- Raumschlachten mit Konterring Jäger > Bomber > Zerstörer > Fregatte > Jäger (`spaceBattle.js`, PR 109, v0.9.79). Orbitalwachen, Abfangen eingehender Angriffe.
+- Schiffsoptik modular (`pixel/spaceScene.js`, Looks player/rust/swarm/iron/purge; Rivalen falcon/lance/orion; PR 135, v0.9.99).
+- Kreuzer-Typen und Stations-Ausrichtungen mit Teamfarben (PR 139, v0.9.103).
+- Station im Lager: Kreuzer liegen in den Docks, Begleitschiffe patrouillieren, bei Angriff Ausflug und Gefecht (v0.9.109).
+- Stationsangriffe auf Rivalen (`siege.js`, PR 117, v0.9.86): Buffs (Koordinierter Schlag, Mischverband, Nachschub, Moral), Mali (Stationsabwehr, Alarm, Fernflug, Underdog-Schutz). Sieg: Beute und 12 h Wrack beim Gegner. Rückzug mit Verlusten (Rückzug über Kreuzer nach Niederlage).
+
+### 3.6 Galaxiekrieg (Prestige) und Planeten
+- Eine gemeinsame Galaxiekarte, Krieg auf derselben Karte wie PvE (v0.8.0).
+- Planeten: HQ plus Gebietsmehrheit nötig, x2 Abwehr am HQ, Systembonus, wenn alle Planeten eines Systems besetzt sind (v0.9.70).
+- Planetentypen (Wüste, Lava, Eis, Dschungel, Ozean, Gasriese, Industrie, Kristall, Mond, Trümmergürtel, Kollapskern) mit Faktoren (`planetData.js`, PR 103, v0.9.74).
+- Monde (5) mit Orbitalhoheit (`world.js`).
+- Fairness: KI höchstens 0,8x Teamstärke, letztes Gebiet bleibt, Angriffe nur auf Ziele mit mindestens 70 % eigener Stärke, Underdog-Bonus bis +100 %. Kampfboni aus Krieg und Kommando gedeckelt +50 %.
+- Kriegskampf in `warCombat.js` (Fraktions-Kampfstile, Klassenmatrix).
+
+### 3.7 Fraktionen
+6 Fraktionen (vier vertieft plus Aschenorden und Helix-Konzern, PR 47/54, v0.9.34), mit Looks, Steckbriefen und Konterring. Daten in `warData.js` und `factions`-Notizen (`src/game/data.js`).
+
+### 3.8 Saisons, Purge-Ereignis und Story
+- Saison = 30 Tage. Phasen: Funkstille (2 Tage, kein PvP), Rückeroberung (21 Tage), Vorboten (4 Tage), Finale (3 Tage). Im Finale keine Spielerkämpfe (`season.js`, `EVENT_PHASES`, v0.9.44 ff.).
+- Ereignis = Purge-Art, zufällig für alle gleich, feste Rotation, letzte zwei Arten gesperrt (`purgeKinds.js`): swarm (Basis), ashstorm (Bastion x1,5), silence (Funk x3), return (Spenden x1,5), hunt (härtere Wellen), collapse (Sternbruch, die Karte ändert sich).
+- Wellen mit Tageslimit 12/Tag, Bastion, Spenden, Funkdienst, Stufen mit Belohnungen (Titel, Banner, Trophäen, Kommandopunkte) (PR 69, v0.9.47).
+- Überlebende: min(halbe Crew, Kontingent); Level-Deckel 40 bzw. 100 im Bunker; Credits-Höchstbetrag (PR 63, v0.9.44). Zusätzlich Schonfrist für Neue (Kontingent 9).
+- Chronik, Zeitrechnung NZ (Saison 1 = 412 NZ), Annalen von Kepler als Story-Archiv (PR 125, v0.9.92), Ehrentitel statt Ranglisten.
+- Spielleiter-Auftrag für Story-Texte und neue Arten: `docs/spielleiter.md`. Mehr-Saisons-Simulation: `world-sim.md` (Projektnotizen).
+- Sternbruch (collapse): Planetenkarte ändert sich, Kettenreaktion im System (v0.9.78).
+- Späteinsteiger-Fairness (Kriegsarchiv, Frontzulage, Schonfrist, PvP-Deckel; `catchup.js`, PR 92, v0.9.68).
+- Kernfresser als Gegner der Sternbruch-Saison (`devourers`, PR 129, v0.9.95).
+
+### 3.9 Langzeit-Fortschritt
+- Forschung (8 Knoten, Echtzeit, auch offline), Relikte (16, Boss-Drops mit Glückszähler), Erfolge (+0,1 % Credits je Erfolg, max 5 %). `meta.js`, Archiv-Panel mit Tabs Forschung/Relikte/Erfolge (PR 94, v0.9.65).
+- Tagesaufträge (3/Tag, Dauerbonus bis +20 %), Hinweis-Chip im Crew-Tab (`daily.js`, v0.9.19/0.9.24).
+- Offline-Beute verdoppeln (12 h Abklingzeit, `offlineBoost.js`, v0.9.61).
+
+### 3.10 Komfort, Bedienung, Hilfen
+- Zahlen-Schreibweise kurz/wissenschaftlich/voll (v0.9.61).
+- Klänge per WebAudio, keine Assets (`audio.js`, v0.9.62).
+- Lokale Benachrichtigungen in der APK (`notify.js`, v0.9.63).
+- Onboarding-Hinweise (`hints.js`, v0.9.21, Erweiterung 0.9.64).
+- Einführungen Flotte/Krieg als GuideCard, wieder aufrufbar in den Optionen (PR 121, v0.9.90).
+- Erfolgs-Banner (`moments.js`, `MomentToasts.jsx`).
+- Spielstand-Export (PR 25, v0.9.13).
+- Test-Modus: `?dev=1` oder siebenmal auf die Versionsnummer tippen (`dev.js`, `DevPanel.jsx`). Dort neue Funktionen mit Cheat ergänzen.
+
+### 3.11 Online und Mitspieler
+- Firebase-Projekt `nova-vanguard-ddaa6` (Spark, kostenlos). Config in `src/online/firebaseConfig.js`. Regeln: `firestore.rules`.
+- Login mit Google oder anonym. Cloud-Spielstand `saves/{uid}`, Abgleich: das zuletzt aktiv gespielte Gerät gewinnt (`sync.js`, PR 3 bzw. v0.6.0; Einrichtung seit 2026-12-11).
+- Echte Mitspieler (PR 149, v0.9.113): öffentlicher Schnappschuss `players/{uid}`, Roster, Angriffe `attacks/{ziel}_{6h-Fenster}`, Startwelt-Claim `starts/{welt}`, Galaxie-Summe der Beiträge (`online.js`, `useOnline.js`).
+- PvP ohne Server: Der Angreifer rechnet die Schlacht, der Verteidiger prüft nach (`stationRaid.checkPlayerAttack`), 70-%-Regel, Schutz 6 h nach einem Angriff, 10 Min. Abstand zwischen Angriffen.
+- Telemetrie anonym und nur mit Zustimmung (Opt-in), Sammlung `telemetry/{sid}`, Auswertung `scripts/analyze-telemetry.mjs` (PR 55, v0.9.34).
+- Push-Nachrichten: Token in `pushTokens/{uid}`, Versand über `api/push.js` (Vercel-Funktion, Dienstkonto in den Umgebungsvariablen), Fallback Abfrage beim Öffnen. Owner-Schritte in `docs/push-und-apk-anmeldung.md` (PR 145, v0.9.106).
+- Stationsangriffe auf die eigene Station (Spieler, Raubflotten, Purge) mit Alarm und Fairness (PR 123, v0.9.91).
+- Angriffe auf Mitspieler über Firestore: Bis die neuen Regeln in der Firebase-Konsole veröffentlicht sind, fehlen Schreibrechte (Owner-Schritt, siehe Offen-Liste).
+
+### 3.12 Android-APK und Updates
+- Capacitor-Hülle (`android/`, appId `de.novavanguard.app`), Homescreen-Widgets (`NovaWidget`, `RunWidget`, `WarWidget`, PR 70, v0.9.50).
+- Eigene OTA-Updates: `scripts/ota-bundle.mjs` (zip + SHA-256 im Manifest), `vercel.json` (CORS, no-store), `src/native/ota.js` (Capgo, Neuladen nur auf Tipp), `OtaUpdate.jsx` (PR 86, v0.9.60).
+- OTA-Nummer und Anzeige in den Optionen (PR 65, v0.9.45).
+- Native Google-Anmeldung für die APK (PR 145).
+- **APK-Builds laufen nicht mehr automatisch.** GitHub Actions ist abgeschaltet (Owner-Vorgabe: nie Kontingent verbrauchen). Die Workflows `android.yml` und `playtest.yml` starten nur noch von Hand, und `gh workflow disable` ist gesetzt. Eine signierte Release-APK braucht einen anderen Weg.
+
+### 3.13 Balancing und Tests
+- Zielkurve (aktiv): Gebiet 1 ~20 Min., Gebiet 2 ~35 Min., Gebiet 3 ~1,5 h, Gebiet 4 ~2,5 h, Gebiet 5 ~4 h, Kepler-7 ~9 h (`balancing.md`, `progress-curve.md`).
+- Simulation: `node scripts/balance-sim.mjs` (~1 Min.), `scripts/catchup-sim.mjs`, `scripts/rebuild-sim.mjs`.
+- Bot-Playtest: `npm run playtest` (Bots optimizer, idler, brute, chaos, casual, seasonist u. a. in `tools/playtest/bots.js`). Ergebnis: `playtest-report/report.md`. Ein voller Lauf dauert ~30 Min. und muss lokal im Thread laufen, nicht im Hintergrund abgebrochen werden (siehe `CLAUDE.md`).
+- Regel-Tests: `npm test` (vitest, viele `*.test.js` neben den Modulen).
+- Online-Regeltest: `firebase emulators:exec --only firestore,auth --project demo-nv "node scripts/online-rules-test.mjs"`.
+
+---
+
+## 4. Wichtige Dateien
+
+- `src/version.js`: Version und Changelog. Bei jeder Änderung hochzählen.
+- `src/game/engine.js`: Kampf, Anwerben, Upgrades, Offline-Fortschritt, Ticks.
+- `src/game/data.js`: Klassen, Fraktionen, Eigenschaften, Synergien, Fahrzeuge, Angriffe, Gebiete.
+- `src/game/save.js`: Spielstand (localStorage). `SAVE_VERSION = 5` steht in `src/game/engine.js`; Zusatzfelder wie `season`, `account`, `war`, `fleet`, `base` werden ohne neue Save-Version ergänzt.
+- `src/game/war.js`, `warData.js`, `warCombat.js`: Galaxiekrieg.
+- `src/game/season.js`, `purgeKinds.js`, `story.js`, `chronicleData.js`: Saisons und Story.
+- `src/game/base.js`, `camp.js`, `fleet.js`, `flotilla.js`, `siege.js`, `spaceBattle.js`, `stationRaid.js`, `shipData.js`: Basis, Raumfahrt, Belagerung, Raumschlachten.
+- `src/game/online.js`, `src/online/*`: Online.
+- `src/App.jsx`: Hauptschleife, Tabs, Aktionen (`act(fn, sound)`).
+- `src/components/primaryAction.js`, `nextRegionAction.js`: Haupt-Knopf am Handy.
+- `src/pixel/`: Grafik (Szenen, Baukasten, Fahrzeuge, Schiffe, Planeten).
+- `firestore.rules`, `firebase.json`, `api/push.js`, `scripts/`, `tools/`: Backend-Regeln, Push, Skripte, Playtest, Lesbarkeitstest.
+- Ältere Konzeptnotizen liegen im Projektordner des Owners (Konzepte, Playtest-Berichte Runde 1–6, Saison-Simulation).
+
+---
+
+## 5. Arbeitsweise (Kurzfassung)
+
+- Branch pro Thema, PR gegen `develop`. `main` wird gebündelt übernommen, wenn getestet (Vercel-Limit: 100 Deploys am Tag, nur `main` wird gebaut).
+- Vor dem Merge: `npm test` grün, Playtest lokal, wenn Spiellogik betroffen ist. Danach selbst mergen (Owner-Vorgabe).
+- Version und Changelog in `src/version.js` hochzählen. Bei parallelen Threads kollidieren diese Stellen oft: vor dem Merge `develop` einmischen und die nächste freie Nummer nehmen.
+- Diese Datei (`docs/STAND.md`) im selben PR fortschreiben.
+- Sprache für Spieltexte und Antworten an den Owner: Deutsch.
+
+---
+
+## 6. Offen (Stand 0.9.114)
+
+### 6.1 Rückmeldungen aus der Testversion 0.9.105 (Owner, 2026-12-16)
+
+Der Owner hat nach dem Test der Version 0.9.105 folgende Punkte gemeldet. Stand 0.9.115: Die meisten sind in eigenen Threads bereits umgesetzt (PR 146, 147, 148, 150, 152, 153 und die Grafik-PRs). Verbleibende Punkte stehen unten.
+
+Erledigt (in develop):
+- Kriegsschmiede-Boss wird angezeigt, eigene Figuren verschwinden nicht mehr (PR 153, 0.9.115).
+- Auto-Upgrade-Freischaltung nur noch wie vorgesehen; frühe Freischaltungen repariert (PR 148).
+- Auto-Angriff springt nicht mehr ungefragt auf einen nächsten Planeten (Planetensprung behoben).
+- Gebiet wird nicht mehr in einem Angriff ohne Zonen eingenommen (Gebietseroberung behoben).
+- Flotten und Angriffe auf der Karte sichtbar (PR 152, Laufstreifen in 0.9.114).
+- Globus lässt sich ohne Bewegen der Browser-Seite drehen (PR 153).
+- „Purge“ aus den Spielertexten entfernt (PR 153).
+- Planetenoberflächen typgerecht, Station mit sichtbarer Flotte, Galaxiekarte und Basis-Fahrzeuge überarbeitet (PR 146, 147, 150).
+
+Noch offen:
+1. Schild-Bonus „Schildkuppen“ wirkt nicht erkennbar; Bonus „Bollwerk“ soll mit zwei Schilden zusammenspielen, damit es Sinn ergibt.
+2. Mit Heiler und Bollwerk im Team spürt man den Schaden nicht. Dazu: Siege beim ersten Versuch (Schwierigkeit fühlt sich zu leicht an).
+3. Basis-Bedienung (Missionen schicken, Verteidigung) ist schwer zu verstehen.
+4. Tagesaufträge: Abholort nicht erkennbar.
+5. Zu wenig Tutorial, zu viel Text, Buff-Zeilen werden nicht verstanden.
+6. Fahrzeug-Tab wird kaum gefunden, wenig Erklärung.
+7. Basis-Bildschirm wirkt leer; Schaltflächen sollen als Kacheln nach unten.
+8. Auto-Upgrade-Roboter tauchte ohne Erklärung auf (Erklärung fehlt noch).
+9. Hover/Tippen auf Sterne und Symbole soll erklären, wie man etwas bekommt.
+10. Menüs wirken unpoliert, verschachtelt, kleine Symbole und Schrift.
+11. Fahrzeuge sollen die Basis teilweise verteidigen helfen, aber nicht zu stark.
+12. Später: gleiches Fahrzeug mehrfach einsetzbar (Armeen aus Kreuzern usw.).
+13. Auto-Upgrade soll auch für Fahrzeuge gelten, und man soll festlegen können, was verbessert wird.
+14. Begleitschiffe im Lager und beim Angriff kaum sichtbar, Zwischensequenzen und Animationen fehlen teils.
+15. Doku: Alles Abgeschlossene in dieser Datei und in `CLAUDE.md` pflegen (Regel gilt, siehe `CLAUDE.md`).
+
+### 6.2 Vorhandene Offen-Punkte aus den Projektnotizen
+- Owner-Schritte Firebase: autorisierte Domain `nova-vanguard.vercel.app` eintragen, Google und Anonym aktivieren, neue `firestore.rules` veröffentlichen (Datei `firestore-regeln-0.9.113.rules` im Projektordner).
+- Owner-Schritte Push/APK: SHA-1, `google-services.json`, Dienstkonto für `api/push.js`, APK lokal bauen (`docs/push-und-apk-anmeldung.md`).
+- Signierte Release-APK und Widget-Test auf echtem Gerät.
+- Fremde Planetenbesitze auf der Karte noch nicht sichtbar.
+- Späteinsteiger-Fairness: Zeitdehnung als Hebel für den Neustart nach Purge offen (Level-Deckel 15/50 vorhanden).
+- Telemetrie-Entscheidung: Opt-in bleibt; rein anonyme Zähler ohne Abfrage wären möglich, Owner hat noch nicht entschieden.
+- Ideen aus dem Backlog: Statistik-Seite, Offline-Benachrichtigungen, Expeditionen-Reste, Bank-Kader auf Missionen.
+- Saisonlänge, Heimatplanet-Schutz (vorgeschlagen: verschont), Kommandopunkte gedeckelt (offen, aber teils umgesetzt).
+- Purge-Teile offen: Nachfolger-Anwerbung, Kosmetik vererben, Ortskenntnis, Seitwärts-Upgrades, Story-Texte je Saison.
+- Netzwerk-Spiel: serverseitige Kämpfe nicht geplant, PvP-Ergebnisse bleiben clientseitig mit Gegenprüfung.
+
+---
+
+## 7. Änderungsverlauf dieser Datei
+- 2026-12-16 (0.9.114): erstmals angelegt, aus Projektgedächtnis, Changelog und Repo-Dokumenten zusammengeführt. Rückmeldungen des Owners zu 0.9.105 aufgenommen.
+- 2026-12-16 (0.9.115): Offen-Liste mit bereits umgesetzten Punkten aus PR 146–153 abgeglichen.

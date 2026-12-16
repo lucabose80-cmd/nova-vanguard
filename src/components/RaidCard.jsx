@@ -5,7 +5,7 @@ import { fleetLevel } from '../game/spaceBattle.js';
 import { FleetMix } from './SpaceBattleView.jsx';
 import { fmt, fmtDuration } from './format.js';
 
-const SRC = { rival: 'Spieler', event: 'Raubflotte', purge: 'Purge' };
+const SRC = { rival: 'Spieler', event: 'Raubflotte', purge: 'Invasion' };
 
 /** compact = nur die Warnung (für Kriegsleiste), sonst mit Vorschau und Verlauf. */
 export default function RaidCard({ game, actions, compact = false }) {
@@ -46,7 +46,7 @@ export default function RaidCard({ game, actions, compact = false }) {
           <button className="btn" disabled={!R.canRepairStation(game)} onClick={actions.repairStation}>🔧 Sofort reparieren <small>💰 {fmt(R.stationRepairCost(game))}</small></button>
         </>
       )}
-      {!compact && !inc && !hurt && <div className="muted">Ruhig. Spieler, Raubflotten und in den Vorboten der Purge können die Station angreifen (höchstens {R.RAID.dayCap}x am Tag, du bekommst vorher eine Warnung).</div>}
+      {!compact && !inc && !hurt && <div className="muted">Ruhig. Spieler, Raubflotten und in den Vorboten die Invasoren können die Station angreifen (höchstens {R.RAID.dayCap}x am Tag, du bekommst vorher eine Warnung).</div>}
       {!compact && raid.history.length > 0 && (
         <div className="muted">Zuletzt: {raid.history.slice(0, 3).map((h) => `${h.won ? '✅' : '💥'} ${h.name}`).join(' · ')}</div>
       )}

@@ -1,11 +1,20 @@
-export const APP_VERSION = '0.9.115';
+export const APP_VERSION = '0.9.116';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.116',
+    date: '2026-12-16',
+    changes: [
+      'Verständlicher: Neue kurze Einführungen für Lager, Tagesaufträge, Fahrzeuge und Auto-Upgrade (erscheinen, wenn sie freigeschaltet sind, und markieren den richtigen Knopf). Das Lager zeigt Kommando, Wache, Hangar, Labor und Aufträge als große Kacheln mit Erklärung; Chips in der Crew-Leiste tragen jetzt Namen (Aufträge, Auto-Upgrade, Fahrzeuge). Kurze Hilfetexte in Missionen, Wache und Hangar',
+    ],
+  },
   {
     version: '0.9.115',
     date: '2026-12-16',
     changes: [
-      'Verständlicher: Neue kurze Einführungen für Lager, Tagesaufträge, Fahrzeuge und Auto-Upgrade (erscheinen, wenn sie freigeschaltet sind, und markieren den richtigen Knopf). Das Lager zeigt Kommando, Wache, Hangar, Labor und Aufträge als große Kacheln mit Erklärung; Chips in der Crew-Leiste tragen jetzt Namen (Aufträge, Auto-Upgrade, Fahrzeuge). Kurze Hilfetexte in Missionen, Wache und Hangar',
+      'Fehler behoben: Der Boss „Kriegsschmiede“ (Fabrikruinen) erschien nicht, die Kampfszene brach ab und die eigenen Figuren verschwanden. Ihr Rumpf und Kopf waren bei einem früheren Umbau verloren gegangen; beide sind wieder da, ein Test sichert alle Gegnerfiguren ab',
+      'Globus: Beim Drehen mit dem Finger bleibt die Seite jetzt stehen, statt dass der Browser scrollt',
+      'Das Wort „Purge“ ist aus den Spielertexten raus: Es heißt jetzt „das Finale“ (bzw. „Invasion“ bei Angriffen)',
     ],
   },
   {
