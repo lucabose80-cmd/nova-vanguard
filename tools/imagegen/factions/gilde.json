@@ -1,0 +1,23 @@
+{
+  "id": "gilde",
+  "origin": "guild",
+  "archetyp": "Händler-Fraktion",
+  "name": "Freihändler-Gilde",
+  "kern": "Neutrale Händlerhäuser, die zwischen allen Fronten Waren, Treibstoff und Söldner vermitteln; geschäftstüchtig, gepflegt, gut bewaffneter Geleitschutz.",
+  "form": "Praktisch und modular: Container, Frachtgestelle, Kisten und Ladekräne als Grundform, abgerundete Ecken, Schnallen und Gurte; ordentlich, aber nie militärisch streng.",
+  "material": "Lackiertes Frachtblech in Händlergrün mit Messingbeschlägen, cremefarbene Planen, Leuchtschilder und Handelsmarken, sauber gewartet mit Gebrauchsspuren.",
+  "palette": {
+    "haupt": "#2f6b4f",
+    "schatten": "#1f4a37",
+    "licht": "#5c9a78",
+    "akzent": "#e8b84a",
+    "plane": "#e8dcc0",
+    "leuchtschild": "#ffd27a"
+  },
+  "merkmal": "Eigenes Gildenzeichen (zwei verschränkte Ringe mit Waagebalken) auf Kisten und Rümpfen, warm leuchtende Handelsschilder, Frachtkiste oder Container als ständiger Begleiter.",
+  "einheit": "Geleitschütze in grüner Händlerweste mit Messingschnallen, Schutzbrille auf der Kappe, Halstuch, kompakte Frachtkiste auf dem Rücken, gepflegtes Gewehr, selbstbewusste Haltung.",
+  "fahrzeug": "Gepanzerter Frachtläufer mit Containeraufbau, Ladekran als Geschützarm, Leuchtschild am Bug, Kisten und Planen festgezurrt.",
+  "raumschiff": "Breites Containerschiff mit gestapelten Frachtmodulen am Rückgrat, Geleit-Geschütztürmen an den Ecken, leuchtenden Handelsschildern und warmgelben Triebwerken.",
+  "station": "Handelsknoten im All: Ring aus Andockbuchten und Containerlagern, leuchtende Basarfenster, Frachtkräne, Schiffe aller Farben im Anflug.",
+  "vermeiden": "Kein Rost, keine Flicken und keine Warnstreifen (das sind die Piraten); kein Konzern-Weiß und keine Glattpanzerung (das ist Helix); keine echten Firmenlogos, Währungszeichen oder Marken; keine Vorbilder aus Filmen oder Spielen."
+}

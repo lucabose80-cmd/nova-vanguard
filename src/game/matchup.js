@@ -7,17 +7,18 @@
 import { ORIGINS, CLASSES } from './data.js';
 
 // Fraktionsring: jede schlägt die nächste, wird von der vorigen geschlagen.
-// Legion (Flammenwerfer, Drill) > Xeno-Schwarm (überrennt teure Elite) > Helix (Hacker übernehmen
-// Maschinen) > Androiden (Panzer gegen Schrottwaffen) > Piraten (schmutzige Tricks gegen Ehrenkodex)
-// > Aschenorden (Glutklingen zerschneiden starre Linien) > Legion.
-export const ORIGIN_RING = ['terran', 'xeno', 'helix', 'android', 'pirate', 'order'];
+// Legion (Flammenwerfer, Drill) > Xeno (überrennen teure Elite) > Helix (Hacker übernehmen Maschinen)
+// > Androiden (Kriegsmaschinen gegen Arbeitsgerät) > Grenzsiedler-Miliz (verteidigt Höfe gegen Plünderer)
+// > Piraten (plündern Handelskonvois) > Freihändler-Gilde (kauft Informanten und Verräter auf)
+// > Schattensyndikat (Gift und Täuschung gegen den Ehrenkodex) > Aschenorden (Glutklingen zerschneiden starre Linien) > Legion.
+export const ORIGIN_RING = ['terran', 'xeno', 'helix', 'android', 'militia', 'pirate', 'guild', 'syndicate', 'order'];
 export const ORIGIN_EDGE = 0.2; // bis ±20 % bei kompletter Fraktions-Überlegenheit
 
 // Klassen-Konter: CLASS_EDGE[a][d] = Vorteil von Klasse a gegen Klasse d (−1 bis +1).
 // Jede Klasse kontert etwas und wird von etwas gekontert, keine Monokultur ist sicher.
 // Kriegsdoktrin: gleicht im Team-gegen-Team-Kampf aus, dass manche Fraktionen ihre Boni in Beute statt
 // Kampfkraft bekommen (Piraten: Beuterecht). Ohne das gewinnen Piraten im Krieg kaum (Bot-Scan 0.9.9: 22 %).
-export const ORIGIN_DOCTRINE = { terran: 1, xeno: 1.08, android: 1.12, pirate: 1.3, order: 0.9, helix: 1.12 };
+export const ORIGIN_DOCTRINE = { terran: 1, xeno: 1.06, android: 1.11, pirate: 1.28, order: 0.87, helix: 1.07, guild: 1.19, militia: 1.03, syndicate: 1.08 };
 
 export const CLASS_EDGE = {
   // Bollwerk blockt direktes Feuer von Sturmsoldaten und Kopfgeldjägern

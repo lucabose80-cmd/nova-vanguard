@@ -41,3 +41,32 @@ describe('Neue Fraktionen', () => {
     expect(base.crit).toBe(0);
   });
 });
+
+describe('Gilde, Miliz, Syndikat (0.9.150)', () => {
+  const team = (origin, n) => {
+    const roster = Array.from({ length: 5 }, (_, i) => ({ ...G.makeCharacter(['soldier', 'guardian', 'medic', 'sniper', 'engineer'][i], 'common', 'X', { origin: i < n ? origin : 'terran', traits: ['tough'] }), level: 30 }));
+    return { ...G.newGame(0), roster, team: roster.map((c) => c.id) };
+  };
+  const run = (s, sec) => { const ev = {}; for (let t = 0; t < sec; t += 0.1) { const r = G.tick(s, 0.1); s = r.state; for (const [k, v] of Object.entries(r.events)) if (typeof v === 'number') ev[k] = (ev[k] ?? 0) + v; } return { s, ev }; };
+
+  it('Handelsbund stapelt Schaden je Abschuss und zeigt den Stapel', () => {
+    const s0 = team('guild', 4);
+    expect(G.teamStats(s0).dividend).toBeCloseTo(0.045);
+    const { s } = run(s0, 60);
+    expect(s.battle.dividend).toBeGreaterThan(0);
+    expect(s.battle.dividend).toBeLessThanOrEqual(G.DIVIDEND.max);
+  });
+  it('Schanzwerk baut Schutz über die Zeit auf', () => {
+    const s0 = team('militia', 3);
+    expect(G.teamStats(s0).entrench).toBeCloseTo(0.25);
+    const { s } = run(s0, 25);
+    expect(s.battle.entrenchT).toBeGreaterThan(0);
+  });
+  it('Nervengift zieht Leben unabhängig vom Schaden ab', () => {
+    const s0 = team('syndicate', 2);
+    expect(G.teamStats(s0).venom).toBeCloseTo(0.008);
+    const { ev } = run(s0, 20);
+    expect(ev.venom).toBeGreaterThan(0);
+    expect(G.teamStats(team('terran', 2)).venom).toBe(0);
+  });
+});

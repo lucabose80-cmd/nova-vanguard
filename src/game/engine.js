@@ -119,6 +119,7 @@ export function synergyBonuses(members) {
     atk: 0, armor: 0, regen: 0, credits: 0, heal: 0, boss: 0, hpPct: 0, drone: 0, bossCredits: 0,
     reflect: 0, trash: 0, chargeBlock: 0, stim: 0, staggerTime: 0, execute: 0, interruptMult: 0, counterMult: 0,
     pierce: 0, blastCut: 0, recover: 0, flyerAtk: 0, dodge: 0, riposte: 0, crit: 0,
+    dividend: 0, entrench: 0, venom: 0, // Freihändler, Grenzsiedler, Schattensyndikat
     spawnCut: 0, ambush: 0, shell: 0, // Fahrzeuge: Späh-Gleiter, Sturmläufer, Belagerungsläufer
     stomp: 0, focus: 0, mines: 0, drop: 0, // Fahrzeuge: Stampfer, Prisma-Panzer, Minenraupe, Landungsschiff
     hunt: 0, cover: 0, decoy: 0, // Fahrzeuge: Jagdbike, Schwebe-Artillerie, Drohnenträger
@@ -212,6 +213,9 @@ export function teamStats(state, opts = {}) {
     dodge: Math.min(0.5, syn.dodge), // Anteil ausgewichener Treffer (Aschenorden)
     riposte: syn.riposte, // Gegenschlag nach Ausweichen in Sekunden Teamschaden (Aschenorden)
     crit: syn.crit, // Anteil kritischer Treffer (Helix)
+    dividend: syn.dividend, // Schaden je Abschuss-Stapel (Freihändler-Gilde)
+    entrench: Math.min(ENTRENCH.cap, syn.entrench), // weniger Schaden nach Eingraben (Grenzsiedler-Miliz)
+    venom: syn.venom, // Lebensverlust des Gegners pro Sekunde als Anteil (Schattensyndikat)
     stim: syn.stim, // Notfall-Stim (Sanitäter-Synergie)
     staggerMult: 1 + syn.staggerTime, // Taumeldauer (Scharfschützen)
     execute: syn.execute > 0, // Exekution (Jäger)
@@ -250,6 +254,9 @@ export const RUSH = { time: 10, mult: 1.4 }; // Anführer: Sturmangriff
 export const BARRIER = { delay: 4, rate: 0.25, soloShare: 0.5, cap: 0.4 }; // Barriere lädt nach 4 s ohne Treffer mit 25 %/s
 export const EXECUTE = { trash: 0.25, boss: 0.05 }; // Jäger-Synergie
 export const CRIT = { mult: 2.5 }; // Helix: kritischer Treffer
+export const DIVIDEND = { max: 10 }; // Freihändler: höchstens 10 Abschuss-Stapel
+export const ENTRENCH = { time: 15, cap: 0.5, fire: 0.8 }; // Grenzsiedler: nach 15 s im Gefecht voll eingegraben, Stellungsfeuer = Schutz
+export const VENOM = { boss: 0.35, fxEvery: 2 }; // Schattensyndikat: Bosse verlieren gut ein Drittel davon
 export const SCOUT_CAP = 0.7; // Späh-Gleiter: höchstens 70 % kürzere Wartezeit
 export const AMBUSH = { time: 3 }; // Sturmläufer: so lange gilt der Hinterhalt nach dem Auftauchen
 export const SHELL = { every: 9 }; // Belagerungsläufer: Mörserschuss alle 9 s
@@ -376,7 +383,9 @@ export function threatReport(attacks, enemyAtk, ts) {
   const dmgFactor = (1 - platedShare * PLATING_REDUCTION * (1 - ts.defense.pierce)) * (1 + staggerShare * (STAGGER.mult - 1));
   // Klingentanz: ausgewichene Treffer
   const dodge = 1 - (ts.dodge ?? 0);
-  return { rows, dps: (dmg / wind) * dodge, rawDps: raw / wind, dmgFactor };
+  // Eingraben (Grenzsiedler): im Mittel drei Viertel des vollen Schutzes
+  const dug = 1 - (ts.entrench ?? 0) * 0.75;
+  return { rows, dps: (dmg / wind) * dodge * dug, rawDps: raw / wind, dmgFactor };
 }
 
 // ---------- Welt und Fortschritt ----------
@@ -916,7 +925,23 @@ function tickCore(state, dt, rdt, rng) {
   }
   const ambush = ts.ambush > 0 && e.age < AMBUSH.time ? 1 + ts.ambush : 1;
   const focus = ts.focus > 0 ? 1 + ts.focus * Math.min(FOCUS.cap, e.age) : 1; // Prisma-Panzer: Strahl bündelt sich
-  const dmgF = damageFactor(e, ts) * rush * ambush * focus;
+  const dividend = ts.dividend > 0 ? 1 + ts.dividend * Math.min(DIVIDEND.max, b.dividend ?? 0) : 1; // Freihändler: Abschüsse zahlen sich aus
+  // Grenzsiedler: graben sich im Gefecht ein, schießen aus der Stellung stärker
+  if (ts.entrench > 0) {
+    const was = b.entrenchT ?? 0;
+    b.entrenchT = Math.min(ENTRENCH.time, was + dt);
+    if (was < ENTRENCH.time && b.entrenchT >= ENTRENCH.time) pushFx(b, 'entrench', ts.entrench);
+  }
+  const dug = ts.entrench > 0 ? 1 + ts.entrench * ENTRENCH.fire * Math.min(1, (b.entrenchT ?? 0) / ENTRENCH.time) : 1;
+  const dmgF = damageFactor(e, ts) * rush * ambush * focus * dividend * dug;
+  // Nervengift (Schattensyndikat): fester Anteil des Lebens, an Panzerung vorbei
+  if (ts.venom > 0) {
+    const tox = e.maxHp * ts.venom * (e.boss ? VENOM.boss : 1) * dt;
+    e.hp -= tox;
+    events.venom = (events.venom ?? 0) + tox;
+    b.venomIn = (b.venomIn ?? VENOM.fxEvery) - dt;
+    if (b.venomIn <= 0) { b.venomIn += VENOM.fxEvery; pushFx(b, 'venom', e.maxHp * ts.venom * (e.boss ? VENOM.boss : 1) * VENOM.fxEvery); }
+  }
   // Köderdrohnen laden nach (Drohnenträger)
   if (ts.decoy > 0 && (b.decoys ?? ts.decoy) < ts.decoy) {
     b.decoyIn = (b.decoyIn ?? DECOY.every) - dt;
@@ -1001,6 +1026,8 @@ function tickCore(state, dt, rdt, rng) {
         events.decoyed = (events.decoyed ?? 0) + 1;
         dmg = 0;
       }
+      // Eingraben (Grenzsiedler): Schutz wächst mit der Zeit im Gefecht
+      if (ts.entrench > 0 && dmg > 0) dmg *= 1 - ts.entrench * Math.min(1, (b.entrenchT ?? 0) / ENTRENCH.time);
       // Deckungsfeuer (Schwebe-Artillerie): unter halbem Teamleben weniger Schaden
       if (ts.cover > 0 && dmg > 0 && b.teamHp < ts.hp * COVER.below) {
         pushFx(b, 'cover', dmg * ts.cover);
@@ -1076,6 +1103,8 @@ function tickCore(state, dt, rdt, rng) {
         b.huntKills = (b.huntKills ?? 0) + 1;
         if (b.huntKills % HUNT.every === 0) { reward *= 1 + ts.hunt; pushFx(b, 'hunt', reward); events.hunted = (events.hunted ?? 0) + 1; }
       }
+      // Dividende (Freihändler): jeder Abschuss stapelt Schaden
+      if (ts.dividend > 0 && (b.dividend ?? 0) < DIVIDEND.max) { b.dividend = (b.dividend ?? 0) + 1; pushFx(b, 'dividend', b.dividend); }
       prog.kills += 1;
       b.lossStreak = 0;
       if (b.retreatFrom || b.retreatRegion) b.farmKills = (b.farmKills ?? 0) + 1;
@@ -1153,6 +1182,8 @@ function tickCore(state, dt, rdt, rng) {
     }
     b.teamHp = 0;
     b.dot = null;
+    b.dividend = 0; // Dividende verfällt
+    b.entrenchT = 0; // Stellung aufgegeben
     b.recoverIn = RECOVER_TIME * ts.recoverMult;
     // Artillerie deckt den Rückzug (Mission Feuerleitung): einmal keine Rückzugszeit
     if ((s.base?.retreat ?? 0) > 0) {

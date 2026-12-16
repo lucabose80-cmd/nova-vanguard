@@ -4,7 +4,7 @@ import { glow, glowArc, rgba } from './softFx.js';
 // Schlüsseln wie teamStats (atk, armor, regen, heal, credits, boss, drone, weaken, hpPct).
 // Daraus entstehen Team-Effekte. Eigenschaften, die nur eine Figur betreffen,
 // bekommen zusätzlich einen Effekt direkt an dieser Figur.
-import { TRAITS, VEHICLES, SYNERGIES, CLASSES } from '../game/data.js';
+import { TRAITS, VEHICLES, SYNERGIES, CLASSES, ORIGINS } from '../game/data.js';
 import { synergyStatus, vehicleBonus, activeVehicle, armyBonus, armyList } from '../game/engine.js';
 import { prestigeBonus } from '../game/war.js';
 
@@ -90,7 +90,7 @@ function synergyIcon(s) {
   if (s.kind === 'class') return CLASSES[s.key]?.icon ?? '✦';
   if (s.kind === 'flying') return '🚀';
   if (s.kind === 'distinct') return '🎲';
-  return { terran: '🎖️', android: '🤖', xeno: '👽', pirate: '\uE110' }[s.key] ?? '✦';
+  return ORIGINS[s.key]?.icon ?? '✦';
 }
 
 // ---------- Zeichnen ----------

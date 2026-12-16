@@ -12,6 +12,9 @@ export const SKINS = {
   pirate: { hull: '#8a4a2e', dark: '#5e3020', light: '#b87050', accent: '#e8c23a', glow: '#ffb13d' },
   order: { hull: '#6b6560', dark: '#45403c', light: '#9a948c', accent: '#ff7a2a', glow: '#ff9e3d' },
   helix: { hull: '#d8dee6', dark: '#9aa6b4', light: '#ffffff', accent: '#2fd6c4', glow: '#2fd6c4' },
+  guild: { hull: '#2f6b4f', dark: '#1f4a37', light: '#e8dcc0', accent: '#e8b84a', glow: '#ffd27a' },
+  militia: { hull: '#6b6a3a', dark: '#4a4928', light: '#9a9660', accent: '#d94a2a', glow: '#ffd98a' },
+  syndicate: { hull: '#3a3a46', dark: '#24242c', light: '#62627a', accent: '#ff3d9a', glow: '#ff3d9a' },
 };
 let SKIN = null;
 function skinned(pal) {
