@@ -8,6 +8,8 @@ import { MISSIONS } from '../game/base.js';
 export default function HangarPanel({ game, actions }) {
   const unlocked = G.hangarUnlocked(game);
   const g = G.garage(game);
+  const army = G.armyList(game);
+  const armySlots = G.armySlots(game);
 
   return (
     <div className="card hangar">
@@ -16,6 +18,9 @@ export default function HangarPanel({ game, actions }) {
       {!unlocked && <p className="muted">🔒 Wird freigeschaltet, sobald du den Gebietsboss der Rostwüste besiegt hast. Ohne Bodenfahrzeug kommst du nicht in weitere Gebiete.</p>}
       {unlocked && (
         <p className="muted">🛡️ Ein Fahrzeug verteidigt die Basis (🛡️ tippen zum Wählen){B.vehicleDefense(game) > 0 ? ` – aktuell +${Math.round(B.vehicleDefense(game) * 100)} %` : ''}. Zweites Exemplar ➕: braucht je einen Kreuzer ({G.vehicleCopyCap(game)}/{G.VEHICLE_MAX_COPIES} möglich).</p>
+      )}
+      {unlocked && (
+        <div className="muted army-line">🚙 Armee {army.length}/{armySlots}: {army.length ? army.map((a) => VEHICLES[a].icon).join(' ') : 'leer'}. Jedes Begleitfahrzeug gibt 50 % seines Bonus im Kampf. Plätze = Kreuzer (max {G.ARMY_MAX}), nur Bodenfahrzeuge, keine Truppenplätze.</div>
       )}
       {unlocked && (
         <ul className="vehicles">
@@ -63,6 +68,14 @@ export default function HangarPanel({ game, actions }) {
                         <button className="btn btn-small" disabled={game.credits < G.vehicleCopyCost(id, game)} onClick={() => actions.buyVehicleCopy(id)} title="Weiteres Exemplar: hilft bei Missionen und der Basisverteidigung">
                           ➕ <small>💰 {fmt(G.vehicleCopyCost(id, game))}</small>
                         </button>
+                      )}
+                      {v.kind === 'ground' && (
+                        <>
+                          {army.includes(id) && <button className="btn btn-small btn-ghost" onClick={() => actions.removeFromArmy(id)} title="Aus der Armee nehmen">🚙−</button>}
+                          {army.length < armySlots && G.addToArmy(game, id) !== game && (
+                            <button className="btn btn-small" onClick={() => actions.addToArmy(id)} title="Als Begleiter in die Armee (50 % Bonus)">🚙+</button>
+                          )}
+                        </>
                       )}
                       <button className={`btn btn-small ${active ? 'btn-ghost' : ''}`} disabled={!active && onMission} onClick={() => actions.setVehicle(active ? null : id)}>
                         {active ? 'Abziehen' : onMission ? 'Auf Mission' : 'Einsetzen'}

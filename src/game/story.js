@@ -12,6 +12,9 @@ import { WORLD_CHRONICLE, PREHISTORY, STORY_EXTRA } from './chronicleData.js';
 import { SECTOR } from './warData.js';
 import { withHome } from './startWorld.js';
 import { PLAYER_ID, hqOwner } from './war.js';
+import { RIVALS } from './siege.js';
+import { STATION_NAME } from './fleet.js';
+import { SYSTEMS } from './warData.js';
 
 export const YEAR_ZERO = 411; // Jahr vor Saison 1
 export const MONTHS = ['Frostmond', 'Saatmond', 'Sturmmond', 'Blütmond', 'Glutmond', 'Erntemond', 'Rostmond', 'Nebelmond', 'Aschmond', 'Schattmond', 'Eismond', 'Wendmond'];
@@ -142,7 +145,7 @@ export function chapter(state, now = Date.now()) {
   const extra = STORY_EXTRA[id]?.[ph.id];
   if (ph.id === 'calm') {
     const text = id === 1 ? CALM_FIRST : fill(CALM, { ...v, prevDat: decline(eventTitle(id - 1), 'dat') });
-    return { key: `${id}-${ph.index}`, title: `Jahr ${date.year} NZ: Funkstille`, date: date.label, text: [text, extra].filter(Boolean).join(' '), calm: true };
+    return { key: `${id}-${ph.index}`, title: `Jahr ${date.year} NZ: Funkstille`, date: date.label, text: [text, situationLine(state, 'calm'), extra].filter(Boolean).join(' '), calm: true };
   }
   if (ph.id === 'reconquest') {
     const prev = id > 1 ? outcomeOf(state, id - 1) : null;
@@ -151,24 +154,50 @@ export function chapter(state, now = Date.now()) {
     if (id === 1) text = RECONQUEST_FIRST;
     else if (!prev) text = fill(RECONQUEST_UNKNOWN, { ...v, prevDat: decline(eventTitle(id - 1), 'dat') });
     else text = fill(RECONQUEST[prev.outcome], { ...v, prev: eventTitle(id - 1), prevAcc: decline(eventTitle(id - 1), 'acc'), prevEnemy: pk.enemyName });
-    return { key: `${id}-${ph.index}`, title: `Jahr ${date.year} NZ: Rückeroberung`, date: date.label, text: [text, extra].filter(Boolean).join(' ') };
+    return { key: `${id}-${ph.index}`, title: `Jahr ${date.year} NZ: Rückeroberung`, date: date.label, text: [text, situationLine(state, 'reconquest'), extra].filter(Boolean).join(' ') };
   }
   const base = ph.id === 'purge' ? k.story.finale : k.story.omens;
   return {
     key: `${id}-${ph.index}`,
     title: `${eventTitle(id, dk)}: ${ph.label}`,
     date: date.label,
-    text: [fill(base, v), k.leader && !base.includes('{leader}') ? (ph.id === 'purge' ? `An ihrer Spitze: ${k.leader}.` : `Funker fangen einen Namen auf: ${k.leader}.`) : null, extra].filter(Boolean).join(' '),
+    text: [fill(base, v), k.leader && !base.includes('{leader}') ? (ph.id === 'purge' ? `An ihrer Spitze: ${k.leader}.` : `Funker fangen einen Namen auf: ${k.leader}.`) : null, situationLine(state, ph.id), extra].filter(Boolean).join(' '),
     rule: k.rule,
   };
 }
 
+/**
+ * Lage der eigenen Kompanie, passend zu den Systemen, die sie gerade hat: Station, Schiff, andere Kompanien.
+ * Hängt an den Kapiteltext; leer, wenn es nichts zu sagen gibt.
+ */
+export function situationLine(state, phaseId) {
+  const parts = [];
+  const real = RIVALS.filter((r) => r.real).length;
+  const st = state.fleet?.station;
+  const sys = st ? SYSTEMS[st.system]?.name : null;
+  const ship = !!(state.fleet?.ship ?? state.fleet?.flagship);
+  if (phaseId === 'calm') {
+    if (real > 0) parts.push(real === 1 ? 'Eine andere Kompanie landet zur selben Stunde auf ihrer eigenen Heimatwelt.' : `${real} andere Kompanien landen zur selben Stunde auf ihren eigenen Heimatwelten.`);
+  } else if (phaseId === 'reconquest') {
+    if (st) parts.push(`${STATION_NAME} wacht über ${sys ?? 'dein System'}.`);
+    else if (ship) parts.push('Dein Schiff wartet auf eine Station, die den Orbit sichert.');
+    if (real > 0) parts.push(real === 1 ? 'Eine andere Kompanie kämpft um dieselben Welten, ein Rivale, der Stationen stürmen kann.' : `${real} andere Kompanien kämpfen um dieselben Welten, Rivalen, die Stationen stürmen können.`);
+  } else if (phaseId === 'omens') {
+    if (st) parts.push(`${STATION_NAME} geht in Alarmbereitschaft, die Kreuzer laufen warm.`);
+    if (real > 0) parts.push('Auch die anderen Kompanien rüsten, und alle Funker sprechen vom selben Himmel.');
+  } else if (phaseId === 'purge') {
+    if (st) parts.push(`${STATION_NAME} steht im Feuer, und die Kreuzer fliegen, bis nichts mehr übrig ist.`);
+    if (real > 0) parts.push('Die Kompanien kämpfen Seite an Seite, keine Rivalität gilt mehr.');
+  }
+  return parts.join(' ');
+}
+
 // Funkstille (Ruhephase am Saisonstart): Niemand weiß noch, wie die letzte Saison ausging.
-const CALM_FIRST = 'Die Landefähren setzen die Kompanien auf Kepler-7 ab. Die Sprungnetze werden noch kalibriert, kein Schiff verlässt das Heimatsystem. Zwei Tage, dann sind die Routen offen. Nutze sie: Crew sammeln, Ausrüstung prüfen, Kepler-7 sichern.';
+const CALM_FIRST = 'Die Landefähren setzen die Kompanien auf Kepler-7 ab. Die Sprungnetze werden noch kalibriert, kein Schiff verlässt das Heimatsystem. Jede Kompanie landet auf einer eigenen Heimatwelt am Rand der Karte. Zwei Tage, dann sind die Routen offen. Nutze sie: Crew sammeln, Ausrüstung prüfen, Kepler-7 sichern.';
 const CALM = 'Funkstille. Nach {prevDat} fahren die Systeme von Kepler-7 neu hoch. Die Sprungtore sind dunkel, die Relais schweigen. Niemand weiß, wie es den anderen Kompanien ergangen ist, oder ob es sie noch gibt. In zwei Tagen sind die Netze wiederhergestellt. Bis dahin verlässt niemand das Heimatsystem: Wunden versorgen, Crew sammeln, die Heimat sichern.';
 
 // Rückeroberung: hängt vom Ausgang der letzten Saison ab ({prev} = Name, {prevEnemy} = Gegner)
-const RECONQUEST_FIRST = 'Kepler-7, Jahr 412 NZ. Seit dem Zusammenbruch der Republik gehört die Galaxie dem, der sie halten kann. Legion, Konzerne, Piraten und Schlimmeres teilen die Welten unter sich auf. Deine Kompanie ist klein, aber sie hat einen Kommandanten. Sammle Söldner, erobere Planeten. Und hör auf die Alten, wenn sie vom Himmel sprechen.';
+const RECONQUEST_FIRST = 'Kepler-7, Jahr 412 NZ. Seit dem Zusammenbruch der Republik gehört die Galaxie dem, der sie halten kann. Legion, Konzerne, Piraten und Schlimmeres teilen die Welten unter sich auf. Deine Kompanie ist klein, aber sie hat einen Kommandanten. Sammle Söldner, baue ein Schiff und eine Station, erobere Planeten, und rechne damit, dass andere Kompanien dasselbe wollen. Und hör auf die Alten, wenn sie vom Himmel sprechen.';
 const RECONQUEST_UNKNOWN = 'Jahr {year} NZ. Von {prevDat} erzählt man sich Verschiedenes, aber alle sind sich einig: Es war nicht das letzte Mal. Die Fraktionen sammeln sich, die Karte ist offen.';
 const RECONQUEST = [
   // 0 Überrannt

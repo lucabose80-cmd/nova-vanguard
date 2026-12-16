@@ -118,6 +118,24 @@ service cloud.firestore {
         && (resource == null || resource.data.uid == request.auth.uid || resource.data.seen < request.time - duration.value(21, 'd'));
     }
 
+    // Galaxie-Meldungen (src/game/news.js): "Kompanie X hat Planet Y erobert". Alle Angemeldeten lesen, jede Kompanie legt nur
+    // eigene Meldungen an (ID beginnt mit der eigenen UID, Zeit = Serverzeit), nie ändern oder löschen.
+    match /news/{id} {
+      allow read: if request.auth != null;
+      allow update, delete: if false;
+      allow create: if request.auth != null
+        && id.split('_')[0] == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'icon', 'kind', 'pid', 'planet', 'target', 'at'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.kind in ['conquest', 'siege']
+        && request.resource.data.name is string && request.resource.data.name.size() <= 24
+        && request.resource.data.icon is string && request.resource.data.icon.size() <= 8
+        && request.resource.data.pid is string && request.resource.data.pid.size() <= 12
+        && request.resource.data.planet is string && request.resource.data.planet.size() <= 40
+        && (!('target' in request.resource.data) || (request.resource.data.target is string && request.resource.data.target.size() <= 24))
+        && request.resource.data.at == request.time;
+    }
+
     // alles andere ist gesperrt
     match /{document=**} {
       allow read, write: if false;

@@ -19,6 +19,7 @@ import { useOnline } from './online/useOnline.js';
 import * as ON from './game/online.js';
 import DevPanel from './components/DevPanel.jsx';
 import * as W from './game/war.js';
+import * as O from './game/occupation.js';
 import * as F from './game/fleet.js';
 import * as FL from './game/flotilla.js';
 import * as SG from './game/siege.js';
@@ -45,6 +46,7 @@ import SeasonChip from './components/SeasonChip.jsx';
 import { markStoryRead } from './game/story.js';
 import { pendingCutscene, markCutsceneSeen, replayCutscene, onCutsceneSetting } from './game/cutscenes.js';
 import Cutscene from './components/Cutscene.jsx';
+import { placeNow } from './game/place.js';
 import WarReport from './components/WarReport.jsx';
 import { markSeen as markWarSeen, hasUnseen as warHasUnseen } from './game/chronicle.js';
 import { rollStart } from './game/startWorld.js';
@@ -247,6 +249,8 @@ export default function App() {
     toggleAutoUpgradeSkip: act(G.toggleAutoUpgradeSkip),
     setAutoUpgradeTarget: act(G.setAutoUpgradeTarget),
     buyVehicleCopy: act(G.buyVehicleCopy),
+    addToArmy: act(G.addToArmy),
+    removeFromArmy: act(G.removeFromArmy),
     openMarket: () => setTab('market'),
     upgrade: act(G.upgrade, 'upgrade'),
     toggleTeam: act(G.toggleTeam),
@@ -285,6 +289,7 @@ export default function App() {
     toggleGarrison: act(W.toggleGarrison),
     callAlarm: act(W.callAlarm),
     abandonPlanet: act(W.abandonPlanet),
+    sacrificePlanet: act(O.sacrificePlanet),
     retireVeteran: act(W.retireVeteran),
     buySkill: act(W.buySkill),
     setWarp: act(W.setWarp),
@@ -417,7 +422,7 @@ export default function App() {
       <OtaUpdate />
       <MomentToasts game={game} onScene={(sc) => setReplay((r) => r ?? sc)} hold={!!(cutscene || showGuide || awayOpen || offline || cloud.choice)} />
       {showGuide && <GuideCard key={guide.id} guide={guide} onTab={setTab} onDone={() => { if (guideReplay) setGuideReplay(null); else actions.markGuideSeen(guide.id); }} onSkipAll={() => { setGuideReplay(null); actions.skipAllGuides(); }} />}
-      {cutscene && !cloud.choice && !offline && <Cutscene key={cutscene.id} scene={cutscene} onDone={() => { if (replay) setReplay(null); else { setCutDone((d) => [...d, cutscene.id]); actions.markCutsceneSeen(cutscene.id); } }} />}
+      {cutscene && !cloud.choice && !offline && <Cutscene key={cutscene.id} scene={cutscene} placeFor={(theme, o) => placeNow(gameRef.current, { theme, ...(o ?? {}) })} onDone={() => { if (replay) setReplay(null); else { setCutDone((d) => [...d, cutscene.id]); actions.markCutsceneSeen(cutscene.id); } }} />}
       {awayOpen && !offline && <WarReport game={game} onClose={() => { setAwayOpen(false); actions.markWarSeen(); }} />}
       {!cloud.choice && offline && <OfflineModal
         summary={offline}
