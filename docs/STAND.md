@@ -5,7 +5,7 @@ Sie soll so geschrieben sein, dass jemand (Mensch oder KI, auch in einer neuen S
 
 **Pflicht bei jedem PR:** Wer etwas Neues baut, ändert oder abschließt, trägt es hier ein (Abschnitt Features, Änderungen an Regeln, Offen-Liste). Siehe auch `CLAUDE.md`.
 
-- Stand dieser Datei: Version **0.9.114** (develop, 2026-12-16)
+- Stand dieser Datei: Version **0.9.115** (develop, 2026-12-16)
 - Changelog: `src/version.js` (`CHANGELOG`, neueste Version oben)
 - Detaildokumente zu einzelnen Systemen: `docs/` (Spielleiter, Fortschrittskurve, Push/APK-Anmeldung, Widgets)
 
@@ -189,37 +189,34 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 
 ### 6.1 Rückmeldungen aus der Testversion 0.9.105 (Owner, 2026-12-16)
 
-Der Owner hat nach dem Test der Version 0.9.105 (gilt für alle früheren Versionen) folgende Punkte gemeldet. Stand: **noch nicht umgesetzt**, dies ist die Arbeitsliste.
+Der Owner hat nach dem Test der Version 0.9.105 folgende Punkte gemeldet. Stand 0.9.115: Die meisten sind in eigenen Threads bereits umgesetzt (PR 146, 147, 148, 150, 152, 153 und die Grafik-PRs). Verbleibende Punkte stehen unten.
 
-Fehler und Bugs (zuerst angehen):
-1. Boss „Kriegsschmiede“ ist verbuggt: wird nicht angezeigt, eigene Figuren verschwinden.
-2. Auto-Upgrade ist freigeschaltet, obwohl nur Gebiet 2 erreicht und der Kommando-Baum nicht ausgebaut ist (Freischaltung prüfen; in 0.9.110 bereits auf den Kommando-Skill beschränkt, Test ausstehend).
-3. Beim Auto-Angriff springt die Figur auf einen nächsten Planeten, ohne dass man angreift.
-4. Angriff auf einen Planeten nahm direkt ein ganzes Gebiet ein, ohne Zonen. Nur Mitspieler oder KI-Gegner dürfen Gebiete so einnehmen.
-5. Flotten und Angriffe sind auf der Karte noch nicht sichtbar (inzwischen Streifen in 0.9.114, Prüfung ausstehend).
-6. Drehen des Globus bewegt die Browser-Seite statt des Planeten (Touch-Gesten, `PlanetGlobe.jsx`).
-7. Wort „Purge“ steht noch überall im Spiel. Soll raus, Ersatz ist die Story-Bezeichnung des Ereignisses.
-8. Schild-Bonus „Schildkuppen“ wirkt nicht erkennbar; Bonus „Bollwerk“ soll mit zwei Schilden zusammenspielen, damit es Sinn ergibt.
-9. Mit Heiler und Bollwerk im Team spürt man den Schaden nicht. Dazu: Siege beim ersten Versuch (Owner: Schwierigkeit fühlt sich zu leicht an).
+Erledigt (in develop):
+- Kriegsschmiede-Boss wird angezeigt, eigene Figuren verschwinden nicht mehr (PR 153, 0.9.115).
+- Auto-Upgrade-Freischaltung nur noch wie vorgesehen; frühe Freischaltungen repariert (PR 148).
+- Auto-Angriff springt nicht mehr ungefragt auf einen nächsten Planeten (Planetensprung behoben).
+- Gebiet wird nicht mehr in einem Angriff ohne Zonen eingenommen (Gebietseroberung behoben).
+- Flotten und Angriffe auf der Karte sichtbar (PR 152, Laufstreifen in 0.9.114).
+- Globus lässt sich ohne Bewegen der Browser-Seite drehen (PR 153).
+- „Purge“ aus den Spielertexten entfernt (PR 153).
+- Planetenoberflächen typgerecht, Station mit sichtbarer Flotte, Galaxiekarte und Basis-Fahrzeuge überarbeitet (PR 146, 147, 150).
 
-Erklärung und Bedienung:
-11. Basis-Bedienung (Missionen schicken, Verteidigung) ist schwer zu verstehen.
-12. Tagesaufträge: Abholort nicht erkennbar.
-13. Zu wenig Tutorial, zu viel Text, Buff-Zeilen werden nicht verstanden.
-14. Fahrzeug-Tab wird kaum gefunden, wenig Erklärung.
-15. Basis-Bildschirm wirkt leer; Schaltflächen sollen als Kacheln nach unten.
-16. Auto-Upgrade-Roboter tauchte ohne Erklärung auf.
-17. Hover/Tippen auf Sterne und Symbole soll erklären, wie man etwas bekommt.
-18. Menüs wirken unpoliert, verschachtelt, kleine Symbole und Schrift.
-
-Umfang und Mechanik:
-19. Fahrzeuge sollen die Basis teilweise verteidigen helfen, aber nicht zu stark.
-20. Später: gleiches Fahrzeug mehrfach einsetzbar (Armeen aus Kreuzern usw.).
-21. Auto-Upgrade soll auch für Fahrzeuge gelten, und man soll festlegen können, was verbessert wird.
-22. Begleitschiffe sind im Lager und beim Angriff kaum sichtbar, Fahrzeuge in Basen wirken seltsam, Zwischensequenzen und Animationen fehlen teils.
-
-Doku:
-23. Alles Abgeschlossene soll in der Repo-Dokumentation stehen und bei jeder Neuerung fortgeschrieben werden (dieser Abschnitt und `CLAUDE.md`).
+Noch offen:
+1. Schild-Bonus „Schildkuppen“ wirkt nicht erkennbar; Bonus „Bollwerk“ soll mit zwei Schilden zusammenspielen, damit es Sinn ergibt.
+2. Mit Heiler und Bollwerk im Team spürt man den Schaden nicht. Dazu: Siege beim ersten Versuch (Schwierigkeit fühlt sich zu leicht an).
+3. Basis-Bedienung (Missionen schicken, Verteidigung) ist schwer zu verstehen.
+4. Tagesaufträge: Abholort nicht erkennbar.
+5. Zu wenig Tutorial, zu viel Text, Buff-Zeilen werden nicht verstanden.
+6. Fahrzeug-Tab wird kaum gefunden, wenig Erklärung.
+7. Basis-Bildschirm wirkt leer; Schaltflächen sollen als Kacheln nach unten.
+8. Auto-Upgrade-Roboter tauchte ohne Erklärung auf (Erklärung fehlt noch).
+9. Hover/Tippen auf Sterne und Symbole soll erklären, wie man etwas bekommt.
+10. Menüs wirken unpoliert, verschachtelt, kleine Symbole und Schrift.
+11. Fahrzeuge sollen die Basis teilweise verteidigen helfen, aber nicht zu stark.
+12. Später: gleiches Fahrzeug mehrfach einsetzbar (Armeen aus Kreuzern usw.).
+13. Auto-Upgrade soll auch für Fahrzeuge gelten, und man soll festlegen können, was verbessert wird.
+14. Begleitschiffe im Lager und beim Angriff kaum sichtbar, Zwischensequenzen und Animationen fehlen teils.
+15. Doku: Alles Abgeschlossene in dieser Datei und in `CLAUDE.md` pflegen (Regel gilt, siehe `CLAUDE.md`).
 
 ### 6.2 Vorhandene Offen-Punkte aus den Projektnotizen
 - Owner-Schritte Firebase: autorisierte Domain `nova-vanguard.vercel.app` eintragen, Google und Anonym aktivieren, neue `firestore.rules` veröffentlichen (Datei `firestore-regeln-0.9.113.rules` im Projektordner).
@@ -237,3 +234,4 @@ Doku:
 
 ## 7. Änderungsverlauf dieser Datei
 - 2026-12-16 (0.9.114): erstmals angelegt, aus Projektgedächtnis, Changelog und Repo-Dokumenten zusammengeführt. Rückmeldungen des Owners zu 0.9.105 aufgenommen.
+- 2026-12-16 (0.9.115): Offen-Liste mit bereits umgesetzten Punkten aus PR 146–153 abgeglichen.
