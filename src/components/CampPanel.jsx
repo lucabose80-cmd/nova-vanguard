@@ -38,6 +38,8 @@ function CampCanvas({ game, stageIdx }) {
       if (ms - last < 90) return; // ~11 Bilder pro Sekunde reichen für Pixelkunst und sparen Akku
       const dt = Math.min(0.25, last ? (ms - last) / 1000 : 0.09);
       last = ms;
+      // Liegt eine Zwischensequenz darüber, bleibt die Animation stehen und wird danach abgespielt
+      if (document.querySelector('.cutscene')) return;
       const px = fit();
       const g = gameRef.current;
       const cur = campStage(g);
