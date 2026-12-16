@@ -1,0 +1,10 @@
+{
+  "name": "Comic / Graphic Novel",
+  "probeNr": 2,
+  "freigegeben": false,
+  "prompt": "Hand-drawn 2D game art in a gritty military sci-fi graphic-novel style: bold ink outlines, cel shading with two shadow tones, muted earthy palette with one strong accent color per faction, worn and scratched armor, original designs.",
+  "light": "Key light from the upper left, cool rim light from the right, soft contact shadow under every subject.",
+  "perspective": "Side view slightly from above (3/4), crew faces right, enemies face left, ground line at the bottom of each cell.",
+  "referenzen": ["anker-1.png", "anker-2.png", "anker-3.png"],
+  "zusatz": {}
+}

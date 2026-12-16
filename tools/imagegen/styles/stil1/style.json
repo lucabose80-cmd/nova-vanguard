@@ -1,0 +1,10 @@
+{
+  "name": "HD-Pixelkunst",
+  "probeNr": 1,
+  "freigegeben": false,
+  "prompt": "High-detail modern pixel art for a military sci-fi game (gritty mercenaries, worn armor, original designs). Clean hand-placed pixels, limited palette of about 32 colors, 1px dark outline, dithering only in shadows, no blur, no anti-aliasing.",
+  "light": "Key light from the upper left, cool rim light from the right, soft contact shadow under every subject.",
+  "perspective": "Side view slightly from above (3/4), crew faces right, enemies face left, ground line at the bottom of each cell.",
+  "referenzen": ["anker-1.png", "anker-2.png", "anker-3.png"],
+  "zusatz": {}
+}

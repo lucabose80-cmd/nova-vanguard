@@ -221,6 +221,7 @@ Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16:
 - `src/App.jsx`: Hauptschleife, Tabs, Aktionen (`act(fn, sound)`).
 - `src/components/primaryAction.js`, `nextRegionAction.js`: Haupt-Knopf am Handy.
 - `src/pixel/`: Grafik (Szenen, Baukasten, Fahrzeuge, Schiffe, Planeten).
+- `tools/imagegen/`: Bild-Pipeline für KI-Grafik (Nano Banana), vorbereitet, Konzept `docs/bildgenerierung.md`.
 - `firestore.rules`, `firebase.json`, `api/push.js`, `scripts/`, `tools/`: Backend-Regeln, Push, Skripte, Playtest, Lesbarkeitstest.
 - Ältere Konzeptnotizen liegen im Projektordner des Owners (Konzepte, Playtest-Berichte Runde 1–6, Saison-Simulation).
 
@@ -278,6 +279,7 @@ Noch offen:
 - Telemetrie-Entscheidung: Owner hat auf Opt-out umgestellt (standardmäßig an, Hinweis einmal, Abschalten in den Optionen). Offen ist nur, ob Zähler ganz ohne Schalter laufen sollen.
 - Ideen aus dem Backlog: Statistik-Seite, Offline-Benachrichtigungen, Expeditionen-Reste, Bank-Kader auf Missionen.
 - Saisonlänge, Heimatplanet-Schutz (vorgeschlagen: verschont), Kommandopunkte gedeckelt (offen, aber teils umgesetzt).
+- KI-Grafik (Nano Banana, `docs/bildgenerierung.md`): Owner wählt Stil (3 Proben), prüft ob das Guthaben für die Gemini API gilt, Modell-ID, Budget-Alarm; Entscheidung zur eigenen Mechanik des Frontkämpfers; danach Pilot Rostwüste, dann Überarbeitung aller Ebenen (Vollbild-Karte, Gebietsszenen, Kampf-Gegenüberstellung, Klasseneffekte aller Unterklassen).
 - Invasions-Teile offen: Nachfolger-Anwerbung, Kosmetik vererben, Ortskenntnis, Seitwärts-Upgrades, Story-Texte je Saison.
 - Netzwerk-Spiel: serverseitige Kämpfe nicht geplant, PvP-Ergebnisse bleiben clientseitig mit Gegenprüfung.
 
@@ -313,3 +315,4 @@ Noch offen:
 - 2026-12-16 (0.9.145): Karten-SVG-Text (`map.css`, `.rm-svg/.pm-svg/.sm-svg text`) nutzt `NovaIcons` vor Monospace, damit Emojis (🚀 Anflug usw.) als Pixel-Glyphen erscheinen. Balancing-Beobachtungen aus dem Flotten-Lauf (Bossmauer Z19, Überfälle, Einzeltypen +3-8 %) bewusst unverändert, siehe `playtest/flotten-lauf-0.9.143.md`.
 - 2026-12-16 (0.9.146): Balancing-Nachjustierung aus dem Flotten-Lauf: `BOSS_WEAR` step 0,07/max 0,8 (casualAuto Fabrikruinen 27,0 h -> 21,5 h, Optimierer unverändert), `RAID.steal` 0,04, `MIX_BONUS` 0,09 in `matchup.js` (Monokultur-Befund weg). Neue Datei `docs/balancing.md`.
 - 2026-12-16 (0.9.147): Mehr-Saisons-Simulation Lauf 2 ausgewertet, Resume-Fix im Tool, Spielleiter-Chronik bei Wellenlimit.
+- 2026-12-16 (0.9.148): Bildgenerierung vorbereitet (`tools/imagegen/`: `plan.mjs` zählt 342 Bilder/~1280 Teile aus den Spieldaten, ~29,50 $ mit Nachbessern; `generate.mjs` nur mit `--live`, Schlüssel nur aus `GEMINI_API_KEY`, Bremse 3 $/Lauf und 35 $ gesamt; `slice.py` Magenta-Freisteller → WebP; `approve.mjs` → `public/art/`). Konzept `docs/bildgenerierung.md`: Animation (Teile-Rig + Code-Effekte), konsistente Szenen (Figuren-Bibel, Ebenen), Planeten-Vorrat für wachsende Galaxie, sichtbare Klasseneffekte aller 12 Unterklassen, Überarbeitung aller Ebenen, Pilot Rostwüste. Offen beim Owner: Stilwahl, Abrechnung/Modell-ID prüfen, Frontkämpfer-Mechanik.

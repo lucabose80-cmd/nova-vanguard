@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.147';
+export const APP_VERSION = '0.9.148';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.148',
+    date: '2026-12-16',
+    changes: [
+      'Vorbereitung (Tool, noch ohne Bilder): Pipeline für KI-Grafik mit Nano Banana (Mengen- und Kostenplan aus den Spieldaten, Probelauf, Ausgabenbremse, Zerschneiden/Freistellen/WebP, Prüfordner mit Freigabe), Konzept in docs/bildgenerierung.md',
+    ],
+  },
   {
     version: '0.9.147',
     date: '2026-12-16',
