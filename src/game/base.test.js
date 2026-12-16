@@ -278,3 +278,15 @@ describe('Fahrzeuge: Mehrfachbesitz, Basisverteidigung, Auto-Upgrade', () => {
     expect(G.setAutoUpgradeTarget(base, 'x')).toBe(base);
   });
 });
+
+describe('Auto-Upgrade: Ausnahmen', () => {
+  it('übersprungene Fahrzeuge werden nicht aufgerüstet', () => {
+    const s0 = { ...setup({ regions: 3, vehicles: { walker: 2, transport: 2 } }), command: { points: 10, skills: { autopilot: 1 } }, autoUpgrade: true, autoUpgradeTarget: 'vehicles', credits: 1e9 };
+    const s = G.toggleAutoUpgradeSkip(s0, 'walker');
+    expect(G.autoUpgradeSkipped(s, 'walker')).toBe(true);
+    const n = G.autoUpgrade(s);
+    expect(n.vehicles.owned.walker).toBe(2);
+    expect(n.vehicles.owned.transport).toBeGreaterThan(2);
+    expect(G.autoUpgradeSkipped(G.toggleAutoUpgradeSkip(s, 'walker'), 'walker')).toBe(false);
+  });
+});

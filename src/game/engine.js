@@ -613,6 +613,13 @@ export function setAutoUpgradeTarget(state, target) {
   return AUTO_TARGETS.includes(target) ? { ...state, autoUpgradeTarget: target } : state;
 }
 
+/** Einzelne Figuren/Fahrzeuge vom Auto-Upgrade ausnehmen (Liste von IDs in state.autoUpgradeSkip). */
+export const autoUpgradeSkipped = (state, id) => (state.autoUpgradeSkip ?? []).includes(id);
+export function toggleAutoUpgradeSkip(state, id) {
+  const cur = state.autoUpgradeSkip ?? [];
+  return { ...state, autoUpgradeSkip: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] };
+}
+
 /** Auto-Upgrade gibt es nur über den Kommando-Skill (nicht schon durch frühe Bosskills). */
 export const autoUpgradeUnlocked = (state) => autopilotUnlocked(state);
 
@@ -629,13 +636,14 @@ export function autoUpgrade(state) {
     let bestCost = Infinity;
     if (target !== 'vehicles') {
       for (const c of teamMembers(s)) {
+        if (autoUpgradeSkipped(s, c.id)) continue;
         const cost = upgradeCost(c, 1);
         if (cost < bestCost) { best = { kind: 'char', id: c.id }; bestCost = cost; }
       }
     }
     if (target !== 'crew') {
       for (const [id, level] of Object.entries(garage(s).owned)) {
-        if (!VEHICLES[id] || level >= VEHICLE_MAX_LEVEL) continue;
+        if (!VEHICLES[id] || level >= VEHICLE_MAX_LEVEL || autoUpgradeSkipped(s, id)) continue;
         const cost = vehicleUpgradeCost(id, level, s);
         if (cost < bestCost) { best = { kind: 'vehicle', id }; bestCost = cost; }
       }

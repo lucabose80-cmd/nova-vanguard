@@ -158,6 +158,12 @@ export default function CrewPanel({ game, actions }) {
                     <button className="btn btn-ghost" onClick={() => setConfirmId(c.id)}>Entlassen</button>
                   ))}
                 </div>
+                {G.autoUpgradeUnlocked(game) && (
+                  <label className="auto-toggle">
+                    <input type="checkbox" checked={!G.autoUpgradeSkipped(game, c.id)} onChange={() => actions.toggleAutoUpgradeSkip(c.id)} />
+                    🤖 Auto-Upgrade für {c.name}
+                  </label>
+                )}
                 <CharTags c={c} />
                 <TraitList c={c} />
               </div>

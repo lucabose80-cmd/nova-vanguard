@@ -5,7 +5,7 @@ Sie soll so geschrieben sein, dass jemand (Mensch oder KI, auch in einer neuen S
 
 **Pflicht bei jedem PR:** Wer etwas Neues baut, ändert oder abschließt, trägt es hier ein (Abschnitt Features, Änderungen an Regeln, Offen-Liste). Siehe auch `CLAUDE.md`.
 
-- Stand dieser Datei: Version **0.9.121** (develop, 2026-12-16)
+- Stand dieser Datei: Version **0.9.122** (develop, 2026-12-16)
 - Changelog: `src/version.js` (`CHANGELOG`, neueste Version oben)
 - Detaildokumente zu einzelnen Systemen: `docs/` (Spielleiter, Fortschrittskurve, Push/APK-Anmeldung, Widgets)
 
@@ -79,6 +79,7 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Fünf antippbare Gebäude: Kommando (Missionen), Wache, Hangar, Labor (Forschung), Aufträge (`CAMP_BUILDINGS`, `campScene.js`, PR 102, v0.9.73).
 - Missionen: Aufklärung zu Fuß, Versorgung (Transporter), Sturm (Läufer, Bresche am Boss), Rettung (Sanitätsgleiter), Schlag (Kanonenboot, 12 h Überfallschutz) und weitere (fortify, calibrate, sapper, airlift, bounty, firesupport, logistics). Details: `base.md`, `vehicles.md`.
 - Fahrzeugtypen mit eigenen Boni und Sprites (`vehicleArt.js`, Fraktions-Skins), Stampfer, Prisma-Panzer, Minenraupe, Sanitätsgleiter, Kanonenboot, Landungsschiff, Jagdbike, Schwebe-Artillerie, Drohnenträger (PR 84/85, v0.9.57/0.9.59).
+- Auto-Upgrade (`engine.js`): Ziel Crew/Fahrzeuge/beides (`autoUpgradeTarget`), Ausnahmen je Figur (Steckbrief) und Fahrzeug (Hangar, `autoUpgradeSkip`). Geparkte Fahrzeuge geben Verteidigern bis +25 % (`vehicleDefense`). Mehrere Exemplare je Fahrzeug über Kreuzer (`vehicles.count`, `vehicleCopyCap`, max 4, ➕ im Hangar).
 - Überfälle alle 4 h, auch offline; Angreifer skaliert mit der Basis (`base.js`, `RAID`).
 - Wachen fest einteilbar (v0.9.56).
 - Wrack-/Neubau-Animationen und Zwischensequenzen (`cutscenes.js`, `cutsceneArt`).
@@ -127,7 +128,7 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Lokale Benachrichtigungen in der APK (`notify.js`, v0.9.63).
 - Onboarding-Hinweise (`hints.js`, v0.9.21, Erweiterung 0.9.64).
 - Einführungen Flotte/Krieg als GuideCard, wieder aufrufbar in den Optionen (PR 121, v0.9.90).
-- Verständlichkeit (Thread „Einstieg, Erklärungen und Menüs“, PR 158 v0.9.118 und v0.9.120): Guides `start` (Erste Schritte), `camp`, `daily`, `garage`, `auto` in `guide.js` (Ziele per `data-guide`, CSS-Selektoren am Ende der guide-target-Liste in `styles.css`, Text max. 150 Zeichen). Lager-Kacheln (`CampPanel.jsx`, `.camp-tile`), beschriftete Crew-Chips, Hilfetexte (`.base-help`) in Missionen/Wache/Hangar. Teamboni als Chips mit Herkunft (`SynergyPanel.jsx` BuffChips), Eigenschaften/Herkunft per Tippen erklärt (`CharTags.jsx`, `.tip-box`). Kleine Schrift auf mindestens 0,8 rem. Karte/Krieg (v0.9.121): `Tips.jsx` (`TipChips` für antippbare Kennzahlen, `Legend` für Zeichenerklärung), ?-Knopf in `MapPanel.jsx`, Kennzahlen in `WarPanel.jsx`/`BasePanel.jsx` als Chips. Neue Features: Hilfe als Tipp-Erklärung statt `title`/Hover, Text kurz.
+- Verständlichkeit (Thread „Einstieg, Erklärungen und Menüs“, PR 158 v0.9.118 und v0.9.120): Guides `start` (Erste Schritte), `camp`, `daily`, `garage`, `auto` in `guide.js` (Ziele per `data-guide`, CSS-Selektoren am Ende der guide-target-Liste in `styles.css`, Text max. 150 Zeichen). Lager-Kacheln (`CampPanel.jsx`, `.camp-tile`), beschriftete Crew-Chips, Hilfetexte (`.base-help`) in Missionen/Wache/Hangar. Teamboni als Chips mit Herkunft (`SynergyPanel.jsx` BuffChips), Eigenschaften/Herkunft per Tippen erklärt (`CharTags.jsx`, `.tip-box`). Kleine Schrift auf mindestens 0,8 rem. Karte/Krieg (v0.9.122): `Tips.jsx` (`TipChips` für antippbare Kennzahlen, `Legend` für Zeichenerklärung), ?-Knopf in `MapPanel.jsx`, Kennzahlen in `WarPanel.jsx`/`BasePanel.jsx` als Chips. Neue Features: Hilfe als Tipp-Erklärung statt `title`/Hover, Text kurz.
 - Erfolgs-Banner (`moments.js`, `MomentToasts.jsx`).
 - Spielstand-Export (PR 25, v0.9.13).
 - Test-Modus: `?dev=1` oder siebenmal auf die Versionsnummer tippen (`dev.js`, `DevPanel.jsx`). Dort neue Funktionen mit Cheat ergänzen.
@@ -212,10 +213,10 @@ Noch offen:
 7. (v0.9.118 erledigt) Lager-Kacheln unter der Szene.
 8. (v0.9.118 erledigt) Guide `auto`, Chip mit Name.
 9. (v0.9.120 teilweise) Tippen auf Boni/Eigenschaften erklärt Wirkung und Herkunft; Sterne (⭐ im Team) in Legende. Karte/Krieg: Legende per ?-Knopf (v0.9.121).
-10. (v0.9.121 weitgehend erledigt) Schrift größer, Karte/Krieg mit Tipp-Chips und Legende; Restpolitur nach Owner-Test.
-11. Fahrzeuge sollen die Basis teilweise verteidigen helfen, aber nicht zu stark.
-12. Später: gleiches Fahrzeug mehrfach einsetzbar (Armeen aus Kreuzern usw.).
-13. Auto-Upgrade soll auch für Fahrzeuge gelten, und man soll festlegen können, was verbessert wird.
+10. (v0.9.122 weitgehend erledigt) Schrift größer, Karte/Krieg mit Tipp-Chips und Legende; Restpolitur nach Owner-Test.
+11. ~~Fahrzeuge verteidigen die Basis mit~~ erledigt (v0.9.116, `vehicleDefense` in `base.js`, max +25 %).
+12. Mehrere gleiche Fahrzeuge erledigt (v0.9.116, mit Kreuzern, max 4). Offen: echte Armeen (mehrere Fahrzeuge zugleich im Kampf).
+13. ~~Auto-Upgrade für Fahrzeuge, wählbar~~ erledigt (v0.9.116 Ziel Crew/Fahrzeuge/beides, v0.9.121 einzelne Figuren/Fahrzeuge abwählbar: `autoUpgradeSkip`).
 14. Begleitschiffe im Lager und beim Angriff kaum sichtbar, Zwischensequenzen und Animationen fehlen teils.
 15. Doku: Alles Abgeschlossene in dieser Datei und in `CLAUDE.md` pflegen (Regel gilt, siehe `CLAUDE.md`).
 
@@ -237,4 +238,5 @@ Noch offen:
 - 2026-12-16 (0.9.114): erstmals angelegt, aus Projektgedächtnis, Changelog und Repo-Dokumenten zusammengeführt. Rückmeldungen des Owners zu 0.9.105 aufgenommen.
 - 2026-12-16 (0.9.115): Offen-Liste mit bereits umgesetzten Punkten aus PR 146–153 abgeglichen.
 - 2026-12-16 (0.9.120): Verständlichkeits-Arbeit (Guides, Lager-Kacheln, Bonus-Chips) eingetragen, Offen-Punkte 3–10 aktualisiert.
-- 2026-12-16 (0.9.121): Karte/Krieg-Erklärungen (Tips.jsx) eingetragen.
+- 2026-12-16 (0.9.121): Auto-Upgrade für Fahrzeuge, Basisverteidigung durch Fahrzeuge, Mehrfach-Fahrzeuge, Ausnahmen eingetragen.
+- 2026-12-16 (0.9.122): Karte/Krieg-Erklärungen (Tips.jsx) eingetragen.

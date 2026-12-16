@@ -243,6 +243,7 @@ export default function App() {
     travel: act(G.travel),
     setAutoAdvance: act(G.setAutoAdvance),
     setAutoUpgrade: act(G.setAutoUpgrade),
+    toggleAutoUpgradeSkip: act(G.toggleAutoUpgradeSkip),
     setAutoUpgradeTarget: act(G.setAutoUpgradeTarget),
     buyVehicleCopy: act(G.buyVehicleCopy),
     openMarket: () => setTab('market'),
