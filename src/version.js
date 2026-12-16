@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.111';
+export const APP_VERSION = '0.9.112';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.112',
+    date: '2026-12-16',
+    changes: [
+      'Zwischensequenzen verschlucken keine Lager-Animationen mehr: Überfall- und Stationsanimationen warten, bis die Sequenz geschlossen ist, und laufen dann ab',
+    ],
+  },
   {
     version: '0.9.111',
     date: '2026-12-16',
