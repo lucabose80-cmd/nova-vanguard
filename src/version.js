@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.116';
+export const APP_VERSION = '0.9.117';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.117',
+    date: '2026-12-16',
+    changes: [
+      'Anonyme Spieldaten sind jetzt standardmäßig eingeschaltet (Opt-out): Ein kurzer Hinweis erscheint einmal, Abschalten geht jederzeit in den Optionen. Es bleibt anonym, ohne Namen, E-Mail oder Konto-ID',
+    ],
+  },
   {
     version: '0.9.116',
     date: '2026-12-16',
