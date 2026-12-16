@@ -854,6 +854,10 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .guide-off { display: block; margin: 4px 0 0 auto; background: none; border: 0; color: var(--muted, #9aa); font-size: 0.72rem; min-height: 40px; padding: 0 6px; cursor: pointer; }
 @keyframes guide-pulse { 0%, 100% { box-shadow: 0 0 0 0 #ffd24d00; } 50% { box-shadow: 0 0 0 4px #ffd24daa; } }
 body[data-guide-target="fleet"] [data-guide="fleet"],
+body[data-guide-target="camp-tiles"] [data-guide="camp-tiles"],
+body[data-guide-target="daily-chip"] [data-guide="daily-chip"],
+body[data-guide-target="hangar-chip"] [data-guide="hangar-chip"],
+body[data-guide-target="auto-chip"] [data-guide="auto-chip"],
 body[data-guide-target="join-war"] [data-guide="join-war"],
 body[data-guide-target="war-report"] [data-guide="war-report"],
 body[data-guide-target="station-up"] [data-guide="station-up"],
@@ -899,3 +903,14 @@ body[data-guide-target="rivals"] [data-guide="rivals"] { outline: 2px solid #ffd
 .type-tile:disabled { opacity: 0.55; cursor: default; }
 .type-pro { color: #7fe39a; }
 .type-con { color: #ff9a8a; }
+
+/* Lager-Kacheln, Hilfetexte */
+.camp-tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 8px 0; }
+.camp-tile { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 10px; text-align: left; border: 1px solid #2a3566; border-radius: 12px; background: #151c3d; color: inherit; font: inherit; cursor: pointer; position: relative; }
+.camp-tile:disabled { opacity: 0.5; }
+.camp-tile .ct-icon { font-size: 1.6rem; }
+.camp-tile b { display: block; font-size: 1rem; }
+.camp-tile small { display: block; font-size: 0.8rem; color: var(--muted, #9aa); line-height: 1.2; }
+.camp-tile .ct-badge { position: absolute; top: 4px; right: 8px; font-size: 0.8rem; color: #ffd24d; font-weight: 700; }
+.base-help { font-size: 0.9rem; line-height: 1.35; margin: 0 0 8px; padding: 8px 10px; border-left: 3px solid #ffd24d; background: #ffffff0d; border-radius: 6px; }
+.crew-bar .chip .chip-label { font-size: 0.8rem; margin-left: 2px; }

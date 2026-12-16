@@ -53,14 +53,15 @@ export default function CrewPanel({ game, actions }) {
           <button className="btn chip" onClick={actions.autoTeam} aria-label="Trupp automatisch aufstellen" title="Trupp automatisch aufstellen">✨</button>
         )}
         {G.autoUpgradeUnlocked(game) && (
-          <button className={`btn chip ${game.autoUpgrade ? 'on' : ''}`} onClick={() => actions.setAutoUpgrade(!game.autoUpgrade)} aria-pressed={!!game.autoUpgrade} aria-label="Auto-Upgrade" title="Auto-Upgrade: Credits über einer Rücklage von 20 % gehen automatisch ins günstigste Teammitglied">
-            🤖 <b>{game.autoUpgrade ? 'an' : 'aus'}</b>
+          <button data-guide="auto-chip" className={`btn chip ${game.autoUpgrade ? 'on' : ''}`} onClick={() => actions.setAutoUpgrade(!game.autoUpgrade)} aria-pressed={!!game.autoUpgrade} aria-label="Auto-Upgrade" title="Auto-Upgrade: Credits über einer Rücklage von 20 % gehen automatisch ins günstigste Teammitglied">
+            🤖 <span className="chip-label">Auto-Upgrade</span> <b>{game.autoUpgrade ? 'an' : 'aus'}</b>
           </button>
         )}
         <DailyChip game={game} onClick={() => setPanel('daily')} />
         <ArchiveChip game={game} onClick={() => { setPanel('archive'); actions.seeRelics(); }} />
-        <button className="btn chip" onClick={() => setPanel('hangar')} aria-label="Hangar" disabled={!hangarOpen}>
+        <button className="btn chip" data-guide="hangar-chip" onClick={() => setPanel('hangar')} aria-label="Fahrzeuge (Hangar)" disabled={!hangarOpen}>
           {vehicle ? vehicle.icon : hangarOpen ? '🚚' : '🔒'}
+          <span className="chip-label">Fahrzeuge</span>
           {hangarOpen && !vehicle && <b className="dot-alert">!</b>}
         </button>
         <span className="crew-slots muted" title="Belegte Plätze">

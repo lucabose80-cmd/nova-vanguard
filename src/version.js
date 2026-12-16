@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.114';
+export const APP_VERSION = '0.9.115';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.115',
+    date: '2026-12-16',
+    changes: [
+      'Verständlicher: Neue kurze Einführungen für Lager, Tagesaufträge, Fahrzeuge und Auto-Upgrade (erscheinen, wenn sie freigeschaltet sind, und markieren den richtigen Knopf). Das Lager zeigt Kommando, Wache, Hangar, Labor und Aufträge als große Kacheln mit Erklärung; Chips in der Crew-Leiste tragen jetzt Namen (Aufträge, Auto-Upgrade, Fahrzeuge). Kurze Hilfetexte in Missionen, Wache und Hangar',
+    ],
+  },
   {
     version: '0.9.114',
     date: '2026-12-16',
