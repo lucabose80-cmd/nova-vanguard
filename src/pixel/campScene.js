@@ -324,6 +324,18 @@ export function drawCamp(ctx, stageId, stage, view, t) {
     drawF(ctx, f, sc.park[i][0], sc.park[i][1] + bob, sc2);
   });
 
+  // Fahrzeug-Armee (Bodenlager): Begleiter in einer Reihe vorn, größer als die Hangar-Plätze, damit man sie sieht
+  (view.army ?? []).slice(0, 3).forEach((vid, i) => {
+    const v = drawnVehicle(vid, view.skin ?? '');
+    if (!v) return;
+    const f = v.idle[Math.floor(t * 2 + i) % v.idle.length];
+    const x = 70 + i * 30;
+    const y = G + 17;
+    ctx.fillStyle = 'rgba(0,0,0,0.32)';
+    ctx.fillRect(x - 11, y + 1, 22, 2);
+    drawF(ctx, f, x, y, 0.34);
+  });
+
   // Eigene Schiffe an der Station: Kreuzer liegen in den Docks, Begleitschiffe patrouillieren (im Angriff fliegen sie raus und kämpfen)
   if (stageId === 'station' && view.fleet) drawDockedFleet(ctx, view.fleet, t, view.raid?.kind === 'space' ? view.raid : null);
 

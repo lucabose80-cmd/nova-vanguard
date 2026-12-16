@@ -1,0 +1,18 @@
+/* Werft & Flotte (Redesign 3.14): Hauptansicht, Zurück-Zeile, Rivalen. */
+.fl-stack { display: flex; flex-direction: column; gap: 10px; }
+.fl-h { display: flex; align-items: center; justify-content: space-between; }
+.fl-h h4 { margin: 0; font-size: var(--fs-sm); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent2); }
+.fl-help { min-width: 40px; min-height: 40px; font-weight: 700; margin: -6px 0; }
+.fl-stack > h4 { margin: 4px 2px 0; font-size: var(--fs-sm); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent2); }
+.fl-head { display: flex; align-items: center; gap: 10px; }
+.fl-head .btn { min-height: 40px; }
+.fl-head b { font-size: var(--fs-lg); }
+.fl-rival .fl-body { padding: 4px 14px 12px; }
+.fl-rival { border-bottom: 1px solid var(--line); }
+.fl-rival:last-child { border-bottom: 0; }
+.fl-rival .list-row { border-bottom: 0; width: 100%; }
+.fl-stack .list-row .btn { min-height: 40px; }
+.fl-stack .hub-tile .ht-text small { display: block; }
+.fl-stack .ht-bar { margin-top: 6px; }
+.fl-stack > .seg { align-self: stretch; }
+.fl-stack > .btn { align-self: stretch; }

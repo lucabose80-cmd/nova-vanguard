@@ -5,7 +5,7 @@ import { glow, glowArc, rgba } from './softFx.js';
 // Daraus entstehen Team-Effekte. Eigenschaften, die nur eine Figur betreffen,
 // bekommen zusätzlich einen Effekt direkt an dieser Figur.
 import { TRAITS, VEHICLES, SYNERGIES, CLASSES } from '../game/data.js';
-import { synergyStatus, vehicleBonus, activeVehicle } from '../game/engine.js';
+import { synergyStatus, vehicleBonus, activeVehicle, armyBonus, armyList } from '../game/engine.js';
 import { prestigeBonus } from '../game/war.js';
 
 // Weitere Quellen (z. B. Galaxiekrieg): registerBonusSource('Herrschaft', '👑', (g) => ({ atk: 0.1 }))
@@ -67,6 +67,11 @@ export function collectBonuses(g, members) {
     add(totals, vehicleBonus(g, v));
     const def = VEHICLES[v.id];
     list.push({ id: `v:${v.id}`, icon: def.icon, name: `${def.name} St. ${v.level}`, text: def.desc, kind: 'vehicle' });
+  }
+  const army = armyList(g);
+  if (army.length) {
+    add(totals, armyBonus(g));
+    list.push({ id: 'army', icon: '🚙', name: `Fahrzeug-Armee ×${army.length}`, text: `Begleiter geben je 50 % ihres Bonus: ${army.map((a) => VEHICLES[a].icon).join(' ')}`, kind: 'vehicle' });
   }
   // Weitere Quellen
   for (const src of EXTRA) {

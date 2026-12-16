@@ -5,7 +5,7 @@ Sie soll so geschrieben sein, dass jemand (Mensch oder KI, auch in einer neuen S
 
 **Pflicht bei jedem PR:** Wer etwas Neues baut, ändert oder abschließt, trägt es hier ein (Abschnitt Features, Änderungen an Regeln, Offen-Liste). Siehe auch `CLAUDE.md`.
 
-- Stand dieser Datei: Version **0.9.132** (develop, 2026-12-16)
+- Stand dieser Datei: Version **0.9.138** (develop, 2026-12-16)
 - Changelog: `src/version.js` (`CHANGELOG`, neueste Version oben)
 - Detaildokumente zu einzelnen Systemen: `docs/` (Spielleiter, Fortschrittskurve, Push/APK-Anmeldung, Widgets)
 
@@ -80,7 +80,7 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Fünf antippbare Gebäude: Kommando (Missionen), Wache, Hangar, Labor (Forschung), Aufträge (`CAMP_BUILDINGS`, `campScene.js`, PR 102, v0.9.73).
 - Missionen: Aufklärung zu Fuß, Versorgung (Transporter), Sturm (Läufer, Bresche am Boss), Rettung (Sanitätsgleiter), Schlag (Kanonenboot, 12 h Überfallschutz) und weitere (fortify, calibrate, sapper, airlift, bounty, firesupport, logistics). Details: `base.md`, `vehicles.md`.
 - Fahrzeugtypen mit eigenen Boni und Sprites (`vehicleArt.js`, Fraktions-Skins), Stampfer, Prisma-Panzer, Minenraupe, Sanitätsgleiter, Kanonenboot, Landungsschiff, Jagdbike, Schwebe-Artillerie, Drohnenträger (PR 84/85, v0.9.57/0.9.59).
-- Auto-Upgrade (`engine.js`): Ziel Crew/Fahrzeuge/beides (`autoUpgradeTarget`), Ausnahmen je Figur (Steckbrief) und Fahrzeug (Hangar, `autoUpgradeSkip`). Ein gewähltes Fahrzeug (`base.defender`, 🛡️ im Hangar, sonst das stärkste geparkte) gibt Verteidigern +6 % +1,5 %/Stufe, max +25 % (`vehicleDefense`, `defenderVehicle`, `setDefenderVehicle`). Spielertexte sagen nur „Invasion“ (nie „Purge“/„Finale“). Mehrere Exemplare je Fahrzeug über Kreuzer (`vehicles.count`, `vehicleCopyCap`, max 4, ➕ im Hangar).
+- Auto-Upgrade (`engine.js`): Ziel Crew/Fahrzeuge/beides (`autoUpgradeTarget`), Ausnahmen je Figur (Steckbrief) und Fahrzeug (Hangar, `autoUpgradeSkip`). Ein gewähltes Fahrzeug (`base.defender`, 🛡️ im Hangar, sonst das stärkste geparkte) gibt Verteidigern +6 % +1,5 %/Stufe, max +25 % (`vehicleDefense`, `defenderVehicle`, `setDefenderVehicle`). Spielertexte sagen nur „Invasion“ (nie „Purge“/„Finale“). Mehrere Exemplare je Fahrzeug über Kreuzer (`vehicles.count`, `vehicleCopyCap`, max 4, ➕ im Hangar). **Fahrzeug-Armee (v0.9.132):** `vehicles.army` (Liste Fahrzeug-IDs), Plätze = Kreuzer (`armySlots`, max `ARMY_MAX` 3), nur Bodenfahrzeuge. `armyList` kürzt zur Laufzeit auf freie Exemplare (nicht aktiv, nicht auf Mission, nicht doppelt) und Plätze; `armyBonus` gibt jedem Begleiter `ARMY_SHARE` 50 % seines Bonus (additiv in `teamStats`), keine Truppenplätze/Slots. `addToArmy`/`removeFromArmy`, Hangar-Knöpfe 🚙+/🚙−, Zeile „Armee n/m“, Eintrag in der Bonusliste (`bonusFx.js`). Geparkte Verteidiger zählen Begleiter nicht mit (`parkedVehicles`). Bot (`bots.js`) füllt freie Plätze. Test in `base.test.js`. Begleiter-Sprites in der Kampfszene (`PixelBattle.jsx`, kleiner und hinter dem Hauptfahrzeug) erledigt. Offen: Missionen wechseln Begleiter automatisch (Armee wird nur gekürzt).
 - Überfälle alle 4 h, auch offline; Angreifer skaliert mit der Basis (`base.js`, `RAID`).
 - Wachen fest einteilbar (v0.9.56).
 - Wrack-/Neubau-Animationen und Zwischensequenzen (`cutscenes.js`, `cutsceneArt`).
@@ -160,7 +160,7 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Regel-Tests: `npm test` (vitest, viele `*.test.js` neben den Modulen).
 - Online-Regeltest: `firebase emulators:exec --only firestore,auth --project demo-nv "node scripts/online-rules-test.mjs"`.
 
-### 3.15 Absturzschutz und Testnetz (0.9.132)
+### 3.15 Absturzschutz und Testnetz (0.9.138)
 - Zeichenschleifen: `src/pixel/sceneLoop.js` (`startLoop`, 0.9.125) fängt Fehler je Bild ab und plant immer das nächste Bild (Kampf, Lager, Raumschlacht, Zwischensequenz).
 - `SafeBoundary` (`src/safe.jsx`, React-Fehlergrenze) umschließt Kampf-Tab, jeden Tab (setzt sich beim Tab-Wechsel zurück), jedes Fenster (`Sheet.jsx`), Toasts, Einführung, Zwischensequenz und Kriegsbericht. Mit „Erneut versuchen“; Zwischensequenz und Bericht gelten bei einem Fehler als erledigt, damit nichts hängen bleibt. Fehler gehen gedrosselt an Sentry. Die oberste Grenze in `main.jsx` bleibt als letztes Netz.
 - Rendertest (`src/pixel/renderAll.test.js`, Schein-Canvas `src/testing/fakeCanvas.js`, läuft in `npm test`): baut und zeichnet jede Figur, jeden Gegner und Boss, jede Klasse/Unterklasse/Herkunft, jedes Gebiet mit Zonen, jedes Fahrzeug in jedem Skin, jedes Schiff, jeden Kreuzertyp, Lagerbilder und alle Zwischensequenzen. Neue Figuren, Fahrzeuge, Szenen und Themen werden dadurch automatisch mitgeprüft.
@@ -168,7 +168,9 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 
 ---
 
-### 3.13a Story, Szenen-Ort und Galaxie-Meldungen (v0.9.131)
+---
+
+### 3.13a Story, Szenen-Ort und Galaxie-Meldungen (v0.9.132)
 - Zwischensequenzen zeigen den Ort (`src/game/place.js` `placeNow`, Badge in `Cutscene.jsx`: Planetenbild + Zeile). Orbit-Szenen (Schiff, Station, Kreuzer) nennen Bastion und System. Kriegsszenen aus `moments.js` geben den Planeten des Ereignisses mit (`scene.place`). Annalen-Wiedergaben haben `noPlace`.
 - Story-Texte kennen Station, Schiff und andere Kompanien (`story.js` `situationLine`, an Kapiteltexte angehängt); das Invasions-Ende erwähnt zerstörte Bastion/Kreuzer. Alle Szenentexte laufen durch `withHome` (eigener Heimatplanet statt festem „Kepler-7“).
 - Galaxie-Meldungen (`src/game/news.js`, Firestore-Sammlung `news`, Regeln in `firestore.rules`): Eroberung eines Planeten (HQ) oder zerschlagene Rivalen-Station wird von der eigenen Kompanie gemeldet (`useOnline` newsOut, gemerkt in localStorage), andere sehen Banner (`MomentToasts`) und eine Liste in den Annalen. Kontingent: nur neue Einträge, Abfrage mit dem Roster-Takt. Owner-Schritt: Regeln neu veröffentlichen.
@@ -182,7 +184,20 @@ Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16:
 - **Details auf Tippen**: Sheets (`Sheet.jsx`), Einführungen (`GuideCard`), Zwischensequenzen immer über `Cutscene.jsx` (gleiches Layout für alle Ereignisse).
 - **Robustheit**: Die Kampfzeichenschleife (`PixelBattle.jsx`) fängt Zeichenfehler ab und läuft weiter; `frameAt` fällt bei fehlender Animation auf idle zurück (Boss-Hänger, 0.9.124).
 - Teil 2 (0.9.125): Kacheln (`.tile`, `.camp-tile`, `.offer`), `.fleet-card`, Belagerungsliste (`.siege-mods`) und Flotten-Überschriften nutzen dieselben Tokens (CSS-Block „Designsystem Teil 2“ am Ende von `styles.css`).
-- Offen: Kartenansichten (eigener Thread), Feinschliff kleiner Schriften in Karten-Etiketten.
+- **Teil 3 – Redesign (0.9.135+, Owner: „überladen, Kacheln, weniger scrollen“)**. Konzept und Vorher-/Entwurfsbilder im Projektordner `nova-vanguard/redesign/`. Regeln:
+  - Ein Bildschirm = eine Hauptaufgabe: oben das Hauptbild (Karte, Szene, Raster), darunter höchstens ein Kachelraster. Keine Fließtexte im Tab, Erklärungen hinter `?` oder Antippen.
+  - Bausteine in `src/components/ui.jsx` (CSS `src/ui.css`): `HubGrid`/`HubTile` (Kachel: Symbol, Titel, eine Statuszeile, Badge, optional Fortschritt; `cols={3}` kleine Kacheln, `className="is-bar"` Kachelleiste), `Pill`/`PillRow` (Kennzahlen, `tone="alert"` für Warnungen, mit `onClick` → Erklär-Sheet), `List`/`ListRow` (Einstellungs-/Listenzeilen mit Wert rechts), `Segment` (Reiter in Sheets), `input.switch` (Schalter).
+  - Am Handy ist `PageHead` ausgeblendet (die Tab-Leiste benennt den Tab), am PC bleibt er.
+  - Karte: Kopf = Zurück-Pfeil + Ortsname (+ Ebene darüber) + ⌖ ? ⛶; Kriegslage als Pillen (`WarBar`), Einsätze als eine Pille (`ActivityPill`), Kommando/Meldungen/Bericht als Kachelleiste (`WarTiles`) mit Sheets. Die Kopfzeilen der Kartenansichten (`.rm-head`) sind in der Karte ausgeblendet.
+  - Kommando: Segment Skills/Ruhestand, Skills als 3er-Kacheln mit Stufenbalken, Detail + Kauf unter dem Raster.
+  - Bereichs-CSS je Bereich in eigener Datei: `src/ui-flotte.css`, `ui-lager.css`, `ui-crew.css`, `ui-optionen.css` (vermeidet Konflikte bei parallelen Threads). Neue Bereiche genauso.
+  - Lager (0.9.136): Szene mit Stufen-Pille (Sheet) und `?`, darunter Pillenzeile und 6 Kacheln (Missionen, Wache, Flotte, Hangar, Labor, Aufträge); Alarm als rote Pille/Kachel. Hangar als 3er-Kachelraster mit Detail-Sheet je Fahrzeug. Hilfe-Knopf `HelpButton` in `LagerHelp.jsx`.
+  - Flotte (0.9.136): Hauptansicht = Station-Zeile + 2er-Schiffskacheln (Badge, Balken) + Aktionskacheln. Details im selben Sheet mit „‹ Flotte“-Zurück: Schiff (Crew/Flotte/Typ & Wache), Station (Abwehr/Ausrichtung/Verlegen), Werft, Rivalen. `FleetTypes` hat `plain`-Variante.
+  - Crew (0.9.136): Pillenzeile (Team, Synergien, Auto, ⋯-Sheet mit Aufträgen/Forschung/Hangar/Auto-Ziel), Segment ×1…Max, 4er-Raster, Team = goldener Rahmen. Guide-Ziele `daily-chip`/`hangar-chip` auf bedingten Pillen. Steckbrief mit Reitern, Markt als Kachelraster.
+  - Optionen (0.9.136): 4 Listen (Konto als `CloudRow`, Einstellungen, Daten, Version); Auswahlen als Sheets. Testmodus (7× tippen) jetzt auf der OTA-Zeile im Versions-Sheet. Handy: Logo nur „◉“, Telemetrie-Hinweis einzeilig.
+  - Kampf (0.9.137, `src/ui-kampf.css`): am Handy Haupt-Knopf volle Breite, Neben-Aktionen als Knopfzeile (`.action-chips`), Log nur letzte 3 Zeilen, ganzes Log im Sheet (📜). Am PC unverändert.
+  - Crew-Gruppen (0.9.137): Segment Team/Reserve/Garnison/Alle ab 9 Figuren, gemerkt in localStorage `nova-vanguard-crew-filter`; der zuletzt Angeworbene ist immer sichtbar.
+  - Messung 390 px (Spielstand 72 h): Karte 1,8→1,2, Kommando 2,9→1,1, Flotte 2,8→0,5, Hangar 5,1→0,8, Crew 2,8→1,8, Optionen 1,9→1,0 Bildschirme.
 
 ## 4. Wichtige Dateien
 
@@ -240,7 +255,7 @@ Noch offen:
 9. (v0.9.120 teilweise) Tippen auf Boni/Eigenschaften erklärt Wirkung und Herkunft; Sterne (⭐ im Team) in Legende. Karte/Krieg: Legende per ?-Knopf (v0.9.121).
 10. (v0.9.122 weitgehend erledigt) Schrift größer, Karte/Krieg mit Tipp-Chips und Legende; Restpolitur nach Owner-Test.
 11. ~~Fahrzeuge verteidigen die Basis mit~~ erledigt (v0.9.116, `vehicleDefense` in `base.js`, max +25 %).
-12. Mehrere gleiche Fahrzeuge erledigt (v0.9.116, mit Kreuzern, max 4). Offen: echte Armeen (mehrere Fahrzeuge zugleich im Kampf).
+12. Mehrere gleiche Fahrzeuge erledigt (v0.9.116, mit Kreuzern, max 4). Echte Armeen erledigt (v0.9.132, siehe Abschnitt Fahrzeuge).
 13. ~~Auto-Upgrade für Fahrzeuge, wählbar~~ erledigt (v0.9.116 Ziel Crew/Fahrzeuge/beides, v0.9.121 einzelne Figuren/Fahrzeuge abwählbar: `autoUpgradeSkip`).
 14. Begleitschiffe im Lager und beim Angriff kaum sichtbar. (v0.9.125: Szenen-Look vereinheitlicht und Zeichenschleife abgesichert, siehe 7.) Offen: weitere Cutscenes je Ereignis.
 15. Doku: Alles Abgeschlossene in dieser Datei und in `CLAUDE.md` pflegen (Regel gilt, siehe `CLAUDE.md`).
@@ -271,4 +286,12 @@ Noch offen:
 - 2026-12-16 (0.9.126): Karten aufgeräumt (Galaxie entrümpelt, Gebietskarte angeglichen).
 - 2026-12-16 (0.9.129): System- und Planetenkarte beruhigt.
 - 2026-12-16 (0.9.130): Besatzung der Kampagnenplaneten, Opfern von Hyperion.
-- 2026-12-16 (0.9.132): Absturzschutz (SafeBoundary), Rendertest und Browser-Rauchtest eingetragen (3.15).
+- 2026-12-16 (0.9.132): Fahrzeug-Armeen (Begleitfahrzeuge über Kreuzer-Plätze, 50 % Bonus), siehe Fahrzeuge.
+- 2026-12-16 (0.9.133): Begleiter der Fahrzeug-Armee als Sprites in der Kampfszene.
+
+### Testlink (Claude-Artifact) aktualisieren
+1. Auf `develop`: `npx vite build`.
+2. `dist/index.html` mit Python so umbauen, dass alle CSS- und JS-Dateien eingebettet sind (Firebase-Chunks sind lazy und laufen im Artifact nicht).
+3. Ergebnis nach `/home/claude` kopieren und mit `publish_files` auf den Artifact-Slug `fd0008f7-b20c-45ce-ba65-7e4768eae238` veröffentlichen (`base_version` aus `get_artifact`).
+- 2026-12-16 (0.9.134): Armee-Begleiter im Bodenlager in eigener Reihe vorn (`campScene.js` view.army, `CampPanel.jsx`).
+- 2026-12-16 (0.9.138): Absturzschutz (SafeBoundary), Rendertest und Browser-Rauchtest eingetragen (3.15).

@@ -1,12 +1,61 @@
-export const APP_VERSION = '0.9.132';
+export const APP_VERSION = '0.9.138';
 
 export const CHANGELOG = [
   {
-    version: '0.9.132',
+    version: '0.9.138',
     date: '2026-12-16',
     changes: [
       'Absturzschutz: Jeder Tab und jedes Fenster hat eine eigene Fehlergrenze mit „Erneut versuchen“, ein Fehler legt nie das ganze Spiel lahm',
       'Neue Tests prüfen jede Figur, jeden Boss, jedes Fahrzeug, Schiff, Gebiet und jede Zwischensequenz auf Zeichenfehler',
+    ],
+  },
+  {
+    version: '0.9.137',
+    date: '2026-12-16',
+    changes: [
+      'Kampf-Tab im neuen Stil: Der Haupt-Knopf geht über die volle Breite (nichts mehr abgeschnitten), Versorgungsabwurf, Tempo und Boss-Revanche stehen als Knöpfe darunter. Das Kampflog zeigt nur die letzten 3 Meldungen, alle weiteren unter 📜',
+      'Crew in Gruppen: Team, Reserve, Garnison und Alle statt einer langen Liste (Auswahl wird gemerkt, bei kleinem Kader alles auf einen Blick)',
+    ],
+  },
+  {
+    version: '0.9.136',
+    date: '2026-12-16',
+    changes: [
+      'Alle Menüs neu aufgeräumt, im selben Kachel-Stil wie die Karte: weniger Text, Details und Erklärungen erst auf Tippen (?), kaum noch Scrollen',
+      'Lager: Szene oben, darunter sechs Kacheln (Missionen, Wache, Flotte, Hangar, Labor, Aufträge). Hangar zeigt Fahrzeuge als Kachelraster, ein Tipp öffnet Kaufen, Aufrüsten und Einsetzen',
+      'Werft & Flotte: Station als eine Zeile, Schiffe als Kacheln mit Status und Fortschritt, darunter die Aktionen. Crew, Typ, Ausrichtung und Abwehr auf Tippen',
+      'Crew: schlanke Pillenzeile, 4 Figuren pro Zeile mit Level und Upgrade-Preis. Steckbrief mit Reitern (Übersicht, Eigenschaften, Hintergrund). Markt zeigt Kandidaten als Kacheln',
+      'Optionen als übersichtliche Einstellungsliste mit Schaltern. Kopfzeile und Hinweisleiste am Handy schlanker',
+    ],
+  },
+  {
+    version: '0.9.135',
+    date: '2026-12-16',
+    changes: [
+      'Karte neu aufgeräumt: Die Karte steht jetzt fast ganz oben. Statt Brotkrumen gibt es einen Zurück-Pfeil mit dem Ortsnamen, die Kriegslage steht als kleine Pillen darüber (Warnungen rot, Erklärung auf Tippen), alle laufenden Einsätze in einer Pille',
+      'Kommando, Meldungen und Bericht sind drei Kacheln unter der Karte und öffnen sich als Fenster. Kommando zeigt die Skills als Kacheln mit Stufenbalken, Details und Kauf auf Tippen; Ruhestand als eigener Reiter',
+      'Am Handy entfällt der Tab-Kopf (die Tab-Leiste zeigt schon, wo du bist): mehr Platz für den Inhalt',
+    ],
+  },
+  {
+    version: '0.9.134',
+    date: '2026-12-16',
+    changes: [
+      'Lager: Die Begleiter der Fahrzeug-Armee stehen im Bodenlager in einer eigenen Reihe vorn und sind deutlich größer und besser zu sehen',
+    ],
+  },
+  {
+    version: '0.9.133',
+    date: '2026-12-16',
+    changes: [
+      'Kampfszene: Die Begleitfahrzeuge deiner Fahrzeug-Armee stehen jetzt als eigene, etwas kleinere Maschinen hinter dem Hauptfahrzeug und fahren mit',
+    ],
+  },
+  {
+    version: '0.9.132',
+    date: '2026-12-16',
+    changes: [
+      'Fahrzeug-Armeen: Mit Kreuzern kannst du weitere Bodenfahrzeuge als Begleiter mit in den Kampf nehmen (🚙+ im Hangar). Pro Kreuzer ein Platz, bis zu 3. Jeder Begleiter gibt 50 % seines Bonus, belegt keinen Truppenplatz. Gleiche Fahrzeuge zweimal brauchen ein zweites Exemplar. Fahrzeuge auf Mission oder als Verteidiger sind nicht gleichzeitig Begleiter',
     ],
   },
   {

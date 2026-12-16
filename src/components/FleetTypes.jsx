@@ -26,29 +26,31 @@ export function TypeTiles({ current, selected, onPick, blockOf = () => null, cos
 }
 
 /** Kreuzer-Typ eines Kreuzers umrüsten (eingeklappt, kostet Credits). */
-export function RetypeRow({ game, actions, k }) {
+export function RetypeRow({ game, actions, k, plain = false }) {
   const cur = FL.cruiserType(k);
   const cost = F.retypeCost(game, k.id);
+  const Wrap = plain ? 'div' : 'details';
   return (
-    <details className="fleet-move">
-      <summary>{CRUISER_TYPES[cur].icon} Typ: {CRUISER_TYPES[cur].name} <span className="muted">· umrüsten (teuer)</span></summary>
+    <Wrap className="fleet-move">
+      {!plain && <summary>{CRUISER_TYPES[cur].icon} Typ: {CRUISER_TYPES[cur].name} <span className="muted">· umrüsten (teuer)</span></summary>}
       <TypeTiles
         current={cur}
         onPick={(id) => { if (F.canRetype(game, k.id, id)) actions.retypeCruiser(k.id, id); }}
         blockOf={(id) => F.retypeBlock(game, k.id, id) ?? (game.credits < cost ? `Zu wenig Credits (💰 ${fmt(cost)})` : null)}
         costLabel={`💰 ${fmt(cost)}`}
       />
-    </details>
+    </Wrap>
   );
 }
 
 /** Stations-Ausrichtung wählen (Werft, Festung, Kommandoposten). */
-export function FocusPicker({ game, actions }) {
+export function FocusPicker({ game, actions, plain = false }) {
   const cur = F.stationFocusId(game);
   const cost = F.refocusCost(game);
+  const Wrap = plain ? 'div' : 'details';
   return (
-    <details className="fleet-move">
-      <summary>{STATION_FOCI[cur].icon} Ausrichtung: {STATION_FOCI[cur].name} <span className="muted">· umrüsten (teuer)</span></summary>
+    <Wrap className="fleet-move">
+      {!plain && <summary>{STATION_FOCI[cur].icon} Ausrichtung: {STATION_FOCI[cur].name} <span className="muted">· umrüsten (teuer)</span></summary>}
       <div className="type-tiles">
         {STATION_FOCUS_IDS.map((id) => {
           const f = STATION_FOCI[id];
@@ -64,6 +66,6 @@ export function FocusPicker({ game, actions }) {
           );
         })}
       </div>
-    </details>
+    </Wrap>
   );
 }

@@ -1,0 +1,13 @@
+/* Kampf-Tab (Redesign 0.9.137): Haupt-Knopf über volle Breite, Neben-Aktionen als Chip-Zeile, Log nur 3 Zeilen (Rest im Sheet) */
+.action-bar.is-stacked { flex-direction: column; gap: 8px; }
+.action-bar.is-stacked > .btn-main, .action-bar.is-stacked > .auto-note { width: 100%; min-height: 52px; border-radius: 14px; }
+.action-bar.is-stacked > .auto-note { display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px 12px; background: var(--surface-2); }
+.action-bar.is-stacked .btn-main-label { -webkit-line-clamp: 1; }
+.action-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.action-bar:not(.is-stacked) .action-chips { display: contents; }
+.action-bar.is-stacked .action-chips:empty { display: none; }
+.action-bar.is-stacked .action-chips .chip { flex: 1 1 0; min-height: 44px; border-radius: 12px; justify-content: center; }
+.action-bar.is-stacked .action-chips .log-chip { flex: 0 0 48px; }
+.mode-battle .battle .log { max-height: none; }
+.mode-battle .battle .log li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.action-bar.is-stacked .action-chips .drop-chip { flex-direction: row; gap: 6px; white-space: nowrap; font-size: var(--fs-sm); }

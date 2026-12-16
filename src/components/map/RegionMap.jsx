@@ -247,13 +247,13 @@ export default function RegionMap({ game, planetId, regionId, wide, onTravel }) 
                   );
                 })()
               )}
-              <button
+              {selZone.state !== 'active' && <button
                 className="btn btn-primary rm-go"
                 disabled={!selZone.unlocked || selZone.state === 'active'}
                 onClick={() => onTravel(planetId, regionId, info.index)}
               >
-                {selZone.state === 'active' ? 'Trupp ist hier' : selZone.unlocked ? '▶ Trupp hierher verlegen' : '🔒 Gesperrt'}
-              </button>
+                {selZone.unlocked ? '▶ Trupp hierher verlegen' : '🔒 Gesperrt'}
+              </button>}
             </>
           )}
         </div>

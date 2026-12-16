@@ -11,7 +11,7 @@
 //   Anlaufs, ohne getroffen zu werden (je größer die Basis, desto länger der Anlauf).
 //
 // Gespeichert in state.expeditions (laufende Missionen, Feldname aus Kompatibilität) und state.base.
-import { frontierReward, isAway, generateCandidate, canJoinTeam, garage, setVehicle, vehicleCount, vehiclesOnMission, rosterCapacity, regionCleared, charStats } from './engine.js';
+import { frontierReward, isAway, generateCandidate, canJoinTeam, garage, setVehicle, vehicleCount, vehiclesOnMission, armyList, rosterCapacity, regionCleared, charStats } from './engine.js';
 import { isGarrisoned, anchorBoss } from './war.js';
 import { squadSide, aiSide, clash, sidePower } from './warCombat.js';
 import { WORLD, VEHICLES } from './data.js';
@@ -338,7 +338,7 @@ export const VEHICLE_DEFENSE = { base: 0.06, perLevel: 0.015, max: 0.25 };
 /** Fahrzeuge, die gerade geparkt sind und verteidigen könnten. */
 export function parkedVehicles(state) {
   const g = garage(state);
-  return Object.entries(g.owned).filter(([id]) => VEHICLES[id] && vehicleCount(state, id) - vehiclesOnMission(state, id) - (g.active === id ? 1 : 0) > 0).map(([id]) => id);
+  return Object.entries(g.owned).filter(([id]) => VEHICLES[id] && vehicleCount(state, id) - vehiclesOnMission(state, id) - (g.active === id ? 1 : 0) - armyList(state).filter((a) => a === id).length > 0).map(([id]) => id);
 }
 /** Das verteidigende Fahrzeug (Wahl des Spielers, sonst das stärkste geparkte) oder null. */
 export function defenderVehicle(state) {
