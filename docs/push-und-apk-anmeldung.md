@@ -18,3 +18,8 @@ Aufruf im Spiel: `cloud.sendAlert(zielUid, { kind, text, arriveAt })` (useCloudS
 5. Firestore-Regeln aus `firestore.rules` neu veröffentlichen (neu: `pushTokens`, `alerts`).
 6. **APK lokal bauen** (Actions sind aus): `npm ci && npm run build && npx cap sync android`, dann `android/` in Android Studio öffnen > Build > Generate Signed Bundle/APK (Release, gleicher Keystore wie bisher), oder `cd android && ANDROID_KEYSTORE_FILE=… ANDROID_KEYSTORE_PASSWORD=… ANDROID_KEY_ALIAS=… ANDROID_KEY_PASSWORD=… ./gradlew assembleRelease`. APK in `android/app/build/outputs/apk/release/`, über die alte installieren.
 7. Falls Vercel die `vercel.app`-Domain per SSO schützt, muss `/api/push` davon ausgenommen sein (sonst 401 für die App).
+
+## Prüfstand 2026-12-16 (0.9.143)
+- Code vollständig: Login nativ, Push-Registrierung mit Kanal `default`, `api/push.js`, Alarm-Abfrage als Rückfall, OTA mit Manifest (`https://nova-vanguard-alpha.vercel.app/`, Produktion nicht SSO-geschützt, Schutz nur für Previews).
+- Push-Alarme laufen für Belagerungen (Station) über `useOnline.js`. Angriffe von KI-Banden auf Planeten melden lokale Benachrichtigungen (`native/notify.js`), kein Server-Push nötig.
+- **Noch offen beim Owner:** Vercel-Variable `FIREBASE_SERVICE_ACCOUNT` fehlt (nur `SENTRY_AUTH_TOKEN` gesetzt), `google-services.json`, SHA-1/SHA-256 in Firebase, Google-Anbieter und autorisierte Domain `nova-vanguard-alpha.vercel.app` bestätigen, APK neu bauen. In der Cloud-Sitzung lässt sich keine APK bauen (kein Android-SDK, dl.google.com gesperrt).

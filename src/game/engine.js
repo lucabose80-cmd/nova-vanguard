@@ -13,6 +13,7 @@ import { rebuildBonus, newSeasonState, newAccount, seasonIdAt, SEASON } from './
 import { applyStart } from './startWorld.js';
 import { initialGalaxy } from './galaxySize.js';
 import { frontBonus, joinStamp, applyArchive } from './catchup.js';
+import { record as recordChronicle } from './chronicle.js';
 import { warpFactor, prestigeBonus, mentorMult, advanceWar, marketDiscount, offlineBonusHours, isGarrisoned, newWar, newCommand, autopilotUnlocked } from './war.js';
 
 export const SAVE_VERSION = 5;
@@ -833,7 +834,16 @@ function tickCore(state, dt, rdt, rng) {
     const o = advanceOccRaids(s, rdt, rng, oe);
     if (o !== s) { s.occRaid = o.occRaid; s.credits = o.credits; }
     if (oe.occIncoming) events.occIncoming = oe.occIncoming;
-    if (oe.occResult) { events.occResult = oe.occResult; addLog(b, oe.occResult.line); }
+    if (oe.occResult) {
+      events.occResult = oe.occResult;
+      addLog(b, oe.occResult.line);
+      // Kriegschronik („Während du weg warst“): Angriffe auf eroberte Planeten gehören dazu
+      if (s.war) {
+        const war = { ...s.war };
+        recordChronicle(war, { kind: oe.occResult.held ? 'occ-held' : 'occ-hit', pid: oe.occResult.pid, name: oe.occResult.name, line: oe.occResult.line });
+        s.war = war;
+      }
+    }
   }
   const ts = teamStats(s);
 

@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.142';
+export const APP_VERSION = '0.9.143';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.143',
+    date: '2026-12-16',
+    changes: [
+      'Frontbericht: Angriffe auf eroberte Planeten (abgewehrt oder geplündert) erscheinen jetzt in der Chronik und im Bericht „Während du weg warst“',
+      'APK: Push-Meldungen kommen auf einem eigenen Kanal („Angriffe und Alarme“) mit hoher Dringlichkeit, Ton und Vibration',
+    ],
+  },
   {
     version: '0.9.142',
     date: '2026-12-16',
