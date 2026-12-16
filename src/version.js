@@ -1,11 +1,20 @@
-export const APP_VERSION = '0.9.116';
+export const APP_VERSION = '0.9.117';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.117',
+    date: '2026-12-16',
+    changes: [
+      'Verständlicher: Neue kurze Einführungen für Lager, Tagesaufträge, Fahrzeuge und Auto-Upgrade (erscheinen, wenn sie freigeschaltet sind, und markieren den richtigen Knopf). Das Lager zeigt Kommando, Wache, Hangar, Labor und Aufträge als große Kacheln mit Erklärung; Chips in der Crew-Leiste tragen jetzt Namen (Aufträge, Auto-Upgrade, Fahrzeuge). Kurze Hilfetexte in Missionen, Wache und Hangar',
+    ],
+  },
   {
     version: '0.9.116',
     date: '2026-12-16',
     changes: [
-      'Verständlicher: Neue kurze Einführungen für Lager, Tagesaufträge, Fahrzeuge und Auto-Upgrade (erscheinen, wenn sie freigeschaltet sind, und markieren den richtigen Knopf). Das Lager zeigt Kommando, Wache, Hangar, Labor und Aufträge als große Kacheln mit Erklärung; Chips in der Crew-Leiste tragen jetzt Namen (Aufträge, Auto-Upgrade, Fahrzeuge). Kurze Hilfetexte in Missionen, Wache und Hangar',
+      'Auto-Upgrade rüstet jetzt auch Fahrzeuge auf. Neben dem 🤖-Knopf im Crew-Tab wählst du, was drankommt: 👥🚚 beides, 👥 nur Crew, 🚚 nur Fahrzeuge',
+      'Fahrzeuge in der Garage helfen bei der Basisverteidigung: jedes daheim geparkte Exemplar gibt den Verteidigern +4 % plus 1 % je Stufe, höchstens +25 %. Fahrzeuge im Einsatz beim Trupp oder auf Mission zählen nicht',
+      'Mehrere gleiche Fahrzeuge: Mit Kreuzern kannst du im Hangar (➕) weitere Exemplare kaufen, bis zu 4 (1 + Kreuzer). Sie teilen die Stufe und erlauben mehrere gleichartige Missionen gleichzeitig',
     ],
   },
   {
