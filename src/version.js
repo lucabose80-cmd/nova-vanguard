@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.108';
+export const APP_VERSION = '0.9.109';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.109',
+    date: '2026-12-16',
+    changes: [
+      'Station im Lager: Deine Kreuzer liegen in den Docks, die Begleitschiffe patrouillieren um die Station, und bei einem Angriff fliegen sie raus, feuern auf die Angreifer und können fallen. Fahrzeuge stehen auf einer Landeplattform statt mitten im Hangarmodul',
+      'Weicher Verlauf statt harter Farbstreifen im Himmel (Kampfszene, Lager, Station); der Planet unter der Station hat eine echte Oberfläche, der Mond in der Kampfszene sitzt mit Lichtsaum im Himmel',
+    ],
+  },
   {
     version: '0.9.108',
     date: '2026-12-11',

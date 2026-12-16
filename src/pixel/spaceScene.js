@@ -209,6 +209,11 @@ function shipImage(spec, palKey, flip, team = null) {
   return out;
 }
 
+/** Schiff als Bild für andere Szenen (Lager/Station): cls 'capital' = Kreuzer, sonst Begleitschiffklasse. Eigenes Team (blauer Rand). */
+export function dockedShipImage(cls, { level = 1, type = null, flip = false, pal = 'player' } = {}) {
+  return shipImage({ cls, design: DESIGN[pal] ?? 'rust', type, level, v: 0 }, pal, flip, 'me');
+}
+
 /** Rasterzeilen eines Schiffs (für Tests und Vorschau). */
 export const shipGrid = (cls, palKey, level = 1, v = 0, ctype = null) => buildGrid(cls, DESIGN[palKey] ?? 'rust', level, v, ctype);
 export const shipSize = (cls) => { const g = buildGrid(cls, 'player', 1, 0); return { w: g[0].length, h: g.length }; };
