@@ -227,7 +227,7 @@ Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16:
 - `src/App.jsx`: Hauptschleife, Tabs, Aktionen (`act(fn, sound)`).
 - `src/components/primaryAction.js`, `nextRegionAction.js`: Haupt-Knopf am Handy.
 - `src/pixel/`: Grafik (Szenen, Baukasten, Fahrzeuge, Schiffe, Planeten).
-- `tools/imagegen/`: Bild-Pipeline für KI-Grafik (Nano Banana), vorbereitet, Konzept `docs/bildgenerierung.md`.
+- `tools/imagegen/`: Bild-Pipeline für KI-Grafik (Nano Banana), Konzept `docs/bildgenerierung.md`. Grafik-Pilot: `pilot.mjs` (Bilder), `pilot_build.py` (Teile/Frames), Vergleichsseite `pilot.html` + `src/pilot/` (Rig, Ablauf, Effekte), Bilder `public/pilot/art/` (nicht im OTA-Paket).
 - `firestore.rules`, `firebase.json`, `api/push.js`, `scripts/`, `tools/`: Backend-Regeln, Push, Skripte, Playtest, Lesbarkeitstest.
 - Ältere Konzeptnotizen liegen im Projektordner des Owners (Konzepte, Playtest-Berichte Runde 1–6, Saison-Simulation).
 
@@ -285,7 +285,7 @@ Noch offen:
 - Telemetrie-Entscheidung: Owner hat auf Opt-out umgestellt (standardmäßig an, Hinweis einmal, Abschalten in den Optionen). Offen ist nur, ob Zähler ganz ohne Schalter laufen sollen.
 - Ideen aus dem Backlog: Statistik-Seite, Offline-Benachrichtigungen, Expeditionen-Reste, Bank-Kader auf Missionen.
 - Saisonlänge, Heimatplanet-Schutz (vorgeschlagen: verschont), Kommandopunkte gedeckelt (offen, aber teils umgesetzt).
-- KI-Grafik (Nano Banana, `docs/bildgenerierung.md`): Fraktions-Stilblätter erzeugen (`tools/imagegen/factions/`, alle 9 Fraktionen; Gilde, Miliz, Syndikat seit 0.9.152 noch ohne Bild), Owner wählt Stil (3 Proben), prüft ob das Guthaben für die Gemini API gilt, Modell-ID, Budget-Alarm; Entscheidung zur eigenen Mechanik des Frontkämpfers; danach Pilot Rostwüste, dann Überarbeitung aller Ebenen (Vollbild-Karte, Gebietsszenen, Kampf-Gegenüberstellung, Klasseneffekte aller Unterklassen).
+- KI-Grafik (Nano Banana, `docs/bildgenerierung.md`): Fraktions-Stilblätter erzeugen (`tools/imagegen/factions/`, alle 9 Fraktionen; Gilde, Miliz, Syndikat seit 0.9.152 noch ohne Bild), Owner wählt Stil (3 Proben), prüft ob das Guthaben für die Gemini API gilt, Modell-ID, Budget-Alarm; Entscheidung zur eigenen Mechanik des Frontkämpfers; Pilot Rostwüste steht als Vergleichsseite (0.9.153, alt / A KI-Teile / B KI-Frames), Owner entscheidet A oder B; dann Überarbeitung aller Ebenen (Vollbild-Karte, Gebietsszenen, Kampf-Gegenüberstellung, Klasseneffekte aller Unterklassen).
 - Invasions-Teile offen: Nachfolger-Anwerbung, Kosmetik vererben, Ortskenntnis, Seitwärts-Upgrades, Story-Texte je Saison.
 - Netzwerk-Spiel: serverseitige Kämpfe nicht geplant, PvP-Ergebnisse bleiben clientseitig mit Gegenprüfung.
 
@@ -326,3 +326,4 @@ Noch offen:
 - 2026-12-16 (0.9.150): Bild-Pipeline `--proxy-key` (Zugang in der Claude-Umgebung ohne Variable), Zugang geprüft: Modelle erreichbar, Erzeugung scheitert an der AI-Studio-Ausgabenobergrenze (429), Owner muss sie unter aistudio.google.com/spend setzen.
 - 2026-12-16 (0.9.151): Erste KI-Bilder: 6 Fraktions-Stilblätter (`--style konzept`, `tools/imagegen/styles/konzept/`), Projektordner `nova-vanguard/stilblaetter/`, ca. 0,34 $ plus Denk-Tokens. Node-Aufruf in der Claude-Umgebung mit `NODE_USE_ENV_PROXY=1`. Noch nichts im Spiel; Owner prüft die Blätter.
 - 2026-12-16 (0.9.152): Drei neue Fraktionen Freihändler-Gilde, Grenzsiedler-Miliz, Schattensyndikat (Abschnitt 3.7: Mechaniken Dividende/Eingraben/Nervengift, Ring mit 9, Doktrin neu abgeglichen, Looks, Lore, Stilblätter, Scan-Test). Invasionsgegner „Aschenbrut“ heißt jetzt „Glutbrut“. Kurzer Playtest (optimizer, chaos, casual, brute) ohne neue Befunde; der Befund „Volle Wache verliert mehr Überfälle“ besteht auch auf develop (18:24) und ist kein Effekt dieses PRs.
+- 2026-12-16 (0.9.153): Grafik-Pilot als Vergleichsseite `pilot.html` (nicht im Spiel): Rostwüste/Absturzstelle, Bollwerk + Koloss (Schildwall), Fallensteller (Falle), Kriegsherr Varok, Landungsschiff. Drei Ansichten: alt (Pixel-Rig), A (KI-Teile am Rig in `src/pilot/rigs.js`), B (KI-Sprite-Frames). Effekte und Wucht (Kuppel, Energiebögen, Salven, Hit-Stop, Wackeln, Schadenszahlen, Ladebalken bricht) als Code. 16 KI-Bilder, ca. 1 $. Videos im Projektordner `nova-vanguard/grafik-pilot/`. Bilder unter `public/pilot/art/`, vom OTA-Paket ausgenommen.
