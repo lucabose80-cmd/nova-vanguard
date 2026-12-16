@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.128';
+export const APP_VERSION = '0.9.129';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.129',
+    date: '2026-12-16',
+    changes: [
+      'System- und Planetenkarte ruhiger: im Sonnensystem nur noch Namen (Flotten, Ringe und Zusatzzeilen erst beim Gewählten), keine Sternenbeschriftung und keine Bahnen unerforschter Körper. Auf dem Globus zeigen nicht gewählte Gebiete nur noch eine kleine Marke, Name und Fortschritt nur beim gewählten Gebiet; Gebietsinfo kompakter',
+    ],
+  },
   {
     version: '0.9.128',
     date: '2026-12-16',
