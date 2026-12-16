@@ -9,8 +9,11 @@ import SynergyPanel, { keyIcon } from './SynergyPanel.jsx';
 import HangarPanel from './HangarPanel.jsx';
 import CharacterSheet from './CharacterSheet.jsx';
 import Sheet from './Sheet.jsx';
-import DailyCard, { DailyChip } from './DailyCard.jsx';
-import ArchivePanel, { ArchiveChip } from './ArchivePanel.jsx';
+import DailyCard from './DailyCard.jsx';
+import ArchivePanel from './ArchivePanel.jsx';
+import { List, ListRow, Pill, PillRow, Segment } from './ui.jsx';
+import { dailyList } from '../game/daily.js';
+import '../ui-crew.css';
 
 const AMOUNTS = [1, 10, 100, 'max'];
 
@@ -38,54 +41,30 @@ export default function CrewPanel({ game, actions }) {
   const activeSyn = synergies.filter((s) => s.active);
   const g = G.garage(game);
   const vehicle = g.active ? VEHICLES[g.active] : null;
+  const dailyReady = dailyList(game).filter((q) => q.ready).length;
   const hangarOpen = G.hangarUnlocked(game);
 
   const closeSheet = () => { setSheetId(null); setConfirmId(null); };
 
   return (
     <div className="crew">
-      <div className="crew-bar">
-        <button className="btn chip" onClick={() => setPanel('syn')} aria-label="Synergien">
-          {activeSyn.length ? activeSyn.slice(0, 4).map((s) => <span key={s.id}>{keyIcon(s)}</span>) : '🔗'}
-          <b>{activeSyn.length}</b>
-        </button>
-        {game.roster.length > game.team.length && (
-          <button className="btn chip" onClick={actions.autoTeam} aria-label="Trupp automatisch aufstellen" title="Trupp automatisch aufstellen">✨</button>
-        )}
+      <PillRow className="crew-pills">
+        <Pill icon="⭐" onClick={() => setPanel('more')} title="Team und Plätze">Team {game.team.length}/{usage.slots.ground + usage.slots.air}</Pill>
+        <Pill icon="🔗" aria-label="Synergien" tone={activeSyn.length ? 'good' : undefined} onClick={() => setPanel('syn')}>{activeSyn.length || ''}</Pill>
         {G.autoUpgradeUnlocked(game) && (
-          <>
-            <button data-guide="auto-chip" className={`btn chip ${game.autoUpgrade ? 'on' : ''}`} onClick={() => actions.setAutoUpgrade(!game.autoUpgrade)} aria-pressed={!!game.autoUpgrade} aria-label="Auto-Upgrade" title="Auto-Upgrade: Credits über einer Rücklage von 20 % gehen automatisch in Aufrüstungen">
-              🤖 <span className="chip-label">Auto-Upgrade</span> <b>{game.autoUpgrade ? 'an' : 'aus'}</b>
-            </button>
-            {game.autoUpgrade && (
-              <button className="btn chip" onClick={() => actions.setAutoUpgradeTarget(G.AUTO_TARGETS[(G.AUTO_TARGETS.indexOf(G.autoUpgradeTarget(game)) + 1) % G.AUTO_TARGETS.length])} aria-label="Auto-Upgrade Ziel wechseln" title="Was Auto-Upgrade aufrüstet: Crew + Fahrzeuge, nur Crew oder nur Fahrzeuge">
-                {{ both: '👥🚚', crew: '👥', vehicles: '🚚' }[G.autoUpgradeTarget(game)]}
-              </button>
-            )}
-          </>
+          <Pill icon="🤖" data-guide="auto-chip" tone={game.autoUpgrade ? 'accent' : 'off'} aria-pressed={!!game.autoUpgrade} aria-label="Auto-Upgrade" onClick={() => actions.setAutoUpgrade(!game.autoUpgrade)} title="Auto-Upgrade: Credits über einer Rücklage von 20 % gehen automatisch in Aufrüstungen">
+            Auto
+          </Pill>
         )}
-        <DailyChip game={game} onClick={() => setPanel('daily')} />
-        <ArchiveChip game={game} onClick={() => { setPanel('archive'); actions.seeRelics(); }} />
-        <button className="btn chip" data-guide="hangar-chip" onClick={() => setPanel('hangar')} aria-label="Fahrzeuge (Hangar)" disabled={!hangarOpen}>
-          {vehicle ? vehicle.icon : hangarOpen ? '🚚' : '🔒'}
-          <span className="chip-label">Fahrzeuge</span>
-          {hangarOpen && !vehicle && <b className="dot-alert">!</b>}
-        </button>
-        <span className="crew-slots muted" title="Belegte Plätze">
-          🥾{usage.ground}/{usage.slots.ground} ✈️{usage.air}/{usage.slots.air} 👥{game.roster.length}/{cap}
-        </span>
-        <div className="seg" role="group" aria-label="Upgrade-Menge">
-          {AMOUNTS.map((a) => (
-            <button key={a} className={amount === a ? 'on' : ''} onClick={() => setAmount(a)}>
-              {a === 'max' ? 'Max' : `×${a}`}
-            </button>
-          ))}
-        </div>
-      </div>
+        {dailyReady > 0 && <Pill icon="📅" tone="alert" data-guide="daily-chip" onClick={() => setPanel('daily')}>{dailyReady}</Pill>}
+        {hangarOpen && !vehicle && <Pill icon="🚚" tone="alert" data-guide="hangar-chip" onClick={() => setPanel('hangar')}>!</Pill>}
+        <Pill onClick={() => setPanel('more')} aria-label="Weiteres">⋯</Pill>
+      </PillRow>
 
-      <ul className="tiles">
+      <Segment className="crew-amount" value={amount} onChange={setAmount} items={AMOUNTS.map((a) => ({ id: a, label: a === 'max' ? 'Max' : `×${a}` }))} />
+
+      <ul className="tiles crew-grid">
         {roster.map((c) => {
-          const s = G.charStats(c);
           const upN = amount === 'max' ? G.maxUpgrades(c, game.credits) : amount;
           const up = upN > 0 ? G.upgradeCost(c, upN) : G.upgradeCost(c);
           const inTeam = game.team.includes(c.id);
@@ -93,23 +72,38 @@ export default function CrewPanel({ game, actions }) {
           const isNew = game.lastRecruit === c.id;
           return (
             <li key={c.id} className={`tile rarity-${c.rarity} ${inTeam ? 'in-team' : ''} ${isNew ? 'new' : ''}`}>
-              <button className="tile-main" onClick={() => setSheetId(c.id)} aria-label={`Steckbrief ${c.name}`}>
+              <button className="tile-main" onClick={() => setSheetId(c.id)} aria-label={`Steckbrief ${c.name}${inTeam ? ', im Team' : ''}`}>
                 <span className="tile-portrait"><Portrait c={c} /></span>
-                <span className="tile-badge">{inTeam ? '⭐' : garrison ? '🏰' : ''}</span>
+                <span className="tile-badge">{garrison ? '🏰' : ''}</span>
                 <span className="tile-lv">{c.level}</span>
-                <span className="tile-name">{CLASSES[c.classId].icon} {c.name}</span>
-                <span className="tile-stat">⚔️{fmt(s.atk)} ❤️{fmt(s.hp)}</span>
+                <span className="tile-name">{c.name.split(' ')[0]}</span>
               </button>
               <button className="btn tile-up" disabled={upN < 1 || game.credits < up} onClick={() => actions.upgrade(c.id, amount)}>
-                ⬆{upN > 1 ? upN : ''} <small>💰{fmt(up)}</small>
+                ⬆ <small>{fmt(up)}</small>
               </button>
             </li>
           );
         })}
       </ul>
 
-      <p className="muted tile-legend">⭐ im Team · 🏰 in Garnison · Figur antippen: Steckbrief, Eigenschaften, Team</p>
-
+      {panel === 'more' && (
+        <Sheet title="Crew" onClose={() => setPanel(null)}>
+          <List>
+            <ListRow icon="📋" title="Plätze" value={`🥾${usage.ground}/${usage.slots.ground} ✈️${usage.air}/${usage.slots.air} 👥${game.roster.length}/${cap}`} />
+            {game.roster.length > game.team.length && (
+              <ListRow icon="✨" title="Trupp automatisch aufstellen" onClick={() => { actions.autoTeam(); setPanel(null); }} />
+            )}
+            {G.autoUpgradeUnlocked(game) && game.autoUpgrade && (
+              <ListRow icon="🤖" title="Auto-Upgrade Ziel" value={{ both: 'Crew + Fahrzeuge', crew: 'Crew', vehicles: 'Fahrzeuge' }[G.autoUpgradeTarget(game)]}
+                onClick={() => actions.setAutoUpgradeTarget(G.AUTO_TARGETS[(G.AUTO_TARGETS.indexOf(G.autoUpgradeTarget(game)) + 1) % G.AUTO_TARGETS.length])} />
+            )}
+            <ListRow icon="📅" title="Aufträge & Erfolge" value={dailyReady > 0 ? `${dailyReady} bereit` : ''} tone={dailyReady > 0 ? 'alert' : undefined} onClick={() => setPanel('daily')} />
+            <ListRow icon="🔬" title="Forschung & Relikte" onClick={() => { setPanel('archive'); actions.seeRelics(); }} />
+            <ListRow icon={vehicle ? vehicle.icon : hangarOpen ? '🚚' : '🔒'} title="Fahrzeuge (Hangar)" value={vehicle?.name ?? ''} onClick={hangarOpen ? () => setPanel('hangar') : undefined} />
+            <ListRow icon="❔" title="Zeichen" sub="🏰 in Garnison · gelber Rahmen: im Team · Figur antippen: Steckbrief" />
+          </List>
+        </Sheet>
+      )}
       {panel === 'syn' && (
         <Sheet title="Synergien" onClose={() => setPanel(null)}>
           <SynergyPanel game={game} />
@@ -142,7 +136,7 @@ export default function CrewPanel({ game, actions }) {
             onClose={closeSheet}
             extra={
               <div className="sheet-extra">
-                <div className="row sheet-actions">
+                <div className="cs-actions">
                   <button
                     className={`btn ${inTeam ? 'btn-ghost' : 'btn-primary'}`}
                     disabled={inTeam ? game.team.length <= 1 : !G.canJoinTeam(game, c) || garrison}
@@ -159,15 +153,13 @@ export default function CrewPanel({ game, actions }) {
                   ))}
                 </div>
                 {G.autoUpgradeUnlocked(game) && (
-                  <label className="auto-toggle">
-                    <input type="checkbox" checked={!G.autoUpgradeSkipped(game, c.id)} onChange={() => actions.toggleAutoUpgradeSkip(c.id)} />
-                    🤖 Auto-Upgrade für {c.name}
-                  </label>
+                  <List>
+                    <ListRow icon="🤖" title="Auto-Upgrade" action={<input type="checkbox" className="switch" aria-label={`Auto-Upgrade für ${c.name}`} checked={!G.autoUpgradeSkipped(game, c.id)} onChange={() => actions.toggleAutoUpgradeSkip(c.id)} />} />
+                  </List>
                 )}
-                <CharTags c={c} />
-                <TraitList c={c} />
               </div>
             }
+            traits={<><CharTags c={c} /><TraitList c={c} /></>}
           />
         );
       })()}

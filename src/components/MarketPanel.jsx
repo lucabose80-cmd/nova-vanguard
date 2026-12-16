@@ -12,6 +12,8 @@ function OfferBio({ c }) {
   const fl = FACTION_LORE[c.origin];
   return <div className="offer-bio">„{bio.quote}“ · {bio.rank} aus {bio.world}{fl ? ` · ${fl.plus}` : ''}</div>;
 }
+import { Pill, PillRow } from './ui.jsx';
+import '../ui-crew.css';
 import CharTags, { TraitList } from './CharTags.jsx';
 
 /** Welche Synergie würde dieser Kandidat im aktuellen Team aktivieren oder verstärken? */
@@ -35,44 +37,39 @@ export default function MarketPanel({ game, actions }) {
   const full = game.roster.length >= cap;
   const hires = G.hiresLeft(game);
   const rerolls = G.rerollsLeft(game);
+  const rerollOk = game.credits >= rr && rerolls > 0;
   const offer = detail != null ? game.market.offers[detail] : null;
 
   const buyBtn = (i, o) => {
     const block = G.buyBlock(game, i);
     return (
       <button className="btn btn-primary tile-up" disabled={!!block} onClick={() => actions.buyOffer(i)} title={block || 'Anheuern'}>
-        {block && block !== 'Zu wenig Credits' ? '🚫' : '➕'} <small>💰{fmt(G.offerPrice(game, o))}</small>
+        {block && block !== 'Zu wenig Credits' ? '🚫' : '➕'} <small>{fmt(G.offerPrice(game, o))}</small>
       </button>
     );
   };
 
   return (
     <div className="market">
-      <div className="crew-bar">
-        <span className="chip-info" title="Anwerbungen diese Runde">📝 {hires}/{MARKET_HIRES}</span>
-        <span className={`chip-info ${full ? 'warn' : ''}`} title="Kader">👥 {game.roster.length}/{cap}</span>
-        <span className="chip-info" title="Neue Kandidaten in">⏱ {fmtDuration(game.market.refreshIn)}</span>
-        <button className="btn chip" disabled={game.credits < rr || rerolls <= 0} onClick={() => actions.rerollMarket()} aria-label="Neue Auswahl">
-          🔄 <b>{rerolls}</b> <small>💰{fmt(rr)}</small>
-        </button>
-        <button className="btn chip" onClick={() => setLegend(true)} aria-label="Alle Synergien">ℹ️</button>
-      </div>
-      {(full || hires <= 0) && (
-        <p className="note">{full ? '👥 Kader voll' : `📝 Kontingent leer, neu in ${fmtDuration(game.market.refreshIn)}`}</p>
-      )}
+      <PillRow className="crew-pills">
+        <Pill icon="📝" tone={hires <= 0 ? 'alert' : undefined} title="Anwerbungen diese Runde">{hires}/{MARKET_HIRES}</Pill>
+        <Pill icon="👥" tone={full ? 'alert' : undefined} title="Kader">{game.roster.length}/{cap}</Pill>
+        <Pill icon="⏱" title="Neue Kandidaten in">{fmtDuration(game.market.refreshIn)}</Pill>
+        <Pill icon="🔄" tone="info" onClick={() => rerollOk && actions.rerollMarket()} aria-disabled={!rerollOk} aria-label="Neue Auswahl" style={rerollOk ? undefined : { opacity: 0.5 }}>{rerolls} · {fmt(rr)}</Pill>
+        <Pill onClick={() => setLegend(true)} aria-label="Alle Synergien">?</Pill>
+      </PillRow>
 
-      <ul className="tiles">
+      <ul className="tiles crew-grid market-grid">
         {game.market.offers.map((o, i) => {
           if (!o) return <li key={`sold-${i}`} className="tile sold">✔</li>;
           const hint = synergyHint(game, o);
-          const s = G.charStats(o);
           return (
             <li key={o.id} className={`tile rarity-${o.rarity} ${hint?.good ? 'syn-good' : ''}`}>
               <button className="tile-main" onClick={() => setDetail(i)} aria-label={`Details ${o.name}`}>
                 <span className="tile-portrait"><Portrait c={o} /></span>
                 <span className="tile-badge">{hint?.good ? '🔗' : ''}{G.isFlying(o) ? '✈️' : ''}</span>
-                <span className="tile-name">{CLASSES[o.classId].icon} {o.name}</span>
-                <span className="tile-stat">⚔️{fmt(s.atk)} ❤️{fmt(s.hp)}</span>
+                <span className="tile-lv">{CLASSES[o.classId].icon}</span>
+                <span className="tile-name">{o.name.split(' ')[0]}</span>
               </button>
               {buyBtn(i, o)}
             </li>
@@ -92,11 +89,12 @@ export default function MarketPanel({ game, actions }) {
                 <div className="char-sub">{SUBCLASSES[offer.subclassId].name}</div>
               </div>
             </div>
-            <CharTags c={offer} />
-            <OfferBio c={offer} />
-            <TraitList c={offer} />
-            {synergyHint(game, offer) && <div className="syn-hint">🔗 {synergyHint(game, offer).text}</div>}
-            {G.buyBlock(game, detail) && <div className="syn-hint">🚫 {G.buyBlock(game, detail)}</div>}
+            <PillRow>
+              <Pill icon="⚔️">{fmt(G.charStats(offer).atk)}</Pill>
+              <Pill icon="❤️">{fmt(G.charStats(offer).hp)}</Pill>
+              {synergyHint(game, offer) && <Pill tone={synergyHint(game, offer).good ? 'good' : undefined}>🔗 {synergyHint(game, offer).text}</Pill>}
+              {G.buyBlock(game, detail) && <Pill tone="alert">🚫 {G.buyBlock(game, detail)}</Pill>}
+            </PillRow>
             <button
               className="btn btn-primary sheet-cta"
               disabled={!!G.buyBlock(game, detail)}
@@ -104,6 +102,15 @@ export default function MarketPanel({ game, actions }) {
             >
               Anheuern <small>💰 {fmt(G.offerPrice(game, offer))}</small>
             </button>
+            <CharTags c={offer} />
+            <details className="sheet-more">
+              <summary>Eigenschaften</summary>
+              <TraitList c={offer} />
+            </details>
+            <details className="sheet-more">
+              <summary>Hintergrund</summary>
+              <OfferBio c={offer} />
+            </details>
           </div>
         </Sheet>
       )}
