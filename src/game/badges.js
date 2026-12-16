@@ -2,6 +2,7 @@
 import { canBuy, teamSlots } from './engine.js';
 import { dailyList } from './daily.js';
 import { campAlert } from './camp.js';
+import { occIncoming } from './occupationRaid.js';
 
 export function tabBadges(state) {
   const slots = teamSlots(state);
@@ -9,6 +10,7 @@ export function tabBadges(state) {
   return {
     crew: dailyList(state).some((q) => q.ready),
     camp: campAlert(state),
+    map: !!occIncoming(state),
     market: freeSlot && (state.market?.offers ?? []).some((o, i) => o && canBuy(state, i)),
   };
 }

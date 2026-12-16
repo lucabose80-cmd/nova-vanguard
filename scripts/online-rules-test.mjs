@@ -77,7 +77,11 @@ await check('Verteidiger liest Angriffe', async () => {
 await check('Dritter liest fremde Angriffe', () => F.getDoc(F.doc(D.db, 'attacks', eid)), false);
 await check('Verteidiger ändert Ergebnis', () => F.updateDoc(F.doc(B.db, 'attacks', eid), { won: false }), false);
 await check('Angreifer markiert gelesen', () => F.updateDoc(F.doc(A.db, 'attacks', eid), { seen: true }), false);
-await check('Verteidiger markiert gelesen', () => F.updateDoc(F.doc(B.db, 'attacks', eid), { seen: true }), true);
+await check('Verteidiger gibt ungültiges Urteil', () => F.updateDoc(F.doc(B.db, 'attacks', eid), { seen: true, verdict: 'gewonnen' }), false);
+await check('Verteidiger gibt zu langen Grund', () => F.updateDoc(F.doc(B.db, 'attacks', eid), { seen: true, verdict: 'rejected', vcode: 'x'.repeat(61) }), false);
+await check('Angreifer setzt Urteil selbst', () => F.updateDoc(F.doc(A.db, 'attacks', eid), { seen: true, verdict: 'ok' }), false);
+await check('Verteidiger markiert gelesen mit Urteil', () => F.updateDoc(F.doc(B.db, 'attacks', eid), { seen: true, verdict: 'rejected', vcode: 'Ergebnis passt nicht zur Schlacht' }), true);
+await check('Angreifer liest das Urteil', async () => { const d = await F.getDoc(F.doc(A.db, 'attacks', eid)); if (d.data().verdict !== 'rejected') throw new Error('kein Urteil'); }, true);
 await check('Angriff löschen', () => F.deleteDoc(F.doc(B.db, 'attacks', eid)), false);
 await check('Schnappschuss nach Angriff weiter veröffentlichen (lastAttack bleibt)', () => publish(A, { points: 130 }), true);
 

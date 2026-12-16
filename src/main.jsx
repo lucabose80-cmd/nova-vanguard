@@ -5,6 +5,7 @@ import { initMonitoring } from './monitoring.js';
 import App from './App.jsx';
 import './styles.css';
 import './ui.css';
+import './pixel/icon-font.css';
 
 initMonitoring();
 

@@ -18,6 +18,7 @@ import Sheet from './Sheet.jsx';
 import * as SG from '../game/siege.js';
 import { FleetMix } from './SpaceBattleView.jsx';
 import { TypeTiles, RetypeRow, FocusPicker } from './FleetTypes.jsx';
+import ShipBanner from './ShipBanner.jsx';
 import { CRUISER_TYPES } from '../game/shipData.js';
 import { HubGrid, HubTile, ListRow, List, Segment } from './ui.jsx';
 import '../ui-flotte.css';
@@ -125,6 +126,7 @@ function ShipView({ game, actions, id, onBack }) {
   return (
     <div className="fl-stack">
       <Back title={`${flag ? '🚀' : t.icon} ${flag ? F.SHIP_NAME : F.cruiserName(i)}`} onBack={onBack} />
+      <ShipBanner type={flag ? null : FL.cruiserType(k)} level={FL.cruiserLevel(k)} escorts={FL.escortsOf(k)} />
       {!flag && <div className="muted">{t.name} · Stärke {fmt(W.groupPower(game, k.crew))}</div>}
       {k.op && (
         <OpBar op={k.op} label={opText(k.op) + (k.op.contested && k.op.kind !== 'retreat' && k.op.kind !== 'siege' ? ' · ohne Orbit-Vorteil' : '')}

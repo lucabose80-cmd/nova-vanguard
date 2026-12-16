@@ -39,7 +39,7 @@ const REGIONS = {
 const BONUS_BASE = { credits: 0.08, atk: 0.08, hpPct: 0.08, heal: 0.12, boss: 0.1, armor: 0.04, discount: 0.06 };
 const FACTION_BONUS = { rust: ['credits', 'discount', 'atk', 'credits'], swarm: ['heal', 'hpPct', 'hpPct', 'heal'], iron: ['armor', 'boss', 'atk', 'credits'] };
 const SYS_BONUS = {
-  rust: [{ name: 'Beuteroute', icon: '🏴‍☠️', keys: ['credits', 'discount'] }, { name: 'Schmugglerpfad', icon: '🛤️', keys: ['credits', 'atk'] }],
+  rust: [{ name: 'Beuteroute', icon: '\uE110', keys: ['credits', 'discount'] }, { name: 'Schmugglerpfad', icon: '🛤️', keys: ['credits', 'atk'] }],
   swarm: [{ name: 'Brutnetz', icon: '🧬', keys: ['heal', 'hpPct'] }, { name: 'Sporenstrom', icon: '🍄', keys: ['hpPct', 'heal'] }],
   iron: [{ name: 'Fertigungsring', icon: '⚙️', keys: ['atk', 'armor'] }, { name: 'Rüstungskette', icon: '🛠️', keys: ['armor', 'boss'] }],
 };

@@ -5,6 +5,7 @@ import { WORLD } from '../../game/data.js';
 import { regionLiberation } from './PlanetMap.jsx';
 import { BASE_TIERS, baseLevel } from '../../game/base.js';
 import * as War from '../../game/war.js';
+import { orbitStatus } from '../../game/flotilla.js';
 import { iconUrl, baseIconName } from '../../pixel/icons.js';
 import { PLAYER, FACTIONS, JUMPS, SYSTEMS } from '../../game/warData.js';
 import { SECTOR } from '../../game/warData.js';
@@ -179,6 +180,7 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
           </div>
           <SystemBonusLine game={game} sysId={sys.id} />
           <SystemFleetLine game={game} sysId={sys.id} />
+          {game.war?.joined && <div className="sm-orb-legend muted"><span className="lg free" /> Stellplatz für Kreuzer · <span className="lg own" /> eigene Wache · <span className="lg guard" /> Orbitalwache</div>}
         </div>
       </div>
 
@@ -301,6 +303,20 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                     <image href={iconUrl('nest')} x={b.x + r * 0.45} y={b.y - r - 12} width="18" height="18" className="sm-nest" style={{ imageRendering: 'pixelated' }} />
                   )}
                   {b.sp.claimed && !b.moon && <text x={b.x + r * 0.8} y={b.y - r * 0.55} textAnchor="middle" className="sm-lock">👑</text>}
+                  {game.war?.joined && b.sp && !b.moon && (() => {
+                    const o = orbitStatus(game, b.key);
+                    if (!o.posted && !o.guard && !o.free) return null;
+                    const kind = o.guard ? 'guard' : o.posted ? 'own' : 'free';
+                    const ry = r + 14;
+                    return (
+                      <g className={`sm-orb ${kind}`} pointerEvents="none">
+                        <ellipse cx={b.x} cy={b.y} rx={ry} ry={ry * 0.5} transform={`rotate(-18 ${b.x} ${b.y})`} />
+                        <text x={b.x - r - 6} y={b.y - r - 4} textAnchor="end" className="sm-orb-tag">
+                          {o.guard ? `🌌 Wache St. ${o.guard}` : o.posted ? `🛡️ St. ${o.own}` : '🛡️＋ frei'}
+                        </text>
+                      </g>
+                    );
+                  })()}
                   {lab(b.key, 'name') && <text x={lab(b.key, 'name').x} y={lab(b.key, 'name').y} textAnchor="middle" className="sm-name">{nameText(b)}</text>}
                   {(b.key === sel ? fleets[b.key] ?? [] : []).slice(0, 4).map((m, k) => (
                     <text key={m.id} x={b.x + r + 3} y={b.y - r + 2 + k * 11} className={`sm-fleet ${m.kind}`}>

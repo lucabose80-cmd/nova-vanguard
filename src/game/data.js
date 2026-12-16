@@ -40,7 +40,7 @@ export const ORIGINS = {
   terran: { name: 'Terranische Legion', short: 'Legion', icon: '🎖️', desc: 'Gedrillte Elitetruppen der Erde' },
   android: { name: 'Kriegsandroiden', short: 'Androiden', icon: '🤖', desc: 'Gepanzerte Kampfmaschinen' },
   xeno: { name: 'Xeno-Söldner', short: 'Xeno', icon: '👽', desc: 'Fremdwesen, die für Credits kämpfen und sich selbst heilen' },
-  pirate: { name: 'Randwelt-Piraten', short: 'Piraten', icon: '🏴‍☠️', desc: 'Plündern alles, was nicht festgeschraubt ist' },
+  pirate: { name: 'Randwelt-Piraten', short: 'Piraten', icon: '\uE110', desc: 'Plündern alles, was nicht festgeschraubt ist' },
   order: { name: 'Aschenorden', short: 'Orden', icon: '🔥', desc: 'Kriegermönche mit Glutklingen, die Treffern ausweichen' },
   helix: { name: 'Helix-Konzern', short: 'Helix', icon: '🧬', desc: 'Elite-Konzernsöldner mit Zielrechnern für kritische Treffer' },
 };
@@ -148,77 +148,77 @@ export const MAX_TEAM_SIZE = TEAM_SLOTS.ground + TEAM_SLOTS.air;
 // slots: zusätzliche Einsatzplätze (fest), bonus: Prozent-Boni, die mit dem Fahrzeug-Level wachsen.
 export const VEHICLES = {
   transport: {
-    name: 'Truppengleiter', icon: '🚚', cost: 400, kind: 'ground',
+    name: 'Truppengleiter', icon: '\uE100', cost: 400, kind: 'ground',
     desc: 'Schwebender Truppentransporter: +1 Bodenplatz, +10 % Leben',
     slots: { ground: 1 }, bonus: { hpPct: 0.1 },
   },
   walker: {
-    name: 'Kampfläufer', icon: '🦿', cost: 3000, kind: 'ground',
+    name: 'Kampfläufer', icon: '\uE101', cost: 3000, kind: 'ground',
     desc: 'Zweibeiniger Panzer-Läufer: Bordkanone durchschlägt Panzerung (+40 %), Flächenschläge −20 %',
     slots: {}, bonus: { pierce: 0.4, blastCut: 0.2 },
   },
   scout: {
-    name: 'Späh-Gleiter', icon: '🛸', cost: 700, kind: 'ground',
+    name: 'Späh-Gleiter', icon: '\uE102', cost: 700, kind: 'ground',
     desc: 'Schneller Aufklärer: Gegner erscheinen 30 % schneller, mehr Abschüsse pro Minute',
     slots: {}, bonus: { spawnCut: 0.3 },
   },
   bunker: {
-    name: 'Bunker-Transporter', icon: '🛡️', cost: 1600, kind: 'ground',
+    name: 'Bunker-Transporter', icon: '\uE103', cost: 1600, kind: 'ground',
     desc: 'Schwer gepanzerter Gleiter: +1 Bodenplatz, +8 % Rüstung',
     slots: { ground: 1 }, bonus: { armor: 0.08 },
   },
   striker: {
-    name: 'Sturmläufer', icon: '🤖', cost: 2200, kind: 'ground',
+    name: 'Sturmläufer', icon: '\uE104', cost: 2200, kind: 'ground',
     desc: 'Leichter Läufer: Hinterhalt, +80 % Schaden in den ersten 3 s gegen jeden neuen Gegner',
     slots: {}, bonus: { ambush: 0.8 },
   },
   titan: {
-    name: 'Belagerungsläufer', icon: '🦾', cost: 12000, kind: 'ground',
+    name: 'Belagerungsläufer', icon: '\uE105', cost: 12000, kind: 'ground',
     desc: 'Schwerer Läufer: Mörserschuss alle 9 s (2 Sekunden Teamschaden, bei Bossen mit Boss-Schaden)',
     slots: {}, bonus: { shell: 2 },
   },
   bike: {
-    name: 'Jagdbike', icon: '🏍️', cost: 1200, kind: 'ground',
+    name: 'Jagdbike', icon: '\uE106', cost: 1200, kind: 'ground',
     desc: 'Schneller Schwebe-Jäger: jeder 5. Abschuss bringt 50 % mehr Credits (Fangprämie)',
     slots: {}, bonus: { hunt: 0.5 },
   },
   artillery: {
-    name: 'Schwebe-Artillerie', icon: '☄️', cost: 18000, kind: 'ground',
+    name: 'Schwebe-Artillerie', icon: '\uE107', cost: 18000, kind: 'ground',
     desc: 'Mobile Mörserplattform: unter 50 % Teamleben Deckungsfeuer, −30 % Schaden auf das Team',
     slots: {}, bonus: { cover: 0.3 },
   },
   stomper: {
-    name: 'Stampfer', icon: '🦏', cost: 30000, kind: 'ground',
+    name: 'Stampfer', icon: '\uE108', cost: 30000, kind: 'ground',
     desc: 'Vierbeiniger Kolossläufer: alle 12 s ein Stampfschlag, der den Gegner 2 s taumeln lässt (+75 % Schaden)',
     slots: {}, bonus: { stomp: 2 },
   },
   prism: {
-    name: 'Prisma-Panzer', icon: '🔆', cost: 8000, kind: 'ground',
+    name: 'Prisma-Panzer', icon: '\uE109', cost: 8000, kind: 'ground',
     desc: 'Schwebepanzer mit Strahlkanone: Dauerstrahl, +3,5 % Schaden pro Sekunde auf demselben Gegner (bis +35 %)',
     slots: {}, bonus: { focus: 0.035 },
   },
   miner: {
-    name: 'Minenraupe', icon: '🧨', cost: 5000, kind: 'ground',
+    name: 'Minenraupe', icon: '\uE10A', cost: 5000, kind: 'ground',
     desc: 'Kettenfahrzeug streut Minen: jeder neue Gegner verliert beim Auftauchen 8 % Leben (Bosse die Hälfte)',
     slots: {}, bonus: { mines: 0.08 },
   },
   medevac: {
-    name: 'Sanitätsgleiter', icon: '🚑', cost: 1000000, kind: 'air',
+    name: 'Sanitätsgleiter', icon: '\uE10B', cost: 1000000, kind: 'air',
     desc: 'Fliegendes Lazarett: Rückzug nach einer Niederlage 60 % kürzer',
     slots: {}, bonus: { recover: 0.6 },
   },
   gunship: {
-    name: 'Kanonenboot', icon: '🚁', cost: 2000000, kind: 'air',
+    name: 'Kanonenboot', icon: '\uE10C', cost: 2000000, kind: 'air',
     desc: 'Schwebendes Kanonenboot: +1 Luftplatz, Flieger +12 % Schaden',
     slots: { air: 1 }, bonus: { flyerAtk: 0.12 },
   },
   carrier: {
-    name: 'Drohnenträger', icon: '🛰️', cost: 8000000, kind: 'air',
+    name: 'Drohnenträger', icon: '\uE10D', cost: 8000000, kind: 'air',
     desc: 'Fliegende Drohnenbasis: alle 6 s fängt eine Köderdrohne einen Treffer komplett ab',
     slots: {}, bonus: { decoy: 1 },
   },
   dropship: {
-    name: 'Landungsschiff', icon: '🛩️', cost: 5000000, kind: 'air',
+    name: 'Landungsschiff', icon: '\uE10E', cost: 5000000, kind: 'air',
     desc: 'Truppen-Kanonenschiff: +1 Bodenplatz, setzt zu jedem Boss-Kampf eine Landungswelle ab (6 s Boss-Schaden sofort)',
     slots: { ground: 1 }, bonus: { drop: 6 },
   },
@@ -296,7 +296,7 @@ export const ATTACKS = {
 export const ENEMY_TYPES = {
   scrapbot: { name: 'Schrott-Bot', icon: '🤖', hp: 1, atk: 1, attacks: ['claw'] },
   scrapGunner: { name: 'Schrott-Schütze', icon: '🔫', hp: 0.8, atk: 1.3, attacks: ['burst'] },
-  raiderGrunt: { name: 'Plünderer-Fußvolk', icon: '🏴‍☠️', hp: 1.2, atk: 1, attacks: ['claw', 'burst'] },
+  raiderGrunt: { name: 'Plünderer-Fußvolk', icon: '\uE110', hp: 1.2, atk: 1, attacks: ['claw', 'burst'] },
   raiderHeavy: { name: 'Schwerer Plünderer', icon: '👹', hp: 1.5, atk: 1.1, attacks: ['bash', 'flame'] },
   shardling: { name: 'Splitterling', icon: '💎', hp: 0.9, atk: 1.1, attacks: ['claw'] },
   shardSpitter: { name: 'Splitterspucker', icon: '🔷', hp: 0.7, atk: 1.5, attacks: ['shards'] },

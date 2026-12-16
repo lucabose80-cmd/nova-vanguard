@@ -16,3 +16,7 @@
 .fl-stack .ht-bar { margin-top: 6px; }
 .fl-stack > .seg { align-self: stretch; }
 .fl-stack > .btn { align-self: stretch; }
+
+/* Raumbild über Schiffsansichten: Kreuzer vorn, Begleitflotte im Hintergrund */
+.ship-banner { display: block; width: 100%; aspect-ratio: 3 / 1; border-radius: 12px; image-rendering: pixelated; background: #060a18; }
+.type-thumb { display: block; height: 34px; max-width: 100%; object-fit: contain; image-rendering: pixelated; margin: 0 auto 4px; }

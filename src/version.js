@@ -1,6 +1,44 @@
-export const APP_VERSION = '0.9.138';
+export const APP_VERSION = '0.9.142';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.142',
+    date: '2026-12-16',
+    changes: [
+      'Missionen: In der Truppenauswahl siehst du jetzt das Porträt, die Klasse, die Stufe und die Eigenschaften jeder Figur (Wache und Missionen)',
+      'Keine System-Emojis mehr: Alle Symbole (Transporter, Fahrzeuge, Missionen, Schaltflächen) sind jetzt selbstgepixelt, als eigene Pixel-Schrift',
+      'Raumschiff und Raumstation: keine schwebenden Figuren und Fahrzeuge mehr im Bild',
+      'Begleitflotte im Hintergrund: Schiffsansicht, Raumschiff-Lager und Typauswahl zeigen den Kreuzer vorn und seine Begleitschiffe dahinter',
+      'Karte: Stellplätze für Kreuzer im Orbit sind grün markiert (Tippen auf den Planeten: Kreuzer abstellen), eigene Wachen blau, feindliche Orbitalwachen rot',
+    ],
+  },
+  {
+    version: '0.9.141',
+    date: '2026-12-16',
+    changes: [
+      'Eroberte Planeten ohne oder mit nur einem Posten werden gelegentlich von Banden überfallen, in den Vorboten der Invasion auch von Verheerern',
+      'Anflug wird angekündigt (Punkt am Karten-Tab, Countdown, Haltechance, Alarm); ab zwei Posten ist der Planet sicher',
+      'Folgen sind mild: kein Zonenverlust, bei Niederlage ruht der Besatzungsbonus 4 Std. und ein Teil der Credits fehlt',
+    ],
+  },
+  {
+    version: '0.9.140',
+    date: '2026-12-16',
+    changes: [
+      'Live-Angriffe: Ist das Spiel offen, kommt ein Angriff eines Mitspielers sofort an (unter einer Sekunde) und die Schlacht läuft direkt als Wiederholung',
+      'Der Angreifer bekommt das Urteil des Verteidigers ebenfalls sofort',
+    ],
+  },
+  {
+    version: '0.9.139',
+    date: '2026-12-16',
+    changes: [
+      'Angriffe zwischen Spielern: Angreifer und Verteidiger sehen jetzt garantiert dieselbe Schlacht (gleiche Daten, gleicher Ablauf, gleiche Wiederholung)',
+      'Der Verteidiger rechnet nach und meldet zurück: „bestätigt“ oder „nicht anerkannt“ mit Grund, beim Angreifer erscheint das im Kriegslog',
+      'Angriffe kommen fast live an (Abgleich alle 30 Sekunden statt 3 Minuten), solange das Spiel offen ist',
+      'Schiffsstärken werden auf allen Geräten bitgleich berechnet',
+    ],
+  },
   {
     version: '0.9.138',
     date: '2026-12-16',
