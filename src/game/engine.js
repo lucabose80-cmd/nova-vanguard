@@ -591,9 +591,16 @@ export function setAutoAdvance(state, on) {
 // Mit Schalter an und freigeschaltetem Skill gibt das Spiel Credits über der Rücklage
 // automatisch für das günstigste Teammitglied aus. Höchstens perTick Upgrades pro Tick.
 export const AUTO_UPGRADE = { reserve: 0.2, perTick: 20 };
+export const AUTO_TARGETS = ['both', 'crew', 'vehicles'];
 
 export function setAutoUpgrade(state, on) {
   return { ...state, autoUpgrade: !!on };
+}
+
+/** Was Auto-Upgrade hochstuft: Crew, Fahrzeuge oder beides (Standard). */
+export const autoUpgradeTarget = (state) => (AUTO_TARGETS.includes(state.autoUpgradeTarget) ? state.autoUpgradeTarget : 'both');
+export function setAutoUpgradeTarget(state, target) {
+  return AUTO_TARGETS.includes(target) ? { ...state, autoUpgradeTarget: target } : state;
 }
 
 /** Auto-Upgrade gibt es nur über den Kommando-Skill (nicht schon durch frühe Bosskills). */
@@ -605,17 +612,27 @@ export function autoUpgrade(state) {
   // Sonst frisst es jedes Einkommen, und Gelegenheits-/Idle-Spieler warteten bis zu 18 h vor Hyperion.
   const step = nextRegionStep(state);
   if (step && (step.kind === 'ship' || step.kind === 'poor')) return state;
+  const target = autoUpgradeTarget(state);
   let s = state;
   for (let i = 0; i < AUTO_UPGRADE.perTick; i++) {
     let best = null;
     let bestCost = Infinity;
-    for (const c of teamMembers(s)) {
-      const cost = upgradeCost(c, 1);
-      if (cost < bestCost) { best = c; bestCost = cost; }
+    if (target !== 'vehicles') {
+      for (const c of teamMembers(s)) {
+        const cost = upgradeCost(c, 1);
+        if (cost < bestCost) { best = { kind: 'char', id: c.id }; bestCost = cost; }
+      }
+    }
+    if (target !== 'crew') {
+      for (const [id, level] of Object.entries(garage(s).owned)) {
+        if (!VEHICLES[id] || level >= VEHICLE_MAX_LEVEL) continue;
+        const cost = vehicleUpgradeCost(id, level, s);
+        if (cost < bestCost) { best = { kind: 'vehicle', id }; bestCost = cost; }
+      }
     }
     // Nur ausgeben, wenn danach noch die Rücklage übrig bleibt
     if (!best || bestCost > s.credits * (1 - AUTO_UPGRADE.reserve)) break;
-    const next = upgrade(s, best.id, 1);
+    const next = best.kind === 'char' ? upgrade(s, best.id, 1) : upgradeVehicle(s, best.id);
     if (next === s) break;
     s = next;
   }
@@ -1459,6 +1476,26 @@ export function fitTeam(state) {
   return team;
 }
 
+/** Wie viele Exemplare eines Fahrzeugs gehören dir (alle teilen sich die Stufe). */
+export const vehicleCount = (state, id) => (garage(state).owned[id] ? garage(state).count?.[id] ?? 1 : 0);
+
+/** Mehrere gleiche Fahrzeuge braucht Kreuzer als Träger: höchstens 1 + Kreuzer, bis 4. */
+export const VEHICLE_MAX_COPIES = 4;
+export const vehicleCopyCap = (state) => Math.min(VEHICLE_MAX_COPIES, 1 + (state.fleet?.cruisers?.length ?? 0));
+export const vehicleCopyCost = (id, state) => Math.ceil(vehicleCost(id, state) * 1.5 * vehicleCount(state, id));
+export const canBuyCopy = (state, id) => vehicleCount(state, id) >= 1 && vehicleCount(state, id) < vehicleCopyCap(state);
+
+export function buyVehicleCopy(state, id) {
+  if (!canBuyCopy(state, id)) return state;
+  const cost = vehicleCopyCost(id, state);
+  if (state.credits < cost) return state;
+  const g = garage(state);
+  return { ...state, credits: state.credits - cost, vehicles: { ...g, count: { ...(g.count ?? {}), [id]: vehicleCount(state, id) + 1 } } };
+}
+
+/** Exemplare, die gerade auf Mission sind. */
+export const vehiclesOnMission = (state, id) => (state.expeditions ?? []).filter((e) => e.vehicle === id).length;
+
 export function buyVehicle(state, id) {
   const g = garage(state);
   if (!VEHICLES[id] || g.owned[id] || !vehicleUnlocked(state, id)) return state;
@@ -1484,7 +1521,7 @@ export function setVehicle(state, id) {
   if (id !== null && !g.owned[id]) return state;
   if (g.active === id) return state;
   // Fahrzeug auf einer Basis-Mission ist nicht verfügbar
-  if (id !== null && (state.expeditions ?? []).some((e) => e.vehicle === id)) return state;
+  if (id !== null && vehiclesOnMission(state, id) >= vehicleCount(state, id)) return state;
   const next = { ...state, vehicles: { ...g, active: id } };
   return withTeamHpScaled(state, { ...next, team: fitTeam(next) });
 }

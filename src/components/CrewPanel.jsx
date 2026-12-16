@@ -53,9 +53,16 @@ export default function CrewPanel({ game, actions }) {
           <button className="btn chip" onClick={actions.autoTeam} aria-label="Trupp automatisch aufstellen" title="Trupp automatisch aufstellen">✨</button>
         )}
         {G.autoUpgradeUnlocked(game) && (
-          <button className={`btn chip ${game.autoUpgrade ? 'on' : ''}`} onClick={() => actions.setAutoUpgrade(!game.autoUpgrade)} aria-pressed={!!game.autoUpgrade} aria-label="Auto-Upgrade" title="Auto-Upgrade: Credits über einer Rücklage von 20 % gehen automatisch ins günstigste Teammitglied">
-            🤖 <b>{game.autoUpgrade ? 'an' : 'aus'}</b>
-          </button>
+          <>
+            <button className={`btn chip ${game.autoUpgrade ? 'on' : ''}`} onClick={() => actions.setAutoUpgrade(!game.autoUpgrade)} aria-pressed={!!game.autoUpgrade} aria-label="Auto-Upgrade" title="Auto-Upgrade: Credits über einer Rücklage von 20 % gehen automatisch in Aufrüstungen">
+              🤖 <b>{game.autoUpgrade ? 'an' : 'aus'}</b>
+            </button>
+            {game.autoUpgrade && (
+              <button className="btn chip" onClick={() => actions.setAutoUpgradeTarget(G.AUTO_TARGETS[(G.AUTO_TARGETS.indexOf(G.autoUpgradeTarget(game)) + 1) % G.AUTO_TARGETS.length])} aria-label="Auto-Upgrade Ziel wechseln" title="Was Auto-Upgrade aufrüstet: Crew + Fahrzeuge, nur Crew oder nur Fahrzeuge">
+                {{ both: '👥🚚', crew: '👥', vehicles: '🚚' }[G.autoUpgradeTarget(game)]}
+              </button>
+            )}
+          </>
         )}
         <DailyChip game={game} onClick={() => setPanel('daily')} />
         <ArchiveChip game={game} onClick={() => { setPanel('archive'); actions.seeRelics(); }} />
