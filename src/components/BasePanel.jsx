@@ -1,9 +1,11 @@
-import { TipChips } from './Tips.jsx';
 import { useState } from 'react';
 import * as B from '../game/base.js';
 import { VEHICLES } from '../game/data.js';
 import Sheet from './Sheet.jsx';
 import { fmt, fmtDuration } from './format.js';
+import { HubGrid, HubTile, Pill, PillRow, List, ListRow } from './ui.jsx';
+import HelpButton from './LagerHelp.jsx';
+import '../ui-lager.css';
 
 const pct = (x) => `${Math.round(x * 100)} %`;
 
@@ -49,6 +51,7 @@ export default function BaseSheet({ game, actions, onClose, part = 'all' }) {
   const m = B.MISSIONS[type];
   const [crewPick, setCrewPick] = useState(null);
   const [hours, setHours] = useState(null);
+  const [logOpen, setLogOpen] = useState(false);
   const h = m.hours.includes(hours) ? hours : m.hours[Math.min(1, m.hours.length - 1)];
   const free = game.roster.filter((c) => B.atBase(game, c.id)).sort((a, b) => b.level - a.level);
   const guards = B.guardIds(game);
@@ -67,97 +70,94 @@ export default function BaseSheet({ game, actions, onClose, part = 'all' }) {
   const send = () => { actions.sendMission(type, crew, h); setCrewPick(null); };
 
   return (
-    <Sheet title={part === 'missions' ? `${tier.icon} Kommando: Missionen` : part === 'guard' ? `🛡️ Wache: ${B.baseName(game)}` : `${tier.icon} ${B.baseName(game)}`} onClose={onClose}>
+    <Sheet title={part === 'missions' ? '🎖️ Missionen' : part === 'guard' ? `🛡️ Wache: ${B.baseName(game)}` : `${tier.icon} ${B.baseName(game)}`} onClose={onClose}>
       <div className="base-sheet">
         {showGuard && <>
-        <p className="base-help">🛡️ Wache: Figuren, die weder im Trupp noch unterwegs sind, verteidigen die Basis bei Überfällen. Mehr Verteidiger = höhere Abwehrchance. 📌 teilt jemanden fest ein.</p>
-        <p className="muted base-desc">{tier.desc}{hint ? ` Nächste Stufe: ${hint}.` : ''}</p>
+        <PillRow>
+          <Pill icon="🛡️" title="Verteidiger">{sum.defenders}/{tier.defenders}</Pill>
+          <Pill icon="🏃" title="Anlauf: so lange schießen deine Verteidiger, bevor Angreifer heran sind">{tier.approach} s</Pill>
+          {sum.raids
+            ? (sum.shield > 0 ? <Pill icon="🎯" tone="good">{fmtDuration(sum.shield)}</Pill> : <Pill icon="⚔️">{pct(raid.chance)} · {fmtDuration(sum.nextRaid)}</Pill>)
+            : <Pill icon="🕊️" tone="off">Ruhig</Pill>}
+          {sum.retreat > 0 && <Pill icon="☄️" tone="good" title="Die nächste Niederlage kostet keine Rückzugszeit">bereit</Pill>}
+          {sum.fort > 0 && <Pill icon="🏗️" tone="good" title="Der nächste Überfall trifft eine schwächere Truppe">−{pct(sum.fort)}</Pill>}
+          {sum.discount > 0 && <Pill icon="🧨" tone="good" title="Das nächste Fahrzeug-Upgrade ist günstiger">−{pct(sum.discount)}</Pill>}
+          {sum.breach > 0 && <Pill icon="💣" tone="good" title="Der nächste Gebietsboss startet mit weniger Leben">−{pct(sum.breach)}</Pill>}
+          <HelpButton title="Wache">
+            <p>🛡️ Figuren, die weder im Trupp noch unterwegs sind, verteidigen die Basis bei Überfällen. Mehr Verteidiger = höhere Abwehrchance.</p>
+            <p>📌 teilt jemanden fest ein, 🛡️ hält automatisch Wache, 💤 ist in Reserve. Freie Plätze füllt die Basis selbst.</p>
+            <p>🏃 Anlauf: {tier.approach} Sekunden schießen deine Verteidiger, bevor Angreifer heran sind.</p>
+            <p>{tier.desc}{hint ? ` Nächste Stufe: ${hint}.` : ''}</p>
+          </HelpButton>
+        </PillRow>
 
-        <TipChips className="base-def" items={[
-          { id: 'def', icon: '🛡️', label: `${sum.defenders}/${tier.defenders}`, tip: 'Verteidiger: freie Figuren, die nicht im Trupp, in einer Garnison oder auf Mission sind. Mehr Verteidiger = höhere Abwehrchance.' },
-          { id: 'app', icon: '🏃', label: `${tier.approach} s`, tip: `Anlauf: ${tier.approach} Sekunden schießen deine Verteidiger, bevor Angreifer heran sind.` },
-          sum.raids ? (sum.shield > 0
-            ? { id: 'raid', icon: '🎯', label: `Schutz ${fmtDuration(sum.shield)}`, tip: 'Schutz: Solange er läuft, gibt es keine Überfälle auf die Basis.' }
-            : { id: 'raid', icon: '⚔️', label: `${pct(raid.chance)} · ⏱️ ${fmtDuration(sum.nextRaid)}`, tip: 'Abwehrchance gegen den nächsten Überfall und Zeit bis zu seinem Beginn.' })
-            : { id: 'raid', icon: '🕊️', label: 'Ruhig', tip: 'Noch keine Überfälle auf die Basis.' },
-          sum.retreat > 0 && { id: 'ret', icon: '☄️', label: 'bereit', tip: 'Die nächste Niederlage kostet keine Rückzugszeit.' },
-          sum.fort > 0 && { id: 'fort', icon: '🏗️', label: `−${pct(sum.fort)}`, tip: 'Der nächste Überfall trifft eine schwächere Angreifertruppe.' },
-          sum.discount > 0 && { id: 'disc', icon: '🧨', label: `−${pct(sum.discount)}`, tip: 'Das nächste Fahrzeug-Upgrade ist günstiger.' },
-          sum.breach > 0 && { id: 'br', icon: '💣', label: `−${pct(sum.breach)}`, tip: 'Der nächste Gebietsboss startet mit weniger Leben.' },
-        ]} />
-
-        <div className="base-guard">
-          <b>🛡️ Wache</b> <small className="muted">{sum.raids ? 'Tippen = fest einteilen, freie Plätze füllt die Basis selbst' : 'Noch keine Überfälle, aber die Wache steht schon. Tippen = fest einteilen'}</small>
-          <div className="base-crew">
-            {free.length === 0 && <span className="muted">Niemand frei: alle im Trupp oder auf Mission</span>}
+        {free.length === 0
+          ? <p className="muted">Niemand frei: alle im Trupp oder auf Mission</p>
+          : <HubGrid cols={3} className="crew-grid">
             {free.slice(0, 12).map((c) => {
               const pinned = guards.includes(c.id);
               const on = defIds.includes(c.id);
-              return (
-                <button key={c.id} className={`chip ${pinned ? 'on' : on ? 'guard-auto' : ''}`} onClick={() => actions.toggleGuard(c.id)} title={pinned ? 'Fest eingeteilt' : on ? 'Hält automatisch Wache' : 'In Reserve'}>
-                  {pinned ? '📌' : on ? '🛡️' : '💤'} {c.name} <small>Lv {c.level}</small>
-                </button>
-              );
+              return <HubTile key={c.id} icon={pinned ? '📌' : on ? '🛡️' : '💤'} title={c.name} sub={`Lv ${c.level}`} tone={pinned ? 'accent' : on ? 'good' : undefined} onClick={() => actions.toggleGuard(c.id)} />;
             })}
-          </div>
-        </div>
+          </HubGrid>}
 
+        {(base.log ?? []).length > 0 && <List><ListRow icon="📜" title="Letzte Überfälle" value={base.log.length} onClick={() => setLogOpen(true)} /></List>}
+        {logOpen && <Sheet title="Letzte Überfälle" onClose={() => setLogOpen(false)}><List>{base.log.map((t, i) => <ListRow key={i} title={t} />)}</List></Sheet>}
         </>}
 
-        {showMissions && status.length > 0 && (
-          <div className="base-list">
+        {showMissions && <>
+        {status.length > 0 && (
+          <List title="Unterwegs">
             {status.map((e) => {
               const mm = B.MISSIONS[e.type] ?? B.MISSIONS.recon;
               const names = B.crewOf(e).map((id) => game.roster.find((c) => c.id === id)?.name ?? '?').join(', ');
               return (
-                <div key={e.index} className="exp-row">
-                  <span>{mm.icon} {e.vehicle ? VEHICLES[e.vehicle].icon : ''} <small>{names}</small></span>
-                  <span className="muted">{e.ready ? 'zurück' : fmtDuration(e.left)}</span>
-                  <button className="btn" disabled={!e.ready} onClick={() => actions.claimExpedition(e.index)}>{rewardLabel(e)}</button>
-                </div>
+                <ListRow key={e.index} icon={`${mm.icon}${e.vehicle ? VEHICLES[e.vehicle].icon : ''}`} title={names} sub={e.ready ? 'zurück' : fmtDuration(e.left)}
+                  action={<button className="btn btn-small" disabled={!e.ready} onClick={() => actions.claimExpedition(e.index)}>{rewardLabel(e)}</button>} />
               );
             })}
-          </div>
+          </List>
         )}
 
-        {showMissions && <p className="base-help">🧭 Missionen: Schicke freie Figuren für einige Stunden los und hol danach die Belohnung ab. Wer unterwegs ist, fehlt in der Wache. Mit Fahrzeug gibt es bessere Missionen.</p>}
-
-        {showMissions && <div className="base-new">
-          <div className="seg base-types" role="group" aria-label="Missionsart">
-            {B.MISSION_IDS.map((t) => {
-              const mt = B.MISSIONS[t];
-              const owned = !mt.vehicle || game.vehicles?.owned?.[mt.vehicle];
-              return (
-                <button key={t} className={t === type ? 'on' : ''} onClick={() => pickType(t)} disabled={!owned} title={mt.name}>
-                  {mt.icon}{mt.vehicle ? VEHICLES[mt.vehicle].icon : '🥾'}
-                </button>
-              );
-            })}
-          </div>
-          <p className="base-desc"><b>{m.name}</b> · {m.desc}</p>
-          <div className="base-crew">
-            {free.length === 0 && <span className="muted">Keine freie Figur in der Basis</span>}
-            {free.slice(0, 10).map((c) => (
-              <button key={c.id} className={`chip ${crew.includes(c.id) ? 'on' : ''}`} onClick={() => toggle(c.id)}>
-                {guards.includes(c.id) ? '📌 ' : ''}{c.name} <small>Lv {c.level}</small>
+        <div className="mis-head">
+          <b>Neue Mission</b>
+          <HelpButton title="Missionen">
+            <p>🧭 Schicke freie Figuren für einige Stunden los und hol danach die Belohnung ab. Wer unterwegs ist, fehlt in der Wache. Mit Fahrzeug gibt es bessere Missionen.</p>
+            <p><b>{m.name}:</b> {m.desc}</p>
+          </HelpButton>
+        </div>
+        <div className="seg base-types" role="group" aria-label="Missionsart">
+          {B.MISSION_IDS.map((t) => {
+            const mt = B.MISSIONS[t];
+            const owned = !mt.vehicle || game.vehicles?.owned?.[mt.vehicle];
+            return (
+              <button key={t} className={t === type ? 'on' : ''} onClick={() => pickType(t)} disabled={!owned} title={mt.name}>
+                {mt.icon}{mt.vehicle ? VEHICLES[mt.vehicle].icon : '🥾'}
               </button>
+            );
+          })}
+        </div>
+        <ListRow icon={m.icon} title={m.name} sub={`${m.crew[0] === m.crew[1] ? m.crew[0] : `${m.crew[0]}–${m.crew[1]}`} Figur${m.crew[1] > 1 ? 'en' : ''}${m.vehicle ? ` · ${VEHICLES[m.vehicle].name}` : ''}`} className="mis-pick" />
+        {free.length === 0
+          ? <p className="muted">Keine freie Figur in der Basis</p>
+          : <HubGrid cols={3} className="crew-grid">
+            {free.slice(0, 12).map((c) => (
+              <HubTile key={c.id} icon={crew.includes(c.id) ? '✔️' : guards.includes(c.id) ? '📌' : '👤'} title={c.name} sub={`Lv ${c.level}`} tone={crew.includes(c.id) ? 'accent' : undefined} onClick={() => toggle(c.id)} />
             ))}
-          </div>
-          <div className="exp-row">
-            {m.hours.length > 1 ? (
-              <div className="seg" role="group" aria-label="Dauer">
-                {m.hours.map((x) => <button key={x} className={x === h ? 'on' : ''} onClick={() => setHours(x)}>{x} Std.</button>)}
-              </div>
-            ) : <span className="muted">{fmtDuration(B.missionHours(game, type, h) * 3600)}</span>}
-            {reward && <span>{rewardLabel({ effect: reward, reward: reward.credits })}</span>}
-            {after !== null && <span className="muted" title="Abwehrchance der Basis, solange diese Crew unterwegs ist">🛡️ → {pct(after)}</span>}
-            <button className="btn btn-primary" disabled={!!block} onClick={send}>{block ?? 'Losschicken'}</button>
-          </div>
-        </div>}
-
-        {showGuard && (base.log ?? []).length > 0 && (
-          <ul className="base-log muted">{base.log.map((t, i) => <li key={i}>{t}</li>)}</ul>
-        )}
+          </HubGrid>}
+        <div className="mis-foot">
+          {m.hours.length > 1 ? (
+            <div className="seg" role="group" aria-label="Dauer">
+              {m.hours.map((x) => <button key={x} className={x === h ? 'on' : ''} onClick={() => setHours(x)}>{x} Std.</button>)}
+            </div>
+          ) : <Pill icon="⏱️">{fmtDuration(B.missionHours(game, type, h) * 3600)}</Pill>}
+          <PillRow>
+            {reward && <Pill tone="good">{rewardLabel({ effect: reward, reward: reward.credits })}</Pill>}
+            {after !== null && <Pill title="Abwehrchance der Basis, solange diese Crew unterwegs ist">🛡️ → {pct(after)}</Pill>}
+          </PillRow>
+          <button className="btn btn-primary mis-send" disabled={!!block} onClick={send}>{block ?? 'Losschicken'}</button>
+        </div>
+        </>}
       </div>
     </Sheet>
   );
