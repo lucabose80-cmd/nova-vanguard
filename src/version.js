@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.129';
+export const APP_VERSION = '0.9.130';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.130',
+    date: '2026-12-16',
+    changes: [
+      'Zwischensequenzen nennen und zeigen den Ort: links oben steht, wo die Kompanie gerade ist (z. B. „Kepler-7 · Rostwüste“, im Orbit „Bastion · Nova-System“), mit einem kleinen Bild des Planeten. Eroberungs- und Verlustszenen zeigen den Planeten und das Gebiet des Ereignisses',
+      'Story an alle Systeme angepasst: Kapiteltexte kennen jetzt Station und Schiff sowie andere Kompanien; das Ende der Invasion zerstört auch die Bastion und die Kreuzer; die Einleitung erwähnt eigene Heimatwelten, Schiff, Station und Rivalen. Szenen mit festem „Kepler-7“ nutzen jetzt den eigenen Heimatplaneten, erster Boss und erster Planet nennen den echten Ort',
+      'Neu: Meldungen der Galaxie. Erobert eine Kompanie einen Planeten oder zerschlägt eine Rivalen-Station, sehen es alle anderen als Banner („Kompanie X hat Y erobert.“); die letzten Meldungen stehen in den Annalen. Läuft über Firestore (gratis, ohne Cloud Functions). Owner-Schritt: neue Firestore-Regeln veröffentlichen (Abschnitt news in firestore.rules)',
+    ],
+  },
   {
     version: '0.9.129',
     date: '2026-12-16',

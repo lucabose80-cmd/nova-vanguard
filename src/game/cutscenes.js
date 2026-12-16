@@ -6,7 +6,8 @@ import * as ST from './story.js';
 import { campStage, CAMP_STAGES } from './camp.js';
 import { getRelics, RELICS } from './meta.js';
 import { fleetCutscene } from './fleet.js';
-import { homeName } from './startWorld.js';
+import { homeName, withHome } from './startWorld.js';
+import { planetNameNow, heldPlanetNames } from './place.js';
 
 const LS_KEY = 'nova-vanguard-cutscenes';
 const listeners = new Set();
@@ -36,7 +37,7 @@ const hasSeen = (state, id) => (S.getAccount(state).cutsSeen ?? []).includes(id)
 /** Baut die Sequenz: Titel plus Text in Bildschirmen, Bildthemen wechseln in der Reihenfolge von themes. */
 export function build(id, title, text, themes, extra = {}) {
   const parts = splitText(text);
-  const frames = parts.map((p, i) => ({ theme: themes[Math.min(themes.length - 1, Math.floor((i * themes.length) / parts.length))], text: p }));
+  const frames = parts.map((p, i) => ({ theme: themes[Math.min(themes.length - 1, Math.floor((i * themes.length) / parts.length))], text: withHome(p) }));
   return { id, title, frames, ...extra };
 }
 
@@ -100,6 +101,8 @@ const END_SCENES = {
     ['collapse', 'Dann glüht in der Staubwolke etwas Neues. Aus den Trümmern formt sich eine junge Welt. Ein neues Jahr beginnt.'],
   ],
 };
+// Wer eine Station hat, verliert sie im Ende mit (fleet.js: Station zerstört, Schiffe zerstört)
+const END_STATION = 'Auch die Bastion über dem Heimatsystem geht verloren, und die Kreuzer verglühen im Orbit.';
 export const END_KINDS = () => Object.keys(END_SCENES);
 const END_WINDOW_MS = 12 * 36e5; // so lange vor Saisonende läuft das Ende an
 
@@ -119,7 +122,7 @@ export function pendingCutscene(state, now = Date.now()) {
   }
   if (ph.id === 'purge' && ph.left <= END_WINDOW_MS && !hasSeen(state, `end-${id}`)) {
     const sc = END_SCENES[kindId] ?? END_SCENES.swarm;
-    return { id: `end-${id}`, title: `${ST.eventTitle(id, season.devKind)}: Das Ende`, frames: sc.map(([theme, text]) => ({ theme, text })), danger: true };
+    return { id: `end-${id}`, title: `${ST.eventTitle(id, season.devKind)}: Das Ende`, frames: sc.map(([theme, text], i) => ({ theme, text: withHome(i === 2 && !!state.fleet?.station ? `${text} ${END_STATION}` : text) })), danger: true };
   }
   if (ph.id === 'purge' && !hasSeen(state, `purge-${id}`)) {
     return build(`purge-${id}`, ch.title, ch.text, [`${th}-omen`, th], { danger: true });
@@ -149,12 +152,12 @@ export function pendingCutscene(state, now = Date.now()) {
     return build('rare-epic', 'Ein außergewöhnlicher Rekrut', 'Er trägt keine Abzeichen und braucht keine. Als er das Lager betritt, werden die Gespräche leiser. Das ist jemand, den man nicht jeden Tag findet.', ['recruit']);
   }
   if ((state.stats?.bossKills ?? 0) >= 1 && !hasSeen(state, 'first-boss')) {
-    return build('first-boss', 'Der erste Boss fällt', 'Der Boden bebt, dann herrscht Stille. Der Gebietsboss liegt am Boden, und die Söldner jubeln. Kepler-7 hat jetzt einen Namen, den man flüstert: deine Kompanie.', ['victory', 'camp']);
+    return build('first-boss', 'Der erste Boss fällt', `Der Boden bebt, dann herrscht Stille. Der Gebietsboss liegt am Boden, und die Söldner jubeln. Auf ${planetNameNow(state)} flüstert man jetzt einen neuen Namen: deine Kompanie.`, ['victory', 'camp']);
   }
   const fc = fleetCutscene(state, (id) => hasSeen(state, id));
   if (fc) return build(fc.id, fc.title, fc.text, fc.themes);
   if (ST.worldState(state).held >= 1 && !hasSeen(state, 'first-planet')) {
-    return build('first-planet', 'Der erste Planet', 'Die Fahne steigt. Ein ganzer Planet gehört jetzt deiner Kompanie. Funker senden die Nachricht in alle Systeme, und manche Fraktion hört sie mit Sorge.', ['dawn', 'victory']);
+    return build('first-planet', 'Der erste Planet', `Die Fahne steigt über ${heldPlanetNames(state)[0] ?? 'dem Planeten'}. Ein ganzer Planet gehört jetzt deiner Kompanie. Funker senden die Nachricht in alle Systeme, an Fraktionen und andere Kompanien, und mancher hört sie mit Sorge.`, ['dawn', 'victory']);
   }
   return null;
 }
