@@ -170,7 +170,7 @@ function NotifyRow() {
   );
 }
 
-export default function SettingsPanel({ game, actions, cloud, telemetry }) {
+export default function SettingsPanel({ game, actions, cloud, telemetry, online }) {
   const [confirm, setConfirm] = useState(false);
   const [taps, setTaps] = useState(0);
   const [showAll, setShowAll] = useState(false);
@@ -188,6 +188,8 @@ export default function SettingsPanel({ game, actions, cloud, telemetry }) {
         <div className="card stat"><b>{fmt(game.stats.bossKills)}</b><span>👹 Bosse</span></div>
         <div className="card stat"><b>{game.roster.length}</b><span>👥 Crew</span></div>
       </div>
+
+      <CloudCard cloud={cloud} online={online} game={game} onRename={actions.renameCompany} />
 
       <div className="card">
         <button className="btn btn-ghost stats-open" onClick={() => setStatsOpen(true)}>📊 Statistik</button>

@@ -52,6 +52,72 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // Echte Mitspieler (src/game/online.js): öffentlicher Schnappschuss je Spieler. Lesen: alle Angemeldeten.
+    // Schreiben: nur das eigene Dokument, nur Spielwerte in plausiblen Grenzen, seen = Serverzeit.
+    // lastAttack setzt nur der Angriffs-Schreibvorgang (sendAttack): Serverzeit und mindestens 10 Minuten nach dem letzten.
+    match /players/{uid} {
+      allow read: if request.auth != null;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['v', 'name', 'icon', 'start', 'sid', 'points', 'power', 'station', 'def', 'bonus',
+             'shieldUntil', 'held', 'hist', 'seen', 'lastAttack'])
+        && (request.resource.data.get('v', 1) == 1)
+        && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 24))
+        && (!('points' in request.resource.data) || (request.resource.data.points is number && request.resource.data.points >= 0 && request.resource.data.points <= 5000))
+        && (!('held' in request.resource.data) || (request.resource.data.held is list && request.resource.data.held.size() <= 80))
+        && (!('def' in request.resource.data) || request.resource.data.def == null
+            || (request.resource.data.def is map && request.resource.data.def.ships is list && request.resource.data.def.ships.size() <= 24))
+        && (!('station' in request.resource.data) || request.resource.data.station == null
+            || (request.resource.data.station is map && request.resource.data.station.level is int && request.resource.data.station.level <= 10))
+        && (!('hist' in request.resource.data) || (request.resource.data.hist is map && request.resource.data.hist.size() <= 3))
+        && (!('seen' in request.resource.data) || request.resource.data.seen == request.time || (resource != null && request.resource.data.seen == resource.data.get('seen', null)))
+        && (request.resource.data.get('lastAttack', null) == (resource == null ? null : resource.data.get('lastAttack', null))
+            || (request.resource.data.lastAttack == request.time
+                && (resource == null || resource.data.get('lastAttack', null) == null
+                    || request.time > resource.data.lastAttack + duration.value(10, 'm'))));
+    }
+
+    // Angriff auf die Station eines Mitspielers. Der Angreifer trägt die Schlacht deterministisch auf seinem Gerät aus und legt
+    // das Ergebnis hier ab; der Verteidiger prüft es nach (stationRaid.checkPlayerAttack) und verbucht Schaden selbst (gedeckelt).
+    // Dokument-ID = Ziel + 6-Stunden-Fenster: höchstens ein Angriff je Ziel und Fenster. Ziel nicht unter Schutz, Angreifer mit
+    // gültigem Zeitstempel im eigenen Spielerdokument (gleicher Schreibvorgang, Mindestabstand siehe players).
+    match /attacks/{id} {
+      allow read: if request.auth != null && (resource.data.target == request.auth.uid || resource.data.attacker == request.auth.uid);
+      allow delete: if false;
+      allow update: if request.auth != null && resource.data.target == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen'])
+        && request.resource.data.seen == true;
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['attacker', 'target', 'aName', 'aIcon', 'won', 'seed', 'hpB', 'atkPower', 'defPower', 'battle', 'seen', 'at'])
+        && request.resource.data.attacker == request.auth.uid
+        && request.resource.data.target is string
+        && request.resource.data.target != request.auth.uid
+        && id == request.resource.data.target + '_' + string(int(request.time.toMillis() / 21600000))
+        && request.resource.data.won is bool
+        && request.resource.data.seed is int
+        && request.resource.data.hpB is number && request.resource.data.hpB >= 1 && request.resource.data.hpB <= 3
+        && request.resource.data.aName is string && request.resource.data.aName.size() <= 24
+        && request.resource.data.battle is string && request.resource.data.battle.size() < 20000
+        && request.resource.data.seen == false
+        && request.resource.data.at == request.time
+        && exists(/databases/$(database)/documents/players/$(request.resource.data.target))
+        && get(/databases/$(database)/documents/players/$(request.resource.data.target)).data.get('shieldUntil', 0) < request.time.toMillis()
+        && getAfter(/databases/$(database)/documents/players/$(request.auth.uid)).data.lastAttack == request.time;
+    }
+
+    // Startwelten: jede nur einmal vergeben (Transaktion in firebase.js claimStart). Übernahme nur, wenn der Besitzer
+    // seit 21 Tagen nicht mehr da war.
+    match /starts/{wid} {
+      allow read: if request.auth != null;
+      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow create, update: if request.auth != null
+        && wid in ['k7', 'tarsis', 'halcyon', 'nyx', 'brandt', 'sorrel', 'ilium', 'vael', 'orsk', 'tavo', 'ulmar', 'zeph']
+        && request.resource.data.keys().hasOnly(['uid', 'seen'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.seen == request.time
+        && (resource == null || resource.data.uid == request.auth.uid || resource.data.seen < request.time - duration.value(21, 'd'));
+    }
+
     // alles andere ist gesperrt
     match /{document=**} {
       allow read, write: if false;

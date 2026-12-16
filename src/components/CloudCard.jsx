@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { fmtDuration } from './format.js';
+import { ownCompany } from '../game/online.js';
 
 const STATUS = {
   loading: 'Verbinde …',
@@ -18,7 +20,36 @@ const ERRORS = {
   unavailable: 'Server nicht erreichbar. Es wird später erneut versucht.',
 };
 
-export default function CloudCard({ cloud }) {
+/** Mitspieler: eigener Kompanie-Name (für andere sichtbar) und wie viele echte Rivalen gerade da sind. */
+function OnlineRow({ online, game, uid, onRename }) {
+  const [edit, setEdit] = useState(null);
+  const comp = ownCompany(game, uid);
+  return (
+    <div className="online-row">
+      {edit == null ? (
+        <p>
+          Deine Kompanie: <b>{comp.icon} {comp.name}</b>{' '}
+          {onRename && <button className="btn btn-ghost btn-small" onClick={() => setEdit(comp.name)}>Umbenennen</button>}
+        </p>
+      ) : (
+        <div className="row">
+          <input value={edit} maxLength={24} onChange={(e) => setEdit(e.target.value)} aria-label="Kompanie-Name" />
+          <button className="btn btn-primary btn-small" onClick={() => { onRename(edit); setEdit(null); }}>OK</button>
+          <button className="btn btn-ghost btn-small" onClick={() => setEdit(null)}>Abbrechen</button>
+        </div>
+      )}
+      <p className="muted">
+        {online?.at
+          ? online.real
+            ? `${online.real} echte Mitspieler als Rivalen auf der Karte, Galaxie für ${online.players} Spieler.`
+            : 'Noch keine Mitspieler mit Station: Stellvertreter-Rivalen halten die Stellung.'
+          : 'Mitspieler werden geladen …'}
+      </p>
+    </div>
+  );
+}
+
+export default function CloudCard({ cloud, online, game, onRename }) {
   if (!cloud.enabled) {
     return (
       <div className="card">
@@ -42,6 +73,7 @@ export default function CloudCard({ cloud }) {
             {STATUS[status] ?? status}
             {status === 'synced' && ago && <span className="muted"> vor {ago}</span>}
           </p>
+          {game && <OnlineRow online={online} game={game} uid={user.uid} onRename={onRename} />}
           {user.anonymous && (
             <p className="muted">Gastkonten gelten nur auf diesem Gerät. Mit Google verknüpfen, um auf Handy und PC denselben Stand zu spielen.</p>
           )}

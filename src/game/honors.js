@@ -7,7 +7,7 @@
 // kann in WORLD_CHRONICLE[id] direkt `companies` (Werte echter Kompanien) oder fertige `honors` eintragen.
 import * as S from './season.js';
 import { WORLD_CHRONICLE } from './chronicleData.js';
-import { RIVALS } from './siege.js';
+import { GHOSTS } from './siege.js';
 
 /**
  * Ehrentitel. stat = Zahl, die verglichen wird; min = Mindestwert, damit überhaupt ein Titel vergeben wird;
@@ -58,7 +58,7 @@ export function localCompanies(state, seasonId) {
   const mine = ownStats(state, seasonId);
   if (mine) out.push({ id: 'you', name: 'deine Kompanie', you: true, stats: mine });
   const ref = mine ?? { points: 60, bastionHours: 80, donated: 4000, scouts: 10, raids: 2 };
-  for (const r of RIVALS) {
+  for (const r of GHOSTS) {
     const f = (k, lo, hi) => Math.round(Math.max(0, (ref[k] || 10) * (lo + (hi - lo) * hash(`${seasonId}-${r.id}-${k}`))));
     // Manche Saison schlägt ein Rivale in einer Disziplin besonders aus (Zufall, damit nicht immer du gewinnst)
     const spike = (k) => (hash(`${seasonId}-${r.id}-${k}-spike`) > 0.72 ? 2.4 : 1);

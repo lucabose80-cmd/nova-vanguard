@@ -202,3 +202,93 @@ export async function fetchAlerts(uid, since = 0) {
   const snap = await F.getDocs(q);
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
+
+// ---------- Echte Mitspieler (src/game/online.js, useOnline.js) ----------
+
+const ATTACK_WINDOW = 6 * 3600e3; // höchstens ein Angriff je Ziel und 6-Stunden-Fenster (Dokument-ID, siehe firestore.rules)
+const toMs = (t) => (t && typeof t.toMillis === 'function' ? t.toMillis() : typeof t === 'number' ? t : 0);
+
+/** Eigenen Schnappschuss veröffentlichen (merge: lastAttack bleibt erhalten). */
+export async function publishSnapshot(uid, snap) {
+  const { db, F } = await load();
+  await F.setDoc(F.doc(db, 'players', uid), { ...snap, seen: F.serverTimestamp() }, { merge: true });
+}
+
+/** Alle Spieler, die seit sinceMs online waren (höchstens 60). seen in ms. */
+export async function fetchRoster(sinceMs) {
+  const { db, F } = await load();
+  const q = F.query(F.collection(db, 'players'), F.where('seen', '>=', F.Timestamp.fromMillis(sinceMs)), F.limit(60));
+  const snap = await F.getDocs(q);
+  return snap.docs.map((d) => ({ ...d.data(), uid: d.id, seen: toMs(d.data().seen), lastAttack: toMs(d.data().lastAttack) }));
+}
+
+/**
+ * Angriff melden: Ereignis für den Verteidiger plus Zeitstempel im eigenen Spielerdokument, in EINEM Schreibvorgang
+ * (die Regeln prüfen damit den Mindestabstand zwischen zwei Angriffen). Gibt die Ereignis-ID zurück.
+ */
+export async function sendAttack(uid, ev) {
+  const { db, F } = await load();
+  const id = `${ev.target}_${Math.floor(Date.now() / ATTACK_WINDOW)}`;
+  const batch = F.writeBatch(db);
+  batch.set(F.doc(db, 'players', uid), { lastAttack: F.serverTimestamp() }, { merge: true });
+  batch.set(F.doc(db, 'attacks', id), {
+    attacker: uid,
+    target: ev.target,
+    aName: ev.aName,
+    aIcon: ev.aIcon,
+    won: !!ev.won,
+    seed: ev.seed,
+    hpB: ev.hpB,
+    atkPower: ev.atkPower,
+    defPower: ev.defPower,
+    battle: JSON.stringify({ a: ev.a, b: ev.b }),
+    seen: false,
+    at: F.serverTimestamp(),
+  });
+  await batch.commit();
+  return id;
+}
+
+/** Ungelesene Angriffe auf dich. */
+export async function fetchIncoming(uid) {
+  const { db, F } = await load();
+  const q = F.query(F.collection(db, 'attacks'), F.where('target', '==', uid), F.where('seen', '==', false), F.limit(10));
+  const snap = await F.getDocs(q);
+  return snap.docs.map((d) => {
+    const x = d.data();
+    let battle = {};
+    try { battle = JSON.parse(x.battle); } catch { /* beschädigt: Prüfung verwirft es */ }
+    return { ...x, ...battle, id: d.id, at: toMs(x.at) };
+  });
+}
+
+export async function markAttackSeen(id) {
+  const { db, F } = await load();
+  await F.updateDoc(F.doc(db, 'attacks', id), { seen: true });
+}
+
+/** Startwelt beanspruchen (Transaktion): frei, eigene oder lange verwaist. Gibt { ok, owner } zurück. */
+export async function claimStart(uid, wid, release = null) {
+  const { db, F } = await load();
+  const ref = F.doc(db, 'starts', wid);
+  return F.runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const cur = snap.exists() ? snap.data() : null;
+    const stale = cur && toMs(cur.seen) < Date.now() - 21 * 24 * 3600e3;
+    if (cur && cur.uid !== uid && !stale) return { ok: false, owner: cur.uid };
+    if (release && release !== wid) {
+      const old = F.doc(db, 'starts', release);
+      const o = await tx.get(old);
+      if (o.exists() && o.data().uid === uid) tx.delete(old);
+    }
+    tx.set(ref, { uid, seen: F.serverTimestamp() });
+    return { ok: true, owner: uid };
+  });
+}
+
+/** Belegte Startwelten (ID -> { uid, seen }). */
+export async function fetchStarts() {
+  const { db, F } = await load();
+  const snap = await F.getDocs(F.collection(db, 'starts'));
+  return Object.fromEntries(snap.docs.map((d) => [d.id, { uid: d.data().uid, seen: toMs(d.data().seen) }]));
+}
