@@ -2,8 +2,7 @@
 // 11-15, 16-20) und einen Gebietsboss. Alle nutzen das Figuren-Rig, nur mit
 // eigenen Köpfen, Waffen und Farben, damit jedes Gebiet sofort erkennbar ist.
 import { registerCharacter } from './rig.js';
-import { HEADS, WEAPONS } from './parts.js';
-import './vehicles.js'; // Cockpit-Kopf und Mech-Rumpf für den Fabrik-Boss
+import { HEADS, TORSOS, WEAPONS } from './parts.js';
 
 // ---------- Neue Teile ----------
 
@@ -55,6 +54,43 @@ HEADS.gasmask = {
     '..22......',
   ],
 };
+// Kriegsschmiede (Boss Fabrikruinen): Cockpit-Kopf und Mech-Rumpf. Lagen früher in vehicles.js und fehlten nach dem Umbau
+// (0.9.52), dadurch stürzte die Szene beim Boss ab.
+HEADS.cockpit = {
+  anchor: [5, 9],
+  rows: [
+    '..........',
+    '..111111..',
+    '.13333111.',
+    '13gggg1111',
+    '13gwgg1112',
+    '1311111122',
+    '1111111222',
+    '.11122222.',
+    '..2222....',
+    '..2222....',
+  ],
+};
+TORSOS.mech = {
+  anchor: [6, 11],
+  shoulder: [6, 2],
+  neck: [6, 0],
+  rows: [
+    '...1111111...',
+    '.11333311111.',
+    '1333311111112',
+    '1331aa1111122',
+    '1311aa1111122',
+    '1311111a11122',
+    '1111111111222',
+    '.11111112222.',
+    '..1111222....',
+    '..22222222...',
+    '..2ssssss2...',
+    '...222222....',
+  ],
+};
+
 // Fabrikdroide: Antenne, durchgehender Sehschlitz, Lüftungsschlitze
 HEADS.droid = {
   anchor: [4, 9],

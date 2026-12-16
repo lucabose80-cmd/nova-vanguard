@@ -243,6 +243,8 @@ export default function App() {
     travel: act(G.travel),
     setAutoAdvance: act(G.setAutoAdvance),
     setAutoUpgrade: act(G.setAutoUpgrade),
+    setAutoUpgradeTarget: act(G.setAutoUpgradeTarget),
+    buyVehicleCopy: act(G.buyVehicleCopy),
     openMarket: () => setTab('market'),
     upgrade: act(G.upgrade, 'upgrade'),
     toggleTeam: act(G.toggleTeam),
@@ -348,11 +350,10 @@ export default function App() {
         </div>
       </header>
 
-      {telemetry.available && telemetry.consent == null && game.stats.kills >= 30 && (
+      {telemetry.showNotice && (
         <div className="hint-bar">
-          <span className="hint-text">📊 Anonyme Spieldaten senden, um das Spiel zu verbessern? Jederzeit in den Optionen änderbar.</span>
-          <button className="btn btn-small" onClick={() => telemetry.choose('yes')}>Ja</button>
-          <button className="btn btn-small btn-ghost" onClick={() => telemetry.choose('no')}>Nein</button>
+          <span className="hint-text">📊 Anonyme Spieldaten helfen, das Spiel zu verbessern. Abschalten geht jederzeit in den Optionen.</span>
+          <button className="btn btn-small" onClick={telemetry.acknowledge}>Verstanden</button>
         </div>
       )}
       {hint && (

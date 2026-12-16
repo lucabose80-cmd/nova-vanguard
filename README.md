@@ -3,6 +3,12 @@
 Ein Space Idle Game: Crew rekrutieren und upgraden, Teams zusammenstellen und Planeten Zone für Zone erobern.
 Läuft im Browser (hochkant am Handy, quer am PC) und später als Android-APK mit OTA-Updates.
 
+
+## Dokumentation
+
+- `docs/STAND.md`: Gesamtstand des Spiels (Features, Dateien, Offen-Liste). Bei jedem PR fortschreiben.
+- `CLAUDE.md`: Arbeitsregeln für Entwicklung und KI-Sitzungen.
+
 ## Entwicklung
 
 ```bash

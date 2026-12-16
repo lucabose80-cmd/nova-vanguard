@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 export const APP_VERSION = '0.9.115';
 
 export const CHANGELOG = [
@@ -8,6 +9,41 @@ export const CHANGELOG = [
       'Mehr Spannung in den ersten Gebieten: Normale Gegner schlagen ab Zone 3 deutlich härter zu (läuft bis Gebiet 3 aus). Heiler und Bollwerk schluckten vorher alles, jetzt muss man Trupp und Level im Auge behalten. Boss-Kämpfe und die Zeit bis Gebiet 1 bleiben gleich',
       'Schildgenerator: Eine einzelne Kuppel schluckt nur 10 % des Team-Lebens, die volle Kuppel (20 %) gibt es mit dem Bonus Schildwall (2 Bollwerke). Mehrere Schildgeneratoren zusammen höchstens 40 %',
       'Forschung „Wiederaufbaukorps“ heißt jetzt „Nachschubkorps“ (Credit-Tempo nach einem Saison-Neustart)',
+=======
+export const APP_VERSION = '0.9.118';
+
+export const CHANGELOG = [
+  {
+    version: '0.9.118',
+    date: '2026-12-16',
+    changes: [
+      'Verständlicher: Neue kurze Einführungen für Lager, Tagesaufträge, Fahrzeuge und Auto-Upgrade (erscheinen, wenn sie freigeschaltet sind, und markieren den richtigen Knopf). Das Lager zeigt Kommando, Wache, Hangar, Labor und Aufträge als große Kacheln mit Erklärung; Chips in der Crew-Leiste tragen jetzt Namen (Aufträge, Auto-Upgrade, Fahrzeuge). Kurze Hilfetexte in Missionen, Wache und Hangar',
+    ],
+  },
+  {
+    version: '0.9.117',
+    date: '2026-12-16',
+    changes: [
+      'Anonyme Spieldaten sind jetzt standardmäßig eingeschaltet (Opt-out): Ein kurzer Hinweis erscheint einmal, Abschalten geht jederzeit in den Optionen. Es bleibt anonym, ohne Namen, E-Mail oder Konto-ID',
+    ],
+  },
+  {
+    version: '0.9.116',
+    date: '2026-12-16',
+    changes: [
+      'Auto-Upgrade rüstet jetzt auch Fahrzeuge auf. Neben dem 🤖-Knopf im Crew-Tab wählst du, was drankommt: 👥🚚 beides, 👥 nur Crew, 🚚 nur Fahrzeuge',
+      'Fahrzeuge in der Garage helfen bei der Basisverteidigung: jedes daheim geparkte Exemplar gibt den Verteidigern +4 % plus 1 % je Stufe, höchstens +25 %. Fahrzeuge im Einsatz beim Trupp oder auf Mission zählen nicht',
+      'Mehrere gleiche Fahrzeuge: Mit Kreuzern kannst du im Hangar (➕) weitere Exemplare kaufen, bis zu 4 (1 + Kreuzer). Sie teilen die Stufe und erlauben mehrere gleichartige Missionen gleichzeitig',
+    ],
+  },
+  {
+    version: '0.9.115',
+    date: '2026-12-16',
+    changes: [
+      'Fehler behoben: Der Boss „Kriegsschmiede“ (Fabrikruinen) erschien nicht, die Kampfszene brach ab und die eigenen Figuren verschwanden. Ihr Rumpf und Kopf waren bei einem früheren Umbau verloren gegangen; beide sind wieder da, ein Test sichert alle Gegnerfiguren ab',
+      'Globus: Beim Drehen mit dem Finger bleibt die Seite jetzt stehen, statt dass der Browser scrollt',
+      'Das Wort „Purge“ ist aus den Spielertexten raus: Es heißt jetzt „das Finale“ (bzw. „Invasion“ bei Angriffen)',
+>>>>>>> origin/develop
     ],
   },
   {

@@ -11,7 +11,7 @@
 //   Anlaufs, ohne getroffen zu werden (je größer die Basis, desto länger der Anlauf).
 //
 // Gespeichert in state.expeditions (laufende Missionen, Feldname aus Kompatibilität) und state.base.
-import { frontierReward, isAway, generateCandidate, canJoinTeam, garage, setVehicle, rosterCapacity, regionCleared, charStats } from './engine.js';
+import { frontierReward, isAway, generateCandidate, canJoinTeam, garage, setVehicle, vehicleCount, vehiclesOnMission, rosterCapacity, regionCleared, charStats } from './engine.js';
 import { isGarrisoned, anchorBoss } from './war.js';
 import { squadSide, aiSide, clash, sidePower } from './warCombat.js';
 import { WORLD, VEHICLES } from './data.js';
@@ -195,7 +195,7 @@ export function missionBlock(state, type, crew) {
   if (CREDITS_TYPES.includes(type) && expList(state).filter((e) => CREDITS_TYPES.includes(e.type ?? 'recon')).length >= CREDIT_SLOTS) return `Höchstens ${CREDIT_SLOTS} Credit-Missionen`;
   if (m.vehicle) {
     if (!garage(state).owned[m.vehicle]) return `${VEHICLES[m.vehicle].icon} ${VEHICLES[m.vehicle].name} fehlt`;
-    if (vehiclesAway(state).includes(m.vehicle)) return `${VEHICLES[m.vehicle].icon} schon unterwegs`;
+    if (vehiclesAway(state).filter((v) => v === m.vehicle).length >= vehicleCount(state, m.vehicle)) return `${VEHICLES[m.vehicle].icon} schon unterwegs`;
   }
   if (type === 'assault' && getBase(state).breach > 0) return 'Bresche liegt schon bereit';
   if (type === 'rescue' && state.roster.length + expList(state).filter((e) => e.type === 'rescue').length >= rosterCapacity(state)) return 'Kader voll';
@@ -217,7 +217,7 @@ export function sendMission(state, type, crew, hours, now = state.lastTick ?? Da
   const reward = missionReward(state, type, crew, hours);
   let s = state;
   // Fährt der eingesetzte Wagen los, fehlt er dem Trupp bis zur Rückkehr
-  if (m.vehicle && garage(s).active === m.vehicle) s = setVehicle(s, null);
+  if (m.vehicle && garage(s).active === m.vehicle && vehicleCount(s, m.vehicle) - vehiclesOnMission(s, m.vehicle) <= 1) s = setVehicle(s, null);
   const e = { type, charId: crew[0], crew, vehicle: m.vehicle, start: now, hours: missionHours(state, type, hours), reward: reward.credits ?? 0, effect: reward };
   return { ...s, expeditions: [...expList(s), e] };
 }
@@ -316,6 +316,8 @@ export function raidPower(state) {
 export function raidClash(state, power = raidPower(state)) {
   const ids = defenders(state).map((c) => c.id);
   const def = squadSide(state, ids);
+  const vd = vehicleDefense(state);
+  if (!def.empty && vd > 0) { def.dps *= 1 + vd; def.hp *= 1 + vd; def.ts = { ...def.ts, hp: def.hp }; }
   if (def.empty) return { chance: 0, approachDmg: 0, defenders: 0 };
   const att = aiSide(power, raidFaction(state), anchorBoss());
   const approachDmg = Math.min(att.hp * 0.9, def.dps * baseTier(state).approach * (1 - (att.ts.armor ?? 0)));
@@ -325,6 +327,22 @@ export function raidClash(state, power = raidPower(state)) {
   const q = Math.pow(Math.max(1e-9, r.killB) / Math.max(1e-9, r.killA), RAID.steep / 2);
   const chance = Number.isFinite(q) ? q / (1 + q) : 1;
   return { chance, approachDmg: approachDmg / att.hp, defenders: ids.length };
+}
+
+/**
+ * Fahrzeuge in der Garage helfen bei der Abwehr: jedes daheim geparkte Exemplar (nicht im Einsatz beim Trupp,
+ * nicht auf Mission) gibt Schaden und Leben der Verteidiger +4 % plus 1 % je Stufe, zusammen höchstens +25 %.
+ */
+export const VEHICLE_DEFENSE = { base: 0.04, perLevel: 0.01, max: 0.25 };
+export function vehicleDefense(state) {
+  const g = garage(state);
+  let sum = 0;
+  for (const [id, level] of Object.entries(g.owned)) {
+    if (!VEHICLES[id]) continue;
+    const parked = vehicleCount(state, id) - vehiclesOnMission(state, id) - (g.active === id ? 1 : 0);
+    if (parked > 0) sum += parked * (VEHICLE_DEFENSE.base + VEHICLE_DEFENSE.perLevel * level);
+  }
+  return Math.min(VEHICLE_DEFENSE.max, sum);
 }
 
 /** Credits, die Plünderer bei einer Niederlage mitnehmen würden. */
@@ -404,6 +422,7 @@ export function baseSummary(state, now = state.lastTick ?? Date.now()) {
     slots: missionSlots(state),
     defenders: defenders(state).length,
     raids: raidsActive(state),
+    vehicleDefense: vehicleDefense(state),
     nextRaid: base.raidClock ?? RAID.interval,
     shield: base.shield ?? 0,
     breach: base.breach ?? 0,

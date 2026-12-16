@@ -1,19 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { APP_VERSION } from '../version.js';
 import { onlineEnabled } from './firebaseConfig.js';
-import { FLUSH_MS, MIN_FLUSH_GAP_MS, SESSION_GAP_MS, createCollector, loadTelemetryMeta, setConsent, shouldSend } from './telemetry.js';
+import { FLUSH_MS, MIN_FLUSH_GAP_MS, SESSION_GAP_MS, createCollector, dismissNotice, initTelemetryMeta, loadTelemetryMeta, needsNotice, setConsent, shouldSend } from './telemetry.js';
 
 const OBSERVE_MS = 5000;
 let api = null;
 const fb = () => (api ??= import('./firebase.js'));
 
 /**
- * Anonyme Telemetrie: sammelt lokal, sendet gebündelt (alle 10 Min. und beim Verlassen) nur mit Zustimmung,
- * online-Konfiguration und angemeldetem Konto (die Firestore-Regeln verlangen eine Anmeldung, es wird
- * aber keine Konto-ID gespeichert). Ohne Firebase-Konfiguration passiert nichts, auch keine Abfrage.
+ * Anonyme Telemetrie (Opt-out: standardmäßig an, abschaltbar in den Optionen): sammelt lokal, sendet gebündelt
+ * (alle 10 Min. und beim Verlassen) nur mit online-Konfiguration und angemeldetem Konto (die Firestore-Regeln
+ * verlangen eine Anmeldung, es wird aber keine Konto-ID gespeichert). Ohne Firebase-Konfiguration passiert nichts.
  */
 export function useTelemetry(gameRef, user, wide) {
-  const [consent, setConsentState] = useState(() => (onlineEnabled ? loadTelemetryMeta().consent : 'no'));
+  const [meta0] = useState(() => (onlineEnabled ? initTelemetryMeta() : { consent: 'no' }));
+  const [consent, setConsentState] = useState(meta0.consent);
+  const [notice, setNotice] = useState(() => needsNotice(meta0));
   const metaRef = useRef(null);
   const colRef = useRef(null);
   const userRef = useRef(user);
@@ -78,10 +80,18 @@ export function useTelemetry(gameRef, user, wide) {
     setConsentState(value);
   }, []);
 
+  /** Einmaligen Hinweis schließen; die Sammlung bleibt an. */
+  const acknowledge = useCallback(() => {
+    dismissNotice();
+    setNotice(false);
+  }, []);
+
   return {
     /** Telemetrie gibt es nur, wenn Online-Funktionen konfiguriert sind. */
     available: onlineEnabled,
     consent, // 'yes' | 'no' | null
     choose,
+    showNotice: notice, // einmaliger Hinweis beim ersten Start
+    acknowledge,
   };
 }
