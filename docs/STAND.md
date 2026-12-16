@@ -227,7 +227,7 @@ Noch offen:
 11. ~~Fahrzeuge verteidigen die Basis mit~~ erledigt (v0.9.116, `vehicleDefense` in `base.js`, max +25 %).
 12. Mehrere gleiche Fahrzeuge erledigt (v0.9.116, mit Kreuzern, max 4). Offen: echte Armeen (mehrere Fahrzeuge zugleich im Kampf).
 13. ~~Auto-Upgrade für Fahrzeuge, wählbar~~ erledigt (v0.9.116 Ziel Crew/Fahrzeuge/beides, v0.9.121 einzelne Figuren/Fahrzeuge abwählbar: `autoUpgradeSkip`).
-14. Begleitschiffe im Lager und beim Angriff kaum sichtbar, Zwischensequenzen und Animationen fehlen teils.
+14. Begleitschiffe im Lager und beim Angriff kaum sichtbar. (v0.9.125: Szenen-Look vereinheitlicht und Zeichenschleife abgesichert, siehe 7.) Offen: weitere Cutscenes je Ereignis.
 15. Doku: Alles Abgeschlossene in dieser Datei und in `CLAUDE.md` pflegen (Regel gilt, siehe `CLAUDE.md`).
 
 ### 6.2 Vorhandene Offen-Punkte aus den Projektnotizen
@@ -251,3 +251,4 @@ Noch offen:
 - 2026-12-16 (0.9.121): Auto-Upgrade für Fahrzeuge, Basisverteidigung durch Fahrzeuge, Mehrfach-Fahrzeuge, Ausnahmen eingetragen.
 - 2026-12-16 (0.9.122): Karte/Krieg-Erklärungen (Tips.jsx) eingetragen.
 - 2026-12-16 (0.9.117): Telemetrie auf Opt-out umgestellt (`initTelemetryMeta`, `noticeSeen`, Hinweis statt Ja/Nein-Abfrage), PR 157.
+- 2026-12-16 (0.9.125): Szenen-Vereinheitlichung. Gemeinsame abgesicherte Zeichenschleife `src/pixel/sceneLoop.js` (`startLoop`, try/catch je Bild, immer nächstes Bild geplant) in Kampf, Lager, Raumschlacht und Cutscene. `cutsceneArt.finish()` gibt allen 40 Cutscene-Themen denselben Abschluss (Verlauf-Himmel, Horizontdunst, Korn, Raster, Vignette, Balken oben und unten). Cutscene blendet zwischen Bildern über, Fortschrittspunkte. CSS am Ende von `styles.css`: gleiche Vignette/Innenkante für `.arena`, `.camp-view`, `.space-canvas-wrap`. Neue Szenen: nur Thema in `cutsceneArt.js` ergänzen, der Look kommt automatisch.

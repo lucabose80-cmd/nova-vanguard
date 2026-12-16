@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.124';
+export const APP_VERSION = '0.9.125';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.125',
+    date: '2026-12-16',
+    changes: [
+      'Einheitlicher Szenen-Look: Zwischensequenzen, Kampf, Lager und Raumschlacht teilen jetzt Vignette, feines Raster, Innenkante und gleiche Rahmen. Cutscenes haben weiche Himmelsverläufe, Horizontdunst, Filmkorn und gleich hohe Balken oben und unten',
+      'Zwischensequenzen blenden zwischen den Bildern weich über, zeigen Fortschrittspunkte und färben Gefahren-Szenen rot',
+      'Stabilität: Alle Pixelszenen (Kampf, Lager, Raumschlacht, Zwischensequenz) laufen in einer gemeinsamen abgesicherten Zeichenschleife. Ein Fehler in einem Bild (z. B. fehlende Boss-Animation) kann die Szene nicht mehr einfrieren',
+    ],
+  },
   {
     version: '0.9.124',
     date: '2026-12-16',

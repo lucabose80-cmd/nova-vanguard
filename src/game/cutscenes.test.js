@@ -31,7 +31,7 @@ describe('Zwischensequenzen', () => {
     expect(splitText('Eins. Zwei. Drei.')).toEqual(['Eins. Zwei.', 'Drei.']);
   });
   it('alle Bildthemen lassen sich zeichnen', () => {
-    const ops = new Proxy({}, { get: (_, k) => (k === 'canvas' ? {} : () => {}), set: () => true });
+    const ops = new Proxy({}, { get: (_, k) => (k === 'canvas' ? {} : k.startsWith('create') ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
     for (const t of THEMES_FOR_TEST) expect(() => drawScene(ops, 160, 200, 1.3, t)).not.toThrow();
   });
 });

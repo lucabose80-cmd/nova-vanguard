@@ -736,6 +736,14 @@ button.char-icon { border: none; padding: 0; cursor: pointer; overflow: hidden; 
 .cutscene-nav { display: flex; justify-content: space-between; margin-top: 8px; font-size: 0.8rem; }
 .cutscene-skip { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 10px; background: #000a; }
 .cutscene-caret { opacity: 0.7; }
+.cutscene-dots { display: inline-flex; gap: 6px; align-items: center; }
+.cutscene-dots i { width: 8px; height: 8px; border-radius: 50%; background: #ffffff2a; }
+.cutscene-dots i.done { background: #ffffff77; }
+.cutscene-dots i.on { background: var(--gold); box-shadow: 0 0 6px var(--gold); }
+.cutscene.danger .cutscene-dots i.on { background: #ff5a5a; box-shadow: 0 0 6px #ff3a3a; }
+.cutscene.danger .cutscene-text h3 { color: #ff8a7a; }
+.cutscene-text { background: linear-gradient(180deg, #0a0c18f2, #05060cfa); }
+.cutscene-skip { backdrop-filter: blur(4px); border-color: #ffffff33; }
 @keyframes cutfade { from { opacity: 0; } to { opacity: 1; } }
 
 /* ---------- Lager-Tab ---------- */
@@ -975,3 +983,17 @@ body[data-guide-target="rivals"] [data-guide="rivals"] { outline: 2px solid #ffd
 }
 @media (min-width: 860px) and (orientation: landscape) { .page-head p { max-width: 36ch; } }
 .war-switch .btn:nth-child(4) { grid-column: 1 / -1; background: var(--surface-2); }
+
+/* ---------- Einheitlicher Szenen-Look (Kampf, Lager, Raumschlacht, Zwischensequenz) ----------
+   Gleiche Vignette, feines Zeilenraster und Innenkante über jeder Pixelszene; Bedienelemente darüber. */
+.arena::after, .camp-view::after, .space-canvas-wrap::after {
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 48%, transparent 58%, rgba(0, 0, 0, 0.38) 100%),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.06) 0 1px, transparent 1px 3px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+.space-canvas-wrap { border-radius: 12px; overflow: hidden; border: 1px solid var(--panel-border); }
+.space-canvas { border-radius: 0; }
+.arena .scene-hud, .arena .bonus-bar, .arena .bonus-info, .arena .scene-ticker, .arena .scene-banner, .arena .boss-callout, .camp-hot { z-index: 2; }
+@media (prefers-reduced-motion: reduce) { .cutscene { animation: none; } }

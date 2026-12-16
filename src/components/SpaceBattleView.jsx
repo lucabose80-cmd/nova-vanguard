@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { startLoop } from '../pixel/sceneLoop.js';
 import { simulateBattle, fleetLevel, composition } from '../game/spaceBattle.js';
 import { SHIP_CLASSES, TEAM_COLORS, cruiserTypeDef } from '../game/shipData.js';
 import { startSpace, drawSpace, SPACE_W, SPACE_H } from '../pixel/spaceScene.js';
@@ -43,16 +44,12 @@ export default function SpaceBattleView({ report }) {
     const ctx = c.getContext('2d');
     const sc = startSpace(result, { palA, palB, speed: fast ? 3.2 : 1.6, station: report.station ?? null, focus: report.focus ?? null, stationFalls: !!report.station && report.station === 'a' ? !report.won : report.station === 'b' ? !!report.won : false });
     setOver(false);
-    let raf;
     let last = performance.now();
-    const loop = (now) => {
-      const alive = drawSpace(ctx, sc, (now - last) / 1000);
+    return startLoop((now) => {
+      const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      if (!alive) setOver(true);
-      raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+      if (!drawSpace(ctx, sc, dt)) setOver(true);
+    }, { onError: () => setOver(true) });
   }, [result, run, fast, palA, palB, report]);
 
   const won = result.winner === 'a';
