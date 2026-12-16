@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.118';
+export const APP_VERSION = '0.9.119';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.119',
+    date: '2026-12-16',
+    changes: [
+      'Mehr Spannung in den ersten Gebieten: Normale Gegner schlagen ab Zone 3 deutlich härter zu (läuft bis Gebiet 3 aus). Heiler und Bollwerk schluckten vorher alles, jetzt muss man Trupp und Level im Auge behalten. Boss-Kämpfe und die Zeit bis Gebiet 1 bleiben gleich',
+      'Schildgenerator: Eine einzelne Kuppel schluckt nur 10 % des Team-Lebens, die volle Kuppel (20 %) gibt es mit dem Bonus Schildwall (2 Bollwerke). Mehrere Schildgeneratoren zusammen höchstens 40 %',
+    ],
+  },
   {
     version: '0.9.118',
     date: '2026-12-16',
