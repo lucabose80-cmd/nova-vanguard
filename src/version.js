@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.155';
+export const APP_VERSION = '0.9.156';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.156',
+    date: '2026-12-16',
+    changes: [
+      'Neue Grafik im Spiel (Test, zuerst Kepler-7 · Rostwüste): handgezeichnete Figuren für alle 12 Unterklassen, die Gegner der Rostwüste und Kriegsherr Varok, dazu der neue Wüstenhintergrund. Köpfe und Gelenke sitzen jetzt wie im Vorbild, keine sichtbaren Lücken mehr.',
+      'Der Fallensteller wirft seine Falle sichtbar: sie fliegt zum Gegner und schnappt zu, wenn ein Ladeangriff unterbrochen wird.',
+      'Optionen: Schalter „Neue Grafik (Test)“, um zwischen alter und neuer Grafik zu wechseln.',
+    ],
+  },
   {
     version: '0.9.155',
     date: '2026-12-16',
