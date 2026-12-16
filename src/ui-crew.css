@@ -43,3 +43,5 @@
 .crew .seg, .csheet .seg { margin-left: 0; border: 0; overflow: visible; width: 100%; box-sizing: border-box; display: flex; }
 .csheet .seg button, .crew .seg button { font-size: 0.85rem; white-space: nowrap; padding: 0 4px; }
 .cs-actions .btn { display: flex; align-items: center; justify-content: center; }
+.crew-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.crew-pills .pill { flex: none; padding: 5px 9px; }
