@@ -6,13 +6,15 @@ import { startLoop } from '../pixel/sceneLoop.js';
  * Zwischensequenz im Vollbild: Pixelbild oben, Text unten (Schreibmaschine), Tippen = weiter,
  * Überspringen jederzeit. onDone wird genau einmal aufgerufen.
  */
-export default function Cutscene({ scene, onDone }) {
+export default function Cutscene({ scene, onDone, placeFor }) {
   const cvs = useRef(null);
   const [i, setI] = useState(0);
   const [shown, setShown] = useState(0);
   const frame = scene.frames[Math.min(i, scene.frames.length - 1)];
   const text = frame.text;
   const last = i >= scene.frames.length - 1;
+  const place = scene.noPlace ? null : placeFor?.(frame.theme, scene.place);
+  const disc = place?.look?.colors;
 
   const prevTheme = useRef(null);
   const danger = !!scene.danger;
@@ -69,6 +71,12 @@ export default function Cutscene({ scene, onDone }) {
           <span className="muted">{shown >= text.length ? (last ? 'Tippen zum Schließen' : 'Tippen für weiter') : ''}</span>
         </div>
       </div>
+      {place && (
+        <div className="cutscene-place" aria-label={`Ort: ${place.text}`}>
+          <span className="cutscene-planet" style={disc ? { background: `radial-gradient(circle at 32% 30%, ${disc[0]}, ${disc[1]} 55%, ${disc[2]} 100%)`, boxShadow: place.look?.glow ? `0 0 8px ${place.look.glow}` : undefined } : undefined} />
+          <span>📍 {place.text}</span>
+        </div>
+      )}
       <button className="btn btn-small btn-ghost cutscene-skip" onClick={(e) => { e.stopPropagation(); onDone(); }}>Überspringen ⏭</button>
     </div>
   );

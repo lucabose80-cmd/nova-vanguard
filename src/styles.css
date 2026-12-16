@@ -1022,3 +1022,10 @@ body[data-guide-target="rivals"] [data-guide="rivals"] { outline: 2px solid #ffd
 .space-canvas { border-radius: 0; }
 .arena .scene-hud, .arena .bonus-bar, .arena .bonus-info, .arena .scene-ticker, .arena .scene-banner, .arena .boss-callout, .camp-hot { z-index: 2; }
 @media (prefers-reduced-motion: reduce) { .cutscene { animation: none; } }
+
+/* Ort der Szene: Planetenbild und Ortszeile links oben (gleiche Höhe wie Überspringen) */
+.cutscene-place { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 10px; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 150px); padding: 5px 10px 5px 6px; border-radius: 999px; background: #000a; border: 1px solid #ffffff33; font-size: 0.82rem; backdrop-filter: blur(4px); pointer-events: none; }
+.cutscene-place span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cutscene-planet { flex: 0 0 auto; width: 20px; height: 20px; border-radius: 50%; background: #556; }
+.annals-news { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid #ffffff22; border-radius: 8px; }
+.annals-news p { margin: 0; font-size: 0.9rem; }
