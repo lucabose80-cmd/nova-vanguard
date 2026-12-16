@@ -1,0 +1,23 @@
+{
+  "id": "helix",
+  "origin": "helix",
+  "archetyp": "Kopfgeldjäger-Fraktion",
+  "name": "Helix-Konzern",
+  "kern": "Elite-Kopfgeldjäger im Auftrag eines Konzerns: teuer ausgerüstet, präzise, einzelgängerisch; jeder Jäger trägt seine Trophäen.",
+  "form": "Schlank und windschnittig, glatte gewölbte Panzerschalen, schmale Visiere, Einzelstücke statt Uniform; jede Figur leicht anders, aber gleiche Grundlinie.",
+  "material": "Mattes Knochenweiß und Gunmetal, Sensorstreifen, abgewetzte Lederriemen, Kopfgeld-Plaketten und Datenmarken erledigter Aufträge als Anhänger.",
+  "palette": {
+    "haupt": "#d8dee6",
+    "schatten": "#9aa6b4",
+    "licht": "#ffffff",
+    "akzent": "#2fd6c4",
+    "metall": "#3a4048",
+    "leder": "#6b4a32"
+  },
+  "merkmal": "Türkiser Zielrechner-Visierstreifen, Kopfgeld-Plaketten, Helix-Spirale als Prägung, Fangnetz und Fesselgerät (Ziele werden lebend gefangen); Triebwerke türkis und leise.",
+  "einheit": "Kopfgeldjäger in schlanker weißer Panzerung mit schmalem türkisem Visier, Umhang, Kopfgeld-Plaketten am Gürtel, Präzisionsgewehr und Fangnetz-Werfer.",
+  "fahrzeug": "Schnelles Jagd-Schwebebike mit langer Nase, Sensorkopf, Netzwerfer an der Seite, Gefangenenkapsel am Heck.",
+  "raumschiff": "Kompaktes, schnelles Jägerschiff mit Fangarmen und Gefangenenzelle, glatte weiße Schale, türkise Sensorlinien.",
+  "station": "Glatte Konzern-Station mit Kopfgeld-Tafeln aus Licht, Hangars für Jägerschiffe, Gefangenentrakt, türkise Leuchtlinien.",
+  "vermeiden": "Keine Zähne, Klauen oder Tier-Trophäen (das ist die Treibjagd-Invasion); keine bekannten Kopfgeldjäger-Figuren, Helme oder Rüstungen aus Filmen oder Spielen, keine Markenlogos."
+}

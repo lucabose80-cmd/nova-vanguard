@@ -1,6 +1,6 @@
 # Bildgenerierung mit Nano Banana: Konzept und Pipeline
 
-Stand 2026-12-16 (v0.9.148). **Vorbereitet, noch kein Bild erzeugt, kein Geld ausgegeben.** Der Stil ist noch offen (Owner).
+Stand 2026-12-16 (v0.9.149). **Vorbereitet, noch kein Bild erzeugt, kein Geld ausgegeben.** Der Stil ist noch offen (Owner).
 Werkzeuge: `tools/imagegen/` (Bedienung siehe `tools/imagegen/README.md`).
 
 ## Grundsätze
@@ -45,8 +45,9 @@ Quelle: [ai.google.dev/pricing](https://ai.google.dev/pricing), [techjacksolutio
 | Lager/Basis | 6 | 6 | Ausbaustufen |
 | Planeten | 51 | 60 | 12 Typen × 4 Grundtexturen + Ebenen für Wolken, Ringe, Krater |
 | Szenen/Events | 76 | 76 | 38 Zwischensequenz-Themen × (Bildtafel + freigestelltes Motiv) |
+| Fraktions-Stilblätter | 6 | 24 | Einheit, Fahrzeug, Raumschiff, Station je Fraktion |
 | UI-Symbole | 4 | 64 | 4 Bögen à 16 (optional, die Pixel-Schrift gibt es schon) |
-| **Summe** | **342** | **~1280** | |
+| **Summe** | **348** | **~1300** | |
 
 **Kosten:** einmal alles 14,74 $ (Standard) bzw. 7,37 $ (Batch). Mit der Annahme, dass jedes Bild im Schnitt zweimal erzeugt wird, bis es passt: **~29,50 $ Standard, ~15 $ Batch.** Das Budget von ~40 € (~45 $) reicht also für das ganze Spiel einmal komplett, mit Luft für einen zweiten Anlauf bei einzelnen Gruppen. Neue Inhalte später (neue Klasse, neues Gebiet) kosten jeweils Cent-Beträge.
 
@@ -138,13 +139,56 @@ Dafür braucht jede Figur zusätzliche Teile (Wurfarm-Pose, Falle, Störsender, 
 
 Umfang ~20 Bilder, mit Nachbessern rund **1-2 $**. Läuft parallel zum alten Look hinter einem Schalter in den Optionen, damit der Owner direkt vergleichen kann. Erst nach seinem Okay folgen die restlichen Gruppen.
 
+## Fraktions-Stilblätter (v0.9.149)
+
+Owner 2026-12-16: erst je Fraktion ein Stilblatt, dann Stil anpassen und erweitern. **Sci-Fi statt Realwelt-Vorbilder**, keine Kopien bekannter Filme oder Spiele.
+
+Vorgaben liegen in `tools/imagegen/factions/` (eine JSON-Datei je Fraktion, Palette aus dem heutigen Spiel). Jedes Stilblatt ist ein 2K-Bild im Raster 2×2: **Einheit, Bodenfahrzeug, Raumschiff, Station.** Alle 6 Fraktionen sind angelegt, Kosten zusammen ca. 0,30 $.
+
+Archetypen vom Owner, zugeordnet zu den 6 Fraktionen im Spiel (Namen und Werte bleiben, nur der Look wird geschärft):
+
+| Archetyp (Owner) | Fraktion im Spiel | Grundform | Farben | Erkennungsmerkmal |
+|---|---|---|---|---|
+| Diktatorische Macht | Terranische Legion | monumental, blockig, spitze Helme, strenge Symmetrie | Schwarz, Gunmetal, Blutrot | rote Visierschlitze, eigenes Machtsymbol (Dreizack im Kreis) |
+| Gefährliche Maschinen | Kriegsandroiden | Klingen, Facetten, Raubtierhaltung, Spinnenläufer | Graphit, kaltes Cyan | greller Sensorschlitz statt Gesicht, Armklingen |
+| Kopfgeldjäger | Helix-Konzern | schlank, glatte Schalen, Einzelstücke | Knochenweiß, Gunmetal, Türkis | Zielrechner-Visier, Kopfgeld-Plaketten, Fangnetz |
+| Scavenger | Randwelt-Piraten | zusammengestückelt, schief, angeschweißt | Rost, Ocker, Warngelb | Warnstreifen, Wimpel, aufgemaltes Grinsen |
+| Spirituell | Aschenorden | Kutten, Spitzbögen, Ringe, ruhig | Aschestein, Goldweiß, Dunkelrot | Glutmaske, gebändigtes Feuer in Laternen und Klingen |
+| Alien | Xeno-Söldner | hoch, elegant, kristallin, schwebende Teile | Saphirblau, Perlmutt, Gold | Kristallkrone, goldene Lichtadern |
+
+**Abgrenzung zu den Invasionen** (geprüft gegen `src/game/purgeKinds.js`, `src/pixel/rig/purge.js`, `devourer.js`): Jede Fraktion hat ein „Vermeiden“-Feld, das die Invasions-Merkmale ausschließt.
+
+| Invasion | Look | Mögliche Überschneidung | Lösung |
+|---|---|---|---|
+| Verheerer (Verheerung) | violettes Chitin, grünes Gift, Schwarm | **Xeno hatte genau diesen Look** | Xeno neu: kristallin, elegant, Blau/Gold, nie Schwarm oder Insekt |
+| Aschenbrut (Glutsturm), Kernfresser (Sternbruch) | Feuer, Sporen, schwarze Schlacke mit Magmarissen | Aschenorden (Glut, Orange) | Orden: gebändigtes, goldweißes Feuer in geordneten Formen, nie Lava, Risse, Sporen |
+| Wiedergänger (Wiederkehr) | gefallene Soldaten, die wieder aufstehen | Legion (Soldaten in Schwarz) | Legion: makellos, poliert, geordnet; nie Verfall oder zerfetzte Rüstung |
+| Nestkönige (Treibjagd) | Bestien, die Trophäen jagen | Kopfgeldjäger mit Trophäen | Helix: Technik, Kopfgeld-Plaketten, Fangnetz; keine Zähne, Klauen, Tier-Trophäen |
+| Die Stummen (Große Stille) | Funkstille, unsichtbare Angreifer | Androiden (kalte Maschinen) | Androiden: laut leuchtend (Cyan), sichtbar; Stumme bleiben schattenhaft ohne Licht |
+
+Hinweis: Die Namen „Aschenorden“ und „Aschenbrut“ sind sich sehr ähnlich. Vorschlag: die Invasionsbrut später umbenennen (z. B. „Glutbrut“), Entscheidung beim Owner.
+
+**Weitere Fraktionen (Vorschläge, nicht angelegt):**
+- **Freihändler-Gilde:** neutrale Händlerflotten, Containerschiffe, Leuchtreklame; passt zum Markt (Anwerbung, Händlerkontakte).
+- **Grenzsiedler-Miliz:** zähe Kolonisten mit Arbeitsgerät als Waffen, Bergbaufahrzeuge; passt zum Underdog-Gedanken (Späteinsteiger).
+- **Schattensyndikat:** Spione und Saboteure, Tarnfelder, wenig Licht; passt zur Unterklasse Saboteur. Grenzt sich aber nur knapp von den Stummen ab.
+
+Bedienung:
+- Prompts ohne Kosten ansehen oder in Google AI Studio einfügen: `node tools/imagegen/stilblatt.mjs` (neutraler Konzeptblatt-Look) oder mit `--style stil2`.
+- Über die API: `node tools/imagegen/generate.mjs --style stil2 --group stilblatt --live` (geht auch ohne freigegebenen Stil, Bremse gilt).
+- Anpassen: Texte in der JSON-Datei ändern (Deutsch ist ok), neu erzeugen. Freigegebene Stilblätter gehen später als Referenzbild bei jedem Bild der Fraktion mit.
+- Erweitern: JSON kopieren, `origin` setzen. Eine neue Fraktion im Spiel braucht außerdem einen Eintrag in `ORIGINS` (`src/game/data.js`) und Looks in `factionLooks.js`.
+- Die Farben im heutigen Pixel-Spiel (`factionLooks.js`) sind noch die alten. Sie werden erst angepasst, wenn die Stilblätter freigegeben sind.
+
 ## Ablauf ab hier
 
-1. Owner wählt Stilrichtung (siehe unten), bestätigt Modell-ID und Abrechnung, legt Budget-Alarm an.
-2. Stilproben: 4 Bilder je Stil (~0,40 $ für alle 3), Owner entscheidet.
-3. Gewählten Stil in `styles/<stil>/style.json` auf `"freigegeben": true`, Stil-Anker ablegen.
-4. Pilot (oben), Owner prüft im Spiel.
-5. Danach Gruppe für Gruppe, jeweils mit Prüfordner, Batch-Modus für Massenläufe.
+1. Owner bindet Google AI Studio an, bestätigt Modell-ID und Abrechnung, legt Budget-Alarm an.
+2. Fraktions-Stilblätter erzeugen (6 Bilder, ~0,30 $), Vorgaben anpassen, bis sie passen.
+3. Owner wählt Stilrichtung (siehe unten).
+4. Stilproben: 4 Bilder je Stil (~0,40 $ für alle 3), Owner entscheidet.
+5. Gewählten Stil in `styles/<stil>/style.json` auf `"freigegeben": true`, Stil-Anker ablegen.
+6. Pilot (oben), Owner prüft im Spiel.
+7. Danach Gruppe für Gruppe, jeweils mit Prüfordner, Batch-Modus für Massenläufe.
 
 ## Stilrichtungen zur Auswahl
 

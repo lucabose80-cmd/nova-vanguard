@@ -42,3 +42,32 @@ describe('Bild-Pipeline (ohne Netz)', () => {
     expect(jobCost(crew)).toBeGreaterThan(0.0336);
   });
 });
+
+describe('Fraktions-Stilblätter', async () => {
+  const { loadFactions } = await import('./game-data.mjs');
+  const { FACTION_FIELDS, buildFactionPrompt, NEUTRAL_STYLE } = await import('./plan-lib.mjs');
+  const { ORIGINS } = await import('../../src/game/data.js');
+  const factions = loadFactions();
+
+  it('jede Fraktion hat alle Felder und gehört zu einer Herkunft im Spiel', () => {
+    expect(factions.length).toBeGreaterThanOrEqual(4);
+    for (const f of factions) {
+      for (const k of FACTION_FIELDS) expect(f[k], `${f.id}.${k}`).toBeTruthy();
+      expect(ORIGINS[f.origin], f.id).toBeTruthy();
+      for (const c of Object.values(f.palette)) expect(c).toMatch(/^#[0-9a-f]{6}$/i);
+    }
+  });
+
+  it('Prompt enthält alle vier Motive und keine Platzhalter', () => {
+    for (const f of factions) {
+      const p = buildFactionPrompt(NEUTRAL_STYLE, f);
+      for (const w of ['infantry unit', 'ground vehicle', 'starship', 'space station', '2 columns x 2 rows']) expect(p).toContain(w);
+      expect(p).not.toMatch(/undefined|\[object/);
+    }
+  });
+
+  it('je Fraktion ein Stilblatt-Auftrag', () => {
+    const jobs = buildJobs(gameData()).filter((j) => j.group === 'stilblatt');
+    expect(jobs.map((j) => j.faction).sort()).toEqual(factions.map((f) => f.id).sort());
+  });
+});

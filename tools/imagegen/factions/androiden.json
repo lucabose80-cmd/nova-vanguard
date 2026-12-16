@@ -1,0 +1,23 @@
+{
+  "id": "androiden",
+  "origin": "android",
+  "name": "Kriegsandroiden",
+  "kern": "Selbstständige Kriegsmaschinen ohne Menschen an Bord: kalt, berechnend, raubtierhaft; sie wirken, als würden sie jagen.",
+  "form": "Scharfe Facetten, Klingenkanten, lange dünne Gliedmaßen und vorgebeugte Raubtierhaltung; Sechsecke, Schlitze, freiliegende Kolben und Kabelstränge; nichts Rundes, nichts Freundliches.",
+  "material": "Dunkles Graphit-Metall und mattes Verbundmaterial, schwarze Fugen, glimmende Kühlrippen, Kratzer und Ölspuren; keine Stoffe, keine Haut.",
+  "palette": {
+    "haupt": "#2b2f36",
+    "schatten": "#15171b",
+    "licht": "#5a616d",
+    "akzent": "#3ee0ff",
+    "signal": "#e6fdff",
+    "dunkel": "#0b0c0f"
+  },
+  "merkmal": "Ein schmaler, grell cyanfarbener Sensorschlitz statt Gesicht, Klingen an Armen oder Beinen, Antenne mit Energiezelle am Rücken; alles Licht ist kaltes Cyan.",
+  "einheit": "Hagerer Kampfandroide in vorgebeugter Jagdhaltung, kantiger Kopf ohne Gesicht mit grellem Sensorschlitz, Klingen an den Unterarmen, Energiegewehr mit Kühlrippen.",
+  "fahrzeug": "Vierbeiniger Läufer wie eine Metallspinne mit Klingenbeinen, flache Panzerwanne, mehrere Sensoraugen, Energiekanone unten, keine Fahrerkabine.",
+  "raumschiff": "Facettierter, symmetrischer Rumpf wie ein geschliffener Kristall aus Metall, keine Fenster, Linien aus cyanem Licht entlang der Kanten, Triebwerke als leuchtende Ringe.",
+  "station": "Sechseckige Gitterstation aus Rechenmodulen und Kühlflächen, Fabrikarme bauen Drohnen, pulsierende cyan Linien, kein einziges Fenster.",
+  "vermeiden": "Keine bekannten Roboter oder Filmfiguren, keine Markenlogos, keine Gesichter oder menschliche Mimik, nichts Niedliches.",
+  "archetyp": "Gefährliche Maschinen-Fraktion"
+}
