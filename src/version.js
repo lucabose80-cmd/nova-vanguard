@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.123';
+export const APP_VERSION = '0.9.124';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.124',
+    date: '2026-12-16',
+    changes: [
+      'Menüs einheitlicher: jeder Tab hat jetzt einen gleichen Kopf mit Titel und kurzer Erklärung, Optionen sind in Gruppen sortiert, der Karten-Umschalter (Karte, Kommando, Meldungen, Bericht) wird nicht mehr abgeschnitten',
+      'Fehler behoben: Fehlt einem Gegner (z. B. einem Boss) eine Animation, bleibt die Kampfszene nicht mehr hängen, sondern zeigt eine Ersatzanimation',
+    ],
+  },
   {
     version: '0.9.123',
     date: '2026-12-16',

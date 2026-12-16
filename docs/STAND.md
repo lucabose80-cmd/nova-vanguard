@@ -159,6 +159,16 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 
 ---
 
+### 3.14 Designsystem (Menüs und Panels)
+Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16: modern, aufgeräumt, gut erklärt). Regeln:
+- **Tokens** (oben in `src/styles.css`): Abstände `--sp-1..4` (4/8/12/16 px), Schrift `--fs-sm` 0,8 rem (Minimum), `--fs-md` 0,95, `--fs-lg` 1,15, `--fs-xl` 1,4, Flächen `--surface`, `--surface-2`, Linie `--line`, Tippfläche `--tap` 44 px.
+- **Tab-Kopf**: `PageHead` (`src/components/PageHead.jsx`, Texte in `PAGE_INFO`): Symbol, Titel, eine Erklärzeile. Wird in `App.jsx` über jedem Tab gezeigt. Neue Tabs dort eintragen.
+- **Abschnitte**: `Group` (ebenda) = Überschrift in Großbuchstaben plus Karten (`.card`). Keine losen `h3` oder Textzeilen mehr; Optionen sind in vier Gruppen sortiert.
+- **Umschalter** mit mehreren Ansichten: `.war-switch` (gleich breite Segmente, bei vier Einträgen der letzte als volle Zeile). Kennzahlen: `TipChips` (`Tips.jsx`).
+- **Details auf Tippen**: Sheets (`Sheet.jsx`), Einführungen (`GuideCard`), Zwischensequenzen immer über `Cutscene.jsx` (gleiches Layout für alle Ereignisse).
+- **Robustheit**: Die Kampfzeichenschleife (`PixelBattle.jsx`) fängt Zeichenfehler ab und läuft weiter; `frameAt` fällt bei fehlender Animation auf idle zurück (Boss-Hänger, 0.9.124).
+- Offen: Crew/Markt/Lager-Kacheln auf dieselben Tokens umstellen, Sheets der Flotte/Belagerung vereinheitlichen, Karten (macht ein eigener Thread).
+
 ## 4. Wichtige Dateien
 
 - `src/version.js`: Version und Changelog. Bei jeder Änderung hochzählen.
