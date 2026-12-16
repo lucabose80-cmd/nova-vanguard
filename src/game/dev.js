@@ -225,3 +225,16 @@ export function findRelic(state, rng = Math.random) {
   const rel = M.getRelics(state);
   return M.rollRelic({ ...state, relics: { ...rel, pity: 3 } }, rng).state;
 }
+
+/**
+ * Test-Freischaltungen (Krieg per forceUnlock, Gratis-Raumschiff) gehören nur in den Test-Modus.
+ * Bleibt so ein Stand im normalen Spiel liegen, ohne dass Kepler-7 erobert ist, werden sie zurückgenommen.
+ */
+export function stripTestUnlocks(state) {
+  if (!state?.war?.forceUnlock) return state;
+  const home = WORLD[0];
+  if (home.regions.every((r) => G.regionCleared(state, home.id, r.id))) return { ...state, war: { ...state.war, forceUnlock: false } };
+  const { forceUnlock, ...war } = state.war; // eslint-disable-line no-unused-vars
+  const fleet = state.fleet?.ship ? { ...state.fleet, ship: false } : state.fleet;
+  return { ...state, war: { ...war, joined: false, op: null }, ...(fleet ? { fleet } : {}) };
+}

@@ -977,10 +977,10 @@ describe('Offline-Limit', () => {
   }, 60000);
 });
 
-describe('Auto-Upgrade früher frei', () => {
-  it('nach zwei Gebietsbossen ohne Kommando-Skill', () => {
+describe('Auto-Upgrade nur per Kommando-Skill', () => {
+  it('auch nach vielen Gebietsbossen nicht ohne Skill', () => {
     const s = G.newGame(1);
     expect(G.autoUpgradeUnlocked(s)).toBe(false);
-    expect(G.autoUpgradeUnlocked({ ...s, stats: { ...s.stats, bossKills: 2 } })).toBe(true);
+    expect(G.autoUpgradeUnlocked({ ...s, stats: { ...s.stats, bossKills: 5 } })).toBe(false);
   });
 });
