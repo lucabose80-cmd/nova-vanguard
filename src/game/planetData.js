@@ -86,7 +86,7 @@ export const ORBIT = {
 };
 
 /**
- * Kettenreaktion beim Sternbruch: Bricht im Finale ein Planet ein, fällt sein System mit.
+ * Kettenreaktion beim Sternbruch: Bricht in der Invasion ein Planet ein, fällt sein System mit.
  * Der Planet geht ganz an den Gegner, jeder andere Planet im System verliert regionsLost deiner Gebiete,
  * Garnisonen im System kämpfen erschüttert (def), der Systembonus ist bis zum Saisonende weg.
  */

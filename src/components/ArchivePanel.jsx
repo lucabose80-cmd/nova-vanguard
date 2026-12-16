@@ -22,7 +22,7 @@ function Research({ game, actions }) {
   const now = Date.now();
   return (
     <div className="archive-block">
-      <p className="muted">🧬 Daten: <b>{free}</b> frei · neue Daten durch Erfolge, Bosse, Aufträge. Ein Projekt gleichzeitig, läuft auch offline. Bleibt nach dem Finale.</p>
+      <p className="muted">🧬 Daten: <b>{free}</b> frei · neue Daten durch Erfolge, Bosse, Aufträge. Ein Projekt gleichzeitig, läuft auch offline. Bleibt nach der Invasion.</p>
       {Object.entries(RESEARCH_BRANCHES).map(([bid, label]) => (
         <div key={bid}>
           <h4>{label}</h4>

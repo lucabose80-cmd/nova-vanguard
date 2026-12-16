@@ -15,7 +15,7 @@ export default function HangarPanel({ game, actions }) {
       {unlocked && <p className="base-help">🚚 Das eingesetzte Fahrzeug gibt deinem Trupp Boni im Kampf. Ein Fahrzeug auf Basis-Mission ist nicht im Kampf. Mit ⬆️ machst du es stärker.</p>}
       {!unlocked && <p className="muted">🔒 Wird freigeschaltet, sobald du den Gebietsboss der Rostwüste besiegt hast. Ohne Bodenfahrzeug kommst du nicht in weitere Gebiete.</p>}
       {unlocked && (
-        <p className="muted">🛡️ Geparkte Fahrzeuge helfen bei der Basisverteidigung{B.vehicleDefense(game) > 0 ? ` (aktuell +${Math.round(B.vehicleDefense(game) * 100)} %)` : ''}. Zweites Exemplar ➕: braucht je einen Kreuzer ({G.vehicleCopyCap(game)}/{G.VEHICLE_MAX_COPIES} möglich).</p>
+        <p className="muted">🛡️ Ein Fahrzeug verteidigt die Basis (🛡️ tippen zum Wählen){B.vehicleDefense(game) > 0 ? ` – aktuell +${Math.round(B.vehicleDefense(game) * 100)} %` : ''}. Zweites Exemplar ➕: braucht je einen Kreuzer ({G.vehicleCopyCap(game)}/{G.VEHICLE_MAX_COPIES} möglich).</p>
       )}
       {unlocked && (
         <ul className="vehicles">
@@ -26,6 +26,7 @@ export default function HangarPanel({ game, actions }) {
             const avail = G.vehicleUnlocked(game, id);
             const count = G.vehicleCount(game, id);
             const onMission = G.vehiclesOnMission(game, id) >= count;
+            const defender = B.defenderVehicle(game) === id;
             return (
               <li key={id} className={`vehicle ${active ? 'active' : ''} ${level ? '' : 'not-owned'}`}>
                 <span className="vehicle-icon">{v.icon}</span>
@@ -49,6 +50,9 @@ export default function HangarPanel({ game, actions }) {
                         onClick={() => actions.upgradeVehicle(id)}
                       >
                         ⬆️ <small>{level >= VEHICLE_MAX_LEVEL ? 'Max' : `💰 ${fmt(upCost)}`}</small>
+                      </button>
+                      <button className={`btn btn-small ${defender ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={defender} onClick={() => actions.setDefenderVehicle(id)} title="Dieses Fahrzeug verteidigt die Basis (nur eins)">
+                        🛡️{defender ? ' ✔' : ''}
                       </button>
                       {G.autoUpgradeUnlocked(game) && (
                         <button className="btn btn-small btn-ghost" onClick={() => actions.toggleAutoUpgradeSkip(id)} aria-pressed={!G.autoUpgradeSkipped(game, id)} title="Auto-Upgrade für dieses Fahrzeug an/aus">

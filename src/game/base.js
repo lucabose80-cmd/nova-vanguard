@@ -330,19 +330,35 @@ export function raidClash(state, power = raidPower(state)) {
 }
 
 /**
- * Fahrzeuge in der Garage helfen bei der Abwehr: jedes daheim geparkte Exemplar (nicht im Einsatz beim Trupp,
- * nicht auf Mission) gibt Schaden und Leben der Verteidiger +4 % plus 1 % je Stufe, zusammen höchstens +25 %.
+ * Ein einziges Fahrzeug verteidigt die Basis: Schaden und Leben der Verteidiger +6 % plus 1,5 % je Stufe (höchstens +25 %).
+ * Der Spieler wählt es im Hangar (base.defender). Ohne Wahl nimmt die Basis automatisch das stärkste geparkte Fahrzeug.
+ * Das Fahrzeug muss daheim geparkt sein (nicht im Trupp, nicht auf Mission).
  */
-export const VEHICLE_DEFENSE = { base: 0.04, perLevel: 0.01, max: 0.25 };
-export function vehicleDefense(state) {
+export const VEHICLE_DEFENSE = { base: 0.06, perLevel: 0.015, max: 0.25 };
+/** Fahrzeuge, die gerade geparkt sind und verteidigen könnten. */
+export function parkedVehicles(state) {
   const g = garage(state);
-  let sum = 0;
-  for (const [id, level] of Object.entries(g.owned)) {
-    if (!VEHICLES[id]) continue;
-    const parked = vehicleCount(state, id) - vehiclesOnMission(state, id) - (g.active === id ? 1 : 0);
-    if (parked > 0) sum += parked * (VEHICLE_DEFENSE.base + VEHICLE_DEFENSE.perLevel * level);
-  }
-  return Math.min(VEHICLE_DEFENSE.max, sum);
+  return Object.entries(g.owned).filter(([id]) => VEHICLES[id] && vehicleCount(state, id) - vehiclesOnMission(state, id) - (g.active === id ? 1 : 0) > 0).map(([id]) => id);
+}
+/** Das verteidigende Fahrzeug (Wahl des Spielers, sonst das stärkste geparkte) oder null. */
+export function defenderVehicle(state) {
+  const parked = parkedVehicles(state);
+  const pick = getBase(state).defender;
+  if (pick && parked.includes(pick)) return pick;
+  const g = garage(state);
+  return parked.sort((a, b) => g.owned[b] - g.owned[a])[0] ?? null;
+}
+/** Verteidiger-Fahrzeug wählen; dasselbe nochmal antippen = zurück zur Automatik. */
+export function setDefenderVehicle(state, id) {
+  const base = getBase(state);
+  if (!id || base.defender === id) return { ...state, base: { ...base, defender: null } };
+  if (!garage(state).owned[id]) return state;
+  return { ...state, base: { ...base, defender: id } };
+}
+export function vehicleDefense(state) {
+  const id = defenderVehicle(state);
+  if (!id) return 0;
+  return Math.min(VEHICLE_DEFENSE.max, VEHICLE_DEFENSE.base + VEHICLE_DEFENSE.perLevel * garage(state).owned[id]);
 }
 
 /** Credits, die Plünderer bei einer Niederlage mitnehmen würden. */

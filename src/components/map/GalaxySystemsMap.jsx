@@ -166,8 +166,8 @@ export function SystemBonusLine({ game, sysId }) {
   return (
     <p className={pr.active ? '' : 'muted'}>
       {icon} <b>{name}</b> ({pr.owned}/{pr.total} Planeten besetzt): {W.formatBonus(b)}
-      {pr.broken ? ' 💥 eingebrochen, bis Saisonende kein Bonus' : pr.active ? ' ✔ aktiv, hilft auch gegen das Finale (Bollwerk)' : ' · alle Planeten besetzen (HQ + Gebietsmehrheit)'}
-      {!pr.broken && doomSys(game) === sysId && <><br />⚠️ Kernbeben: Bricht im Finale ein Planet hier ein, fällt das ganze System in einer Kettenreaktion (Bonus weg, Stellungen verloren).</>}
+      {pr.broken ? ' 💥 eingebrochen, bis Saisonende kein Bonus' : pr.active ? ' ✔ aktiv, hilft auch gegen die Invasion (Bollwerk)' : ' · alle Planeten besetzen (HQ + Gebietsmehrheit)'}
+      {!pr.broken && doomSys(game) === sysId && <><br />⚠️ Kernbeben: Bricht in der Invasion ein Planet hier ein, fällt das ganze System in einer Kettenreaktion (Bonus weg, Stellungen verloren).</>}
     </p>
   );
 }

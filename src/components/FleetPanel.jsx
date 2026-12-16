@@ -81,7 +81,7 @@ function StationCard({ game, actions }) {
         <div className="muted">Koordiniert mehrere Schiffe: Kreuzer mit eigener Crew fliegen parallel zum Flaggschiff Angriffe. Garnisonen im Stationssystem +{Math.round((F.FLEET.stationGarrison - 1) * 100)} %.</div>
         {ready
           ? <>
-              {plan > 0 && <div className="muted">Das Finale hat {F.STATION_NAME} zerstört. Neubau nach Bauplan: {pct(F.FLEET.rebuildStation)} des Preises, Ausbau bis Stufe {plan} zum halben Preis.</div>}
+              {plan > 0 && <div className="muted">Die Invasion hat {F.STATION_NAME} zerstört. Neubau nach Bauplan: {pct(F.FLEET.rebuildStation)} des Preises, Ausbau bis Stufe {plan} zum halben Preis.</div>}
               <button className="btn btn-primary" disabled={!F.canBuildStation(game)} onClick={actions.buildStation}>🛠️ Station {plan > 0 ? 'neu ' : ''}bauen <Cost game={game} cost={F.stationCost(game)} /></button>
             </>
           : <div className="muted">🔒 Erst im Galaxiekrieg einen ganzen Planeten besetzen (HQ).</div>}

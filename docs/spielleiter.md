@@ -6,7 +6,7 @@ Diese Datei ist der vollständige Auftrag. Ein Lauf braucht nichts anderes: Sie 
 
 - **Von Hand, jederzeit.** Am besten in der **Funkstille** (die ersten 2 Tage jeder Saison, Phase `calm`). Dann ist das Ergebnis der letzten Saison fest, und die Story darf es erst danach erzählen. Ein zweiter guter Zeitpunkt ist kurz vor dem Ende der Saison, um die übernächste Art vorzubereiten.
 - Mehrmals laufen schadet nicht: Bereits Eingetragenes wird nur ergänzt, nicht verdoppelt.
-- Saisonplan: `src/game/season.js` (`SEASON.epoch`, `phases`). Eine Saison dauert 30 Tage: 2 Funkstille, 21 Rückeroberung, 4 Vorboten, 3 Finale. Jede Saison ist ein Jahr der Spielwelt (Saison 1 = 412 NZ).
+- Saisonplan: `src/game/season.js` (`SEASON.epoch`, `phases`). Eine Saison dauert 30 Tage: 2 Funkstille, 21 Rückeroberung, 4 Vorboten, 3 Invasion. Jede Saison ist ein Jahr der Spielwelt (Saison 1 = 412 NZ).
 
 ## Was du tust (in dieser Reihenfolge)
 
