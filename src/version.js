@@ -1,6 +1,17 @@
-export const APP_VERSION = '0.9.141';
+export const APP_VERSION = '0.9.142';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.142',
+    date: '2026-12-16',
+    changes: [
+      'Missionen: In der Truppenauswahl siehst du jetzt das Porträt, die Klasse, die Stufe und die Eigenschaften jeder Figur (Wache und Missionen)',
+      'Keine System-Emojis mehr: Alle Symbole (Transporter, Fahrzeuge, Missionen, Schaltflächen) sind jetzt selbstgepixelt, als eigene Pixel-Schrift',
+      'Raumschiff und Raumstation: keine schwebenden Figuren und Fahrzeuge mehr im Bild',
+      'Begleitflotte im Hintergrund: Schiffsansicht, Raumschiff-Lager und Typauswahl zeigen den Kreuzer vorn und seine Begleitschiffe dahinter',
+      'Karte: Stellplätze für Kreuzer im Orbit sind grün markiert (Tippen auf den Planeten: Kreuzer abstellen), eigene Wachen blau, feindliche Orbitalwachen rot',
+    ],
+  },
   {
     version: '0.9.141',
     date: '2026-12-16',

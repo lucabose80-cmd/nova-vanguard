@@ -3,7 +3,7 @@
 import { baseLevel, nextTierHint, expStatus } from './base.js';
 import { hasShip } from './engine.js';
 import { hasStation, stationWreck, getFleet } from './fleet.js';
-import { cruiserPost, cruiserReady, cruiserType, escortsOf } from './flotilla.js';
+import { cruiserPost, cruiserReady, cruiserType, escortsOf, getFlagship } from './flotilla.js';
 
 export const CAMP_STAGES = [
   { id: 'camp', name: 'Feldlager', icon: '⛺', env: 'ground', open: true },
@@ -60,4 +60,11 @@ export function campFleetView(state) {
     cruisers: home.map((c) => ({ type: cruiserType(c), level: c.level ?? 1 })),
     escorts: home.flatMap((c) => escortsOf(c).filter((e) => !e.repair || e.repair <= (state.war?.time ?? 0)).map((e) => ({ cls: e.cls, level: e.level ?? 1 }))),
   };
+}
+
+/** Raumschiff-Stufe: Begleitschiffe von Flaggschiff und Kreuzern patrouillieren im Hintergrund (ohne Station gibt es keine Docks). */
+export function campShipFleetView(state) {
+  const flag = getFlagship(state);
+  const list = [...(flag ? [flag] : []), ...getFleet(state).cruisers.filter((c) => !c.op)];
+  return { cruisers: [], escorts: list.flatMap((c) => escortsOf(c).filter((e) => !e.repair || e.repair <= (state.war?.time ?? 0)).map((e) => ({ cls: e.cls, level: e.level ?? 1 }))) };
 }

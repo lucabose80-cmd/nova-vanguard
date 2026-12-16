@@ -206,3 +206,17 @@
 .act-bar i { display: block; height: 100%; background: #3ee0ff; }
 .act-chip.siege .act-bar i { background: #ffd060; }
 .act-chip.retreat .act-bar i { background: #9aa6b8; }
+
+/* Orbit: Stellplatz für Kreuzer (grün gestrichelt), eigene Wache (blau), feindliche Orbitalwache (rot) */
+.sm-orb ellipse { fill: none; stroke-width: 2.5; stroke-dasharray: 5 4; }
+.sm-orb.free ellipse { stroke: #5ee08a; animation: sm-orb-pulse 2.2s ease-in-out infinite; }
+.sm-orb.own ellipse { stroke: #3ee0ff; stroke-dasharray: none; }
+.sm-orb.guard ellipse { stroke: #ff6b6b; }
+.sm-orb-tag { font-size: 11px; font-weight: 700; paint-order: stroke; stroke: #03050dcc; stroke-width: 3px; fill: #dfe8ff; }
+.sm-orb.free .sm-orb-tag { fill: #9dffbf; }
+.sm-orb.guard .sm-orb-tag { fill: #ffb0b0; }
+@keyframes sm-orb-pulse { 50% { opacity: .45; } }
+.sm-orb-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: .75rem; }
+.sm-orb-legend .lg { display: inline-block; width: 16px; height: 8px; border-radius: 50%; border: 2px dashed #5ee08a; }
+.sm-orb-legend .lg.own { border: 2px solid #3ee0ff; }
+.sm-orb-legend .lg.guard { border-color: #ff6b6b; }

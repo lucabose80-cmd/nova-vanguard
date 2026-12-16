@@ -3,6 +3,14 @@ import { CRUISER_TYPES, CRUISER_TYPE_IDS, STATION_FOCI, STATION_FOCUS_IDS } from
 import * as F from '../game/fleet.js';
 import * as FL from '../game/flotilla.js';
 import { fmt } from './format.js';
+import { dockedShipImage } from '../pixel/spaceScene.js';
+
+/** Kleines Schiffsbild eines Kreuzer-Typs für die Typkacheln. */
+function TypeThumb({ id }) {
+  const im = dockedShipImage('capital', { level: 3, type: id === 'line' ? null : id });
+  const url = im?.img?.toDataURL?.();
+  return url ? <img className="type-thumb" src={url} alt="" draggable="false" /> : null;
+}
 
 /** Typkacheln. onPick(typeId); current = aktueller Typ (hervorgehoben), blockOf(typeId) = Grund, warum gesperrt (oder null). */
 export function TypeTiles({ current, selected, onPick, blockOf = () => null, costLabel = null }) {
@@ -13,6 +21,7 @@ export function TypeTiles({ current, selected, onPick, blockOf = () => null, cos
         const block = id === current ? null : blockOf(id);
         return (
           <button key={id} className={`type-tile ${selected === id || current === id ? 'on' : ''}`} disabled={!!block || id === current} onClick={() => onPick?.(id)}>
+            <TypeThumb id={id} />
             <b>{t.icon} {t.name}{id === current ? ' (aktuell)' : ''}</b>
             <span className="type-pro">＋ {t.pro}</span>
             <span className="type-con">－ {t.con}</span>

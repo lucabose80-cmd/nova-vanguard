@@ -273,6 +273,24 @@ export function postCruiser(state, cid, pid) {
   return patchCruiser(state, cid, (c) => ({ ...c, post: pid }));
 }
 
+/**
+ * Orbit eines Planeten für die Karte: eigene Wache (Anzahl, Stufe), feindliche Orbitalwache (Stufe) und ob noch ein
+ * Kreuzer dort stationiert werden kann (Planet besetzt, Platz frei, mindestens ein freier Kreuzer).
+ */
+export function orbitStatus(state, pid) {
+  const posted = postedAt(state, pid);
+  const best = defenseFleet(state, pid);
+  const guard = guardFleet(state, pid);
+  const claimed = !!state.war?.sector?.[pid]?.claimed;
+  const free = claimed && posted.length < FLEET.postMax && getCruisers(state).some((c) => canPost(state, c.id, pid));
+  return {
+    posted: posted.length,
+    own: best ? fleetBadge(best).level : posted.length ? 1 : 0,
+    guard: guard ? fleetBadge(guard).level : 0,
+    free,
+  };
+}
+
 /** Zurück ins Dock (wieder frei für Operationen). */
 export function recallCruiser(state, cid) {
   const c = findCruiser(state, cid);

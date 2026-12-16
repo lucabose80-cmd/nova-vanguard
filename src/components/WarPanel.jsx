@@ -212,7 +212,7 @@ function EdgeLine({ game, owners }) {
 }
 
 /** Orbitalwache (Raumschlacht vor jeder Kreuzer-Landung) bzw. geräumter Orbit. */
-function OrbitLine({ game, pid }) {
+function OrbitLine({ game, pid, actions }) {
   if (!W.getWar(game).joined) return null;
   const g = FL.guardFleet(game, pid);
   if (g) {
@@ -225,6 +225,18 @@ function OrbitLine({ game, pid }) {
     const posted = FL.postedAt(game, pid);
     if (d) return <div className="muted">🛡️ Verteidigungsflotte St. {FL.fleetBadge(d).level} · <FleetMix fleet={d} /> · stellt Angreifer im Orbit</div>;
     if (posted.length) return <div className="muted">🛡️ Verteidigungsflotte in Reparatur</div>;
+    const ready = actions ? FL.getCruisers(game).filter((c) => FL.canPost(game, c.id, pid)) : [];
+    if (ready.length) {
+      return (
+        <div className="orbit-post">
+          <span className="muted">🛡️ Orbit frei: hier kannst du einen Kreuzer als Wache abstellen</span>
+          <div className="garrison-chips">
+            {ready.map((c) => <button key={c.id} className="chip" onClick={() => actions.postCruiser(c.id, pid)}>🛡️＋ {c.name ?? 'Kreuzer'}</button>)}
+          </div>
+        </div>
+      );
+    }
+    return <div className="muted">🛡️ Orbit: Kreuzer in der Werft bauen, dann hier als Wache abstellen</div>;
   }
   if (FL.orbitFree(game, pid)) {
     const left = (W.getWar(game).orbit?.[pid]?.down ?? 0) - (W.getWar(game).time ?? 0);
@@ -269,7 +281,7 @@ export function PlanetCard({ game, pid, actions, power }) {
       {route.calm && <div className="muted">📡 Funkstille: Die Sprungnetze werden wiederhergestellt. Bis zum Ende der Ruhephase verlässt niemand das Heimatsystem.</div>}
       {route.toll && <div className="muted">💸 Anreise nur durch fremdes Tor ({FACTIONS[W.gateOwner(game, route.toll)]?.name ?? 'Torherr'}): Maut 💰 {fmt(W.tollCost(pid, game))} pro Operation ({pct(WAR.toll.lootShare)} der Beute), {pct(WAR.toll.delay - 1)} länger. Besetze das Tor, um frei zu reisen.</div>}
       <EdgeLine game={game} owners={[hqO, ...sp.owners]} />
-      <OrbitLine game={game} pid={pid} />
+      <OrbitLine game={game} pid={pid} actions={actions} />
       <PlanetGlobe
         seedId={`war-${pid}`}
         look={lookOf(pid)}
