@@ -1,11 +1,20 @@
-export const APP_VERSION = '0.9.111';
+export const APP_VERSION = '0.9.112';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.112',
+    date: '2026-12-16',
+    changes: [
+      'Zwischensequenzen verschlucken keine Lager-Animationen mehr: Überfall- und Stationsanimationen warten, bis die Sequenz geschlossen ist, und laufen dann ab',
+    ],
+  },
   {
     version: '0.9.111',
     date: '2026-12-16',
     changes: [
-      'Zwischensequenzen verschlucken keine Lager-Animationen mehr: Überfall- und Stationsanimationen warten, bis die Sequenz geschlossen ist, und laufen dann ab',
+      'Galaxiekarte: Sterne leuchten mit Strahlenkranz, ihre Planeten sind kleine Kugeln mit echter Oberfläche (Besitzerfarbe als Ring), dazu Nebel im Hintergrund',
+      'Fahrzeuge in Feldlager, Außenposten und Festung stehen vor dem Hangar auf dem Boden mit Schatten und verdecken keine Gebäude mehr',
+      'Raumschlachten: Himmel als weicher Verlauf mit Nebelwolken, der Planet unten mit echter Oberfläche und Atmosphäre',
     ],
   },
   {
