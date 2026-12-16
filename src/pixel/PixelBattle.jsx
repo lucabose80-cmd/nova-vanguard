@@ -14,7 +14,7 @@ import { glow, glowLine } from './softFx.js';
 import { bonusFlags, fxBack, fxFront, fxEnemy, fxSky, stepAirBomb, decorateShot, onKill, playEvents } from './bonusScene.js';
 import { drawBase, startRaid, drawRaid } from './baseScene.js';
 import { baseTier, defenders as baseDefenders } from '../game/base.js';
-import { charStats, teamMembers, SPAWN_DELAY } from '../game/engine.js';
+import { charStats, teamMembers, armyList, SPAWN_DELAY } from '../game/engine.js';
 
 // Logische Höhe der Szene in Pixelart-Pixeln. Die Breite ergibt sich aus dem Platz.
 const LOGICAL_H = 112;
@@ -270,6 +270,7 @@ export default function PixelBattle({ game }) {
       }
 
       // Fahrzeug: Position und Aktionen (rein optisch, die Werte rechnet die Spiellogik)
+      const armyIds = armyList(g).slice(0, 3);
       const vid = g.vehicles?.active ?? null;
       const veh = vid ? getVehicle(vid, vehicleSkin(g)) : null;
       let vPos = null;
@@ -582,6 +583,22 @@ export default function PixelBattle({ game }) {
         const f = frameAt(c.rig, 'death', c.t, 8, false);
         shadow(ctx, c.x, c.y, 10 * c.scale);
         drawFrame(ctx, f, c.x, c.y, { flip: true, scale: c.scale, alpha: Math.min(1, (1.1 - c.t) * 3) });
+      }
+
+      // Fahrzeug-Armee: Begleiter stehen kleiner und leicht höher (Tiefe) hinter dem Hauptfahrzeug, dieselbe Fahrt wie dieses
+      if (armyIds.length) {
+        const moving = traveling || (vs.trans && vs.trans.t < TRANS.drive);
+        armyIds.forEach((aid, i) => {
+          const av = getVehicle(aid, vehicleSkin(g));
+          if (!av) return;
+          const k = 0.82 - i * 0.05;
+          const sp = vehicleSpot(av, aid, { W, groundY, t: vs.t + i * 1.3, traveling, trans: vs.trans });
+          const dx = Math.max(-60, (vPos ? vPos.x : sp.x) - 34 * (i + 1) - 6);
+          const y = sp.groundY - 3 * (i + 1);
+          const f = vehicleFrame(av, { moving, attackT: fighting ? ((vs.t * 0.7 + i * 0.4) % 1.6) : 9, t: vs.t + i * 0.7 });
+          shadow(ctx, dx, y, Math.round(f.w * av.scale * k * 0.6));
+          drawFrame(ctx, f, dx, y, { scale: av.scale * k, alpha: 0.92 });
+        });
       }
 
       // Fahrzeug (große Maschine im Hintergrund, hinter dem Team)
