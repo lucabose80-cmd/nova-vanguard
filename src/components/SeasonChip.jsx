@@ -209,7 +209,7 @@ function SeasonSheet({ game, actions, onClose }) {
             <div className="muted">
               🛡️ Bollwerk: {sh.n > 0
                 ? `${sh.n} gehaltene${sh.n === 1 ? 's System' : ' Systeme'}: Wellen-Siegchance +${Math.round(sh.waveChance * 100)} %, Bastion +${Math.round((sh.bastion - 1) * 100)} %, +${sh.survivors} Überlebende.`
-                : `Halte ein ganzes System (Systembonus), dann hilft es gegen den Purge: je System Wellen +${Math.round(cs.waveChance * 100)} %, Bastion +${Math.round(cs.bastion * 100)} %, dazu +${cs.survivors} Überlebende.`}
+                : `Halte ein ganzes System (Systembonus), dann hilft es gegen das Finale: je System Wellen +${Math.round(cs.waveChance * 100)} %, Bastion +${Math.round(cs.bastion * 100)} %, dazu +${cs.survivors} Überlebende.`}
             </div>
           );
         })()}
