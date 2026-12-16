@@ -1,11 +1,18 @@
-export const APP_VERSION = '0.9.117';
+export const APP_VERSION = '0.9.118';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.118',
+    date: '2026-12-16',
+    changes: [
+      'Verständlicher: Neue kurze Einführungen für Lager, Tagesaufträge, Fahrzeuge und Auto-Upgrade (erscheinen, wenn sie freigeschaltet sind, und markieren den richtigen Knopf). Das Lager zeigt Kommando, Wache, Hangar, Labor und Aufträge als große Kacheln mit Erklärung; Chips in der Crew-Leiste tragen jetzt Namen (Aufträge, Auto-Upgrade, Fahrzeuge). Kurze Hilfetexte in Missionen, Wache und Hangar',
+    ],
+  },
   {
     version: '0.9.117',
     date: '2026-12-16',
     changes: [
-      'Verständlicher: Neue kurze Einführungen für Lager, Tagesaufträge, Fahrzeuge und Auto-Upgrade (erscheinen, wenn sie freigeschaltet sind, und markieren den richtigen Knopf). Das Lager zeigt Kommando, Wache, Hangar, Labor und Aufträge als große Kacheln mit Erklärung; Chips in der Crew-Leiste tragen jetzt Namen (Aufträge, Auto-Upgrade, Fahrzeuge). Kurze Hilfetexte in Missionen, Wache und Hangar',
+      'Anonyme Spieldaten sind jetzt standardmäßig eingeschaltet (Opt-out): Ein kurzer Hinweis erscheint einmal, Abschalten geht jederzeit in den Optionen. Es bleibt anonym, ohne Namen, E-Mail oder Konto-ID',
     ],
   },
   {

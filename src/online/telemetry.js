@@ -47,10 +47,36 @@ export function saveTelemetryMeta(m, storage = globalThis.localStorage) {
 export function setConsent(consent, now = Date.now(), storage = globalThis.localStorage) {
   const old = loadTelemetryMeta(storage);
   const m = consent === 'yes'
-    ? { consent, cid: old.cid ?? rid(), first: old.first ?? now, active: old.active ?? 0, frontier: old.frontier ?? 0 }
+    ? { consent, cid: old.cid ?? rid(), first: old.first ?? now, active: old.active ?? 0, frontier: old.frontier ?? 0, noticeSeen: old.noticeSeen }
     : { consent };
   saveTelemetryMeta(m, storage);
   return m;
+}
+
+/**
+ * Standard ist Opt-out: Beim ersten Start ohne Eintrag gilt die Sammlung als eingeschaltet (Kennung wird angelegt).
+ * Der Hinweis wird dann einmal angezeigt (noticeSeen: false). Bestehende Zustimmungen bleiben unverändert;
+ * ein früheres 'no' wird respektiert.
+ */
+export function initTelemetryMeta(now = Date.now(), storage = globalThis.localStorage) {
+  const m = loadTelemetryMeta(storage);
+  if (m.consent === 'no' || (m.consent === 'yes' && m.cid)) return m;
+  const fresh = setConsent('yes', now, storage);
+  const withNotice = { ...fresh, noticeSeen: m.consent === 'yes' ? true : false };
+  saveTelemetryMeta(withNotice, storage);
+  return withNotice;
+}
+
+/** Einmaliger Hinweis zeigen? Nur bei frisch eingeschalteter Sammlung, die den Hinweis noch nicht gesehen hat. */
+export const needsNotice = (meta) => meta.consent === 'yes' && meta.noticeSeen === false;
+
+/** Hinweis als gesehen markieren (Sammlung bleibt an). */
+export function dismissNotice(storage = globalThis.localStorage) {
+  const m = loadTelemetryMeta(storage);
+  if (m.consent !== 'yes') return m;
+  const next = { ...m, noticeSeen: true };
+  saveTelemetryMeta(next, storage);
+  return next;
 }
 
 // ---------- Collector ----------
