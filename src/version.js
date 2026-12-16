@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.107';
+export const APP_VERSION = '0.9.108';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.108',
+    date: '2026-12-11',
+    changes: [
+      'Planeten wie ein Globus: Jeder Planetentyp hat eine eigene Oberfläche (Ozeane und Kontinente, Wüste, Lava mit glühenden Rissen, Eis, Dschungel, Gasriese mit Wolkenbändern, Kristall, Industrie, Krater) mit Licht, Schatten und Atmosphärensaum. Der Globus ist rund und glatt, die Gebiete liegen nur als zarte Tönung und dezente Grenzen darüber, Tippen funktioniert wie zuvor',
+      'Gasriesen zeigen ihre Ringe im Globus vor und hinter der Kugel. Die Systemkarte nutzt dieselben Oberflächen; Kronen- und Schloss-Marken sitzen am Planetenrand statt mitten auf der Oberfläche',
+    ],
+  },
   {
     version: '0.9.107',
     date: '2026-12-11',
@@ -27,7 +35,7 @@ export const CHANGELOG = [
     ],
   },
   {
-    version: '0.9.104',
+    version: '0.9.105',
     date: '2026-12-11',
     changes: [
       'Karten lesbarer: Die Basis (Feldlager, Außenposten, Festung) und das Hauptquartier sind jetzt echte Pixel-Grafiken mit Namensschild statt Emojis, das eigene HQ ist klar vom fremden zu unterscheiden',

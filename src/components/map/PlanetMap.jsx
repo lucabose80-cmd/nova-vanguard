@@ -6,6 +6,7 @@ import { liberation } from './mapLayout.js';
 import PlanetGlobe from './PlanetGlobe.jsx';
 import { BASE_TIERS, baseLevel, nextTierHint } from '../../game/base.js';
 import { baseIconName } from '../../pixel/icons.js';
+import { lookOf } from '../../game/world.js';
 
 /** Befreiung aller Gebiete eines Planeten (0..1 je Gebiet). */
 export function regionLiberation(game, planetId, regionId) {
@@ -69,6 +70,7 @@ export default function PlanetMap({ game, planetId, wide, onOpen }) {
         <div className="rm-svgwrap pm-wrap">
           <PlanetGlobe
             seedId={planetId}
+            look={lookOf(planetId)}
             aria={`Weltkarte ${planet.name}`}
             selected={sel}
             onSelect={setSel}
