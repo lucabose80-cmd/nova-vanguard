@@ -63,7 +63,8 @@ function catchUp(saved, now = Date.now()) {
 
 function initGame() {
   const now = Date.now();
-  const saved = loadGame();
+  let saved = loadGame();
+  if (saved && !D.devEnabledFromUrl(window.location.search, readStore(D.DEV_FLAG_KEY))) saved = D.stripTestUnlocks(saved);
   if (!saved) return { game: { ...G.newGame(now, rollStart()), lastTick: now }, offline: null };
   return catchUp(saved, now);
 }
