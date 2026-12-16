@@ -142,7 +142,7 @@ export default function MapPanel({ game, actions }) {
         )}
         {view.level === 'planet' && warPlanet && <PlanetCard game={game} pid={warPlanet.id} actions={actions} power={W.teamPower(game)} />}
         {view.level === 'planet' && planet && (
-          <PlanetMap game={game} planetId={view.planet} wide={wide} onOpen={(rid) => go('region', view.planet, rid)} />
+          <PlanetMap game={game} planetId={view.planet} wide={wide} actions={actions} onOpen={(rid) => go('region', view.planet, rid)} />
         )}
         {view.level === 'region' && region && (
           <RegionMap game={game} planetId={view.planet} regionId={view.region} wide={wide} onTravel={actions.travel} />
