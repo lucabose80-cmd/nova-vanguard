@@ -196,3 +196,23 @@
 .pg-wrap { position: relative; line-height: 0; }
 .pg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .pg-wrap .pg-svg { position: relative; display: block; }
+
+/* Laufende Einsätze auf der Karte */
+.act-time { font-size: 10px; font-weight: 700; fill: #e8f4ff; paint-order: stroke; stroke: #000c; stroke-width: 3px; }
+.act-time.hot { fill: #ffb0a6; }
+.act-pulse { animation: act-pulse 1.4s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes act-pulse { 0% { opacity: 1; transform: scale(0.85); } 100% { opacity: 0.1; transform: scale(1.25); } }
+.act-line { animation: act-dash 1.2s linear infinite; }
+@keyframes act-dash { to { stroke-dashoffset: -18; } }
+@media (prefers-reduced-motion: reduce) { .act-pulse, .act-line { animation: none; } }
+.act-strip { display: flex; gap: 6px; overflow-x: auto; padding: 4px 2px 6px; -webkit-overflow-scrolling: touch; }
+.act-chip { flex: 0 0 auto; min-width: 140px; max-width: 220px; min-height: 40px; display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 6px 10px; border-radius: 10px; border: 1px solid #3ee0ff55; background: #0b1624; color: #dce9f7; font-size: 12px; cursor: pointer; }
+.act-chip.incoming { border-color: #ff5a4a99; background: #2a0f12; }
+.act-chip.siege { border-color: #ffd06099; }
+.act-chip.retreat { border-color: #9aa6b866; }
+.act-chip-top { display: flex; gap: 6px; align-items: center; }
+.act-chip-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.act-bar { display: block; height: 3px; border-radius: 2px; background: #ffffff1c; overflow: hidden; }
+.act-bar i { display: block; height: 100%; background: #3ee0ff; }
+.act-chip.siege .act-bar i { background: #ffd060; }
+.act-chip.retreat .act-bar i { background: #9aa6b8; }
