@@ -1,11 +1,18 @@
-export const APP_VERSION = '0.9.126';
+export const APP_VERSION = '0.9.127';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.127',
+    date: '2026-12-16',
+    changes: [
+      'Fenster von unten (Flotte, Belagerung, Statistik …) und Steckbriefe haben wieder einen deckenden Hintergrund statt durchzuscheinen',
+    ],
+  },
   {
     version: '0.9.126',
     date: '2026-12-16',
     changes: [
-      'Fenster von unten (Flotte, Belagerung, Statistik …) und Steckbriefe haben wieder einen deckenden Hintergrund statt durchzuscheinen',
+      'Karten aufgeräumt: Galaxiekarte zeigt nur noch Systemnamen (Details beim Antippen im Infofenster), weniger Marker, nichts mehr am Rand abgeschnitten. Gebietskarte im selben ruhigen Stil wie Galaxie und System: runde Zonen, keine Scanlinien, kein Raster, keine Schraffur, Abschnitte als Etiketten',
     ],
   },
   {
