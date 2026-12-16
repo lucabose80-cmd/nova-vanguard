@@ -108,7 +108,7 @@ function SeasonSheet({ game, actions, onClose }) {
               {report.fallen} von {report.crew} Figuren sind gefallen, {report.kept} haben überlebt
               {report.bunkered > 0 ? ` (${report.bunkered} im Bunker)` : ''}. Die Gefallenen stehen im Ehrenmal.
               {report.hangar ? ' Ein Fahrzeug ist im Hangar geblieben.' : ' Alle Fahrzeuge sind zerstört, die Baupläne bleiben (Neubau 25 %).'}
-              {' '}Die Kampagne ist befallen, nur {homeName()} Gebiet 1 hält. Dein Wiederaufbau-Bonus läuft einige Tage.
+              {' '}Die Kampagne ist befallen, nur {homeName()} Gebiet 1 hält. Dein Nachschub-Bonus läuft einige Tage.
             </p>
             <p>
               Dein Beitrag: {Math.floor(report.points)} Punkte (Stufe {report.tier}), Galaxie-Ergebnis: {C.galaxyTiers[report.galaxyTier - 1] ?? 'keins'}.
