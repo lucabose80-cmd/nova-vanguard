@@ -6,6 +6,8 @@ import GalaxySystemsMap from './map/GalaxySystemsMap.jsx';
 import SystemMap from './map/SystemMap.jsx';
 import { galaxyOfPlanet, systemOfBody, SYSTEM_MAPS } from './map/mapLayout.js';
 import { WarBar, WarLog, CommandView, PlanetCard } from './WarPanel.jsx';
+import ActivityStrip from './map/ActivityLayer.jsx';
+import { mapActivity } from '../game/activity.js';
 import PlanetMap from './map/PlanetMap.jsx';
 import RegionMap from './map/RegionMap.jsx';
 import './map/map.css';
@@ -90,6 +92,13 @@ export default function MapPanel({ game, actions }) {
       </div>
 
       <WarBar game={game} actions={actions} view={warView} onView={setWarView} />
+
+      {warView === 'map' && (
+        <ActivityStrip
+          list={mapActivity(game)}
+          onOpen={(a) => go('system', view.planet, view.region, a.to ?? a.from)}
+        />
+      )}
 
       <div ref={setBox} className="warmap-body">
         {warView === 'command' && <CommandView game={game} actions={actions} />}

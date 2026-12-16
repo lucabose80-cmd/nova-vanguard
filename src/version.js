@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.108';
+export const APP_VERSION = '0.9.109';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.109',
+    date: '2026-12-16',
+    changes: [
+      'Laufende Einsätze sind jetzt auf der Karte sichtbar: Über der Karte zeigt ein Streifen jeden Angriff, jede Landung, Belagerung und jeden Rückflug mit Restzeit und Fortschrittsbalken, Antippen springt zum Zielsystem. Feindliche Flotten im Anflug erscheinen als pulsierender roter Ring mit Ankunftszeit',
+      'Galaxie- und Systemkarte zeichnen den Flug als Linie mit Schiffspfeil und Restzeit',
+    ],
+  },
   {
     version: '0.9.108',
     date: '2026-12-11',

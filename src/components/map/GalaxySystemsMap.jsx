@@ -5,6 +5,8 @@ import { PLAYER, FACTIONS, JUMPS, SYSTEMS, WAR } from '../../game/warData.js';
 import { SYSTEM_MAPS, systemOfBody, starfield } from './mapLayout.js';
 import { fmt, fmtDuration } from '../format.js';
 import { markersBySystem as fleetsBySystem, MARKER_ICON } from '../../game/siege.js';
+import { GalaxyActivity } from './ActivityLayer.jsx';
+import { mapActivity } from '../../game/activity.js';
 import { collapseOutlook } from '../../game/season.js';
 import { SECTOR } from '../../game/warData.js';
 
@@ -72,6 +74,7 @@ export default function GalaxySystemsMap({ game, wide, onOpen, actions }) {
                 </g>
               );
             })}
+            <GalaxyActivity list={mapActivity(game)} at={at} bySys={(id) => SYSTEM_MAPS.find((s) => s.id === id)} />
             {SYSTEM_MAPS.map((sys) => {
               const { x, y } = at(sys);
               const info = sysInfo(sys);

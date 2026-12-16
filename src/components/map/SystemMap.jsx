@@ -13,6 +13,8 @@ import { PLANET_TYPES, BASE_TYPE, DORMANT, ORBIT } from '../../game/planetData.j
 import CoreBrood from '../CoreBrood.jsx';
 import { collapseOutlook } from '../../game/season.js';
 import { SystemBonusLine } from './GalaxySystemsMap.jsx';
+import { SystemActivity } from './ActivityLayer.jsx';
+import { mapActivity } from '../../game/activity.js';
 import { markersByPlanet as fleetsByPlanet, markersBySystem as fleetsBySystem, MARKER_ICON } from '../../game/siege.js';
 import { placeLabels, separate } from './mapLabels.js';
 import { planetImageUrl } from '../../pixel/planetSurface.js';
@@ -65,6 +67,7 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
   const [sel, setSel] = useState(sys.orbits.find((o) => o.planet === loc.planet) ? loc.planet : (sys.orbits.find((o) => o.planet || o.war) ?? {}).planet ?? sys.orbits.find((o) => o.war)?.war);
   const war = War.getWar(game);
   const meta = SYSTEMS[sys.id] ?? {};
+  const activity = mapActivity(game).filter((a) => a.pid && (a.to === sys.id || a.from === sys.id));
 
   const cx = W / 2;
   const cy = H / 2;
@@ -254,6 +257,7 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                 ))}
               </g>
             ))}
+            <SystemActivity list={activity} sysId={sys.id} bodies={bodies.filter((b) => b.wp && b.sp).map((b) => ({ key: b.key, x: b.x, y: b.y, size: b.size * (b.moon ? 1 : wide ? 1 : 0.85) }))} sun={{ x: cx, y: cy }} corner={{ x: 18, y: H - 18 }} />
             {bodies.filter((b) => b.wp).sort((a, c) => (a.key === sel) - (c.key === sel)).map((b) => {
               const r = b.size * (b.moon ? 1 : wide ? 1 : 0.85);
               const n = b.sp?.owners.length || 1;
