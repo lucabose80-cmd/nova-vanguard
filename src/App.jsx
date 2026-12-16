@@ -15,6 +15,8 @@ import { startOta } from './native/ota.js';
 import CloudChoiceModal from './components/CloudChoiceModal.jsx';
 import { useCloudSync } from './online/useCloudSync.js';
 import { useTelemetry } from './online/useTelemetry.js';
+import { useOnline } from './online/useOnline.js';
+import * as ON from './game/online.js';
 import DevPanel from './components/DevPanel.jsx';
 import * as W from './game/war.js';
 import * as F from './game/fleet.js';
@@ -144,6 +146,8 @@ export default function App() {
   });
 
   const telemetry = useTelemetry(gameRef, cloud.user, wide);
+  // Echte Mitspieler: Schnappschüsse, Rivalen, Angriffe, Startwelt (online.js)
+  const online = useOnline(gameRef, cloud, (fn) => { forceRef.current = true; setGame((g) => fn(g)); });
 
   const toggleDev = () => setDev(dev.on ? { on: false, speed: 1, infinite: false } : { ...dev, on: true });
 
@@ -301,6 +305,7 @@ export default function App() {
     upgradeEscort: act(FL.upgradeEscort),
     upgradeCruiser: act(FL.upgradeCruiser),
     repairFleet: act(FL.repairAll),
+    renameCompany: act(ON.setCompanyName),
     setNotation: (id) => { setNotation(id); forceRef.current = true; setGame((g) => ({ ...g })); },
     toggleDev: () => toggleDevRef.current(),
     exportSave: () => exportCode(gameRef.current),
@@ -380,7 +385,7 @@ export default function App() {
               {tab === 'camp' && <MCamp game={slowGame} actions={actions} />}
               {tab === 'market' && <MMarket game={slowGame} actions={actions} />}
               {tab === 'map' && <MMap game={slowGame} actions={actions} />}
-              {tab === 'settings' && <SettingsPanel game={slowGame} actions={actions} cloud={cloud} telemetry={telemetry} />}
+              {tab === 'settings' && <SettingsPanel game={slowGame} actions={actions} cloud={cloud} telemetry={telemetry} online={online} />}
             </div>
           )}
         </section>

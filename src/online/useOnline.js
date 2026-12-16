@@ -1,0 +1,135 @@
+import { useEffect, useRef, useState } from 'react';
+import { onlineEnabled } from './firebaseConfig.js';
+import { sendAttackAlert } from './alerts.js';
+import * as ON from '../game/online.js';
+import * as SG from '../game/siege.js';
+import { applyPlayerAttack } from '../game/stationRaid.js';
+import { getPlayerCount } from '../game/galaxySize.js';
+
+// Echte Mitspieler: Schnappschuss veröffentlichen, Mitspieler laden, Angriffe melden und empfangen, Startwelt beanspruchen.
+// Alles im kostenlosen Firestore-Kontingent: wenige Lese-/Schreibzugriffe je Spieler und Stunde, nur bei sichtbarem Spiel.
+const ROSTER_MS = 10 * 60e3; // Mitspieler neu laden
+const INBOX_MS = 3 * 60e3; // Angriffe auf dich abholen
+const PUBLISH_CHECK_MS = 2 * 60e3; // prüfen, ob sich der eigene Schnappschuss merklich geändert hat
+const PUBLISH_MAX_MS = 30 * 60e3; // spätestens so oft veröffentlichen (Lebenszeichen)
+const OUTBOX_MS = 20e3; // eigene Angriffe melden
+
+let api = null;
+const fb = () => (api ??= import('./firebase.js'));
+const visible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
+
+/**
+ * @param gameRef  Ref auf den aktuellen Spielstand
+ * @param cloud    Ergebnis von useCloudSync (user, status)
+ * @param apply    (fn) => void, ändert den Spielstand (fn: state -> state)
+ * @param notify   (text) => void, kurze Meldung (optional)
+ */
+export function useOnline(gameRef, cloud, apply, notify) {
+  const [info, setInfo] = useState({ players: 0, real: 0, at: 0, error: null });
+  const applyRef = useRef(apply);
+  applyRef.current = apply;
+  const notifyRef = useRef(notify);
+  notifyRef.current = notify;
+  const uid = cloud.user?.uid ?? null;
+  const ready = onlineEnabled && !!uid && cloud.status === 'synced';
+
+  useEffect(() => {
+    if (!ready) {
+      if (!uid) ON.setRoster(null);
+      return undefined;
+    }
+    let alive = true;
+    let lastKey = null;
+    let lastPub = 0;
+    let claimed = false;
+    const busy = { roster: false, inbox: false, out: false, pub: false };
+    const once = (k, fn) => async () => {
+      if (!alive || busy[k] || !visible()) return;
+      busy[k] = true;
+      try { await fn(); } catch (e) { console.warn('[online]', k, e); setInfo((i) => ({ ...i, error: e?.code ?? String(e) })); } finally { busy[k] = false; }
+    };
+
+    const loadRoster = once('roster', async () => {
+      const f = await fb();
+      const now = Date.now();
+      const list = await f.fetchRoster(now - ON.ONLINE.activeDays * 24 * 3600e3);
+      if (!alive) return;
+      ON.setRoster(list, { selfUid: uid, now });
+      applyRef.current((g) => ON.applyGalaxyTotal(g));
+      setInfo({ players: getPlayerCount(), real: SG.RIVALS.filter((r) => r.real).length, at: now, error: null });
+      if (!claimed) { claimed = true; await claimHome(f); }
+    });
+
+    // Startwelt eindeutig machen: beanspruchen; ist sie vergeben und du stehst noch ganz am Anfang, auf eine freie wechseln.
+    const claimHome = async (f) => {
+      const g = gameRef.current;
+      const mine = g.account?.start ?? 'k7';
+      const res = await f.claimStart(uid, mine);
+      if (res.ok || !ON.startSwappable(g)) return;
+      const starts = await f.fetchStarts();
+      const taken = new Set(Object.entries(starts).filter(([, v]) => v.uid !== uid && v.seen > Date.now() - ON.ONLINE.startStaleDays * 24 * 3600e3).map(([k]) => k));
+      const next = ON.pickFreeStart(taken, getPlayerCount());
+      if (next === mine) return;
+      const r2 = await f.claimStart(uid, next, mine);
+      if (r2.ok && alive) applyRef.current((s) => ON.swapStart(s, next));
+    };
+
+    const publish = once('pub', async () => {
+      const snap = ON.buildSnapshot(gameRef.current, { uid });
+      const key = ON.snapshotKey(snap);
+      if (key === lastKey && Date.now() - lastPub < PUBLISH_MAX_MS) return;
+      await (await fb()).publishSnapshot(uid, snap);
+      lastKey = key;
+      lastPub = Date.now();
+    });
+
+    const inbox = once('inbox', async () => {
+      const f = await fb();
+      const list = await f.fetchIncoming(uid);
+      for (const ev of list.sort((a, b) => a.at - b.at)) {
+        const out = applyPlayerAttack(gameRef.current, ev); // nur für die Meldung; verbucht wird im Updater (doppelt geschützt über seenAttacks)
+        applyRef.current((s) => applyPlayerAttack(s, ev).state);
+        await f.markAttackSeen(ev.id);
+        if (out?.ok) notifyRef.current?.(out.won ? `🛡️ Angriff von ${ev.aName} abgewehrt` : `💥 ${ev.aName} hat deine Station getroffen`);
+        else if (out) console.info('[online] Angriff verworfen:', out.reason);
+      }
+    });
+
+    const outbox = once('out', async () => {
+      const g = gameRef.current;
+      const list = SG.getSiege(g).outbox ?? [];
+      if (!list.length) return;
+      const f = await fb();
+      const comp = ON.ownCompany(g, uid);
+      const done = [];
+      for (const ev of list) {
+        try {
+          await f.sendAttack(uid, { ...ev, aName: comp.name, aIcon: comp.icon });
+          sendAttackAlert(uid, ev.target, { kind: 'siege', text: `${comp.icon} ${comp.name} ${ev.won ? 'hat deine Station gestürmt!' : 'ist an deiner Station gescheitert.'}`.slice(0, 140), arriveAt: null }).catch(() => {});
+          done.push(ev.id);
+        } catch (e) {
+          // Netzfehler: später noch einmal; abgelehnt (Schutz, Mindestabstand): verwerfen, das Ergebnis bleibt bei dir
+          if (e?.code !== 'unavailable' && e?.code !== 'deadline-exceeded') { console.warn('[online] Angriff nicht gemeldet', e?.code); done.push(ev.id); }
+        }
+      }
+      if (done.length) applyRef.current((s) => ON.clearOutbox(s, done));
+    });
+
+    (async () => { await publish(); await loadRoster(); await inbox(); })();
+    const ids = [
+      setInterval(loadRoster, ROSTER_MS),
+      setInterval(inbox, INBOX_MS),
+      setInterval(publish, PUBLISH_CHECK_MS),
+      setInterval(outbox, OUTBOX_MS),
+    ];
+    const onVis = () => { if (visible()) { inbox(); outbox(); } else publish(); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      alive = false;
+      ids.forEach(clearInterval);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [ready, uid]);
+
+  return info;
+}
