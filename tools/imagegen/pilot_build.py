@@ -22,6 +22,22 @@ FRAME_SCALE = 0.5
 # Pixel-Art: Figur ca. 160 Pixel hoch (2K-Bogen -> etwa 1/12), Hintergrund 480 Pixel breit
 PIXEL_SCALE = 0.081
 SETS = ['hand', 'pixel']
+# Stufe 4/5: komplett neu gezeichnete Sätze (h2 = handgezeichnet, p2 = echte Pixel-Art). Reihenfolge der Flächen je Bogen.
+FRESH = {
+    'h2': {
+        'bollwerk': ['kopf', 'armR', 'torso', 'armL', 'schild', 'beinR', 'beinL', 'waffe'],
+        'koloss': ['waffe', 'schild', 'kopf', 'torso', 'armL', 'armR', 'beinR', 'beinL'],
+        'fallensteller': ['kopf', 'waffe', 'torso', 'armL', 'armR', 'beinL', 'beinR', 'falle'],
+        'varok': ['banner', 'torso', 'kopf', 'armR', 'armL', 'waffe', 'beinR', 'beinL'],
+    },
+    'p2': {
+        'bollwerk': ['kopf', 'schild', 'torso', 'armR', 'armL', 'beinL', 'beinR', 'waffe'],
+        'koloss': ['kopf', 'torso', 'armR', 'armL', 'schild', 'beinL', 'beinR', 'waffe'],
+        'fallensteller': ['kopf', 'torso', 'armL', 'waffe', 'armR', 'beinR', 'beinL', 'falle'],
+        'varok': ['torso', 'banner', 'kopf', 'armL', 'waffe', 'armR', 'beinR', 'beinL'],
+    },
+}
+SHIPS = ['eskorte', 'kreuzer', 'raider', 'station']  # Quadranten oben links, oben rechts, unten links, unten rechts
 Q = 84
 
 # Reihenfolge der Flächen im Bogen (Scan von oben links), gesehen am Bogen vom 2026-12-16.
@@ -140,6 +156,101 @@ def pix(rgba, name, scale, colors=28):
     Image.fromarray(np.dstack([q.clip(0, 255).astype(np.uint8), alpha]), 'RGBA').save(os.path.join(DST, name + '.webp'), 'WEBP', lossless=True)
 
 
+def grid_of(rgb):
+    """Pixelraster einer KI-Pixel-Art erkennen: Periode und Versatz der Kanten (None, wenn kein klares Raster)."""
+    g = rgb.mean(axis=2)
+    out = []
+    for axis in (1, 0):
+        d = np.abs(np.diff(g, axis=axis)).sum(axis=1 - axis)
+        best = None
+        for p in range(8, 24):
+            e = np.array([d[i::p].sum() for i in range(p)])
+            score = e.max() / e.mean()
+            if best is None or score > best[0]:
+                best = (score, p, int(e.argmax()))
+        out.append(best)
+    (sx, px, ox), (sy, py, oy) = out
+    if min(sx, sy) < 1.8 or abs(px - py) > 1:
+        return None
+    return px, ox + 1, oy + 1
+
+
+def grid_sample(rgba, grid, x0=0, y0=0):
+    """Je Rasterzelle die Mitte nehmen: ergibt die echte, kleine Pixel-Art."""
+    p, ox, oy = grid
+    h, w = rgba.shape[:2]
+    xs = np.arange((ox - x0) % p + p // 2, w, p)
+    ys = np.arange((oy - y0) % p + p // 2, h, p)
+    return rgba[ys][:, xs]
+
+
+def save_pix(rgba, name, grid, x0, y0, scale):
+    if grid:
+        small = grid_sample(rgba, grid, x0, y0).copy()
+        small[..., 3] = np.where(small[..., 3] > 128, 255, 0)
+        Image.fromarray(small, 'RGBA').save(os.path.join(DST, name + '.webp'), 'WEBP', lossless=True)
+    else:
+        pix(rgba, name, scale, colors=24)
+
+
+def fresh(set_, name, rig):
+    """Neu gezeichneter Teile-Bogen: Teile nach FRESH benennen, Gelenk-Vorschläge (oben/unten) im Maßstab 0,4."""
+    path = os.path.join(RAW, set_, f'{name}-teile.png')
+    im, a, lab, st, cen, comps = components(path)
+    names = FRESH[set_][name]
+    assert len(comps) == len(names), f'{set_}/{name}: {len(comps)} Teile, erwartet {len(names)}'
+    grid = grid_of(im) if set_ == 'p2' else None
+    out = rig.setdefault('_fresh', {}).setdefault(set_, {}).setdefault(name, {})
+    for i, pn in zip(comps, names):
+        x, y, w, h, _ = st[i]
+        sel = cv2.dilate((lab[y:y + h, x:x + w] == i).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+        al = np.where(sel, a[y:y + h, x:x + w], 0).astype(np.uint8)
+        rgb = despill(im[y:y + h, x:x + w], al)
+        top, bot = ends(al > 128)
+        s_ = PART_SCALE
+        out[pn] = {'w': round(w * s_), 'h': round(h * s_), 'oben': [round(top[0] * s_), round(top[1] * s_)], 'unten': [round(bot[0] * s_), round(bot[1] * s_)]}
+        if set_ == 'p2':
+            save_pix(np.dstack([rgb, al]), f'p2-{name}-{pn}', grid, x, y, 1 / 16)
+        else:
+            save(np.dstack([rgb, tighten(al)]), f'h2-{name}-{pn}', PART_SCALE)
+    out['_grid'] = grid[0] if grid else 16
+
+
+def ships(set_, rig):
+    """Schiffsbogen (4 Quadranten) zerlegen. Größe im Maßstab 0,5."""
+    im, a, lab, st, cen, comps = components(os.path.join(RAW, set_, 'schiffe.png'))
+    H, W = im.shape[:2]
+    comps = sorted(comps, key=lambda i: -st[i][4])[:4]
+    grid = grid_of(im) if set_ == 'p2' else None
+    out = rig.setdefault('_ships', {}).setdefault(set_, {})
+    for i in comps:
+        q = (1 if cen[i][0] > W / 2 else 0) + (2 if cen[i][1] > H / 2 else 0)
+        nm = SHIPS[q]
+        x, y, w, h, _ = st[i]
+        sel = cv2.dilate((lab[y:y + h, x:x + w] == i).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+        al = np.where(sel, a[y:y + h, x:x + w], 0).astype(np.uint8)
+        rgb = despill(im[y:y + h, x:x + w], al)
+        out[nm] = {'w': round(w * 0.5), 'h': round(h * 0.5)}
+        if set_ == 'p2':
+            save_pix(np.dstack([rgb, al]), f'p2-schiff-{nm}', grid, x, y, 1 / 16)
+        else:
+            save(np.dstack([rgb, tighten(al)]), f'h2-schiff-{nm}', 0.5)
+
+
+def fresh_bg(set_, name):
+    img = Image.open(os.path.join(RAW, set_, f'{name}.png')).convert('RGB')
+    if set_ == 'p2':
+        arr = np.array(img)
+        grid = grid_of(arr)
+        if grid:
+            small = grid_sample(np.dstack([arr, np.full(arr.shape[:2], 255, np.uint8)]), grid)[..., :3]
+            Image.fromarray(small, 'RGB').save(os.path.join(DST, f'p2-{name}.webp'), 'WEBP', lossless=True)
+            return
+        img.resize((320, round(320 * img.height / img.width)), Image.BOX).save(os.path.join(DST, f'p2-{name}.webp'), 'WEBP', lossless=True)
+    else:
+        img.resize((1600, round(1600 * img.height / img.width)), Image.LANCZOS).save(os.path.join(DST, f'h2-{name}.webp'), 'WEBP', quality=80)
+
+
 def frames(name, rig):
     im = np.array(Image.open(os.path.join(RAW, f'{name}-frames.png')).convert('RGB'))
     H, W = im.shape[:2]
@@ -184,6 +295,14 @@ def main():
         for n in TEILE:
             if os.path.exists(os.path.join(RAW, set_, f'{n}-teile.png')):
                 restyled(set_, n, rig)
+    for set_, chars in FRESH.items():
+        if not os.path.isdir(os.path.join(RAW, set_)):
+            continue
+        for n in chars:
+            fresh(set_, n, rig)
+        ships(set_, rig)
+        for b in ['bg-rostwueste', 'bg-weltraum']:
+            fresh_bg(set_, b)
     hb = Image.open(os.path.join(RAW, 'hand', 'bg-rostwueste.png')).convert('RGB')
     hb.resize((1600, round(1600 * hb.height / hb.width)), Image.LANCZOS).save(os.path.join(DST, 'hand-bg-rostwueste.webp'), 'WEBP', quality=80)
     pb = Image.open(os.path.join(RAW, 'pixel', 'bg-rostwueste.png')).convert('RGB')

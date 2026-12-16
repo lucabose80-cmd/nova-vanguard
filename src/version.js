@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.154';
+export const APP_VERSION = '0.9.155';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.155',
+    date: '2026-12-16',
+    changes: [
+      'Grafik-Pilot (Vergleichsseite, noch nicht im Spiel): komplett neu gezeichnete Figuren, Wüste und Schiffe ohne KI-Vorlage, einmal handgezeichnet und einmal als echte Pixel-Art auf festem Raster. Neu: Raumschiff-Ansicht mit Kreuzer, Eskorten, Piraten-Raidern und Station.',
+    ],
+  },
   {
     version: '0.9.154',
     date: '2026-12-16',

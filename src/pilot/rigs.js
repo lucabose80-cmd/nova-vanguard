@@ -269,3 +269,57 @@ export function shipPose(T) {
     turm: { r: Math.sin(T * 0.9) * 6 },
   };
 }
+
+// ---------- Neu gezeichnete Sätze (h2, p2): Gelenke automatisch aus den Teilgrößen ----------
+// Torso: Hals oben Mitte, Schultern im oberen Fünftel, Hüften unten. Arme und Beine hängen an ihrem oberen Ende,
+// Kopf am unteren Ende. Waffe und Schild sitzen mit ihrer Mitte in der Hand. `fix` erlaubt Korrekturen je Figur.
+const FRESH_FIX = {
+  h2: {
+    bollwerk: { armL: { at: [0.2, 0.2] }, armR: { at: [0.8, 0.2] }, waffe: { pivot: [0.75, 0.4] } },
+    koloss: { kopf: { at: [0.5, 0.16] }, waffe: { pivot: [0.35, 0.6] } },
+    fallensteller: { waffe: { at: [0.5, 0.35], r: 0 } },
+    varok: { waffe: { pivot: [0.68, 0.45] }, kopf: { at: [0.42, 0.12] } },
+  },
+  p2: {
+    bollwerk: { waffe: { pivot: [0.6, 0.5] } },
+    koloss: { waffe: { pivot: [0.5, 0.35] } },
+    fallensteller: {},
+    varok: { waffe: { pivot: [0.7, 0.35] }, kopf: { at: [0.45, 0.14] } },
+  },
+};
+
+export function buildFreshRig(set, id, m) {
+  const fx = FRESH_FIX[set]?.[id] ?? {};
+  const T = m.torso;
+  const rel = (part, p) => [m[part].w * p[0], m[part].h * p[1]];
+  const at = (k, def) => (fx[k]?.at ? rel('torso', fx[k].at) : def);
+  const pv = (k, def) => (fx[k]?.pivot ? rel(k, fx[k].pivot) : def);
+  const parts = {
+    torso: { pivot: [T.w * 0.5, T.h * 0.86], z: 3 },
+    kopf: P('torso', at('kopf', [m.torso.oben[0], T.h * 0.07]), pv('kopf', [m.kopf.unten[0], m.kopf.h * 0.9]), 4),
+    armL: P('torso', at('armL', [T.w * 0.16, T.h * 0.2]), pv('armL', [m.armL.oben[0], m.armL.h * 0.1]), 5),
+    armR: P('torso', at('armR', [T.w * 0.84, T.h * 0.2]), pv('armR', [m.armR.oben[0], m.armR.h * 0.1]), 2.8),
+    beinL: P('torso', [T.w * 0.32, T.h * 0.84], [m.beinL.oben[0], m.beinL.h * 0.08], 1),
+    beinR: P('torso', [T.w * 0.68, T.h * 0.84], [m.beinR.oben[0], m.beinR.h * 0.08], 2),
+  };
+  const handL = [m.armL.unten[0], m.armL.h * 0.92], handR = [m.armR.unten[0], m.armR.h * 0.92];
+  if (m.waffe) parts.waffe = id === 'fallensteller'
+    ? P('torso', at('waffe', [T.w * 0.5, T.h * 0.35]), pv('waffe', [m.waffe.w / 2, m.waffe.h / 2]), 0)
+    : P('armL', handL, pv('waffe', [m.waffe.w / 2, m.waffe.h / 2]), id === 'varok' ? 6 : 4.5);
+  if (m.schild) parts.schild = P('armR', handR, [m.schild.w / 2, m.schild.h / 2], 7);
+  if (m.falle) parts.falle = P('armL', handL, [m.falle.w / 2, m.falle.h * 0.25], 5.5);
+  if (m.banner) parts.banner = P('torso', [T.w * 0.8, T.h * 0.12], [m.banner.w * 0.08, m.banner.h * 0.95], 0);
+  const face = id === 'varok' ? -1 : 1;
+  const points = {
+    center: ['torso', T.w / 2, T.h * 0.45],
+    head: ['kopf', m.kopf.w / 2, m.kopf.h * 0.1],
+    hand: ['armL', ...handL],
+    core: m.schild ? ['schild', m.schild.w / 2, m.schild.h / 2] : ['torso', T.w / 2, T.h * 0.45],
+    muzzle: m.waffe && id !== 'fallensteller' ? ['waffe', face > 0 ? m.waffe.w * 0.97 : m.waffe.w * 0.03, m.waffe.h * 0.45] : ['armR', ...handR],
+  };
+  const R = { parts, points, pointsB: RIGS[id].pointsB };
+  const tp = parts.torso.pivot;
+  R.hip = Math.max(...['beinL', 'beinR'].map((n) => parts[n].at[1] - tp[1] + (m[n].h - parts[n].pivot[1]) - 4));
+  R.height = R.hip + (tp[1] - parts.kopf.at[1]) + parts.kopf.pivot[1];
+  return R;
+}

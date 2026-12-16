@@ -75,6 +75,24 @@ for (const [set, style] of Object.entries(RESTYLE)) {
   jobs.push({ id: `${set}/schiff-teile`, stage: 3, size: '2K', aspect: '16:9', refs: ['@schiff-teile'], prompt: `${KEEP} ${style}` });
 }
 
+// Stufe 4: komplett neu gezeichnet, ohne Vorlage (Owner 2026-12-16: „nicht so KI-generiert“, Pixel-Art „nicht nur Filter“).
+// Je Stil: Wüste, 4 ganze Figuren, danach deren Teile-Bögen, Weltraum-Hintergrund und ein Schiffsbogen für die Raumschiff-Ansicht.
+const FRESH = {
+  h2: 'Hand-drawn 2D game art made by a human illustrator for an indie game: brush-and-ink linework with confident, slightly uneven line weight, flat gouache-like color fills with at most two hard-edged shadow tones, limited muted palette (about 8 colors per subject plus one accent), simplified chunky shapes with a strong readable silhouette, very little surface detail. No gradients, no glossy or metallic highlights, no glow, no airbrush, no photo texture, no hyper detail, nothing that looks rendered or AI-generated.',
+  p2: 'Native pixel art drawn pixel by pixel for a 16-bit style game, shown enlarged with nearest-neighbor so every art pixel is a perfect square block of exactly 16x16 image pixels on a strict grid. Limited palette of 16 colors with hue-shifted shading ramps, 1-pixel dark outline, chunky readable shapes, deliberate pixel clusters, no anti-aliasing, no gradients, no blur, no details smaller than one pixel block, no dithering noise.',
+};
+const SIZE_NOTE = { h2: '', p2: ' The character is about 64 art pixels tall.' };
+const SHIPS = 'Four separate spaceships, one in each quadrant of the image with wide magenta gaps, pure side view, all at a similar scale: top-left a small black Legion escort gunship with red light strips facing right; top-right a large black Legion cruiser, long dagger-shaped hull, red engine glow, facing right; bottom-left a rusty scavenger raider gunship with yellow-black hazard stripes and a painted toothy grin, facing left; bottom-right a scavenger station built into a small asteroid with cranes, containers and red banners.';
+for (const [set, style] of Object.entries(FRESH)) {
+  jobs.push({ id: `${set}/bg-rostwueste`, stage: 4, size: '2K', aspect: '16:9', refs: [], prompt: `${style} Wide side-view battlefield background for a 2D side-scrolling game, no characters, no text: a rust-red alien desert with dunes, scattered scrap and the half-buried wreck of a crashed spaceship in the middle distance with some smoke, rock mesas behind, dusty sky with a pale sun upper left. The lower third is a flat, open sand plane where characters will stand.${set === 'p2' ? ' The whole image is about 320x180 art pixels.' : ''}` });
+  jobs.push({ id: `${set}/bg-weltraum`, stage: 4, size: '2K', aspect: '16:9', refs: [], prompt: `${style} Wide space background for a 2D side-view space battle, no ships, no text: deep blue-black space with sparse stars, a soft nebula band, a large rust-colored desert planet in the lower left with a thin atmosphere rim, a small moon upper right.${set === 'p2' ? ' The whole image is about 320x180 art pixels.' : ''}` });
+  for (const [id, c] of Object.entries(CHARS)) {
+    jobs.push({ id: `${set}/${id}-ganz`, stage: 4, size: '2K', aspect: '1:1', refs: [], prompt: `${style} ${c.desc} ${POSE} The character faces ${c.face}.${SIZE_NOTE[set]} ${CHROMA}` });
+    jobs.push({ id: `${set}/${id}-teile`, stage: 5, size: '2K', aspect: '1:1', refs: [`@${set}/${id}-ganz`], prompt: `${style} ${PARTS} Keep exactly the same art style and${set === 'p2' ? ' the same pixel block size' : ' line weight'} as the attached image. ${CHROMA}` });
+  }
+  jobs.push({ id: `${set}/schiffe`, stage: 4, size: '2K', aspect: '16:9', refs: [], prompt: `${style} ${SHIPS}${set === 'p2' ? ' Each ship is about 60 to 90 art pixels long.' : ''} ${CHROMA}` });
+}
+
 // ---- Ablauf
 const stage = Number(arg('stage', 0));
 const only = arg('only');
