@@ -49,7 +49,10 @@ export function spielleiter(world, done, results, log) {
   const fresh = done > 1 ? results.filter((r) => r.joinedSeason === done).length : 0;
   const fallen = results.reduce((n, r) => n + (r.entry?.fallen ?? 0), 0);
   const parts = [];
-  if (byWaves?.entry.stats?.waves) parts.push(`Die Kompanie ${byWaves.name} warf sich ${byWaves.entry.stats.waves} Wellen entgegen.`);
+  const WAVE_CAP = 84; // Tageslimit 12 Wellen x 7 Tage: wer es erreicht, ist gedeckelt, der Rekord sagt dann nichts mehr
+  const capped = active.filter((r) => (r.entry.stats?.waves ?? 0) >= WAVE_CAP);
+  if (capped.length >= 2) parts.push(`${capped.length} Kompanien schöpften das Wellenlimit aus, allen voran ${byWaves.name}.`);
+  else if (byWaves?.entry.stats?.waves) parts.push(`Die Kompanie ${byWaves.name} warf sich ${byWaves.entry.stats.waves} Wellen entgegen.`);
   if (byBastion && byBastion !== byWaves && byBastion.entry.stats?.bastionHours) parts.push(`${byBastion.name} hielt die Bastion ${Math.round(byBastion.entry.stats.bastionHours)} Mannstunden.`);
   if (fresh) parts.push(`${fresh === 1 ? 'Eine Kompanie aus Neuankömmlingen' : `${fresh} neue Kompanien`} stand${fresh === 1 ? '' : 'en'} mit in der Linie.`);
   parts.push(`${fallen} Söldner kamen auf die Ehrenmale.`);

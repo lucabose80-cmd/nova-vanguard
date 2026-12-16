@@ -116,7 +116,7 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Wellen mit Tageslimit 12/Tag, Bastion, Spenden, Funkdienst, Stufen mit Belohnungen (Titel, Banner, Trophäen, Kommandopunkte) (PR 69, v0.9.47).
 - Überlebende: min(halbe Crew, Kontingent); Level-Deckel 40 bzw. 100 im Bunker; Credits-Höchstbetrag (PR 63, v0.9.44). Zusätzlich Schonfrist für Neue (Kontingent 9).
 - Chronik, Zeitrechnung NZ (Saison 1 = 412 NZ), Annalen von Kepler als Story-Archiv (PR 125, v0.9.92), Ehrentitel statt Ranglisten.
-- Spielleiter-Auftrag für Story-Texte und neue Arten: `docs/spielleiter.md`. Mehr-Saisons-Simulation: `world-sim.md` (Projektnotizen).
+- Spielleiter-Auftrag für Story-Texte und neue Arten: `docs/spielleiter.md`. Mehr-Saisons-Simulation: `tools/playtest/world/` (`node tools/playtest/world/run.js --seasons 4 --jobs 4 --out <dir>`, ~5,5 h auf 4 Kernen, Fortsetzen mit `--from N`, fertige Spieler-Chunks werden übersprungen; Bericht mit `report.js`). Lauf 2 (0.9.128, 7 Kompanien, 4 Saisons): keine harten Funde, Ergebnis jede Saison "Gehalten", Idler bleibt bei Galaxie-Stufe 0, Erholung nach der Invasion für Aktive unter 1 h (offen beim Owner). Bericht: Projektordner `playtest/saisons-412-415-lauf2.md`.
 - Sternbruch (collapse): Planetenkarte ändert sich, Kettenreaktion im System (v0.9.78).
 - Späteinsteiger-Fairness (Kriegsarchiv, Frontzulage, Schonfrist, PvP-Deckel; `catchup.js`, PR 92, v0.9.68).
 - Kernfresser als Gegner der Sternbruch-Saison (`devourers`, PR 129, v0.9.95).
@@ -312,3 +312,4 @@ Noch offen:
 - 2026-12-16 (0.9.144): Karte zeigt eigene Flotten im Anflug (`flotilla.mapFleets`: `flying`, `eta`; 🚀-Marker in `SystemMap.jsx`), Orbit-Ring unverändert; großer Bot-Lauf mit Flotten ohne Abstürze (Bericht `playtest/flotten-lauf-0.9.143.md`), Playtest-Test-Timeout 60 s, Fahrzeug-Probe ohne Schein-Ausreißer.
 - 2026-12-16 (0.9.145): Karten-SVG-Text (`map.css`, `.rm-svg/.pm-svg/.sm-svg text`) nutzt `NovaIcons` vor Monospace, damit Emojis (🚀 Anflug usw.) als Pixel-Glyphen erscheinen. Balancing-Beobachtungen aus dem Flotten-Lauf (Bossmauer Z19, Überfälle, Einzeltypen +3-8 %) bewusst unverändert, siehe `playtest/flotten-lauf-0.9.143.md`.
 - 2026-12-16 (0.9.146): Balancing-Nachjustierung aus dem Flotten-Lauf: `BOSS_WEAR` step 0,07/max 0,8 (casualAuto Fabrikruinen 27,0 h -> 21,5 h, Optimierer unverändert), `RAID.steal` 0,04, `MIX_BONUS` 0,09 in `matchup.js` (Monokultur-Befund weg). Neue Datei `docs/balancing.md`.
+- 2026-12-16 (0.9.147): Mehr-Saisons-Simulation Lauf 2 ausgewertet, Resume-Fix im Tool, Spielleiter-Chronik bei Wellenlimit.
