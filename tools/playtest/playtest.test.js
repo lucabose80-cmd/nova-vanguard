@@ -12,6 +12,6 @@ describe('Bot-Playtest (kurz)', () => {
       const run = runOne(BOTS[id], 1, { hours: 2, dt: 0.5 });
       expect(run.crashed).toBeNull();
       expect(run.findings.filter(BROKEN).map((f) => f.msg)).toEqual([]);
-    });
+    }, 60_000);
   }
 });

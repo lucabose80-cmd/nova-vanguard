@@ -117,6 +117,13 @@ describe('Orbit und Abfangen', () => {
     expect(m.some((x) => x.kind === 'incoming' && x.pid === 'w2')).toBe(true);
     expect(fleetsBySystem(s).s2.own).toBeTruthy();
   });
+  it('Karte markiert eigene Flotte im Anflug (flying, eta) und danach im Orbit', () => {
+    const s = base();
+    s.fleet.cruisers[0].op = { planet: 'w2', total: 1000, left: 900, travel: 300 };
+    expect(mapFleets(s).find((x) => x.kind === 'own')).toMatchObject({ flying: true, eta: 200, pid: 'w2' });
+    s.fleet.cruisers[0].op.left = 600;
+    expect(mapFleets(s).find((x) => x.kind === 'own').flying).toBeUndefined();
+  });
 });
 
 describe('Kreuzertypen und Stations-Ausrichtungen', () => {
