@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.133';
+export const APP_VERSION = '0.9.134';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.134',
+    date: '2026-12-16',
+    changes: [
+      'Lager: Die Begleiter der Fahrzeug-Armee stehen im Bodenlager in einer eigenen Reihe vorn und sind deutlich größer und besser zu sehen',
+    ],
+  },
   {
     version: '0.9.133',
     date: '2026-12-16',
