@@ -32,7 +32,7 @@ export const OFFLINE_RATE = 0.75;
 // teamStats, damit Galaxiekrieg/PvP (rechnen mit teamStats) davon unberührt bleiben.
 // Zermürbung: Jede verlorene Bossschlacht kostet den Gebietsboss dauerhaft etwas Leben (bis max).
 // Schutz für schwächere oder weniger taktische Spieler: Niemand bleibt ewig vor einem Boss hängen.
-export const BOSS_WEAR = { step: 0.06, max: 0.7, atkShare: 0.6 };
+export const BOSS_WEAR = { step: 0.07, max: 0.8, atkShare: 0.6 };
 export const RALLY = { duration: 90, cooldown: 90, atk: 0.3, credits: 0.5 };
 
 let idCounter = 0;

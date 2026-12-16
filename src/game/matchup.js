@@ -33,6 +33,8 @@ export const CLASS_EDGE = {
   // Sanitäter halten Jäger-Hinterhalte aus, sind aber Ziel für Sturm und Scharfschützen
   medic: { hunter: 0.5, sniper: -0.5, soldier: -0.5, engineer: -0.5 },
 };
+/** Gemischter Trupp: bis +9 % gegenüber einer Monokultur (je Klasse mehr 2,25 %, ab 5 Klassen voll). Ausgleich, weil 5× Techniker/Scharfschütze/Sturm roh stärker sind. */
+export const MIX_BONUS = 0.09;
 export const CLASS_EDGE_SCALE = 0.35; // bis ±35 % bei kompletter Klassen-Überlegenheit
 
 /** Fraktionsvorteil eines Einzelnen gegen einen Einzelnen: +1, −1 oder 0. */
@@ -68,7 +70,8 @@ export function matchup(A, B) {
   const c = avgPairs(A, B, (a, b) => classEdge(a.classId, b.classId));
   // exp hält den Faktor symmetrisch: f(A,B) * f(B,A) = 1
   const doc = (T) => T.reduce((sum, x) => sum + Math.log(ORIGIN_DOCTRINE[x.origin] ?? 1), 0) / Math.max(1, T.length);
-  const factor = Math.exp(Math.log(1 + ORIGIN_EDGE) * o + Math.log(1 + CLASS_EDGE_SCALE) * c + doc(A) - doc(B));
+  const mix = (T) => Math.min(1, (new Set(T.map((x) => x.classId)).size - 1) / 4);
+  const factor = Math.exp(Math.log(1 + ORIGIN_EDGE) * o + Math.log(1 + CLASS_EDGE_SCALE) * c + doc(A) - doc(B) + Math.log(1 + MIX_BONUS) * (mix(A) - mix(B)));
   return { factor, origin: o, class: c, reasons: matchupReasons(A, B) };
 }
 

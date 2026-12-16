@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.145';
+export const APP_VERSION = '0.9.146';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.146',
+    date: '2026-12-16',
+    changes: [
+      'Balancing: Bossmauer abgemildert. Jede verlorene Bossschlacht zermürbt den Gebietsboss stärker (7 % statt 6 %, bis höchstens 80 % statt 70 %), Gelegenheitsspieler mit Auto-Upgrade schaffen Kepler-7 / Fabrikruinen nach rund 21 h statt 27 h',
+      'Balancing: Ein verlorener Basis-Überfall kostet 4 % statt 2 % der Credits (Missionsbeute-Raub unverändert)',
+      'Balancing: Gemischte Trupps bekommen im Gefecht bis zu +9 % gegenüber Einheiten-Monokulturen (je weitere Klasse, ab 5 Klassen voll), damit 5× Techniker/Scharfschütze/Sturmsoldat den gemischten Trupp nicht mehr schlagen',
+    ],
+  },
   {
     version: '0.9.145',
     date: '2026-12-16',

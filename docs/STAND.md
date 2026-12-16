@@ -53,7 +53,7 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Teamsynergien (v0.7.x/0.9.8). Regel: Jeder Bonus braucht eine eigene, sichtbare Mechanik; ein Test verbietet doppelte Werteschlüssel (`engine.test.js`).
 - Gegnerangriffe mit Konter-Logik (Schilde, Bollwerk blockt Nahkampf, Sanitäter gegen Gift, unblockbare Angriffe, unterbrechbare Ladeangriffe). Boss-Aufklärung zeigt Konter vor dem Kampf. (`data.js` ATTACKS/BOSS_ATTACKS, `engine.js` resolveAttack, `BossIntel.jsx`; v0.7.0)
 - Rückzug-Softlock-Schutz: 3 Niederlagen ohne Abschuss führen eine Zone zurück (v0.9.1).
-- Gebietsboss-Zermürbung: jede verlorene Bossschlacht senkt das Boss-Leben, max. 70 % (`BOSS_WEAR`, v0.9.27).
+- Gebietsboss-Zermürbung: jede verlorene Bossschlacht senkt das Boss-Leben, max. 80 % (`BOSS_WEAR` step 7 %, v0.9.27, nachjustiert v0.9.146, Details `docs/balancing.md`).
 - Sturmbefehl (Aktiv-Bonus gegen normale Gegner), Versorgungsabwürfe alle 240 s (v0.9.20).
 - Matchup-Konter Fraktion und Klasse (`matchup.js`, ±20 % bzw. ±35 %; v0.9.10/0.9.12).
 - Level-Deckel 15 bzw. 50 (v0.9.89), Meilensteine x2 Schaden bei Level 25/50/100.
@@ -311,3 +311,4 @@ Noch offen:
 - 2026-12-16 (0.9.143): Chronik-Einträge für Angriffe auf eroberte Planeten, Push-Kanal `default` in der APK, APK-Prüfung (Stand siehe `docs/push-und-apk-anmeldung.md`).
 - 2026-12-16 (0.9.144): Karte zeigt eigene Flotten im Anflug (`flotilla.mapFleets`: `flying`, `eta`; 🚀-Marker in `SystemMap.jsx`), Orbit-Ring unverändert; großer Bot-Lauf mit Flotten ohne Abstürze (Bericht `playtest/flotten-lauf-0.9.143.md`), Playtest-Test-Timeout 60 s, Fahrzeug-Probe ohne Schein-Ausreißer.
 - 2026-12-16 (0.9.145): Karten-SVG-Text (`map.css`, `.rm-svg/.pm-svg/.sm-svg text`) nutzt `NovaIcons` vor Monospace, damit Emojis (🚀 Anflug usw.) als Pixel-Glyphen erscheinen. Balancing-Beobachtungen aus dem Flotten-Lauf (Bossmauer Z19, Überfälle, Einzeltypen +3-8 %) bewusst unverändert, siehe `playtest/flotten-lauf-0.9.143.md`.
+- 2026-12-16 (0.9.146): Balancing-Nachjustierung aus dem Flotten-Lauf: `BOSS_WEAR` step 0,07/max 0,8 (casualAuto Fabrikruinen 27,0 h -> 21,5 h, Optimierer unverändert), `RAID.steal` 0,04, `MIX_BONUS` 0,09 in `matchup.js` (Monokultur-Befund weg). Neue Datei `docs/balancing.md`.
