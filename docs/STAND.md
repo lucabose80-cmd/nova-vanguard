@@ -5,7 +5,7 @@ Sie soll so geschrieben sein, dass jemand (Mensch oder KI, auch in einer neuen S
 
 **Pflicht bei jedem PR:** Wer etwas Neues baut, ändert oder abschließt, trägt es hier ein (Abschnitt Features, Änderungen an Regeln, Offen-Liste). Siehe auch `CLAUDE.md`.
 
-- Stand dieser Datei: Version **0.9.130** (develop, 2026-12-16)
+- Stand dieser Datei: Version **0.9.131** (develop, 2026-12-16)
 - Changelog: `src/version.js` (`CHANGELOG`, neueste Version oben)
 - Detaildokumente zu einzelnen Systemen: `docs/` (Spielleiter, Fortschrittskurve, Push/APK-Anmeldung, Widgets)
 
@@ -85,6 +85,8 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Wachen fest einteilbar (v0.9.56).
 - Wrack-/Neubau-Animationen und Zwischensequenzen (`cutscenes.js`, `cutsceneArt`).
 
+- Besatzung der Kampagnenplaneten (v0.9.130, `src/game/occupation.js`, UI `PlanetMap.jsx`): Ist Kepler-7/Hyperion ganz erobert, zeigt die Planetenkarte die Besatzung statt Zonen-Fortschritt. Garnison nutzt `war.garrisons[pid]` (`toggleGarrison` erlaubt Kampagnenplaneten), Bonus `OCC_BONUS` (nur mit Garnison, ab 40 % bei einem Posten, voll bei voller Garnison, fließt über `warBonus` ein), Haltezeit `state.occ[pid].since`. `sacrificePlanet` (Hyperion, nicht die Heimatwelt): Punkte wie `abandonPoints`, Zonen werden zurückgesetzt, Garnison frei. Bot besetzt die Planeten. Offen: unbesetzte Planeten werden noch nicht von Ereignissen angegriffen.
+
 ### 3.5 Raumfahrt: Schiff, Station, Kreuzer, Flotten
 - Raumschiff: nach ganz Kepler-7, Pflicht für Hyperion und den Krieg (`fleet.js`, v0.9.78).
 - Station mit 1–3 Docks, Ausbau, Verlegen (3x Stationspreis, 8 h), braucht einen ganz besetzten Kriegsplaneten.
@@ -160,7 +162,7 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 
 ---
 
-### 3.13a Story, Szenen-Ort und Galaxie-Meldungen (v0.9.130)
+### 3.13a Story, Szenen-Ort und Galaxie-Meldungen (v0.9.131)
 - Zwischensequenzen zeigen den Ort (`src/game/place.js` `placeNow`, Badge in `Cutscene.jsx`: Planetenbild + Zeile). Orbit-Szenen (Schiff, Station, Kreuzer) nennen Bastion und System. Kriegsszenen aus `moments.js` geben den Planeten des Ereignisses mit (`scene.place`). Annalen-Wiedergaben haben `noPlace`.
 - Story-Texte kennen Station, Schiff und andere Kompanien (`story.js` `situationLine`, an Kapiteltexte angehängt); das Invasions-Ende erwähnt zerstörte Bastion/Kreuzer. Alle Szenentexte laufen durch `withHome` (eigener Heimatplanet statt festem „Kepler-7“).
 - Galaxie-Meldungen (`src/game/news.js`, Firestore-Sammlung `news`, Regeln in `firestore.rules`): Eroberung eines Planeten (HQ) oder zerschlagene Rivalen-Station wird von der eigenen Kompanie gemeldet (`useOnline` newsOut, gemerkt in localStorage), andere sehen Banner (`MomentToasts`) und eine Liste in den Annalen. Kontingent: nur neue Einträge, Abfrage mit dem Roster-Takt. Owner-Schritt: Regeln neu veröffentlichen.
@@ -252,7 +254,7 @@ Noch offen:
 ---
 
 ## 7. Änderungsverlauf dieser Datei
-- 2026-12-16 (0.9.130): Story/Szenen an Systeme angepasst, Szenen zeigen den Ort, Galaxie-Meldungen über Firestore (siehe 3.13a).
+- 2026-12-16 (0.9.131): Story/Szenen an Systeme angepasst, Szenen zeigen den Ort, Galaxie-Meldungen über Firestore (siehe 3.13a).
 - 2026-12-16 (0.9.114): erstmals angelegt, aus Projektgedächtnis, Changelog und Repo-Dokumenten zusammengeführt. Rückmeldungen des Owners zu 0.9.105 aufgenommen.
 - 2026-12-16 (0.9.115): Offen-Liste mit bereits umgesetzten Punkten aus PR 146–153 abgeglichen.
 - 2026-12-16 (0.9.120): Verständlichkeits-Arbeit (Guides, Lager-Kacheln, Bonus-Chips) eingetragen, Offen-Punkte 3–10 aktualisiert.
@@ -262,3 +264,4 @@ Noch offen:
 - 2026-12-16 (0.9.125): Szenen-Vereinheitlichung. Gemeinsame abgesicherte Zeichenschleife `src/pixel/sceneLoop.js` (`startLoop`, try/catch je Bild, immer nächstes Bild geplant) in Kampf, Lager, Raumschlacht und Cutscene. `cutsceneArt.finish()` gibt allen 40 Cutscene-Themen denselben Abschluss (Verlauf-Himmel, Horizontdunst, Korn, Raster, Vignette, Balken oben und unten). Cutscene blendet zwischen Bildern über, Fortschrittspunkte. CSS am Ende von `styles.css`: gleiche Vignette/Innenkante für `.arena`, `.camp-view`, `.space-canvas-wrap`. Neue Szenen: nur Thema in `cutsceneArt.js` ergänzen, der Look kommt automatisch.
 - 2026-12-16 (0.9.126): Karten aufgeräumt (Galaxie entrümpelt, Gebietskarte angeglichen).
 - 2026-12-16 (0.9.129): System- und Planetenkarte beruhigt.
+- 2026-12-16 (0.9.130): Besatzung der Kampagnenplaneten, Opfern von Hyperion.

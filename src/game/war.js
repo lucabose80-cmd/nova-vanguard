@@ -20,6 +20,7 @@ import { pvpOpen, calmOn } from './season.js';
 import { CATCHUP, mentorFloor } from './catchup.js';
 import { metaCombat } from './meta.js';
 import { lanes, typeFx, attackDefMult, holdDefMult, normalizeSector, isMoon } from './world.js';
+import { occBonus, campaignCleared, syncOccupation } from './occupation.js';
 import { PLAYER, FACTIONS, SECTOR, WAR, COMMAND_TREE, PLANET_BONUS, JUMPS, SYSTEMS, HOME_SYSTEM, SYSTEM_BONUS_PVP_KEYS } from './warData.js';
 
 export const PLAYER_ID = PLAYER;
@@ -339,6 +340,7 @@ export function systemBonus(state) {
 export function warBonus(state, { pvp = false } = {}) {
   const total = {};
   if (!state.war) return total;
+  for (const [k, v] of Object.entries(occBonus(state))) total[k] = (total[k] ?? 0) + v;
   for (const { bonus } of warBonusList(state)) for (const [k, v] of Object.entries(bonus)) total[k] = (total[k] ?? 0) + v;
   for (const [k, v] of Object.entries(systemBonus(state))) if (!pvp || SYSTEM_BONUS_PVP_KEYS.includes(k)) total[k] = (total[k] ?? 0) + v;
   return total;
@@ -667,12 +669,14 @@ function setOwner(war, pid, idx, owner) {
 /** Garnison setzen: Mitglieder aus dem Kader, die nicht im Einsatzteam sind. */
 export function setGarrison(state, pid, ids) {
   const war = getWar(state);
-  if (!war.sector[pid] || (playerRegions(war, pid) === 0 && hqOwner(war.sector[pid]) !== PLAYER)) return state;
+  const campaign = campaignCleared(state, pid); // Kampagnenplanet (Kepler-7, Hyperion): erobert = besetzbar
+  if (!campaign && (!war.sector[pid] || (playerRegions(war, pid) === 0 && hqOwner(war.sector[pid]) !== PLAYER))) return state;
   const clean = ids
     .filter((id) => state.roster.some((c) => c.id === id) && !state.team.includes(id))
     .filter((id) => !Object.entries(war.garrisons).some(([p, list]) => p !== pid && list.includes(id)))
     .slice(0, WAR.garrisonSize);
-  return { ...state, war: { ...war, garrisons: { ...war.garrisons, [pid]: clean } } };
+  const next = { ...state, war: { ...war, garrisons: { ...war.garrisons, [pid]: clean } } };
+  return campaign ? syncOccupation(next, pid) : next;
 }
 
 export function toggleGarrison(state, pid, charId) {

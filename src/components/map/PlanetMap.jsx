@@ -7,6 +7,11 @@ import PlanetGlobe from './PlanetGlobe.jsx';
 import { BASE_TIERS, baseLevel, nextTierHint } from '../../game/base.js';
 import { baseIconName } from '../../pixel/icons.js';
 import { lookOf } from '../../game/world.js';
+import * as O from '../../game/occupation.js';
+import * as W from '../../game/war.js';
+import { WAR } from '../../game/warData.js';
+import { CLASSES } from '../../game/data.js';
+import { fmtDuration } from '../format.js';
 
 /** Befreiung aller Gebiete eines Planeten (0..1 je Gebiet). */
 export function regionLiberation(game, planetId, regionId) {
@@ -15,7 +20,7 @@ export function regionLiberation(game, planetId, regionId) {
 }
 
 /** Weltkarte: der Planet als Kugel aus Sektoren, aufgeteilt in seine Gebiete. */
-export default function PlanetMap({ game, planetId, wide, onOpen }) {
+export default function PlanetMap({ game, planetId, wide, onOpen, actions }) {
   const planet = WORLD.find((p) => p.id === planetId);
   const loc = game.location;
   const [sel, setSel] = useState(loc.planet === planetId ? loc.region : planet.regions[0].id);
@@ -44,7 +49,8 @@ export default function PlanetMap({ game, planetId, wide, onOpen }) {
 
   return (
     <div className={`planet-map ${wide ? 'wide' : ''}`}>
-      <div className="rm-head">
+      {O.campaignCleared(game, planetId) && <OccupationHead game={game} planet={planet} />}
+      {!O.campaignCleared(game, planetId) && <div className="rm-head">
         <div>
           <div className="rm-title">
             {planet.icon} {planet.name}
@@ -57,8 +63,8 @@ export default function PlanetMap({ game, planetId, wide, onOpen }) {
           <b>{Math.floor(total * 100)} %</b>
           <span>befreit</span>
         </div>
-      </div>
-      <div className="lib-bar"><i style={{ width: `${total * 100}%` }} /></div>
+      </div>}
+      {!O.campaignCleared(game, planetId) && <div className="lib-bar"><i style={{ width: `${total * 100}%` }} /></div>}
       {hasBase && (
         <div className="muted pg-hint">
           {tier.icon} {tier.name} im Gebiet {planet.regions[0].name}
@@ -90,7 +96,17 @@ export default function PlanetMap({ game, planetId, wide, onOpen }) {
           <div className="muted pg-hint">↔ Wischen dreht den Planeten · Tippen wählt ein Gebiet</div>
         </div>
 
-        {cur && (
+        {O.campaignCleared(game, planetId) && (
+          <div className="rm-info card occ-card">
+            <Occupation game={game} planet={planet} actions={actions} />
+            {cur && (
+              <button className="btn btn-ghost rm-go" onClick={() => onOpen(cur.r.id)}>
+                🗺️ Gebietskarte: {cur.r.name}
+              </button>
+            )}
+          </div>
+        )}
+        {cur && !O.campaignCleared(game, planetId) && (
           <div className="rm-info card">
             <div className="rm-info-head">
               <span className={`rm-badge ${cur.lock ? 'locked' : cur.done ? 'cleared' : 'open'}`}>
@@ -120,6 +136,77 @@ export default function PlanetMap({ game, planetId, wide, onOpen }) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Kopf nach der Eroberung: statt Zonen-Fortschritt der Besatzungsstatus. */
+function OccupationHead({ game, planet }) {
+  const unmanned = O.isUnmanned(game, planet.id);
+  return (
+    <div className="rm-head">
+      <div>
+        <div className="rm-title">
+          {planet.icon} {planet.name}
+        </div>
+        <div className="muted">{unmanned ? '⚠️ Erobert, aber unbesetzt' : '🏰 Erobert und besetzt'}</div>
+      </div>
+      <div className="rm-lib">
+        <b>{Math.round(O.occFill(game, planet.id) * 100)} %</b>
+        <span>besetzt</span>
+      </div>
+    </div>
+  );
+}
+
+/** Besatzung: Garnison aus dem Kader, Bonus, Opfern für Punkte. */
+function Occupation({ game, planet, actions }) {
+  const [confirm, setConfirm] = useState(false);
+  const pid = planet.id;
+  const garrison = W.garrisonOf(game, pid);
+  const bonus = O.OCC_BONUS[pid] ?? {};
+  const f = O.occFactor(game, pid);
+  const pts = O.sacrificePoints(game, pid);
+  const held = O.heldSeconds(game, pid);
+  const fmtB = (k, v) => `+${Math.round(v * 100)} % ${{ credits: 'Credits', hpPct: 'Leben' }[k] ?? k}`;
+  return (
+    <div className="garrison">
+      <h4>
+        🏰 Garnison <span className="muted">{garrison.length}/{WAR.garrisonSize}</span>
+      </h4>
+      <p className="muted">
+        {Object.entries(bonus).map(([k, v]) => fmtB(k, v)).join(', ')}
+        {f > 0 ? ` · aktiv: ${Math.round(f * 100)} %` : ' · erst mit Garnison aktiv'}
+        {held > 0 ? ` · gehalten ${fmtDuration(held)}` : ''}
+      </p>
+      <div className="garrison-chips">
+        {game.roster.filter((c) => !game.team.includes(c.id)).map((c) => {
+          const here = garrison.includes(c.id);
+          const elsewhere = !here && W.isGarrisoned(game, c.id);
+          return (
+            <button key={c.id} className={`chip ${here ? 'on' : ''}`} disabled={elsewhere || (!here && garrison.length >= WAR.garrisonSize)} onClick={() => actions.toggleGarrison(pid, c.id)}>
+              {CLASSES[c.classId]?.icon} {c.name} <small>Lv. {c.level}</small>
+            </button>
+          );
+        })}
+        {game.roster.length === game.team.length && <span className="muted">Alle Kader sind im Einsatzteam.</span>}
+      </div>
+      {O.canSacrifice(game, pid) ? (
+        <div className="abandon">
+          {!confirm ? (
+            <button className="btn btn-small btn-danger" onClick={() => setConfirm(true)}>🔥 Planet opfern: +{pts} ⭐</button>
+          ) : (
+            <div className="row">
+              <span className="muted">Alle Gebiete gehen zurück, Garnison wird frei.</span>
+              <button className="btn btn-small btn-danger" onClick={() => { actions.sacrificePlanet(pid); setConfirm(false); }}>Opfern</button>
+              <button className="btn btn-small btn-ghost" onClick={() => setConfirm(false)}>Nein</button>
+            </div>
+          )}
+          <div className="muted">Punkte erst nach {WAR.minHoldHours} Std. Besatzung, mehr je länger gehalten. Wiederholung halbiert.</div>
+        </div>
+      ) : (
+        <div className="muted">Heimatwelt: kann nicht geopfert werden.</div>
+      )}
     </div>
   );
 }

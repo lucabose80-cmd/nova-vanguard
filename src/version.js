@@ -1,13 +1,21 @@
-export const APP_VERSION = '0.9.130';
+export const APP_VERSION = '0.9.131';
 
 export const CHANGELOG = [
   {
-    version: '0.9.130',
+    version: '0.9.131',
     date: '2026-12-16',
     changes: [
       'Zwischensequenzen nennen und zeigen den Ort: links oben steht, wo die Kompanie gerade ist (z. B. „Kepler-7 · Rostwüste“, im Orbit „Bastion · Nova-System“), mit einem kleinen Bild des Planeten. Eroberungs- und Verlustszenen zeigen den Planeten und das Gebiet des Ereignisses',
       'Story an alle Systeme angepasst: Kapiteltexte kennen jetzt Station und Schiff sowie andere Kompanien; das Ende der Invasion zerstört auch die Bastion und die Kreuzer; die Einleitung erwähnt eigene Heimatwelten, Schiff, Station und Rivalen. Szenen mit festem „Kepler-7“ nutzen jetzt den eigenen Heimatplaneten, erster Boss und erster Planet nennen den echten Ort',
       'Neu: Meldungen der Galaxie. Erobert eine Kompanie einen Planeten oder zerschlägt eine Rivalen-Station, sehen es alle anderen als Banner („Kompanie X hat Y erobert.“); die letzten Meldungen stehen in den Annalen. Läuft über Firestore (gratis, ohne Cloud Functions). Owner-Schritt: neue Firestore-Regeln veröffentlichen (Abschnitt news in firestore.rules)',
+    ],
+  },
+  {
+    version: '0.9.130',
+    date: '2026-12-16',
+    changes: [
+      'Besatzung: Ein Kampagnenplanet (Kepler-7, Hyperion), den du Zone für Zone erobert hast, will besetzt werden. Seine Weltkarte zeigt nun statt des Zonen-Fortschritts die Besatzung: Garnison aus dem Kader, Bonus (nur mit Garnison, voll bei voller Besetzung) und Haltezeit',
+      'Hyperion lässt sich wie Kriegsplaneten für Skillpunkte opfern (auch vor einer Verheerung): die Gebiete gehen zurück, die Garnison wird frei. Kepler-7 bleibt als Heimatwelt',
     ],
   },
   {
