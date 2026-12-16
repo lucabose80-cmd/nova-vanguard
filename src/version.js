@@ -1,6 +1,20 @@
-export const APP_VERSION = '0.9.149';
+export const APP_VERSION = '0.9.151';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.151',
+    date: '2026-12-16',
+    changes: [
+      'Bild-Pipeline (Tool): neutraler Stil „konzept“ für Fraktions-Stilblätter, erste 6 Stilblätter erzeugt (liegen im Projektordner, noch nicht im Spiel)',
+    ],
+  },
+  {
+    version: '0.9.150',
+    date: '2026-12-16',
+    changes: [
+      'Bild-Pipeline (Tool): Aufruf ohne eigenen Schlüssel in der Claude-Umgebung (--proxy-key), Hinweis auf die harte Ausgabenobergrenze in AI Studio',
+    ],
+  },
   {
     version: '0.9.149',
     date: '2026-12-16',
