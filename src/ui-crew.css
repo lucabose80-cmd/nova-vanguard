@@ -45,3 +45,5 @@
 .cs-actions .btn { display: flex; align-items: center; justify-content: center; }
 .crew-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .crew-pills .pill { flex: none; padding: 5px 9px; }
+/* Crew-Gruppen (0.9.137): Team / Reserve / Garnison / Alle statt einer langen Liste */
+.crew-filter { margin-bottom: 6px; }

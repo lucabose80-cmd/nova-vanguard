@@ -36,7 +36,29 @@ export default function CrewPanel({ game, actions }) {
   const cap = G.rosterCapacity(game);
   const sheetChar = game.roster.find((x) => x.id === sheetId);
   const usage = G.slotUsage(game);
-  const roster = [...game.roster].sort((a, b) => Number(game.team.includes(b.id)) - Number(game.team.includes(a.id)));
+  const [filterState, setFilterState] = useState(() => {
+    try { return localStorage.getItem('nova-vanguard-crew-filter') || 'team'; } catch { return 'team'; }
+  });
+  const setFilter = (f) => {
+    setFilterState(f);
+    try { localStorage.setItem('nova-vanguard-crew-filter', f); } catch { /* ignore */ }
+  };
+  // Gruppen statt langer Liste: Team, Reserve (frei), Garnison, Alle. Bei kleinem Kader keine Filter.
+  const groupOf = (c) => (game.team.includes(c.id) ? 'team' : isGarrisoned(game, c.id) ? 'garrison' : 'reserve');
+  const counts = { team: 0, reserve: 0, garrison: 0 };
+  for (const c of game.roster) counts[groupOf(c)] += 1;
+  const useFilter = game.roster.length > 8;
+  let filter = useFilter ? filterState : 'all';
+  if (filter !== 'all' && !counts[filter]) filter = 'all';
+  const filterItems = [
+    { id: 'team', label: `Team ${counts.team}` },
+    { id: 'reserve', label: `Reserve ${counts.reserve}` },
+    counts.garrison > 0 && { id: 'garrison', label: `🏰 ${counts.garrison}` },
+    { id: 'all', label: 'Alle' },
+  ].filter(Boolean);
+  const roster = [...game.roster]
+    .filter((c) => filter === 'all' || groupOf(c) === filter || c.id === game.lastRecruit)
+    .sort((a, b) => Number(game.team.includes(b.id)) - Number(game.team.includes(a.id)) || b.level - a.level);
   const synergies = G.synergyStatus(G.teamMembers(game));
   const activeSyn = synergies.filter((s) => s.active);
   const g = G.garage(game);
@@ -60,6 +82,8 @@ export default function CrewPanel({ game, actions }) {
         {hangarOpen && !vehicle && <Pill icon="🚚" tone="alert" data-guide="hangar-chip" onClick={() => setPanel('hangar')}>!</Pill>}
         <Pill onClick={() => setPanel('more')} aria-label="Weiteres">⋯</Pill>
       </PillRow>
+
+      {useFilter && <Segment className="crew-filter" value={filter} onChange={setFilter} items={filterItems} />}
 
       <Segment className="crew-amount" value={amount} onChange={setAmount} items={AMOUNTS.map((a) => ({ id: a, label: a === 'max' ? 'Max' : `×${a}` }))} />
 
