@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.129';
+export const APP_VERSION = '0.9.130';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.130',
+    date: '2026-12-16',
+    changes: [
+      'Besatzung: Ein Kampagnenplanet (Kepler-7, Hyperion), den du Zone für Zone erobert hast, will besetzt werden. Seine Weltkarte zeigt nun statt des Zonen-Fortschritts die Besatzung: Garnison aus dem Kader, Bonus (nur mit Garnison, voll bei voller Besetzung) und Haltezeit',
+      'Hyperion lässt sich wie Kriegsplaneten für Skillpunkte opfern (auch vor einer Verheerung): die Gebiete gehen zurück, die Garnison wird frei. Kepler-7 bleibt als Heimatwelt',
+    ],
+  },
   {
     version: '0.9.129',
     date: '2026-12-16',
