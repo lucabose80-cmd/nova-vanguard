@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.124';
+export const APP_VERSION = '0.9.125';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.125',
+    date: '2026-12-16',
+    changes: [
+      'Kacheln in Crew, Markt und Lager sowie die Flotten- und Belagerungs-Fenster haben jetzt gleiche Flächen, Abstände und Überschriften; Belagerungs-Boni stehen als übersichtliche Liste',
+    ],
+  },
   {
     version: '0.9.124',
     date: '2026-12-16',
