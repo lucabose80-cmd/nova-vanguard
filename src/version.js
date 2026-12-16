@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.137';
+export const APP_VERSION = '0.9.138';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.138',
+    date: '2026-12-16',
+    changes: [
+      'Absturzschutz: Jeder Tab und jedes Fenster hat eine eigene Fehlergrenze mit „Erneut versuchen“, ein Fehler legt nie das ganze Spiel lahm',
+      'Neue Tests prüfen jede Figur, jeden Boss, jedes Fahrzeug, Schiff, Gebiet und jede Zwischensequenz auf Zeichenfehler',
+    ],
+  },
   {
     version: '0.9.137',
     date: '2026-12-16',

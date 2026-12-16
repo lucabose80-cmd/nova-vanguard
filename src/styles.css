@@ -1029,3 +1029,7 @@ body[data-guide-target="rivals"] [data-guide="rivals"] { outline: 2px solid #ffd
 .cutscene-planet { flex: 0 0 auto; width: 20px; height: 20px; border-radius: 50%; background: #556; }
 .annals-news { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid #ffffff22; border-radius: 8px; }
 .annals-news p { margin: 0; font-size: 0.9rem; }
+
+/* Absturzschutz: Ersatzanzeige statt weißem/eingefrorenem Bereich */
+.safe-fallback { margin: 14px; padding: 14px; border: 1px solid var(--panel-border); border-radius: 12px; background: #10142b; text-align: center; display: grid; gap: 8px; justify-items: center; }
+.safe-fallback p { margin: 0; opacity: .75; font-size: 13px; }

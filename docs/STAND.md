@@ -5,7 +5,7 @@ Sie soll so geschrieben sein, dass jemand (Mensch oder KI, auch in einer neuen S
 
 **Pflicht bei jedem PR:** Wer etwas Neues baut, ändert oder abschließt, trägt es hier ein (Abschnitt Features, Änderungen an Regeln, Offen-Liste). Siehe auch `CLAUDE.md`.
 
-- Stand dieser Datei: Version **0.9.131** (develop, 2026-12-16)
+- Stand dieser Datei: Version **0.9.138** (develop, 2026-12-16)
 - Changelog: `src/version.js` (`CHANGELOG`, neueste Version oben)
 - Detaildokumente zu einzelnen Systemen: `docs/` (Spielleiter, Fortschrittskurve, Push/APK-Anmeldung, Widgets)
 
@@ -160,6 +160,14 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Regel-Tests: `npm test` (vitest, viele `*.test.js` neben den Modulen).
 - Online-Regeltest: `firebase emulators:exec --only firestore,auth --project demo-nv "node scripts/online-rules-test.mjs"`.
 
+### 3.15 Absturzschutz und Testnetz (0.9.138)
+- Zeichenschleifen: `src/pixel/sceneLoop.js` (`startLoop`, 0.9.125) fängt Fehler je Bild ab und plant immer das nächste Bild (Kampf, Lager, Raumschlacht, Zwischensequenz).
+- `SafeBoundary` (`src/safe.jsx`, React-Fehlergrenze) umschließt Kampf-Tab, jeden Tab (setzt sich beim Tab-Wechsel zurück), jedes Fenster (`Sheet.jsx`), Toasts, Einführung, Zwischensequenz und Kriegsbericht. Mit „Erneut versuchen“; Zwischensequenz und Bericht gelten bei einem Fehler als erledigt, damit nichts hängen bleibt. Fehler gehen gedrosselt an Sentry. Die oberste Grenze in `main.jsx` bleibt als letztes Netz.
+- Rendertest (`src/pixel/renderAll.test.js`, Schein-Canvas `src/testing/fakeCanvas.js`, läuft in `npm test`): baut und zeichnet jede Figur, jeden Gegner und Boss, jede Klasse/Unterklasse/Herkunft, jedes Gebiet mit Zonen, jedes Fahrzeug in jedem Skin, jedes Schiff, jeden Kreuzertyp, Lagerbilder und alle Zwischensequenzen. Neue Figuren, Fahrzeuge, Szenen und Themen werden dadurch automatisch mitgeprüft.
+- Browser-Rauchtest (lokal, nicht in `npm test`): `npm run dev -- --port 5199`, dann `node tools/smoke/smoke.mjs <save.json>` (Spielstand z. B. `node tools/readability/mksave.mjs 24 /tmp/save-24.json`; Handy und PC getrennt mit `DEV=handy-390` bzw. `DEV=pc-1440`). Läuft alle Gebiete (Zone 1 und Boss 20) und alle Tabs samt Knöpfen ab und meldet Seiten-/Konsolenfehler und Ersatzanzeigen. Stand 0.9.124: 450 Prüfungen, keine Befunde. Dauer ca. 12 Minuten je Gerät; nicht im Hintergrund laufen lassen und dann den Turn beenden.
+
+---
+
 ---
 
 ### 3.13a Story, Szenen-Ort und Galaxie-Meldungen (v0.9.132)
@@ -286,3 +294,4 @@ Noch offen:
 2. `dist/index.html` mit Python so umbauen, dass alle CSS- und JS-Dateien eingebettet sind (Firebase-Chunks sind lazy und laufen im Artifact nicht).
 3. Ergebnis nach `/home/claude` kopieren und mit `publish_files` auf den Artifact-Slug `fd0008f7-b20c-45ce-ba65-7e4768eae238` veröffentlichen (`base_version` aus `get_artifact`).
 - 2026-12-16 (0.9.134): Armee-Begleiter im Bodenlager in eigener Reihe vorn (`campScene.js` view.army, `CampPanel.jsx`).
+- 2026-12-16 (0.9.138): Absturzschutz (SafeBoundary), Rendertest und Browser-Rauchtest eingetragen (3.15).
