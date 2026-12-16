@@ -4,3 +4,4 @@ dist
 *.local
 playtest-report
 *-debug.log
+tools/imagegen/out

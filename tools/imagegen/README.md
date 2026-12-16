@@ -1,0 +1,17 @@
+# Bild-Pipeline (Nano Banana / Gemini API)
+
+Vorbereitet, noch nicht benutzt. Konzept und Antworten: `docs/bildgenerierung.md`.
+
+| Schritt | Befehl | Kostet |
+|---|---|---|
+| Menge und Preis anzeigen | `node tools/imagegen/plan.mjs [--batch]` | nichts |
+| Prompts ansehen (Probelauf) | `node tools/imagegen/generate.mjs --style stil2 --group crew --limit 3` | nichts |
+| Erzeugen | dasselbe mit `--live`, Schlüssel nur als `GEMINI_API_KEY` in der Umgebung | ja, mit Bremse |
+| Zerschneiden, freistellen, WebP | `python3 tools/imagegen/slice.py [crew/]` | nichts |
+| Freigeben ins Spiel | `node tools/imagegen/approve.mjs crew/vanguard-terran` | nichts |
+
+- Solange ein Stil nicht `"freigegeben": true` hat, erzeugt `generate.mjs` nur seine 4 Stilproben.
+- Ausgabenbremse: `IMAGEGEN_MAX_RUN_USD` (Standard 3 $) und `IMAGEGEN_MAX_TOTAL_USD` (Standard 35 $), Protokoll in `out/ledger.json`.
+- `out/` (Rohbilder, Prüfordner, Protokoll) ist nicht im Repo. Ins Spiel kommt nur `public/art/` nach Freigabe.
+- Bilder, die von Hand (z. B. in Antigravity) entstehen, als `out/raw/<job-id>.png` ablegen; `node tools/imagegen/plan.mjs --json` listet alle IDs.
+- Stil-Anker: 2-3 freigegebene Bilder als `styles/<stil>/anker-1.png` usw. ablegen; sie gehen bei jedem Auftrag als Referenz mit.

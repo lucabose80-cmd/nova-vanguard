@@ -1,0 +1,157 @@
+# Bildgenerierung mit Nano Banana: Konzept und Pipeline
+
+Stand 2026-12-16 (v0.9.148). **Vorbereitet, noch kein Bild erzeugt, kein Geld ausgegeben.** Der Stil ist noch offen (Owner).
+Werkzeuge: `tools/imagegen/` (Bedienung siehe `tools/imagegen/README.md`).
+
+## Grundsätze
+
+- **Nie Generierung zur Laufzeit.** Alle Bilder entstehen vorab am Rechner, werden geprüft, freigegeben und als WebP unter `public/art/` mit dem Spiel ausgeliefert (auch per OTA). Spieler lösen nie einen API-Aufruf aus, das Spiel braucht keinen Schlüssel.
+- **Kein Schlüssel im Repo.** `generate.mjs` liest nur `GEMINI_API_KEY` (oder `GOOGLE_API_KEY`) aus der Umgebung. `tools/imagegen/out/` ist in `.gitignore`.
+- **Prüfordner mit Freigabe.** Rohbild (`out/raw/`) → zerschneiden/freistellen (`out/review/`) → Owner oder Thread schaut drüber → `approve.mjs` kopiert nach `public/art/` und schreibt `public/art/manifest.json`. Nur Freigegebenes kommt ins Spiel.
+- **Integration vor Effekt** (Owner-Regel): ein Stil-Anker (2-3 freigegebene Bilder) geht bei jedem Auftrag als Referenz mit. Festes Licht (oben links, kühles Randlicht rechts), feste Perspektive (Seitenansicht leicht von oben, Crew schaut nach rechts, Gegner nach links), Palette je Gebiet. Bodenschatten, Farbstimmung je Gebiet und Zone (Verdüsterung, roter Bosshimmel) legt weiterhin der Code darüber, damit Figuren und Hintergrund wie aus einem Guss wirken.
+- **Freisteller auf Magenta.** Bildmodelle liefern echte Transparenz nicht zuverlässig. Daher wird auf flachem `#FF00FF` erzeugt und in `slice.py` freigestellt (inkl. Farbsaum-Korrektur).
+- **Dateigrößen im Blick.** Figurenteile max. 256 px, Hintergründe max. 1280 px, WebP Qualität 82. Ziel unter ~15 MB für alles; später je Gebiet nachladen, damit das OTA-Paket klein bleibt.
+
+## Preise und Budget (geprüft 2026-12-16)
+
+| Größe | Standard | Batch (halber Preis, langsamer) |
+|---|---|---|
+| 1K | 0,0336 $ | 0,0168 $ |
+| 2K | 0,0504 $ | 0,0252 $ |
+| 4K | 0,113 $ | 0,0567 $ |
+
+Quelle: [ai.google.dev/pricing](https://ai.google.dev/pricing), [techjacksolutions: Nano Banana 3](https://techjacksolutions.com/ai-tools/google-gemini/nano-banana-3-pricing-and-api/). Referenzbilder kosten zusätzlich Eingabe-Tokens (~1120 je Bild, in der Schätzung vorsichtig mit 2 $/Mio. Tokens angesetzt). Ein Gratis-Kontingent für die Bildmodelle gibt es laut Preisseite nicht. Modell-ID laut Quellen `gemini-nano-banana-3`, vor dem ersten Lauf in AI Studio bestätigen (`IMAGEGEN_MODEL`).
+
+**Vor dem ersten Lauf prüfen (Owner):** Gilt das Guthaben von ~40 € (Antigravity/Google) für die Gemini API (AI-Studio-Abrechnung)? Falls es nur in der Antigravity-Oberfläche nutzbar ist, funktioniert die Pipeline trotzdem: Bilder dort erzeugen, als `out/raw/<job-id>.png` ablegen, ab `slice.py` geht alles gleich.
+
+**Ausgabenlimit (Empfehlung):**
+1. Eigenes Google-Cloud-Projekt nur für Bilder, eigener API-Schlüssel, nach Gebrauch löschbar.
+2. Budget-Alarm in Google Cloud Billing bei 10 €, 20 €, 30 €. Achtung: Budgets **warnen** nur, sie stoppen nicht von selbst.
+3. Deshalb harte Bremse im Skript: höchstens 3 $ je Lauf, 35 $ gesamt (`IMAGEGEN_MAX_RUN_USD`, `IMAGEGEN_MAX_TOTAL_USD`), jeder Aufruf steht in `out/ledger.json`. `generate.mjs` ist ohne `--live` immer ein Probelauf, und ohne freigegebenen Stil erzeugt es nur die Stilproben.
+
+## Mengenschätzung (aus den Spieldaten gezählt)
+
+`node tools/imagegen/plan.mjs` zählt direkt aus `data.js`, `planetData.js`, `shipData.js` und `cutscenes.js`. Stand 0.9.147:
+
+| Gruppe | Bilder | Teile | Inhalt |
+|---|---|---|---|
+| Stilproben | 12 | 12 | 3 Stile × 4 gleiche Motive (Figur, Gegner, Hintergrund, Planet) |
+| Crew | 72 | 576 | 12 Unterklassen × 6 Herkünfte, je Bogen 4×2: ganz, Kopf, Torso, 2 Arme, Beine, Waffe, Porträt |
+| Gegner | 29 | 232 | jede Gegnerart als Teile-Bogen |
+| Bosse | 10 | 80 | 10 Gebietsbosse in 2K |
+| Fahrzeuge | 15 | 60 | Rumpf, Turm, Fahrwerk; Fraktions-Skins per Palette im Code |
+| Schiffe/Stationen | 17 | 68 | Schiffsklassen, Kreuzertypen, Stations-Ausrichtungen, Fraktionsflotten |
+| Hintergründe | 50 | 50 | je Gebiet ein Himmel + je Abschnitt eine Bodenebene (Parallaxe) |
+| Lager/Basis | 6 | 6 | Ausbaustufen |
+| Planeten | 51 | 60 | 12 Typen × 4 Grundtexturen + Ebenen für Wolken, Ringe, Krater |
+| Szenen/Events | 76 | 76 | 38 Zwischensequenz-Themen × (Bildtafel + freigestelltes Motiv) |
+| UI-Symbole | 4 | 64 | 4 Bögen à 16 (optional, die Pixel-Schrift gibt es schon) |
+| **Summe** | **342** | **~1280** | |
+
+**Kosten:** einmal alles 14,74 $ (Standard) bzw. 7,37 $ (Batch). Mit der Annahme, dass jedes Bild im Schnitt zweimal erzeugt wird, bis es passt: **~29,50 $ Standard, ~15 $ Batch.** Das Budget von ~40 € (~45 $) reicht also für das ganze Spiel einmal komplett, mit Luft für einen zweiten Anlauf bei einzelnen Gruppen. Neue Inhalte später (neue Klasse, neues Gebiet) kosten jeweils Cent-Beträge.
+
+Batch ist im Skript noch nicht eingebaut (nur Einzelaufrufe). Wird erst ergänzt, wenn der Stil steht und Massenläufe anstehen.
+
+## 1) Wie gehen Animationen?
+
+Drei Wege, im Vergleich:
+
+| Weg | Wie | Gut für | Problem |
+|---|---|---|---|
+| **A: Einzelbilder (Frames)** | KI malt 4-8 Bilder einer Bewegung als Bogen | Explosionen, Mündungsfeuer, Einschläge, Portal | Figuren „flackern“: jedes Bild weicht leicht ab (Gesicht, Rüstung). Teuer je Bewegung × Figur |
+| **B: Bestehendes Skelett (Teile-Animation)** | KI malt die Figur in Teilen (Kopf, Torso, Arme, Beine, Waffe). Das vorhandene Rig in `src/pixel/rig/` bewegt sie wie heute: Idle, Laufen, Angriff, Treffer, Tod | alle Figuren, Gegner, Bosse, Fahrzeuge | Teile müssen an Gelenken sauber passen, daher feste Bogen-Vorlage |
+| **C: Code-Effekte** | Wippen, Rückstoß, Aufblitzen, Wackeln, Partikel, Licht, Parallaxe, Kamerafahrt | alles, was „lebt“: Schilde, Funken, Rauch, Wetter | keins, kostet kein Geld |
+
+**Empfehlung: B + C für alles, A nur für Effekte**, bei denen kleine Abweichungen nicht stören. So bleibt jede Figur in jeder Bewegung dieselbe, und neue Bewegungen kosten keine neuen Bilder.
+
+## 2) Konsistente Zwischensequenzen und Event-Bilder
+
+Ja, das geht, mit drei Regeln:
+
+1. **Figuren-Bibel:** Für wiederkehrende Figuren (Kommandant, Fraktionsführer, Kernmutter, Invasionsgegner) wird einmal ein Referenzbogen erzeugt und freigegeben. Er geht bei jeder Szene als Referenzbild mit, so bleiben Gesicht, Rüstung und Farben gleich.
+2. **Szenen als Ebenen statt Komplettbild:** Jede Szene = Bildtafel (Hintergrund, 2K) + freigestelltes Motiv (Figur/Schiff/Objekt). Der Code setzt sie zusammen, legt Licht und Farbstimmung drüber und bewegt sie (langsamer Zoom, Schwenk, Parallaxe, Partikel, Aufblitzen). Das wirkt wie ein animierter Comic und passt zum heutigen `Cutscene.jsx` (Tippen = weiter, Überblenden).
+3. **Ort passt automatisch:** Event-Szenen (Station angegriffen, Planet erobert, Invasion) nehmen den Hintergrund des **echten Orts** aus dem Vorrat (Planetentyp, Gebiet), passend zu `place.js`. So braucht nicht jedes Ereignis × jeder Ort ein eigenes Bild.
+
+Echte Videos (z. B. Veo) sind teuer, schwer konsistent zu halten und machen das OTA-Paket groß; dafür keine Empfehlung.
+
+## 3) Neue Planeten und Systeme, wenn die Galaxie wächst
+
+Die Galaxie wächst mit der Spielerzahl (`galaxySize.js`, `galaxyGen.js`, Planeten deterministisch aus Seeds). Bilder dafür:
+
+- **Vorab-Vorrat:** 12 Planetentypen × 4 Grundtexturen (Rundum-Projektion 2:1). Die passen direkt in `renderSphere` in `src/pixel/planetSurface.js`, der Globus dreht sie wie heute.
+- **Varianten aus Ebenen und Paletten:** Aus dem Seed des Planeten wählt der Code Grundtextur, Farbton-Drehung (gibt es schon: `world.lookOf`), Wolkenebene, Ringe, Krater, Achsneigung, Lichtfarbe des Sterns. 48 Texturen × 6 Farbtöne × 3 Wolken × Ringe ja/nein ergibt mehrere tausend unterscheidbare Planeten. Die Galaxie hat heute höchstens rund 60 Planeten, auch mit 12 Spielern.
+- **Gebietsszenen** (Bodenebene je Planetentyp) kommen ebenfalls aus dem Vorrat und werden per Palette an den Planeten angepasst.
+- **Nachschub:** Reicht der Vorrat irgendwann nicht mehr (z. B. ein neuer Planetentyp), wird er offline mit derselben Pipeline aufgefüllt und per OTA ausgeliefert. Nie zur Laufzeit.
+
+## 4) Überarbeitung aller Ebenen (Owner 2026-12-16)
+
+Nach dem Stilentscheid wird das ganze Spiel überarbeitet, **zuerst an einem Beispiel**. Drei Ebenen:
+
+1. **Vollbild-Karte** statt kleinem Raster: Galaxie → System → Planet im Vollbild, mit Zoom, Filtern (eigene, Rivalen, Garnisonen, Flotten) und Optionen als Chips plus Bottom-Sheet (Handy zuerst).
+2. **Gebiets- und Zonenszenen:** Gebiet und Zone als begehbare Szene mit Hintergrund je Planetentyp und Gebiet, statt Liste.
+3. **Kampf-Gegenüberstellung überall:** Angreifer links, Verteidiger rechts, mit echten Figuren. Gilt für Garnisonen, Planeten- und Stationsangriffe, PvP-Wiedergaben und Berichte („Während du weg warst“ zeigt die Szene statt nur Text).
+
+### Sichtbare Klasseneffekte, die von den Figuren ausgehen
+
+Owner-Wunsch: Effekte dürfen nicht einfach erscheinen, man muss sehen, wer sie erzeugt. Umsetzung mit Weg B + C (Teile-Animation + Code-Effekte), Bilder nur für Effekt-Texturen:
+
+Owner (2026-12-16): **für alle Klassen**, nicht nur die Beispiele. Jeder Effekt soll Sinn ergeben, sichtbar sein und sich nach Wucht anfühlen (wie in klassischen Klick-Idle-Spielen, aber mit Gebieten und Trupp).
+
+**Alle 12 Unterklassen:**
+
+| Unterklasse | Spielregel (data.js) | Was man sieht |
+|---|---|---|
+| Frontkämpfer | +Leben, +Schaden (nur Werte) | Rückt beim Angriff einen Schritt vor, Sturmgewehr-Salve mit Mündungsfeuer und Hülsen; **hat noch keine eigene Mechanik**, siehe „Klassen schärfen“ |
+| Grenadier | +30 % Schaden, stört Ladeangriffe etwas | Wirft Granate im Bogen, Einschlag mit Druckwelle, Gegner werden kurz zurückgestoßen; beim Ladeangriff lässt der Treffer den Ladebalken zucken |
+| Schildträger | Schildgenerator (Barriere), blockt Nahkampf | Rammt Generator in den Boden, Kuppel wächst aus dem Gerät; Treffer zeichnen Wellen auf die Kuppel; Nahkampf prallt am Schild ab (Funken) |
+| Koloss | +40 % Leben, blockt Nahkampf am stärksten | Stellt sich breit vor den Trupp, Nahkampf-Schläge stoppen an ihm (Stoß-Effekt, er rutscht leicht zurück) |
+| **Schildwall** (2 Bollwerke) | Barriere bis 20 %, halbiert Ladeangriff | Ein Bollwerk allein: nur sein Schild. Mit dem zweiten setzen beide die Schilde auf, Energiebögen laufen von Schild zu Schild und spannen die Kuppel über den Trupp; fällt einer, reißt die Kuppel sichtbar ab |
+| Sanitäter | +30 % Heilung, reinigt Gift | Läuft kurz zum Verletzten, grüne Heilwolke, Gift-Blasen platzen weg |
+| Drohnenarzt | Heildrohne, reinigt Gift | Drohne startet vom Rücken, fliegt zum Verletzten, grüner Strahl, kehrt zurück |
+| Präzisionsschütze | +15 % Schaden, unterbricht Ladeangriffe | Liegt an, Laserpunkt wandert zum Boss, Schuss mit Leuchtspur, Kopftreffer-Blitz; beim Ladeangriff bricht der Ladebalken mit Glassplitter-Effekt |
+| Späher | schwebt, unterbricht Ladeangriffe | Schwebt mit Rückstoßdüsen, markiert das Ziel (Zielkreis), schießt von oben |
+| Jetpack-Jäger | fliegt, +10 % Schaden | Steigt auf, Sturzangriff mit Flammenstrahl der Düsen, landet zurück |
+| Fallensteller | Kopfgeld bei Bossen, Fallen unterbrechen | Holt aus, wirft die Falle im Bogen vor den Boss, sie klappt auf; beim Ladeangriff schnappt sie zu, Boss stolpert, Ladebalken bricht ab; beim Bosssieg fliegen Kopfgeld-Münzen zu ihm |
+| Geschützbauer | Geschütz schießt mit | Kniet, baut das Geschütz Teil für Teil auf (Funken), danach schießt es selbst; wird es zerstört, fällt es auseinander |
+| Saboteur | schwächt Gegner, unterbricht stark | Wirft Störsender an den Gegner, blaue Blitze laufen über ihn, Gegner werden langsamer (sichtbar matter); beim Ladeangriff Kurzschluss, Boss sackt zusammen |
+
+**Gegner und Bosse:** Jede Angriffsart (Salve, Nahkampf, Ladeangriff, Gift …) mit Ausholen, sichtbarem Geschoss oder Schlag und Einschlag am Ziel. Konter sind sichtbar die Antwort darauf: Abfangdrohne schießt Geschosse ab, Bollwerk blockt, Sanitäter reinigt Gift, Unterbrecher brechen den Ladebalken.
+
+**Eigenschaften und Synergien** (Schild, Extraschaden usw.) bekommen ebenfalls ein kleines, eigenes Zeichen an der Figur (Leuchten, Aura, Funken), damit man sieht, wer welchen Bonus bringt.
+
+**Wucht („Impact“)** kommt vor allem aus Code, kostet also keine Bilder: kurzes Einfrieren beim Treffer (Hit-Stop, 40-80 ms), Bildschirm-Wackeln bei schweren Treffern, Rückstoß der Gegner, weißes Aufblitzen des Getroffenen, Schadenszahlen, die aufspringen (kritisch größer und farbig), Funken/Splitter, Hülsen, Staub beim Aufprall, Leuchtspuren. Stärke über die Optionen abschwächbar (Ruhe-Modus), und die Leistung am Handy wird gemessen (`tools/perf`).
+
+### Klassen schärfen (vor den Crew-Bögen)
+
+Regel „jeder Bonus braucht eine eigene, sichtbare Mechanik“: Der **Frontkämpfer** hat heute nur Werte, sein Effekt wäre nicht unterscheidbar. Vorschlag zur Entscheidung durch den Owner (Spieldesign): z. B. „Vorstoß“, er zieht das Feuer der ersten Salve einer Welle auf sich, oder „Sturmangriff“, jede 5. Salve trifft eine ganze Gegnerreihe. Auch beim **Koloss** (fast nur Leben) prüfen, ob „Gegner stoßen ihn nicht zurück, er drängt sie zurück“ als eigene Mechanik sinnvoll ist. Erst danach werden die 72 Crew-Bögen erzeugt, damit die Teile (z. B. Wurfarm, Geschütz-Teile, Falle) zur Mechanik passen.
+
+Dafür braucht jede Figur zusätzliche Teile (Wurfarm-Pose, Falle, Störsender, Geschütz, Drohne als eigene Objekte) und rund 8 Effekt-Bögen (Energiebogen, Explosion, Funken, Heilwolke, Blitze). Das erhöht die Mengenschätzung um etwa 20 Bilder, rund 1 $.
+
+### Pilot-Beispiel (Vorschlag)
+
+**Kepler-7, Gebiet Rostwüste, Abschnitt „Absturzstelle“ bis Boss Kriegsherr Varok**, in einem Durchgang:
+
+- 1 Himmel + 1 Bodenebene, 1 Gegnerart (Schrottbot) und Boss Varok.
+- Trupp aus **Schildträger + Koloss (Schildwall) + Fallensteller + Drohnenarzt + Präzisionsschütze** (5 Bögen), damit Schildwall, Falle, Heilung, Unterbrechen, Wucht-Effekte und Varoks Ladeangriff zu sehen sind.
+- Dieselbe Szene als Garnisons-Verteidigung (Angreifer links, Verteidiger rechts) und eine Zwischensequenz („erster Boss“).
+- Der Kepler-7-Planet im Vollbild aus dem Texturvorrat.
+
+Umfang ~20 Bilder, mit Nachbessern rund **1-2 $**. Läuft parallel zum alten Look hinter einem Schalter in den Optionen, damit der Owner direkt vergleichen kann. Erst nach seinem Okay folgen die restlichen Gruppen.
+
+## Ablauf ab hier
+
+1. Owner wählt Stilrichtung (siehe unten), bestätigt Modell-ID und Abrechnung, legt Budget-Alarm an.
+2. Stilproben: 4 Bilder je Stil (~0,40 $ für alle 3), Owner entscheidet.
+3. Gewählten Stil in `styles/<stil>/style.json` auf `"freigegeben": true`, Stil-Anker ablegen.
+4. Pilot (oben), Owner prüft im Spiel.
+5. Danach Gruppe für Gruppe, jeweils mit Prüfordner, Batch-Modus für Massenläufe.
+
+## Stilrichtungen zur Auswahl
+
+| Nr. | Stil | Stärken | Schwächen |
+|---|---|---|---|
+| 1 | **HD-Pixelkunst** | bleibt nah am heutigen Spiel, aber viel detaillierter; gut lesbar klein | wirkt für manche weiter „retro“ |
+| 2 | **Comic / Graphic Novel** (kräftige Konturen, Zellschattierung) | sehr gut lesbar am Handy, Teile-Animation sieht sauber aus, Szenen wie ein Comic | weniger „realistisch“ |
+| 3 | **Gemalte Konzeptkunst** (halbrealistisch, Pinselstrich) | stimmungsvoll, filmisch, stark für Zwischensequenzen | klein schlechter lesbar, Teile-Animation sichtbarer, Konsistenz schwerer |
+
+Empfehlung: **Stil 2**, weil er am Handy am besten lesbar ist und die Teile-Animation dort am natürlichsten wirkt. Die Prompts für alle drei liegen in `tools/imagegen/styles/`.
