@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.120';
+export const APP_VERSION = '0.9.121';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.121',
+    date: '2026-12-16',
+    changes: [
+      'Auto-Upgrade: Einzelne Figuren (im Steckbrief) und Fahrzeuge (im Hangar, 🤖✔/✖) lassen sich vom Auto-Upgrade ausnehmen',
+    ],
+  },
   {
     version: '0.9.120',
     date: '2026-12-16',
