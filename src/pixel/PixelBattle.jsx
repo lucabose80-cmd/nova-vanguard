@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { safeLoop, resetCtx } from '../safe.jsx';
 import { drawText, shortNum } from './sprites.js';
+import { startLoop } from './sceneLoop.js';
 import { getRig, rigFor, frameAt, hasCharacter, CHARACTERS } from './rig/rig.js';
 import './rig/enemies.js';
 import './rig/purge.js';
@@ -38,6 +38,7 @@ function shadow(ctx, cx, y, w) {
 
 
 function drawFrame(ctx, f, x, y, { flip = false, scale = 1, white = false, alpha = 1 } = {}) {
+  if (!f) return;
   const img = white ? f.white : f.img;
   const w = f.w * scale;
   const h = f.h * scale;
@@ -69,7 +70,6 @@ export default function PixelBattle({ game }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
   const calloutRef = useRef(null);
-  const [sceneDead, setSceneDead] = useState(false);
   const [bonusList, setBonusList] = useState([]);
   const bonusKey = useRef('');
   const [bonusInfo, setBonusInfo] = useState(null);
@@ -828,17 +828,7 @@ export default function PixelBattle({ game }) {
 
       if (vs.trans) drawSnapshotWipe(ctx, canvas, vs.trans);
     };
-    // Abgesichert: ein Zeichenfehler (z. B. fehlende Figur/Pose) friert nie das Spiel ein, die Schleife läuft weiter
-    const stopLoop = safeLoop(frame, {
-      name: 'kampfszene',
-      reset: () => {
-        resetCtx(ctx);
-        vs.trans = null;
-        vs.projectiles.length = 0;
-        vs.particles.length = 0;
-      },
-      onDead: () => setSceneDead(true),
-    });
+    const stopLoop = startLoop(frame, { onError: () => { last = performance.now(); } });
     return () => {
       stopLoop();
       window.removeEventListener('nv-veh-arrival', onArrival);
@@ -849,7 +839,6 @@ export default function PixelBattle({ game }) {
   return (
     <div className="pixel-scene" ref={wrapRef}>
       <canvas ref={canvasRef} />
-      {sceneDead && <div className="scene-dead" role="status">Die Kampfszene ist ausgefallen. Der Kampf läuft im Hintergrund weiter.</div>}
       <div className="boss-callout" ref={calloutRef} />
       {bonusList.length > 0 && (
         <div className="bonus-bar" aria-label="Aktive Boni">

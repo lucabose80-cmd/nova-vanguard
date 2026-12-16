@@ -1,4 +1,4 @@
-import { safeLoop, resetCtx } from '../safe.jsx';
+import { startLoop } from '../pixel/sceneLoop.js';
 import { useEffect, useRef, useState } from 'react';
 import * as B from '../game/base.js';
 import * as G from '../game/engine.js';
@@ -80,7 +80,7 @@ function CampCanvas({ game, stageIdx }) {
       if (rt.raid?.done) rt.raid = null;
       if (rt.banner && rt.banner.t > 3.2) rt.banner = null;
     };
-    return safeLoop(frame, { name: 'lager', reset: () => resetCtx(ctx), maxErrors: 20 });
+    return startLoop(frame);
   }, [stage, stageIdx]);
   return <canvas ref={ref} className="camp-canvas" aria-label={`${stage.name}: ${campDesc(stage.id)}`} />;
 }

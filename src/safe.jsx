@@ -1,8 +1,5 @@
-// Absturzschutz: Zeichenschleifen und Bereiche der Oberfläche dürfen nie das ganze Spiel einfrieren.
-//  - safeLoop: ruft eine Zeichenfunktion pro Bild auf. Wirft sie einen Fehler, wird er (gedrosselt) gemeldet,
-//    der Zeichenzustand zurückgesetzt und im nächsten Bild weitergemacht. Bleibt die Szene dauerhaft kaputt,
-//    stoppt nur diese Schleife; das Spiel selbst läuft weiter (die Spiellogik hängt nicht am Zeichnen).
-//  - SafeBoundary: React-Fehlergrenze für einen Bereich (Tab, Overlay, Szene) mit "Erneut versuchen".
+// Absturzschutz der Oberfläche: SafeBoundary ist eine React-Fehlergrenze für einen Bereich (Tab, Fenster, Overlay)
+// mit "Erneut versuchen". Zeichenschleifen der Pixelszenen sichert src/pixel/sceneLoop.js (startLoop).
 import { Component } from 'react';
 import * as Sentry from '@sentry/react';
 
@@ -15,48 +12,6 @@ export function reportError(name, err, now = Date.now()) {
   console.error(`[${name}]`, err);
   try { Sentry.captureException(err, { tags: { area: name } }); } catch { /* Meldung ist nie wichtiger als das Spiel */ }
   return true;
-}
-
-/**
- * Startet eine abgesicherte Zeichenschleife. draw(now) zeichnet ein Bild.
- * opts: name, reset() (Zeichenzustand zurücksetzen), onDead(err) (nach maxErrors Fehlern in Folge), maxErrors (30).
- * Gibt eine Stopp-Funktion zurück.
- */
-export function safeLoop(draw, { name = 'canvas', reset, onDead, maxErrors = 30, raf = requestAnimationFrame, caf = cancelAnimationFrame } = {}) {
-  let id = 0;
-  let stopped = false;
-  let errors = 0;
-  const tick = (now) => {
-    if (stopped) return;
-    try {
-      draw(now);
-      errors = 0;
-    } catch (err) {
-      errors++;
-      reportError(name, err);
-      try { reset?.(); } catch { /* ignore */ }
-      if (errors >= maxErrors) {
-        stopped = true;
-        try { onDead?.(err); } catch { /* ignore */ }
-        return;
-      }
-    }
-    id = raf(tick);
-  };
-  id = raf(tick);
-  return () => { stopped = true; caf(id); };
-}
-
-/** Setzt den Zustand eines 2D-Kontexts nach einem Fehler mitten im Zeichnen zurück. */
-export function resetCtx(ctx) {
-  if (!ctx) return;
-  try {
-    for (let i = 0; i < 12; i++) ctx.restore();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.shadowBlur = 0;
-  } catch { /* ignore */ }
 }
 
 /** Fehlergrenze für einen Bereich. resetKey ändern (z. B. Tab-Wechsel) setzt sie zurück. */

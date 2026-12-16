@@ -231,21 +231,29 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
       )}
       {labels.map(({ g, p }) => {
         const st = byId[g.id];
+        const on = g.id === selected;
+        const w = on ? lw(g, st) : 44;
         return (
-          <g key={g.id} className={`pm-label ${g.id === selected ? 'sel' : ''}`} onClick={() => tap(g.id)} opacity={Math.min(1, (p.z - 0.3) * 3)}>
-            <rect x={p.x - lw(g, st) / 2} y={p.y - 19} width={lw(g, st)} height="41" rx="5" />
-            <text x={p.x} y={p.y - 1} textAnchor="middle" className="pm-name">
-              {st.locked ? '🔒 ' : st.done ? '✓ ' : ''}
-              {(st.short ?? st.name).toUpperCase()}
-            </text>
-            <text x={p.x} y={p.y + 12} textAnchor="middle" className="pm-pct">{st.label}</text>
-            {st.here && <path d={`M${p.x},${p.y - 21} l-6,-9 h12 Z`} className="zn-squad" />}
+          <g key={g.id} className={`pm-label ${on ? 'sel' : ''}`} onClick={() => tap(g.id)} opacity={Math.min(1, (p.z - 0.3) * 3)}>
+            {on ? (
+              <>
+                <rect x={p.x - w / 2} y={p.y - 19} width={w} height="41" rx="8" />
+                <text x={p.x} y={p.y - 1} textAnchor="middle" className="pm-name">
+                  {st.locked ? '🔒 ' : st.done ? '✓ ' : ''}
+                  {(st.short ?? st.name).toUpperCase()}
+                </text>
+                <text x={p.x} y={p.y + 12} textAnchor="middle" className="pm-pct">{st.label}</text>
+              </>
+            ) : (
+              <>
+                <rect x={p.x - w / 2} y={p.y - 17} width={w} height="34" rx="17" />
+                <text x={p.x} y={p.y + 4} textAnchor="middle" className="pm-name">{st.locked ? '🔒' : st.done ? '✓' : geo.regions.indexOf(g) + 1}</text>
+              </>
+            )}
+            {st.here && <path d={`M${p.x},${p.y - (on ? 21 : 19)} l-6,-9 h12 Z`} className="zn-squad" />}
           </g>
         );
       })}
-      {spriteMarks.filter((m) => m.tag && m.p.z > 0.4).map((m) => (
-        <text key={`tag-${m.key}`} x={m.p.x} y={m.p.y + 30} textAnchor="middle" className="pg-tag" pointerEvents="none" opacity={Math.min(0.9, (m.p.z - 0.4) * 3)}>{m.tag}</text>
-      ))}
       {flatMarks.map((m) => (
         <g key={m.key} className="pg-mark" onClick={() => m.region && tap(m.region)} opacity={Math.min(1, (m.p.z - 0.12) * 4)}>
           <title>{m.title}</title>

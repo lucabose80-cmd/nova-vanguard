@@ -5,7 +5,7 @@ Sie soll so geschrieben sein, dass jemand (Mensch oder KI, auch in einer neuen S
 
 **Pflicht bei jedem PR:** Wer etwas Neues baut, ändert oder abschließt, trägt es hier ein (Abschnitt Features, Änderungen an Regeln, Offen-Liste). Siehe auch `CLAUDE.md`.
 
-- Stand dieser Datei: Version **0.9.124** (develop, 2026-12-16)
+- Stand dieser Datei: Version **0.9.132** (develop, 2026-12-16)
 - Changelog: `src/version.js` (`CHANGELOG`, neueste Version oben)
 - Detaildokumente zu einzelnen Systemen: `docs/` (Spielleiter, Fortschrittskurve, Push/APK-Anmeldung, Widgets)
 
@@ -72,6 +72,7 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Laufende Einsätze (Angriffe, Landungen, Belagerungen, Rückflüge) als Streifen über der Karte mit Restzeit; Flug als Linie mit Schiffspfeil (v0.9.114).
 - Reisezeit und Anflugwarnung im Krieg (`travel.md`, PR 98, v0.9.72).
 - Karten-Etiketten ohne Überlappung, Lesbarkeitstest unter `tools/readability` (PR 140).
+- Karten aufgeräumt (v0.9.126): Galaxiekarte nur mit Systemnamen, Zusatzzeile/Flottenmarker nur im Infofenster (`FleetLine` in `GalaxySystemsMap.jsx`), Warn-/Fertig-Marker 🚨/✔ am System. Gebietskarte (`RegionMap.jsx`) im Stil von Galaxie/System: runde Zonen, Abschnittsetiketten (`.rm-pill`), ohne Raster/Schraffur/Kompass/Scanlinien. Neue Karten-Elemente mit `tools/readability/check.mjs` prüfen. v0.9.129: Systemkarte zeigt Flotten/Freigabering/Zusatzzeile nur beim gewählten Körper; Globus (`PlanetGlobe.jsx`) mit kompakten Marken für nicht gewählte Gebiete und ohne Basis-Tags, `PlanetMap.jsx` Info mit Gegner-Icons statt Abschnittsliste.
 - Haupt-Tabs am Handy: Kampf, Crew/Markt, Lager, Karte, Optionen u. a.
 
 ### 3.4 Lager, Basis, Fahrzeuge
@@ -83,6 +84,8 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Überfälle alle 4 h, auch offline; Angreifer skaliert mit der Basis (`base.js`, `RAID`).
 - Wachen fest einteilbar (v0.9.56).
 - Wrack-/Neubau-Animationen und Zwischensequenzen (`cutscenes.js`, `cutsceneArt`).
+
+- Besatzung der Kampagnenplaneten (v0.9.130, `src/game/occupation.js`, UI `PlanetMap.jsx`): Ist Kepler-7/Hyperion ganz erobert, zeigt die Planetenkarte die Besatzung statt Zonen-Fortschritt. Garnison nutzt `war.garrisons[pid]` (`toggleGarrison` erlaubt Kampagnenplaneten), Bonus `OCC_BONUS` (nur mit Garnison, ab 40 % bei einem Posten, voll bei voller Garnison, fließt über `warBonus` ein), Haltezeit `state.occ[pid].since`. `sacrificePlanet` (Hyperion, nicht die Heimatwelt): Punkte wie `abandonPoints`, Zonen werden zurückgesetzt, Garnison frei. Bot besetzt die Planeten. Offen: unbesetzte Planeten werden noch nicht von Ereignissen angegriffen.
 
 ### 3.5 Raumfahrt: Schiff, Station, Kreuzer, Flotten
 - Raumschiff: nach ganz Kepler-7, Pflicht für Hyperion und den Krieg (`fleet.js`, v0.9.78).
@@ -157,13 +160,29 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Regel-Tests: `npm test` (vitest, viele `*.test.js` neben den Modulen).
 - Online-Regeltest: `firebase emulators:exec --only firestore,auth --project demo-nv "node scripts/online-rules-test.mjs"`.
 
-### 3.14 Absturzschutz und Testnetz (0.9.124)
-- Zeichenschleifen laufen über `safeLoop` (`src/safe.jsx`): Ein Fehler beim Zeichnen wird gedrosselt gemeldet (Sentry), der Canvas-Zustand zurückgesetzt, das nächste Bild kommt normal. Nach 30 Fehlern in Folge (Zwischensequenz 5, Raumschlacht 10, Lager 20) stoppt nur diese Schleife; die Kampfszene zeigt dann einen Hinweis (`.scene-dead`), die Spiellogik läuft weiter. Angeschlossen: `PixelBattle.jsx`, `CampPanel.jsx`, `Cutscene.jsx`, `SpaceBattleView.jsx`.
-- `SafeBoundary` (React-Fehlergrenze, `src/safe.jsx`) umschließt Kampf-Tab, jeden Tab (setzt sich beim Tab-Wechsel zurück), jedes Fenster (`Sheet.jsx`), Toasts, Einführung, Zwischensequenz und Kriegsbericht. Mit „Erneut versuchen“; Zwischensequenz und Bericht gelten bei Fehler als erledigt, damit nichts hängen bleibt. Die oberste Grenze in `main.jsx` bleibt als letztes Netz.
-- Rendertest (`src/pixel/renderAll.test.js`, mit Schein-Canvas `src/testing/fakeCanvas.js`): baut und zeichnet jede Figur, jeden Gegner und Boss, jede Klasse/Unterklasse/Herkunft, jedes Gebiet mit Zonen, jedes Fahrzeug in jedem Skin, jedes Schiff, jeden Kreuzertyp, Basis- und Lagerbilder und alle Zwischensequenzen. Neue Figur, Fahrzeug, Szene oder Thema wird dadurch automatisch mitgeprüft.
-- Browser-Rauchtest (lokal, nicht in `npm test`): `npm run dev -- --port 5199`, dann `node tools/smoke/smoke.mjs <save.json>` (Spielstand z. B. mit `node tools/readability/mksave.mjs 24 /tmp/save-24.json`). Läuft alle Gebiete (Zone 1 und Boss 20) und alle Tabs samt Knöpfen auf Handy und PC ab und meldet Seiten-/Konsolenfehler, Ersatzanzeigen und ausgefallene Szenen. Stand 0.9.124: 450 Prüfungen, keine Befunde. Dauer ca. 12 Minuten je Gerät; nicht im Hintergrund laufen lassen und dann den Turn beenden.
+### 3.15 Absturzschutz und Testnetz (0.9.132)
+- Zeichenschleifen: `src/pixel/sceneLoop.js` (`startLoop`, 0.9.125) fängt Fehler je Bild ab und plant immer das nächste Bild (Kampf, Lager, Raumschlacht, Zwischensequenz).
+- `SafeBoundary` (`src/safe.jsx`, React-Fehlergrenze) umschließt Kampf-Tab, jeden Tab (setzt sich beim Tab-Wechsel zurück), jedes Fenster (`Sheet.jsx`), Toasts, Einführung, Zwischensequenz und Kriegsbericht. Mit „Erneut versuchen“; Zwischensequenz und Bericht gelten bei einem Fehler als erledigt, damit nichts hängen bleibt. Fehler gehen gedrosselt an Sentry. Die oberste Grenze in `main.jsx` bleibt als letztes Netz.
+- Rendertest (`src/pixel/renderAll.test.js`, Schein-Canvas `src/testing/fakeCanvas.js`, läuft in `npm test`): baut und zeichnet jede Figur, jeden Gegner und Boss, jede Klasse/Unterklasse/Herkunft, jedes Gebiet mit Zonen, jedes Fahrzeug in jedem Skin, jedes Schiff, jeden Kreuzertyp, Lagerbilder und alle Zwischensequenzen. Neue Figuren, Fahrzeuge, Szenen und Themen werden dadurch automatisch mitgeprüft.
+- Browser-Rauchtest (lokal, nicht in `npm test`): `npm run dev -- --port 5199`, dann `node tools/smoke/smoke.mjs <save.json>` (Spielstand z. B. `node tools/readability/mksave.mjs 24 /tmp/save-24.json`; Handy und PC getrennt mit `DEV=handy-390` bzw. `DEV=pc-1440`). Läuft alle Gebiete (Zone 1 und Boss 20) und alle Tabs samt Knöpfen ab und meldet Seiten-/Konsolenfehler und Ersatzanzeigen. Stand 0.9.124: 450 Prüfungen, keine Befunde. Dauer ca. 12 Minuten je Gerät; nicht im Hintergrund laufen lassen und dann den Turn beenden.
 
 ---
+
+### 3.13a Story, Szenen-Ort und Galaxie-Meldungen (v0.9.131)
+- Zwischensequenzen zeigen den Ort (`src/game/place.js` `placeNow`, Badge in `Cutscene.jsx`: Planetenbild + Zeile). Orbit-Szenen (Schiff, Station, Kreuzer) nennen Bastion und System. Kriegsszenen aus `moments.js` geben den Planeten des Ereignisses mit (`scene.place`). Annalen-Wiedergaben haben `noPlace`.
+- Story-Texte kennen Station, Schiff und andere Kompanien (`story.js` `situationLine`, an Kapiteltexte angehängt); das Invasions-Ende erwähnt zerstörte Bastion/Kreuzer. Alle Szenentexte laufen durch `withHome` (eigener Heimatplanet statt festem „Kepler-7“).
+- Galaxie-Meldungen (`src/game/news.js`, Firestore-Sammlung `news`, Regeln in `firestore.rules`): Eroberung eines Planeten (HQ) oder zerschlagene Rivalen-Station wird von der eigenen Kompanie gemeldet (`useOnline` newsOut, gemerkt in localStorage), andere sehen Banner (`MomentToasts`) und eine Liste in den Annalen. Kontingent: nur neue Einträge, Abfrage mit dem Roster-Takt. Owner-Schritt: Regeln neu veröffentlichen.
+
+### 3.14 Designsystem (Menüs und Panels)
+Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16: modern, aufgeräumt, gut erklärt). Regeln:
+- **Tokens** (oben in `src/styles.css`): Abstände `--sp-1..4` (4/8/12/16 px), Schrift `--fs-sm` 0,8 rem (Minimum), `--fs-md` 0,95, `--fs-lg` 1,15, `--fs-xl` 1,4, Flächen `--surface`, `--surface-2`, Linie `--line`, Tippfläche `--tap` 44 px.
+- **Tab-Kopf**: `PageHead` (`src/components/PageHead.jsx`, Texte in `PAGE_INFO`): Symbol, Titel, eine Erklärzeile. Wird in `App.jsx` über jedem Tab gezeigt. Neue Tabs dort eintragen.
+- **Abschnitte**: `Group` (ebenda) = Überschrift in Großbuchstaben plus Karten (`.card`). Keine losen `h3` oder Textzeilen mehr; Optionen sind in vier Gruppen sortiert.
+- **Umschalter** mit mehreren Ansichten: `.war-switch` (gleich breite Segmente, bei vier Einträgen der letzte als volle Zeile). Kennzahlen: `TipChips` (`Tips.jsx`).
+- **Details auf Tippen**: Sheets (`Sheet.jsx`), Einführungen (`GuideCard`), Zwischensequenzen immer über `Cutscene.jsx` (gleiches Layout für alle Ereignisse).
+- **Robustheit**: Die Kampfzeichenschleife (`PixelBattle.jsx`) fängt Zeichenfehler ab und läuft weiter; `frameAt` fällt bei fehlender Animation auf idle zurück (Boss-Hänger, 0.9.124).
+- Teil 2 (0.9.125): Kacheln (`.tile`, `.camp-tile`, `.offer`), `.fleet-card`, Belagerungsliste (`.siege-mods`) und Flotten-Überschriften nutzen dieselben Tokens (CSS-Block „Designsystem Teil 2“ am Ende von `styles.css`).
+- Offen: Kartenansichten (eigener Thread), Feinschliff kleiner Schriften in Karten-Etiketten.
 
 ## 4. Wichtige Dateien
 
@@ -223,7 +242,7 @@ Noch offen:
 11. ~~Fahrzeuge verteidigen die Basis mit~~ erledigt (v0.9.116, `vehicleDefense` in `base.js`, max +25 %).
 12. Mehrere gleiche Fahrzeuge erledigt (v0.9.116, mit Kreuzern, max 4). Offen: echte Armeen (mehrere Fahrzeuge zugleich im Kampf).
 13. ~~Auto-Upgrade für Fahrzeuge, wählbar~~ erledigt (v0.9.116 Ziel Crew/Fahrzeuge/beides, v0.9.121 einzelne Figuren/Fahrzeuge abwählbar: `autoUpgradeSkip`).
-14. Begleitschiffe im Lager und beim Angriff kaum sichtbar, Zwischensequenzen und Animationen fehlen teils.
+14. Begleitschiffe im Lager und beim Angriff kaum sichtbar. (v0.9.125: Szenen-Look vereinheitlicht und Zeichenschleife abgesichert, siehe 7.) Offen: weitere Cutscenes je Ereignis.
 15. Doku: Alles Abgeschlossene in dieser Datei und in `CLAUDE.md` pflegen (Regel gilt, siehe `CLAUDE.md`).
 
 ### 6.2 Vorhandene Offen-Punkte aus den Projektnotizen
@@ -241,10 +260,15 @@ Noch offen:
 ---
 
 ## 7. Änderungsverlauf dieser Datei
+- 2026-12-16 (0.9.131): Story/Szenen an Systeme angepasst, Szenen zeigen den Ort, Galaxie-Meldungen über Firestore (siehe 3.13a).
 - 2026-12-16 (0.9.114): erstmals angelegt, aus Projektgedächtnis, Changelog und Repo-Dokumenten zusammengeführt. Rückmeldungen des Owners zu 0.9.105 aufgenommen.
 - 2026-12-16 (0.9.115): Offen-Liste mit bereits umgesetzten Punkten aus PR 146–153 abgeglichen.
 - 2026-12-16 (0.9.120): Verständlichkeits-Arbeit (Guides, Lager-Kacheln, Bonus-Chips) eingetragen, Offen-Punkte 3–10 aktualisiert.
 - 2026-12-16 (0.9.121): Auto-Upgrade für Fahrzeuge, Basisverteidigung durch Fahrzeuge, Mehrfach-Fahrzeuge, Ausnahmen eingetragen.
 - 2026-12-16 (0.9.122): Karte/Krieg-Erklärungen (Tips.jsx) eingetragen.
 - 2026-12-16 (0.9.117): Telemetrie auf Opt-out umgestellt (`initTelemetryMeta`, `noticeSeen`, Hinweis statt Ja/Nein-Abfrage), PR 157.
-- 2026-12-16 (0.9.124): Absturzschutz (safeLoop, SafeBoundary), Rendertest und Browser-Rauchtest eingetragen (3.14).
+- 2026-12-16 (0.9.125): Szenen-Vereinheitlichung. Gemeinsame abgesicherte Zeichenschleife `src/pixel/sceneLoop.js` (`startLoop`, try/catch je Bild, immer nächstes Bild geplant) in Kampf, Lager, Raumschlacht und Cutscene. `cutsceneArt.finish()` gibt allen 40 Cutscene-Themen denselben Abschluss (Verlauf-Himmel, Horizontdunst, Korn, Raster, Vignette, Balken oben und unten). Cutscene blendet zwischen Bildern über, Fortschrittspunkte. CSS am Ende von `styles.css`: gleiche Vignette/Innenkante für `.arena`, `.camp-view`, `.space-canvas-wrap`. Neue Szenen: nur Thema in `cutsceneArt.js` ergänzen, der Look kommt automatisch.
+- 2026-12-16 (0.9.126): Karten aufgeräumt (Galaxie entrümpelt, Gebietskarte angeglichen).
+- 2026-12-16 (0.9.129): System- und Planetenkarte beruhigt.
+- 2026-12-16 (0.9.130): Besatzung der Kampagnenplaneten, Opfern von Hyperion.
+- 2026-12-16 (0.9.132): Absturzschutz (SafeBoundary), Rendertest und Browser-Rauchtest eingetragen (3.15).

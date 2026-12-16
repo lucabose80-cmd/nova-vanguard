@@ -162,8 +162,7 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
     .map((b) => ({ key: b.key, x: b.x, y: b.y, rad: b.rad ?? b.size, name: nameText(b), sub: subText(b), prio: b.key === sel ? 100 : b.mine || b.planet ? 50 : b.reach ? 30 : 10 }))];
   const obstacles = [
     { x: cx, y: cy, rad: wide ? 18 : 16 },
-    { x0: cx - 60, x1: cx + 60, y0: cy - (wide ? 36 : 33), y1: cy - (wide ? 18 : 16) },
-    ...bodies.filter((b) => b.moon).map((b) => ({ x: b.x, y: b.y, rad: 9 })),
+        ...bodies.filter((b) => b.moon).map((b) => ({ x: b.x, y: b.y, rad: 9 })),
     ...bodies.filter((b) => b.wp && !b.moon && b.sp).flatMap((b) => (fleets[b.key] ?? []).slice(0, 4).map((m, k) => ({ x0: b.x + b.size * (wide ? 1 : 0.85) + 2, x1: b.x + b.size * (wide ? 1 : 0.85) + 24, y0: b.y - b.size * (wide ? 1 : 0.85) + k * 11 - 8, y1: b.y - b.size * (wide ? 1 : 0.85) + k * 11 + 3 }))),
   ];
   const labels = placeLabels(labelItems, { obstacles, bounds: { x0: 2, y0: 2, x1: W - 2, y1: H - 2 }, subFor: (it) => wide || it.key === sel });
@@ -224,14 +223,13 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                   })}
                 </g>
               ) : b.moon ? null : (
-                <ellipse key={`o${b.i}`} cx={cx} cy={cy} rx={b.rx} ry={b.ry} className={`sm-orbitline ${b.planet ? 'known' : ''} ${b.key === sel ? 'sel' : ''}`} />
+                b.planet || b.wp ? <ellipse key={`o${b.i}`} cx={cx} cy={cy} rx={b.rx} ry={b.ry} className={`sm-orbitline ${b.planet ? 'known' : ''} ${b.key === sel ? 'sel' : ''}`} /> : null
               ),
             )}
 
             {/* Sonne */}
             <circle cx={cx} cy={cy} r={wide ? 48 : 40} fill="url(#sm-sun)" className="sm-sunglow" />
             <circle cx={cx} cy={cy} r={wide ? 15 : 13} fill={sys.star.colors[0]} />
-            <text x={cx} y={cy - (wide ? 24 : 21)} textAnchor="middle" className="sm-sub">{sys.star.name.toUpperCase()}</text>
 
             {/* Flugrouten und Sprungpunkte */}
             {lanes.map(([a, b]) => (
@@ -304,7 +302,7 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                   )}
                   {b.sp.claimed && !b.moon && <text x={b.x + r * 0.8} y={b.y - r * 0.55} textAnchor="middle" className="sm-lock">👑</text>}
                   {lab(b.key, 'name') && <text x={lab(b.key, 'name').x} y={lab(b.key, 'name').y} textAnchor="middle" className="sm-name">{nameText(b)}</text>}
-                  {(fleets[b.key] ?? []).slice(0, 4).map((m, k) => (
+                  {(b.key === sel ? fleets[b.key] ?? [] : []).slice(0, 4).map((m, k) => (
                     <text key={m.id} x={b.x + r + 3} y={b.y - r + 2 + k * 11} className={`sm-fleet ${m.kind}`}>
                       {m.posted ? '🛡️' : MARKER_ICON[m.kind] ?? '🛸'}{m.level}
                     </text>
@@ -325,7 +323,7 @@ export default function SystemMap({ game, systemId, wide, onOpen, onGalaxy }) {
                   ) : (
                     <circle cx={b.x} cy={b.y} r={r} className="sm-unknown" />
                   )}
-                  {st && (
+                  {st && b.key === sel && (
                     <circle
                       cx={b.x}
                       cy={b.y}

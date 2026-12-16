@@ -104,13 +104,37 @@ const T = {
 const px = (ctx, x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); };
 
 function sky(ctx, W, H, th) {
+  // Weicher Verlauf statt sichtbarer Streifen: alle Szenen teilen dieselbe Himmelsmalerei
   const [a, b, c] = th.sky;
-  const bands = 24;
   const k = th.ground ? 0.8 : 1;
-  for (let i = 0; i < bands; i++) {
-    const f = i / (bands - 1);
-    px(ctx, 0, (i * H * k) / bands, W, H * k / bands + 1, f < 0.5 ? mix(a, b, f * 2) : mix(b, c, (f - 0.5) * 2));
+  const g = ctx.createLinearGradient(0, 0, 0, H * k);
+  g.addColorStop(0, a); g.addColorStop(0.5, b); g.addColorStop(1, c);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, Math.ceil(H * k) + 1);
+}
+
+/**
+ * Gemeinsamer Abschluss aller Zwischenbilder (Einheitlichkeit): Dunst am Horizont, Bodenverlauf, Filmkorn,
+ * Zeilenraster, Vignette und gleich hohe Balken oben und unten mit feiner Akzentlinie.
+ */
+export function finish(ctx, W, H, t, th, gy, danger = false) {
+  if (th.ground) {
+    const hz = ctx.createLinearGradient(0, gy - 14, 0, gy + 1);
+    hz.addColorStop(0, 'rgba(0,0,0,0)'); hz.addColorStop(1, `${th.sky[2]}55`);
+    ctx.fillStyle = hz; ctx.fillRect(0, gy - 14, W, 15);
+    const gd = ctx.createLinearGradient(0, gy, 0, H);
+    gd.addColorStop(0, 'rgba(0,0,0,0)'); gd.addColorStop(1, 'rgba(0,0,0,0.6)');
+    ctx.fillStyle = gd; ctx.fillRect(0, gy, W, H - gy);
   }
+  const seed = Math.floor(t * 8);
+  for (let i = 0; i < 26; i++) px(ctx, hash(i * 3.7 + seed) * W, hash(i * 9.1 + seed * 1.3) * H, 1, 1, 'rgba(255,255,255,0.05)');
+  ctx.fillStyle = 'rgba(0,0,0,0.07)';
+  for (let y = 1; y < H; y += 2) ctx.fillRect(0, y, W, 1);
+  const v = ctx.createRadialGradient(W / 2, H * 0.48, Math.min(W, H) * 0.3, W / 2, H * 0.48, Math.max(W, H) * 0.78);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.62)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  const bar = 6, line = danger ? '#ff3a3a88' : '#ffd24d55';
+  px(ctx, 0, 0, W, bar, '#000'); px(ctx, 0, H - bar, W, bar, '#000');
+  px(ctx, 0, bar, W, 1, line); px(ctx, 0, H - bar - 1, W, 1, line);
 }
 
 function stars(ctx, W, H, t, th) {
@@ -157,7 +181,7 @@ function ground(ctx, W, H, th, t) {
   return gy;
 }
 
-export function drawScene(ctx, W, H, t, themeId) {
+export function drawScene(ctx, W, H, t, themeId, opts = {}) {
   const th = T[themeId] ?? T.intro;
   ctx.imageSmoothingEnabled = false;
   sky(ctx, W, H, th);
@@ -263,6 +287,5 @@ export function drawScene(ctx, W, H, t, themeId) {
   if (th.smoke) for (let i = 0; i < 8; i++) { const p = (t * 0.1 + i / 8) % 1; px(ctx, W * (0.1 + i * 0.11) + Math.sin(p * 6 + i) * 4, gy - p * H * 0.4, 6, 3, '#20161a88'); }
   if (th.static) for (let i = 0; i < 40; i++) if (hash(Math.floor(t * 12) * 31 + i) > 0.7) px(ctx, hash(i * 1.9 + t) * W, hash(i * 8.3 + t * 3) * H, 2, 1, '#ffffff14');
   if (th.flash && Math.sin(t * 2.7) > 0.96) px(ctx, 0, 0, W, H, '#ffb06030');
-  // Letterbox und Vignette
-  px(ctx, 0, 0, W, 5, '#000');
+  finish(ctx, W, H, t, th, gy, !!opts.danger);
 }

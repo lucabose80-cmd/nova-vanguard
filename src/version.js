@@ -1,12 +1,74 @@
-export const APP_VERSION = '0.9.124';
+export const APP_VERSION = '0.9.132';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.132',
+    date: '2026-12-16',
+    changes: [
+      'Absturzschutz: Jeder Tab und jedes Fenster hat eine eigene Fehlergrenze mit „Erneut versuchen“, ein Fehler legt nie das ganze Spiel lahm',
+      'Neue Tests prüfen jede Figur, jeden Boss, jedes Fahrzeug, Schiff, Gebiet und jede Zwischensequenz auf Zeichenfehler',
+    ],
+  },
+  {
+    version: '0.9.131',
+    date: '2026-12-16',
+    changes: [
+      'Zwischensequenzen nennen und zeigen den Ort: links oben steht, wo die Kompanie gerade ist (z. B. „Kepler-7 · Rostwüste“, im Orbit „Bastion · Nova-System“), mit einem kleinen Bild des Planeten. Eroberungs- und Verlustszenen zeigen den Planeten und das Gebiet des Ereignisses',
+      'Story an alle Systeme angepasst: Kapiteltexte kennen jetzt Station und Schiff sowie andere Kompanien; das Ende der Invasion zerstört auch die Bastion und die Kreuzer; die Einleitung erwähnt eigene Heimatwelten, Schiff, Station und Rivalen. Szenen mit festem „Kepler-7“ nutzen jetzt den eigenen Heimatplaneten, erster Boss und erster Planet nennen den echten Ort',
+      'Neu: Meldungen der Galaxie. Erobert eine Kompanie einen Planeten oder zerschlägt eine Rivalen-Station, sehen es alle anderen als Banner („Kompanie X hat Y erobert.“); die letzten Meldungen stehen in den Annalen. Läuft über Firestore (gratis, ohne Cloud Functions). Owner-Schritt: neue Firestore-Regeln veröffentlichen (Abschnitt news in firestore.rules)',
+    ],
+  },
+  {
+    version: '0.9.130',
+    date: '2026-12-16',
+    changes: [
+      'Besatzung: Ein Kampagnenplanet (Kepler-7, Hyperion), den du Zone für Zone erobert hast, will besetzt werden. Seine Weltkarte zeigt nun statt des Zonen-Fortschritts die Besatzung: Garnison aus dem Kader, Bonus (nur mit Garnison, voll bei voller Besetzung) und Haltezeit',
+      'Hyperion lässt sich wie Kriegsplaneten für Skillpunkte opfern (auch vor einer Verheerung): die Gebiete gehen zurück, die Garnison wird frei. Kepler-7 bleibt als Heimatwelt',
+    ],
+  },
+  {
+    version: '0.9.129',
+    date: '2026-12-16',
+    changes: [
+      'System- und Planetenkarte ruhiger: im Sonnensystem nur noch Namen (Flotten, Ringe und Zusatzzeilen erst beim Gewählten), keine Sternenbeschriftung und keine Bahnen unerforschter Körper. Auf dem Globus zeigen nicht gewählte Gebiete nur noch eine kleine Marke, Name und Fortschritt nur beim gewählten Gebiet; Gebietsinfo kompakter',
+    ],
+  },
+  {
+    version: '0.9.128',
+    date: '2026-12-16',
+    changes: [
+      'Einheitlicher Szenen-Look: Zwischensequenzen, Kampf, Lager und Raumschlacht teilen jetzt Vignette, feines Raster, Innenkante und gleiche Rahmen. Cutscenes haben weiche Himmelsverläufe, Horizontdunst, Filmkorn und gleich hohe Balken oben und unten',
+      'Zwischensequenzen blenden zwischen den Bildern weich über, zeigen Fortschrittspunkte und färben Gefahren-Szenen rot',
+      'Stabilität: Alle Pixelszenen (Kampf, Lager, Raumschlacht, Zwischensequenz) laufen in einer gemeinsamen abgesicherten Zeichenschleife. Ein Fehler in einem Bild (z. B. fehlende Boss-Animation) kann die Szene nicht mehr einfrieren',
+    ],
+  },
+  {
+    version: '0.9.127',
+    date: '2026-12-16',
+    changes: [
+      'Fenster von unten (Flotte, Belagerung, Statistik …) und Steckbriefe haben wieder einen deckenden Hintergrund statt durchzuscheinen',
+    ],
+  },
+  {
+    version: '0.9.126',
+    date: '2026-12-16',
+    changes: [
+      'Karten aufgeräumt: Galaxiekarte zeigt nur noch Systemnamen (Details beim Antippen im Infofenster), weniger Marker, nichts mehr am Rand abgeschnitten. Gebietskarte im selben ruhigen Stil wie Galaxie und System: runde Zonen, keine Scanlinien, kein Raster, keine Schraffur, Abschnitte als Etiketten',
+    ],
+  },
+  {
+    version: '0.9.125',
+    date: '2026-12-16',
+    changes: [
+      'Kacheln in Crew, Markt und Lager sowie die Flotten- und Belagerungs-Fenster haben jetzt gleiche Flächen, Abstände und Überschriften; Belagerungs-Boni stehen als übersichtliche Liste',
+    ],
+  },
   {
     version: '0.9.124',
     date: '2026-12-16',
     changes: [
-      'Absturzschutz: Ein Fehler in einer Szene (Kampf, Lager, Raumschlacht, Zwischensequenz) friert das Spiel nicht mehr ein, die Szene zeichnet weiter oder zeigt einen Hinweis',
-      'Jeder Tab und jedes Fenster hat eine eigene Fehlergrenze mit „Erneut versuchen“, der Rest des Spiels bleibt bedienbar',
+      'Menüs einheitlicher: jeder Tab hat jetzt einen gleichen Kopf mit Titel und kurzer Erklärung, Optionen sind in Gruppen sortiert, der Karten-Umschalter (Karte, Kommando, Meldungen, Bericht) wird nicht mehr abgeschnitten',
+      'Fehler behoben: Fehlt einem Gegner (z. B. einem Boss) eine Animation, bleibt die Kampfszene nicht mehr hängen, sondern zeigt eine Ersatzanimation',
     ],
   },
   {

@@ -5,6 +5,8 @@ import * as ON from '../game/online.js';
 import * as SG from '../game/siege.js';
 import { applyPlayerAttack } from '../game/stationRaid.js';
 import { getPlayerCount } from '../game/galaxySize.js';
+import * as NW from '../game/news.js';
+import * as S from '../game/season.js';
 
 // Echte Mitspieler: Schnappschuss veröffentlichen, Mitspieler laden, Angriffe melden und empfangen, Startwelt beanspruchen.
 // Alles im kostenlosen Firestore-Kontingent: wenige Lese-/Schreibzugriffe je Spieler und Stunde, nur bei sichtbarem Spiel.
@@ -13,6 +15,11 @@ const INBOX_MS = 3 * 60e3; // Angriffe auf dich abholen
 const PUBLISH_CHECK_MS = 2 * 60e3; // prüfen, ob sich der eigene Schnappschuss merklich geändert hat
 const PUBLISH_MAX_MS = 30 * 60e3; // spätestens so oft veröffentlichen (Lebenszeichen)
 const OUTBOX_MS = 20e3; // eigene Angriffe melden
+
+const LS_NEWS_SEQ = 'nova-vanguard-news-seq'; // { s: Saison, q: letzte gemeldete Kriegsereignis-Nr. }
+const LS_NEWS_SEEN = 'nova-vanguard-news-seen'; // ms: bis hierhin als Banner gezeigt
+const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } };
 
 let api = null;
 const fb = () => (api ??= import('./firebase.js'));
@@ -46,7 +53,7 @@ export function useOnline(gameRef, cloud, apply, notify) {
     let lastKey = null;
     let lastPub = 0;
     let claimed = false;
-    const busy = { roster: false, inbox: false, out: false, pub: false };
+    const busy = { roster: false, inbox: false, out: false, pub: false, news: false, newsOut: false };
     const once = (k, fn) => async () => {
       if (!alive || busy[k] || !visible()) return;
       busy[k] = true;
@@ -62,6 +69,36 @@ export function useOnline(gameRef, cloud, apply, notify) {
       applyRef.current((g) => ON.applyGalaxyTotal(g));
       setInfo({ players: getPlayerCount(), real: SG.RIVALS.filter((r) => r.real).length, at: now, error: null });
       if (!claimed) { claimed = true; await claimHome(f); }
+    });
+
+    // Galaxie-Meldungen anderer Kompanien holen (nur neue Einträge, meist 0 Lesezugriffe)
+    const loadNews = once('news', async () => {
+      const f = await fb();
+      const now = Date.now();
+      const seen = lsGet(LS_NEWS_SEEN, 0);
+      const since = Math.max(NW.getNews()[0]?.at ?? 0, now - NW.NEWS.fetchWindowMs);
+      const items = await f.fetchNews(since);
+      if (!alive) return;
+      NW.mergeNews(items, { selfUid: uid, seenAt: seen, now });
+      if (items.length) lsSet(LS_NEWS_SEEN, Math.max(seen, ...items.map((n) => n.at)));
+    });
+
+    // Eigene große Ereignisse melden (Planet erobert, Station zerschlagen). Erster Lauf merkt sich nur den Stand.
+    const newsOut = once('newsOut', async () => {
+      const g = gameRef.current;
+      const sid = S.getSeason(g).id;
+      const saved = lsGet(LS_NEWS_SEQ, null);
+      const cur = g.war?.chronSeq ?? 0;
+      if (!saved || saved.s !== sid) { lsSet(LS_NEWS_SEQ, { s: sid, q: saved ? 0 : cur }); if (!saved) return; }
+      const since = lsGet(LS_NEWS_SEQ, { q: 0 }).q;
+      const { items, seq } = NW.outgoingNews(g, since, sid);
+      if (!items.length) { if (seq !== since) lsSet(LS_NEWS_SEQ, { s: sid, q: seq }); return; }
+      const f = await fb();
+      const comp = ON.ownCompany(g, uid);
+      for (const it of items) {
+        try { await f.publishNews(uid, it, comp); } catch (e) { if (e?.code === 'unavailable' || e?.code === 'deadline-exceeded') return; /* sonst verwerfen */ }
+      }
+      lsSet(LS_NEWS_SEQ, { s: sid, q: seq });
     });
 
     // Startwelt eindeutig machen: beanspruchen; ist sie vergeben und du stehst noch ganz am Anfang, auf eine freie wechseln.
@@ -119,12 +156,14 @@ export function useOnline(gameRef, cloud, apply, notify) {
       if (done.length) applyRef.current((s) => ON.clearOutbox(s, done));
     });
 
-    (async () => { await publish(); await loadRoster(); await inbox(); })();
+    (async () => { await publish(); await loadRoster(); await inbox(); await newsOut(); await loadNews(); })();
     const ids = [
       setInterval(loadRoster, ROSTER_MS),
       setInterval(inbox, INBOX_MS),
       setInterval(publish, PUBLISH_CHECK_MS),
       setInterval(outbox, OUTBOX_MS),
+      setInterval(newsOut, OUTBOX_MS),
+      setInterval(loadNews, ROSTER_MS),
     ];
     const onVis = () => { if (visible()) { inbox(); outbox(); } else publish(); };
     document.addEventListener('visibilitychange', onVis);

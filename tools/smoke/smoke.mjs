@@ -1,5 +1,4 @@
 // Browser-Rauchtest (Playwright, lokal): läuft durch alle Tabs, Fenster und Gebiete und schlägt an bei
-// Seitenfehlern, Konsolenfehlern, Ersatzanzeigen (.safe-fallback) und ausgefallenen Kampfszenen (.scene-dead).
 //   npm run dev -- --port 5199   (in einem anderen Terminal)
 //   node tools/smoke/smoke.mjs [save.json] [url]
 // Umgebungsvariablen: DEV=handy-390,pc-1440 (Geräte), ZONES=1,10,20, QUICK=1 (nur ein Gebiet je Gerät).
@@ -38,7 +37,6 @@ for (const dev of DEVICES) {
     await page.waitForTimeout(ms);
     checks++;
     if (await page.locator('.safe-fallback').count()) note('Ersatzanzeige', await page.locator('.safe-fallback').first().innerText());
-    if (await page.locator('.scene-dead').count()) note('Kampfszene ausgefallen', where);
   };
   const dismiss = async () => {
     await page.locator('.modal-backdrop .btn').first().click({ timeout: 800 }).catch(() => {});
@@ -62,7 +60,6 @@ for (const dev of DEVICES) {
       await p2.goto(url);
       await p2.waitForTimeout(1200);
       checks++;
-      if (await p2.locator('.scene-dead').count()) note('Kampfszene ausgefallen', where);
       if (await p2.locator('.safe-fallback').count()) note('Ersatzanzeige', where);
       await p2.close();
     }

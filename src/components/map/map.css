@@ -43,28 +43,18 @@
   border: 1px solid #3ee0ff44; box-shadow: 0 0 0 1px #000, 0 0 18px #3ee0ff1a inset;
   background: #03050d;
 }
-.rm-svgwrap::after { /* Scanlinien wie auf einem Taktik-Bildschirm */
-  content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: repeating-linear-gradient(0deg, #0000 0 2px, #00000026 2px 3px);
-}
-.rm-svgwrap:has(.pg-svg)::after { display: none; } /* Globus ohne Scanlinien: glatte Kugel */
 .rm-svg, .pm-svg, .sm-svg { display: block; width: 100%; height: auto; user-select: none; -webkit-tap-highlight-color: transparent; }
 .rm-svg text, .pm-svg text, .sm-svg text { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; }
 
-/* Gebietskarte */
-.rm-grid line { stroke: #9fe8ff; stroke-opacity: 0.12; stroke-width: 1; }
-.rm-grid text { fill: #9fe8ff; fill-opacity: 0.5; font-size: 7px; }
-.rm-front { stroke: #ffcf5c; stroke-opacity: 0.45; stroke-width: 1; stroke-dasharray: 6 4; }
-.rm-sector { fill: #ffe6b0; fill-opacity: 0.75; font-size: 8.5px; font-weight: 700; letter-spacing: 0.12em; paint-order: stroke; stroke: #000a; stroke-width: 3px; }
-.rm-route { fill: none; stroke: #ffffff; stroke-opacity: 0.22; stroke-width: 2; stroke-dasharray: 3 5; stroke-linecap: round; }
-.rm-route-done { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; filter: drop-shadow(0 0 3px #000); }
-.rm-fog { fill: #04060d; fill-opacity: 0.55; }
-.rm-fort { fill: #ff2d3d14; stroke: #ff2d3d; stroke-width: 1.5; stroke-dasharray: 4 3; }
+/* Gebietskarte: gleicher ruhiger Stil wie Galaxie- und Systemkarte */
+.rm-front { stroke: #ffffff; stroke-opacity: 0.14; stroke-width: 1; stroke-dasharray: 2 5; }
+.rm-pill { fill: #05070fe6; stroke: #ffffff2e; stroke-width: 1; }
+.rm-sector { fill: #cfd8ee; font-size: 8px; font-weight: 700; letter-spacing: 0.1em; }
+.rm-route { fill: none; stroke: #ffffff; stroke-opacity: 0.18; stroke-width: 1.5; stroke-dasharray: 2 5; stroke-linecap: round; }
+.rm-route-done { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0.8; }
+.rm-fog { fill: #03050d; fill-opacity: 0.5; }
 .rm-lz circle { fill: #0008; stroke: #3ee0ff; stroke-width: 1; }
 .rm-lz text { fill: #3ee0ff; font-size: 7px; font-weight: 700; }
-.rm-compass circle { fill: #0008; stroke: #9fe8ff55; }
-.rm-compass path { fill: #9fe8ff88; }
-.rm-compass text { fill: #9fe8ff; font-size: 7px; }
 .rm-lockbox { fill: #05070fee; stroke: #ff5c7a; }
 .rm-locktitle { fill: #ff5c7a; font-size: 12px; font-weight: 800; letter-spacing: 0.1em; }
 .rm-locktext { fill: #e8ecff; font-size: 10px; }
@@ -84,10 +74,9 @@
 .zn-locked .zn-num { fill: #5a6078; }
 .zn-boss .zn-body { fill: #3a0a10; stroke: #ff3d4e; stroke-width: 2; }
 .zn-boss.zn-cleared .zn-body { fill: #1a4a2a; stroke: #4ade80; }
-.zn-hazard { fill: none; stroke: #ff3d4e; stroke-width: 1; stroke-dasharray: 2 4; animation: zn-spin 12s linear infinite; transform-box: fill-box; transform-origin: center; }
 .zn-pulse { fill: none; stroke-width: 2; animation: zn-pulse 1.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
-.zn-selring { fill: none; stroke: #fff; stroke-width: 1.2; stroke-dasharray: 3 3; opacity: 0.85; }
 .zn-squad { fill: #3ee0ff; stroke: #000; stroke-width: 1; animation: zn-bob 1.2s ease-in-out infinite; }
+.zn-selring { fill: none; stroke: #fff; stroke-width: 1.2; stroke-dasharray: 3 3; opacity: 0.85; }
 @keyframes zn-pulse { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(1.9); } }
 @keyframes zn-spin { to { transform: rotate(360deg); } }
 @keyframes zn-bob { 50% { transform: translateY(-3px); } }
@@ -122,7 +111,7 @@
 .pm-scan line { stroke: #3ee0ff; stroke-opacity: 0.35; stroke-width: 1.5; }
 .pm-scan { animation: zn-spin 8s linear infinite; }
 .pm-label { cursor: pointer; }
-.pm-label rect { fill: #05070fcc; stroke: #ffffff33; }
+.pm-label rect { fill: #05070fb8; stroke: #ffffff2e; }
 .pm-label.sel rect { stroke: #3ee0ff; }
 .pm-name { fill: #e8ecff; font-size: 10px; font-weight: 800; letter-spacing: 0.08em; }
 .pm-pct { fill: #9fe8ff; font-size: 9px; }
@@ -133,7 +122,7 @@
 /* Sternenkarte */
 .sm-grid line { stroke: #9fe8ff; stroke-opacity: 0.07; }
 .sm-route { stroke: #ffffff; stroke-opacity: 0.25; stroke-width: 1.5; stroke-dasharray: 2 6; }
-.sm-route.open { stroke: #3ee0ff; stroke-opacity: 0.7; stroke-dasharray: 8 5; animation: sm-flow 1.2s linear infinite; }
+.sm-route.open { stroke: #3ee0ff; stroke-opacity: 0.45; stroke-dasharray: 3 6; }
 @keyframes sm-flow { to { stroke-dashoffset: -13; } }
 .sm-planet { cursor: pointer; }
 
@@ -144,14 +133,14 @@
 .sm-lock { font-size: 12px; paint-order: stroke; stroke: #03050dcc; stroke-width: 3px; } /* Marke am Planetenrand statt mitten auf der Oberfläche */
 
 @media (prefers-reduced-motion: reduce) {
-  .zn-pulse, .zn-hazard, .zn-squad, .pm-scan, .sm-route.open { animation: none; }
+  .zn-pulse, .zn-squad, .pm-scan, .sm-route.open { animation: none; }
 }
 
 /* Sonnensystem und Galaxien */
 .sm-orbitline { fill: none; stroke: #ffffff; stroke-opacity: 0.1; stroke-dasharray: 2 5; }
 .sm-orbitline.known { stroke: #3ee0ff; stroke-opacity: 0.28; stroke-dasharray: none; }
 .sm-orbitline.sel { stroke-opacity: 0.6; }
-.sm-belt circle { fill: #a89a8a; opacity: 0.55; }
+.sm-belt circle { fill: #a89a8a; opacity: 0.3; }
 .sm-sunglow { animation: sm-glow 4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes sm-glow { 50% { transform: scale(1.08); } }
 .sm-unknown { fill: #11141e; stroke: #5a6078; stroke-dasharray: 2 2; }

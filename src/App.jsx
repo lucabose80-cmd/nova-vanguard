@@ -20,6 +20,7 @@ import { useOnline } from './online/useOnline.js';
 import * as ON from './game/online.js';
 import DevPanel from './components/DevPanel.jsx';
 import * as W from './game/war.js';
+import * as O from './game/occupation.js';
 import * as F from './game/fleet.js';
 import * as FL from './game/flotilla.js';
 import * as SG from './game/siege.js';
@@ -35,6 +36,7 @@ import { tabBadges } from './game/badges.js';
 import { onboardingHint } from './game/hints.js';
 import { pendingGuide, markGuideSeen, skipAllGuides, enableGuides, guideOf } from './game/guide.js';
 import GuideCard from './components/GuideCard.jsx';
+import PageHead from './components/PageHead.jsx';
 import { fmt, setNotation } from './components/format.js';
 import { scheduleFor, cancelAll, askPermission, notifyEnabled } from './native/notify.js';
 import { play, unlockAudio } from './audio.js';
@@ -45,6 +47,7 @@ import SeasonChip from './components/SeasonChip.jsx';
 import { markStoryRead } from './game/story.js';
 import { pendingCutscene, markCutsceneSeen, replayCutscene, onCutsceneSetting } from './game/cutscenes.js';
 import Cutscene from './components/Cutscene.jsx';
+import { placeNow } from './game/place.js';
 import WarReport from './components/WarReport.jsx';
 import { markSeen as markWarSeen, hasUnseen as warHasUnseen } from './game/chronicle.js';
 import { rollStart } from './game/startWorld.js';
@@ -285,6 +288,7 @@ export default function App() {
     toggleGarrison: act(W.toggleGarrison),
     callAlarm: act(W.callAlarm),
     abandonPlanet: act(W.abandonPlanet),
+    sacrificePlanet: act(O.sacrificePlanet),
     retireVeteran: act(W.retireVeteran),
     buySkill: act(W.buySkill),
     setWarp: act(W.setWarp),
@@ -386,6 +390,7 @@ export default function App() {
           </nav>
           {!battleMode && (
             <div className="panel-scroll">
+              <PageHead tab={tab} />
               <SafeBoundary name={`tab:${tab}`} resetKey={tab}>
               {tab === 'crew' && <MCrew game={slowGame} actions={actions} />}
               {tab === 'camp' && <MCamp game={slowGame} actions={actions} />}
@@ -420,7 +425,7 @@ export default function App() {
       {showGuide && <SafeBoundary name="einfuehrung" silent><GuideCard key={guide.id} guide={guide} onTab={setTab} onDone={() => { if (guideReplay) setGuideReplay(null); else actions.markGuideSeen(guide.id); }} onSkipAll={() => { setGuideReplay(null); actions.skipAllGuides(); }} /></SafeBoundary>}
       {cutscene && !cloud.choice && !offline && (() => {
         const done = () => { if (replay) setReplay(null); else { setCutDone((d) => [...d, cutscene.id]); actions.markCutsceneSeen(cutscene.id); } };
-        return <SafeBoundary name="zwischensequenz" silent key={cutscene.id} onError={done}><Cutscene key={cutscene.id} scene={cutscene} onDone={done} /></SafeBoundary>;
+        return <SafeBoundary name="zwischensequenz" silent key={cutscene.id} onError={done}><Cutscene key={cutscene.id} scene={cutscene} placeFor={(theme, o) => placeNow(gameRef.current, { theme, ...(o ?? {}) })} onDone={done} /></SafeBoundary>;
       })()}
       {awayOpen && !offline && <SafeBoundary name="kriegsbericht" silent onError={() => { setAwayOpen(false); actions.markWarSeen(); }}><WarReport game={game} onClose={() => { setAwayOpen(false); actions.markWarSeen(); }} /></SafeBoundary>}
       {!cloud.choice && offline && <OfflineModal
