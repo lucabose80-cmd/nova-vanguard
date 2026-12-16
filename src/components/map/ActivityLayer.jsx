@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { fmtDuration } from '../format.js';
+import Sheet from '../Sheet.jsx';
+import { Pill } from '../ui.jsx';
 
 const COLOR = { ground: '#3ee0ff', cruiser: '#3ee0ff', jump: '#3ee0ff', siege: '#ffd060', retreat: '#9aa6b8', incoming: '#ff5a4a' };
 const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
@@ -83,5 +86,36 @@ export default function ActivityStrip({ list, onOpen }) {
         </button>
       ))}
     </div>
+  );
+}
+
+/** Eine Pille für alle laufenden Einsätze (Redesign): Anzahl + nächste Restzeit; Antippen zeigt die Liste. */
+export function ActivityPill({ list, onOpen }) {
+  const [open, setOpen] = useState(false);
+  if (!list.length) return null;
+  const next = Math.min(...list.map((a) => a.left ?? Infinity));
+  const hot = list.some((a) => a.kind === 'incoming');
+  return (
+    <>
+      <Pill icon={hot ? '🚨' : '🚀'} tone={hot ? 'alert' : 'info'} onClick={() => setOpen(true)} aria-label="Laufende Einsätze">
+        {list.length}{Number.isFinite(next) ? ` · ${fmtDuration(Math.ceil(next))}` : ''}
+      </Pill>
+      {open && (
+        <Sheet title="🚀 Laufende Einsätze" onClose={() => setOpen(false)}>
+          <div className="act-list">
+            {list.map((a) => (
+              <button key={a.id} className={`act-chip ${a.kind}`} onClick={() => { setOpen(false); onOpen(a); }}>
+                <span className="act-chip-top">
+                  <span>{a.icon}</span>
+                  <span className="act-chip-label">{a.label}</span>
+                  <b>{fmtDuration(Math.ceil(a.left))}</b>
+                </span>
+                {a.progress != null && <span className="act-bar"><i style={{ width: `${Math.round(a.progress * 100)}%` }} /></span>}
+              </button>
+            ))}
+          </div>
+        </Sheet>
+      )}
+    </>
   );
 }

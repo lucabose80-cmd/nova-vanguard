@@ -7,8 +7,8 @@ import GalaxyMap from './map/GalaxyMap.jsx';
 import GalaxySystemsMap from './map/GalaxySystemsMap.jsx';
 import SystemMap from './map/SystemMap.jsx';
 import { galaxyOfPlanet, systemOfBody, SYSTEM_MAPS } from './map/mapLayout.js';
-import { WarBar, WarLog, CommandView, PlanetCard } from './WarPanel.jsx';
-import ActivityStrip from './map/ActivityLayer.jsx';
+import { WarBar, WarTiles, PlanetCard } from './WarPanel.jsx';
+import { ActivityPill } from './map/ActivityLayer.jsx';
 import { mapActivity } from '../game/activity.js';
 import PlanetMap from './map/PlanetMap.jsx';
 import RegionMap from './map/RegionMap.jsx';
@@ -37,7 +37,6 @@ function useWidth(el) {
 export default function MapPanel({ game, actions }) {
   const loc = game.location;
   const [view, setView] = useState({ level: 'region', planet: loc.planet, region: loc.region, system: systemOfBody(loc.planet).id });
-  const [warView, setWarView] = useState('map');
   const [full, setFull] = useState(false);
   const [legend, setLegend] = useState(false);
   const [box, setBox] = useState(null);
@@ -56,41 +55,40 @@ export default function MapPanel({ game, actions }) {
   const galaxy = galaxyOfPlanet(view.planet);
   const system = SYSTEM_MAPS.find((x) => x.id === view.system) ?? systemOfBody(view.planet);
   const go = (level, planetId = view.planet, regionId = view.region, systemId = view.system) => {
-    setWarView('map');
     setView({ level, planet: planetId, region: regionId, system: systemId });
   };
   const shown = warPlanet ?? planet;
 
-  const crumbs = [
-    { level: 'universe', label: '✦ Galaxien' },
-    view.level !== 'universe' && { level: 'galaxy', label: `✦ ${galaxy.name}` },
-    ['system', 'planet', 'region'].includes(view.level) && { level: 'system', label: `☀ ${system.name}` },
-    ['planet', 'region'].includes(view.level) && shown && { level: "planet", label: `${shown.icon} ${shown.name}` },
-    view.level === 'region' && region && { level: 'region', label: region.name },
-  ].filter(Boolean);
+  // Kopf: Zurück eine Ebene höher + Name der aktuellen Ebene (statt Brotkrumen)
+  const LEVELS = ['universe', 'galaxy', 'system', 'planet', 'region'];
+  const title = {
+    universe: { t: 'Bekanntes Universum', s: 'Galaxien' },
+    galaxy: { t: galaxy.name, s: 'Galaxie' },
+    system: { t: system.name, s: galaxy.name },
+    planet: { t: shown ? `${shown.icon} ${shown.name}` : '', s: system.name },
+    region: { t: region?.name ?? '', s: shown ? shown.name : '' },
+  }[view.level];
+  const up = LEVELS[LEVELS.indexOf(view.level) - 1];
+  const atLoc = view.level === 'region' && view.planet === loc.planet && view.region === loc.region;
 
   const body = (
     <div className={`warmap ${full ? 'is-full' : ''}`}>
       <div className="warmap-bar">
-        <nav className="warmap-crumbs">
-          {crumbs.map((c, i) => (
-            <span key={c.level}>
-              {i > 0 && <span className="sep">›</span>}
-              <button className={view.level === c.level ? 'on' : ''} onClick={() => go(c.level)}>
-                {c.label}
-              </button>
-            </span>
-          ))}
-        </nav>
+        <button className="warmap-icon" disabled={!up} onClick={() => up && go(up)} aria-label="Eine Ebene höher" title="Zurück">‹</button>
+        <div className="warmap-title">
+          <b>{title.t}</b>
+          <small>{title.s}</small>
+        </div>
         <button
-          className="warmap-icon"
+          className={`warmap-icon ${atLoc ? 'is-on' : ''}`}
           onClick={() => go('region', loc.planet, loc.region, systemOfBody(loc.planet).id)}
           title="Zum aktuellen Einsatzort"
+          aria-label="Zum aktuellen Einsatzort"
         >
           ⌖
         </button>
         <button className="warmap-icon" onClick={() => setLegend(true)} aria-label="Zeichenerklärung">?</button>
-        <button className="warmap-icon" onClick={() => setFull(!full)} title={full ? 'Vollbild schließen' : 'Vollbild'}>
+        <button className="warmap-icon warmap-full" onClick={() => setFull(!full)} title={full ? 'Vollbild schließen' : 'Vollbild'} aria-label={full ? 'Vollbild schließen' : 'Vollbild'}>
           {full ? '✕' : '⛶'}
         </button>
       </div>
@@ -113,20 +111,13 @@ export default function MapPanel({ game, actions }) {
         </Sheet>
       )}
 
-      <WarBar game={game} actions={actions} view={warView} onView={setWarView} />
-
-      {warView === 'map' && (
-        <ActivityStrip
-          list={mapActivity(game)}
-          onOpen={(a) => go('system', view.planet, view.region, a.to ?? a.from)}
-        />
-      )}
+      <WarBar
+        game={game}
+        actions={actions}
+        extra={<ActivityPill list={mapActivity(game)} onOpen={(a) => go('system', view.planet, view.region, a.to ?? a.from)} />}
+      />
 
       <div ref={setBox} className="warmap-body">
-        {warView === 'command' && <CommandView game={game} actions={actions} />}
-        {warView === 'log' && <WarLog game={game} />}
-        {warView === 'map' && (
-          <>
         {view.level === 'universe' && <GalaxyMap game={game} wide={wide} onOpen={() => go('galaxy')} />}
         {view.level === 'galaxy' && (
           <GalaxySystemsMap game={game} wide={wide} actions={actions} onOpen={(sid) => go('system', view.planet, view.region, sid)} />
@@ -147,14 +138,9 @@ export default function MapPanel({ game, actions }) {
         {view.level === 'region' && region && (
           <RegionMap game={game} planetId={view.planet} regionId={view.region} wide={wide} onTravel={actions.travel} />
         )}
-          </>
-        )}
       </div>
 
-      <label className="auto-toggle warmap-auto">
-        <input type="checkbox" checked={game.autoAdvance !== false} onChange={(e) => actions.setAutoAdvance(e.target.checked)} />
-        ⏩ Auto-Vorrücken
-      </label>
+      <WarTiles game={game} actions={actions} />
     </div>
   );
 
