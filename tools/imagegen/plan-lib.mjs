@@ -16,6 +16,8 @@ export const PROBES = {
 export const CREW_CELLS = ['ganzkoerper', 'kopf', 'torso', 'arm-vorn', 'arm-hinten', 'beine', 'waffe', 'portraet'];
 export const ENEMY_CELLS = ['ganzkoerper', 'kopf', 'torso', 'glied-vorn', 'glied-hinten', 'beine', 'waffe', 'portraet'];
 export const VEHICLE_CELLS = ['ganz', 'rumpf', 'turm', 'fahrwerk'];
+export const SHEET_CELLS = ['einheit', 'fahrzeug', 'raumschiff', 'station'];
+export const FACTION_FIELDS = ['id', 'origin', 'archetyp', 'name', 'kern', 'form', 'material', 'palette', 'merkmal', 'einheit', 'fahrzeug', 'raumschiff', 'station', 'vermeiden'];
 export const SHIP_CELLS = ['ganz', 'rumpf', 'triebwerk', 'geschuetz'];
 
 /**
@@ -43,6 +45,10 @@ export function buildJobs(d, o = {}) {
 
   for (const v of keys(d.vehicles))
     add({ id: `fahrzeug/${v}`, group: 'fahrzeug', grid: [2, 2], cells: VEHICLE_CELLS, chroma: true, refs: 2 });
+  // Fraktions-Stilblätter: Einheit, Bodenfahrzeug, Raumschiff, Station auf einem Blatt (Owner 2026-12-16).
+  for (const f of d.factions ?? [])
+    add({ id: `stilblatt/${f.id}`, group: 'stilblatt', size: '2K', grid: [2, 2], cells: SHEET_CELLS, refs: 0, faction: f.id });
+
   for (const s of d.ships)
     add({ id: `schiff/${s}`, group: 'schiff', grid: [2, 2], cells: SHIP_CELLS, chroma: true, refs: 2 });
 
@@ -110,4 +116,31 @@ export function checkBudget(ledger, plannedUsd, budget) {
   if (plannedUsd > budget.runUsd) return { ok: false, spent, reason: `Lauf würde ${plannedUsd.toFixed(2)} $ kosten, Grenze je Lauf ${budget.runUsd} $` };
   if (spent + plannedUsd > budget.totalUsd) return { ok: false, spent, reason: `Gesamtgrenze ${budget.totalUsd} $ erreicht (bisher ${spent.toFixed(2)} $)` };
   return { ok: true, spent };
+}
+
+// Stil neutral, solange der Owner keinen Stil gewählt hat: Konzeptblatt-Look.
+export const NEUTRAL_STYLE = {
+  prompt: 'Original science-fiction game concept art sheet, clean presentation on a neutral dark grey background, consistent rendering across all four panels, readable silhouettes.',
+  light: 'Key light from the upper left, cool rim light from the right.',
+  perspective: 'Three-quarter view for every subject, all at a similar scale inside their panel.',
+};
+
+// Prompt für ein Fraktions-Stilblatt (2x2: Einheit, Bodenfahrzeug, Raumschiff, Station).
+export function buildFactionPrompt(style, f) {
+  const pal = Object.entries(f.palette).map(([k, v]) => `${k} ${v}`).join(', ');
+  return [
+    style.prompt, style.light, style.perspective,
+    `Faction style sheet for "${f.name}" (${f.archetyp}): ${f.kern}`,
+    `Shape language: ${f.form}`,
+    `Materials: ${f.material}`,
+    `Colour palette (use only these plus neutral greys): ${pal}.`,
+    `Signature feature on every subject: ${f.merkmal}`,
+    'Layout: exactly 2 columns x 2 rows of equal panels with thin gaps, one subject per panel, nothing crossing panel borders.',
+    `Top left - infantry unit: ${f.einheit}`,
+    `Top right - ground vehicle: ${f.fahrzeug}`,
+    `Bottom left - starship: ${f.raumschiff}`,
+    `Bottom right - space station: ${f.station}`,
+    `All four must clearly belong to the same faction (same shapes, materials, colours, signature). Original designs only. Avoid: ${f.vermeiden}`,
+    'No text, no letters, no labels, no watermark, no UI.',
+  ].filter(Boolean).join('\n');
 }

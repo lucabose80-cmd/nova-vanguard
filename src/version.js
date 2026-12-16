@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.148';
+export const APP_VERSION = '0.9.149';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.149',
+    date: '2026-12-16',
+    changes: [
+      'Vorbereitung (Tool, noch ohne Bilder): Fraktions-Stilblätter für alle 6 Fraktionen nach den Owner-Archetypen (Diktatur, Maschinen, Kopfgeldjäger, Scavenger, Spirituell, Alien), klar abgegrenzt von den Invasionsgegnern, als fertige Prompts für Google AI Studio',
+    ],
+  },
   {
     version: '0.9.148',
     date: '2026-12-16',

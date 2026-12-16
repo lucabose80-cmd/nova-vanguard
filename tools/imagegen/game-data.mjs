@@ -3,6 +3,13 @@ import { SUBCLASSES, ORIGINS, ENEMY_TYPES, VEHICLES, WORLD } from '../../src/gam
 import { PLANET_TYPES } from '../../src/game/planetData.js';
 import { SHIP_CLASSES, CRUISER_TYPES, STATION_FOCI, FACTION_FLEETS } from '../../src/game/shipData.js';
 import { THEMES_FOR_TEST } from '../../src/game/cutscenes.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const FACTION_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'factions');
+export const loadFactions = () => fs.readdirSync(FACTION_DIR).filter((f) => f.endsWith('.json')).sort()
+  .map((f) => JSON.parse(fs.readFileSync(path.join(FACTION_DIR, f), 'utf8')));
 
 export function gameData() {
   const regions = WORLD.flatMap((p) => p.regions.map((r) => ({ id: `${p.id}-${r.id}`, sections: r.sections.length })));
@@ -15,6 +22,6 @@ export function gameData() {
   ];
   return {
     subclasses: SUBCLASSES, origins: ORIGINS, enemies: ENEMY_TYPES, bosses, vehicles: VEHICLES,
-    ships, regions, planetTypes: PLANET_TYPES, themes: [...new Set(THEMES_FOR_TEST)],
+    ships, regions, planetTypes: PLANET_TYPES, factions: loadFactions(), themes: [...new Set(THEMES_FOR_TEST)],
   };
 }

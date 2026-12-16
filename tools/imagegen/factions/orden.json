@@ -1,0 +1,23 @@
+{
+  "id": "orden",
+  "origin": "order",
+  "archetyp": "Spirituelle Fraktion",
+  "name": "Aschenorden",
+  "kern": "Kriegermönche, die einem uralten Feuer dienen: ruhig, ritualhaft, entschlossen; ihre Technik wirkt wie geweihtes Gerät.",
+  "form": "Lange, fallende Silhouetten, Kutten und Kapuzen über Panzerung, Spitzbögen, Ringe und Kreise als heilige Form; streng geordnet, ruhig und erhaben, Feuer immer gebändigt (Laternen, Ringe, Klingen).",
+  "material": "Heller Aschestein und mattes Eisen, versengte Stoffbahnen, Gravuren mit goldweiß glühenden Rillen, Weihrauch-Rauch; keine Lava, keine Risse.",
+  "palette": {
+    "haupt": "#6b6560",
+    "schatten": "#45403c",
+    "licht": "#b5ada2",
+    "akzent": "#ffb347",
+    "glut": "#fff1c9",
+    "tuch": "#7a1f1f"
+  },
+  "merkmal": "Glühende Schlitzmaske unter der Kapuze, Glutklingen, ein Ring aus Glut als Ordenszeichen; Triebwerke brennen wie offenes Feuer mit Funkenregen.",
+  "einheit": "Kriegermönch in Kutte mit Kapuze über leichter Panzerung, glühende Schlitzmaske, Glutklinge in der Hand, ruhige, kampfbereite Haltung, Rauchfahnen.",
+  "fahrzeug": "Schreitender Prozessionsläufer: zweibeiniger Panzer mit Glockenturm-Aufbau, glühende Rillen, Stoffbahnen, Flammenwerfer unter dem Bug.",
+  "raumschiff": "Schlankes Kathedralenschiff mit Spitzbögen und Ringen, glühende Fensterschlitze, Triebwerke wie Feuersäulen.",
+  "station": "Kloster im All: Steinring um einen brennenden Kern, Spitztürme, Glutfenster, schwebende Ringe aus Licht.",
+  "vermeiden": "Keine Lava-Risse, keine Sporen, kein schwarzer Schlackepanzer (das sind Glutsturm-Brut und Kernfresser); keine echten Religionen, Heiligen oder Symbole als Kopie; keine Vorbilder aus Filmen oder Spielen."
+}

@@ -10,8 +10,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MODEL, API_BASE, BUDGET } from './config.mjs';
-import { buildJobs, buildPrompt, jobCost, checkBudget } from './plan-lib.mjs';
-import { gameData } from './game-data.mjs';
+import { buildJobs, buildPrompt, buildFactionPrompt, jobCost, checkBudget } from './plan-lib.mjs';
+import { gameData, loadFactions } from './game-data.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, 'out');
@@ -32,7 +32,8 @@ const style = JSON.parse(fs.readFileSync(path.join(styleDir, 'style.json'), 'utf
 let jobs = buildJobs(gameData());
 if (group) jobs = jobs.filter((j) => j.group === group);
 if (only) jobs = jobs.filter((j) => j.id.includes(only));
-if (!style.freigegeben) jobs = jobs.filter((j) => j.group === 'probe' && j.id.includes(`stil${style.probeNr}-`));
+// Ohne freigegebenen Stil nur Stilproben dieses Stils und Fraktions-Stilblätter.
+if (!style.freigegeben) jobs = jobs.filter((j) => j.group === 'stilblatt' || (j.group === 'probe' && j.id.includes(`stil${style.probeNr}-`)));
 if (!redo) jobs = jobs.filter((j) => !fs.existsSync(path.join(OUT, 'raw', `${j.id}.png`)));
 jobs = jobs.slice(0, limit);
 if (!jobs.length) { console.log('Nichts zu tun (Filter, fehlende Freigabe oder schon erzeugt; --redo erzwingt neu).'); process.exit(0); }
@@ -43,10 +44,12 @@ const ledger = fs.existsSync(ledgerPath) ? JSON.parse(fs.readFileSync(ledgerPath
 const budget = checkBudget(ledger, planned, BUDGET);
 console.log(`${jobs.length} Bilder, ca. ${planned.toFixed(2)} $. Bisher ausgegeben: ${budget.spent.toFixed(2)} $ von ${BUDGET.totalUsd} $.`);
 
+const factions = Object.fromEntries(loadFactions().map((f) => [f.id, f]));
+const promptOf = (j) => (j.faction ? buildFactionPrompt(style, factions[j.faction]) : buildPrompt(style, j, style.zusatz?.[j.group]));
 const refFiles = (style.referenzen || []).map((f) => path.join(styleDir, f)).filter((f) => fs.existsSync(f));
 for (const j of jobs) {
   console.log(`\n--- ${j.id} (${j.size}, ${j.grid.join('x')}, ${jobCost(j).toFixed(3)} $)`);
-  if (!live) console.log(buildPrompt(style, j, style.zusatz?.[j.group]));
+  if (!live) console.log(promptOf(j));
 }
 if (!live) { console.log('\nProbelauf. Mit --live wirklich erzeugen.'); process.exit(0); }
 if (!budget.ok) { console.error(`Abbruch: ${budget.reason}`); process.exit(2); }
@@ -58,8 +61,8 @@ fs.mkdirSync(path.join(OUT, 'raw'), { recursive: true });
 for (const j of jobs) {
   const refs = refFiles.slice(0, j.refs);
   const body = {
-    contents: [{ parts: [{ text: buildPrompt(style, j, style.zusatz?.[j.group]) }, ...refs.map(inline)] }],
-    generationConfig: { responseModalities: ['IMAGE'], imageConfig: { imageSize: j.size, aspectRatio: j.id.startsWith('planet/') && j.grid[0] === 1 ? '2:1' : (j.size === '2K' && !j.chroma ? '16:9' : '1:1') } },
+    contents: [{ parts: [{ text: promptOf(j) }, ...refs.map(inline)] }],
+    generationConfig: { responseModalities: ['IMAGE'], imageConfig: { imageSize: j.size, aspectRatio: j.faction ? '1:1' : j.id.startsWith('planet/') && j.grid[0] === 1 ? '2:1' : (j.size === '2K' && !j.chroma ? '16:9' : '1:1') } },
   };
   const res = await fetch(`${API_BASE}/models/${MODEL}:generateContent`, {
     method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body),
