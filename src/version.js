@@ -1,14 +1,21 @@
-export const APP_VERSION = '0.9.112';
+export const APP_VERSION = '0.9.113';
 
 export const CHANGELOG = [
   {
-    version: '0.9.112',
+    version: '0.9.113',
     date: '2026-12-16',
     changes: [
       'Echte Mitspieler: Wer angemeldet ist, erscheint mit seiner Kompanie und Station bei den anderen auf der Galaxiekarte und kann von ihnen angegriffen werden. Die Stellvertreter-Rivalen bleiben, solange nur wenige Spieler da sind',
       'Angriffe auf echte Spieler werden auf deinem Gerät ausgetragen und dem Verteidiger gemeldet; sein Spiel prüft das Ergebnis nach. Nach einem Angriff steht eine Station 6 Stunden unter Schutz, alle Fairness-Regeln (70 %, Underdog-Schutz, PvP-Deckel) gelten weiter',
       'Galaxie-Ergebnis zählt die Beiträge aller Spieler zusammen, Ehrentitel in den Annalen kommen aus echten Werten, die Galaxie wächst mit der Zahl der Spieler, jede Startwelt gibt es nur einmal',
       'Optionen: Online-Spielstand wieder sichtbar (Anmelden mit Google oder als Gast), dazu dein Kompanie-Name zum Umbenennen',
+    ],
+  },
+  {
+    version: '0.9.112',
+    date: '2026-12-16',
+    changes: [
+      'Zwischensequenzen verschlucken keine Lager-Animationen mehr: Überfall- und Stationsanimationen warten, bis die Sequenz geschlossen ist, und laufen dann ab',
     ],
   },
   {
