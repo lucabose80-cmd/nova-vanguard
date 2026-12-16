@@ -187,6 +187,8 @@ Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16:
   - Flotte (0.9.136): Hauptansicht = Station-Zeile + 2er-Schiffskacheln (Badge, Balken) + Aktionskacheln. Details im selben Sheet mit „‹ Flotte“-Zurück: Schiff (Crew/Flotte/Typ & Wache), Station (Abwehr/Ausrichtung/Verlegen), Werft, Rivalen. `FleetTypes` hat `plain`-Variante.
   - Crew (0.9.136): Pillenzeile (Team, Synergien, Auto, ⋯-Sheet mit Aufträgen/Forschung/Hangar/Auto-Ziel), Segment ×1…Max, 4er-Raster, Team = goldener Rahmen. Guide-Ziele `daily-chip`/`hangar-chip` auf bedingten Pillen. Steckbrief mit Reitern, Markt als Kachelraster.
   - Optionen (0.9.136): 4 Listen (Konto als `CloudRow`, Einstellungen, Daten, Version); Auswahlen als Sheets. Testmodus (7× tippen) jetzt auf der OTA-Zeile im Versions-Sheet. Handy: Logo nur „◉“, Telemetrie-Hinweis einzeilig.
+  - Kampf (0.9.137, `src/ui-kampf.css`): am Handy Haupt-Knopf volle Breite, Neben-Aktionen als Knopfzeile (`.action-chips`), Log nur letzte 3 Zeilen, ganzes Log im Sheet (📜). Am PC unverändert.
+  - Crew-Gruppen (0.9.137): Segment Team/Reserve/Garnison/Alle ab 9 Figuren, gemerkt in localStorage `nova-vanguard-crew-filter`; der zuletzt Angeworbene ist immer sichtbar.
   - Messung 390 px (Spielstand 72 h): Karte 1,8→1,2, Kommando 2,9→1,1, Flotte 2,8→0,5, Hangar 5,1→0,8, Crew 2,8→1,8, Optionen 1,9→1,0 Bildschirme.
 
 ## 4. Wichtige Dateien

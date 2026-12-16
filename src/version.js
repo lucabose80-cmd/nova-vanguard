@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.136';
+export const APP_VERSION = '0.9.137';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.137',
+    date: '2026-12-16',
+    changes: [
+      'Kampf-Tab im neuen Stil: Der Haupt-Knopf geht über die volle Breite (nichts mehr abgeschnitten), Versorgungsabwurf, Tempo und Boss-Revanche stehen als Knöpfe darunter. Das Kampflog zeigt nur die letzten 3 Meldungen, alle weiteren unter 📜',
+      'Crew in Gruppen: Team, Reserve, Garnison und Alle statt einer langen Liste (Auswahl wird gemerkt, bei kleinem Kader alles auf einen Blick)',
+    ],
+  },
   {
     version: '0.9.136',
     date: '2026-12-16',
