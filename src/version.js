@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.132';
+export const APP_VERSION = '0.9.133';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.133',
+    date: '2026-12-16',
+    changes: [
+      'Kampfszene: Die Begleitfahrzeuge deiner Fahrzeug-Armee stehen jetzt als eigene, etwas kleinere Maschinen hinter dem Hauptfahrzeug und fahren mit',
+    ],
+  },
   {
     version: '0.9.132',
     date: '2026-12-16',
