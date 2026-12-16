@@ -15,7 +15,26 @@ export function mulberry(seed) {
   };
 }
 
-const lvlMult = (level) => Math.pow(FLEET.levelStep, Math.max(1, level) - 1);
+/**
+ * Potenz nur mit +, *, sqrt (laut IEEE exakt gerundet): auf jedem Gerät/jeder Engine bitgleich. Math.pow darf je nach
+ * Browser-Engine in der letzten Stelle abweichen, das könnte eine knappe Schlacht zwischen zwei Spielern kippen.
+ * Nachkommastellen (halbe Stufen) werden binär in 8 Schritten über Wurzeln angenähert (Fehler < 0,4 %).
+ */
+export function detPow(base, exp) {
+  let p = 1;
+  const n = Math.floor(exp);
+  for (let i = 0; i < n; i++) p *= base;
+  let f = exp - n;
+  let r = base;
+  for (let i = 0; i < 8 && f > 0; i++) {
+    r = Math.sqrt(r);
+    f *= 2;
+    if (f >= 1) { p *= r; f -= 1; }
+  }
+  return p;
+}
+
+const lvlMult = (level) => detPow(FLEET.levelStep, Math.max(1, level) - 1);
 
 /** Kampfwerte eines Schiffs (Klasse 'capital' = Kreuzer/Kommandoschiff). */
 export function shipStats(cls, level, mods = null) {
@@ -136,6 +155,17 @@ export function simulateBattle(fleetA, fleetB, seed = 1, opts = {}) {
     lost: { a: lost(a), b: lost(b) },
     survive: { a: survive(a), b: survive(b) },
   };
+}
+
+/**
+ * Fingerabdruck einer Schlacht (Sieger, Verluste, Dauer, Schusszahl). Der Angreifer legt ihn dem Angriff bei, der Verteidiger
+ * rechnet nach und vergleicht: so fällt auf, wenn zwei Geräte/Versionen dieselbe Schlacht verschieden ausrechnen.
+ */
+export function battleDigest(res) {
+  const txt = `${res.winner}|${res.lost.a.join(',')}|${res.lost.b.join(',')}|${Math.round(res.time * 10)}|${res.shots.length}`;
+  let h = 5381;
+  for (let i = 0; i < txt.length; i++) h = (Math.imul(h, 33) + txt.charCodeAt(i)) >>> 0;
+  return h.toString(36);
 }
 
 /** Siegchance von A gegen B (Mittel über mehrere Seeds, für die Anzeige vor dem Start). */

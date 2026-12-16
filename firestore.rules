@@ -85,8 +85,10 @@ service cloud.firestore {
       allow read: if request.auth != null && (resource.data.target == request.auth.uid || resource.data.attacker == request.auth.uid);
       allow delete: if false;
       allow update: if request.auth != null && resource.data.target == request.auth.uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen'])
-        && request.resource.data.seen == true;
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen', 'verdict', 'vcode'])
+        && request.resource.data.seen == true
+        && (!('verdict' in request.resource.data) || request.resource.data.verdict in ['ok', 'rejected'])
+        && (!('vcode' in request.resource.data) || (request.resource.data.vcode is string && request.resource.data.vcode.size() <= 60));
       allow create: if request.auth != null
         && request.resource.data.keys().hasOnly(['attacker', 'target', 'aName', 'aIcon', 'won', 'seed', 'hpB', 'atkPower', 'defPower', 'battle', 'seen', 'at'])
         && request.resource.data.attacker == request.auth.uid
