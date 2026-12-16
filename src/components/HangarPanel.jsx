@@ -49,6 +49,11 @@ export default function HangarPanel({ game, actions }) {
                       >
                         ⬆️ <small>{level >= VEHICLE_MAX_LEVEL ? 'Max' : `💰 ${fmt(upCost)}`}</small>
                       </button>
+                      {G.autoUpgradeUnlocked(game) && (
+                        <button className="btn btn-small btn-ghost" onClick={() => actions.toggleAutoUpgradeSkip(id)} aria-pressed={!G.autoUpgradeSkipped(game, id)} title="Auto-Upgrade für dieses Fahrzeug an/aus">
+                          🤖{G.autoUpgradeSkipped(game, id) ? '✖' : '✔'}
+                        </button>
+                      )}
                       {G.canBuyCopy(game, id) && (
                         <button className="btn btn-small" disabled={game.credits < G.vehicleCopyCost(id, game)} onClick={() => actions.buyVehicleCopy(id)} title="Weiteres Exemplar: hilft bei Missionen und der Basisverteidigung">
                           ➕ <small>💰 {fmt(G.vehicleCopyCost(id, game))}</small>
