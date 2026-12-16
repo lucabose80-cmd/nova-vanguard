@@ -12,8 +12,8 @@ import * as S from '../game/season.js';
 // Echte Mitspieler: Schnappschuss veröffentlichen, Mitspieler laden, Angriffe melden und empfangen, Startwelt beanspruchen.
 // Alles im kostenlosen Firestore-Kontingent: wenige Lese-/Schreibzugriffe je Spieler und Stunde, nur bei sichtbarem Spiel.
 const ROSTER_MS = 10 * 60e3; // Mitspieler neu laden
-const INBOX_MS = 30e3; // Angriffe auf dich abholen (fast live: eine leere Abfrage kostet 1 Lesezugriff, nur bei sichtbarem Spiel)
-const VERDICT_MS = 45e3; // Urteile des Verteidigers zu eigenen Angriffen abholen
+const INBOX_MS = 3 * 60e3; // Angriffe auf dich abholen (Rückfall; live kommen sie über den Listener)
+const VERDICT_MS = 3 * 60e3; // Urteile des Verteidigers zu eigenen Angriffen abholen
 const PUBLISH_CHECK_MS = 2 * 60e3; // prüfen, ob sich der eigene Schnappschuss merklich geändert hat
 const PUBLISH_MAX_MS = 30 * 60e3; // spätestens so oft veröffentlichen (Lebenszeichen)
 const OUTBOX_MS = 20e3; // eigene Angriffe melden
@@ -32,13 +32,16 @@ const visible = () => typeof document === 'undefined' || document.visibilityStat
  * @param cloud    Ergebnis von useCloudSync (user, status)
  * @param apply    (fn) => void, ändert den Spielstand (fn: state -> state)
  * @param notify   (text) => void, kurze Meldung (optional)
+ * @param onLive   (report) => void, ein eben eingetroffener Angriff zum sofortigen Abspielen (optional)
  */
-export function useOnline(gameRef, cloud, apply, notify) {
+export function useOnline(gameRef, cloud, apply, notify, onLive) {
   const [info, setInfo] = useState({ players: 0, real: 0, at: 0, error: null });
   const applyRef = useRef(apply);
   applyRef.current = apply;
   const notifyRef = useRef(notify);
   notifyRef.current = notify;
+  const liveRef = useRef(onLive);
+  liveRef.current = onLive;
   const uid = cloud.user?.uid ?? null;
   // Erst nach dem ersten Abgleich (sonst würde ein alter lokaler Stand veröffentlicht); danach bleibt es an,
   // auch wenn der Abgleich kurz auf "syncing" steht.
@@ -126,17 +129,58 @@ export function useOnline(gameRef, cloud, apply, notify) {
       lastPub = Date.now();
     });
 
+    // Angriffe verbuchen (aus Abfrage oder Listener). Reihum, damit sich zwei Lieferungen nie überholen.
+    let chain = Promise.resolve();
+    const processIncoming = (list) => {
+      chain = chain.then(async () => {
+        const f = await fb();
+        for (const ev of [...list].sort((a, b) => a.at - b.at)) {
+          if (!alive) return;
+          const out = applyPlayerAttack(gameRef.current, ev); // nur für die Meldung; verbucht wird im Updater (doppelt geschützt über seenAttacks)
+          applyRef.current((s) => applyPlayerAttack(s, ev).state);
+          await f.markAttackSeen(ev.id, out?.ok ? 'ok' : 'rejected', out?.reason);
+          if (out?.ok) {
+            notifyRef.current?.(out.won ? `🛡️ Angriff von ${ev.aName} abgewehrt` : `💥 ${ev.aName} hat deine Station getroffen`);
+            const rep = out.state.war?.spaceLog?.[0];
+            if (rep && visible()) liveRef.current?.(rep);
+          } else if (out) console.info('[online] Angriff verworfen:', out.reason);
+        }
+      }).catch((e) => console.warn('[online] Eingang', e));
+      return chain;
+    };
+
     const inbox = once('inbox', async () => {
       const f = await fb();
-      const list = await f.fetchIncoming(uid);
-      for (const ev of list.sort((a, b) => a.at - b.at)) {
-        const out = applyPlayerAttack(gameRef.current, ev); // nur für die Meldung; verbucht wird im Updater (doppelt geschützt über seenAttacks)
-        applyRef.current((s) => applyPlayerAttack(s, ev).state);
-        await f.markAttackSeen(ev.id, out?.ok ? 'ok' : 'rejected', out?.reason);
-        if (out?.ok) notifyRef.current?.(out.won ? `🛡️ Angriff von ${ev.aName} abgewehrt` : `💥 ${ev.aName} hat deine Station getroffen`);
-        else if (out) console.info('[online] Angriff verworfen:', out.reason);
-      }
+      await processIncoming(await f.fetchIncoming(uid));
     });
+
+    // Live: ein Listener auf die eigenen ungelesenen Angriffe, nur solange das Spiel sichtbar ist
+    let unIn = null;
+    let wantIn = false;
+    const startLive = async () => {
+      if (unIn || wantIn || !alive || !visible()) return;
+      wantIn = true;
+      try {
+        const un = await (await fb()).watchIncoming(uid, processIncoming, (e) => { console.warn('[online] live', e?.code); stopLive(); });
+        if (alive && wantIn) unIn = un; else un();
+      } catch (e) { console.warn('[online] live', e?.code ?? e); } finally { wantIn = false; }
+    };
+    const stopLive = () => { if (unIn) { unIn(); unIn = null; } };
+    // Eigene Angriffe: Urteil live abwarten (ein Listener je gesendetem Angriff, endet mit dem Urteil)
+    const unV = new Map();
+    const watchSent = async (id) => {
+      if (unV.has(id) || !alive) return;
+      unV.set(id, null);
+      try {
+        const un = await (await fb()).watchVerdict(id, (v) => {
+          if (!v.verdict) return;
+          applyRef.current((s) => ON.applyVerdict(s, id, v.verdict, v.vcode));
+          notifyRef.current?.(v.verdict === 'ok' ? '🤝 Gegner hat deinen Angriff bestätigt' : '⚠️ Gegner hat deinen Angriff nicht anerkannt');
+          unV.get(id)?.(); unV.delete(id);
+        }, () => { unV.get(id)?.(); unV.delete(id); });
+        if (unV.has(id)) unV.set(id, un); else un();
+      } catch { unV.delete(id); }
+    };
 
     const outbox = once('out', async () => {
       const g = gameRef.current;
@@ -149,6 +193,7 @@ export function useOnline(gameRef, cloud, apply, notify) {
         try {
           const docId = await f.sendAttack(uid, { ...ev, aName: comp.name, aIcon: comp.icon, ver: APP_VERSION });
           applyRef.current((s) => ON.noteSent(s, { id: docId, rname: ev.rname, t: Date.now() }));
+          watchSent(docId);
           sendAttackAlert(uid, ev.target, { kind: 'siege', text: `${comp.icon} ${comp.name} ${ev.won ? 'hat deine Station gestürmt!' : 'ist an deiner Station gescheitert.'}`.slice(0, 140), arriveAt: null }).catch(() => {});
           done.push(ev.id);
         } catch (e) {
@@ -171,6 +216,8 @@ export function useOnline(gameRef, cloud, apply, notify) {
       }
     });
 
+    startLive();
+    (SG.getSiege(gameRef.current).sent ?? []).forEach((e) => watchSent(e.id));
     (async () => { await publish(); await loadRoster(); await inbox(); await newsOut(); await loadNews(); })();
     const ids = [
       setInterval(loadRoster, ROSTER_MS),
@@ -181,10 +228,12 @@ export function useOnline(gameRef, cloud, apply, notify) {
       setInterval(newsOut, OUTBOX_MS),
       setInterval(loadNews, ROSTER_MS),
     ];
-    const onVis = () => { if (visible()) { inbox(); outbox(); } else publish(); };
+    const onVis = () => { if (visible()) { startLive(); inbox(); outbox(); } else { stopLive(); publish(); } };
     document.addEventListener('visibilitychange', onVis);
     return () => {
       alive = false;
+      stopLive();
+      unV.forEach((u) => u?.());
       ids.forEach(clearInterval);
       document.removeEventListener('visibilitychange', onVis);
     };

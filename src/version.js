@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.139';
+export const APP_VERSION = '0.9.140';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.140',
+    date: '2026-12-16',
+    changes: [
+      'Live-Angriffe: Ist das Spiel offen, kommt ein Angriff eines Mitspielers sofort an (unter einer Sekunde) und die Schlacht läuft direkt als Wiederholung',
+      'Der Angreifer bekommt das Urteil des Verteidigers ebenfalls sofort',
+    ],
+  },
   {
     version: '0.9.139',
     date: '2026-12-16',
