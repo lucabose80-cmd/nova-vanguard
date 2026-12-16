@@ -139,7 +139,7 @@ const STAGE_SCENES = {
       [() => board(), 142, G - 22], [() => mk(40, 34, (bm) => { for (const x of [1, 37]) rect(bm, x, 6, 2, 28, C.wood); for (let y = 0; y < 8; y++) for (let x = 0; x < 40; x++) if ((x + y) % 3) bm.set(x, y + (Math.abs(x - 20) < 12 ? 0 : 3), x % 2 ? C.tentD : C.tentL); }), 152, G - 34],
     ],
     hot: { lab: [4, 74, 34, 26], guard: [38, 82, 46, 18], hq: [84, 60, 50, 40], board: [142, 78, 14, 22], hangar: [152, 66, 40, 34] },
-    park: [[160, G - 1], [180, G - 1]], posts: [[48, G - 2], [57, G - 2], [66, G - 2], [75, G - 2], [118, G]], fire: [138, G - 2], bagsRow: [[0, 94, 38], [86, 95, 8]],
+    park: [[152, G + 10], [177, G + 10]], posts: [[48, G - 2], [57, G - 2], [66, G - 2], [75, G - 2], [118, G]], fire: [138, G - 2], bagsRow: [[0, 94, 38], [86, 95, 8]],
     desc: 'Zelte, Sandsäcke, ein Lagerfeuer',
   },
   outpost: {
@@ -148,7 +148,7 @@ const STAGE_SCENES = {
       [() => board(), 98, G - 22], [() => container(40, 30), 114, G - 30], [() => hangarShed(40, 34), 154, G - 34],
     ],
     hot: { guard: [0, 64, 62, 36], lab: [64, 76, 32, 24], board: [98, 78, 14, 22], hq: [114, 70, 40, 30], hangar: [154, 66, 38, 34] },
-    park: [[166, G - 1], [182, G - 1]], posts: null, postsFrom: 'outpost', fire: null,
+    park: [[150, G + 10], [176, G + 10]], posts: null, postsFrom: 'outpost', fire: null,
     desc: 'Bunker, Wachturm, Container und Fahrzeughalle',
   },
   fortress: {
@@ -157,7 +157,7 @@ const STAGE_SCENES = {
       [() => labBuilding(32, 28), 128, G - 28], [() => hangarShed(36, 40), 156, G - 40],
     ],
     hot: { guard: [0, 54, 66, 46], board: [70, 78, 14, 22], hq: [96, 38, 30, 62], lab: [128, 72, 32, 28], hangar: [156, 60, 36, 40] },
-    park: [[168, G - 1], [184, G - 1]], posts: null, postsFrom: 'fortress', fire: null,
+    park: [[152, G + 10], [177, G + 10]], posts: null, postsFrom: 'fortress', fire: null,
     desc: 'Mauern, Geschütztürme, Kommandoturm, Forschung und Hangar',
   },
   ship: {
@@ -313,6 +313,14 @@ export function drawCamp(ctx, stageId, stage, view, t) {
     const f = v.idle[Math.floor(t * 2 + i) % v.idle.length];
     const sc2 = 0.25;
     const bob = v.hover || v.float ? Math.round(Math.sin(t * 2 + i) * 1) : 0;
+    if (stageId !== 'ship' && stageId !== 'station') {
+      // Bodenkontakt: weicher Schatten unter dem Fahrzeug, Schwebende werfen ihn etwas kleiner
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      const sw = v.hover || v.float ? 14 : 20;
+      ctx.fillRect(Math.round(sc.park[i][0] - sw / 2), sc.park[i][1] + 1, sw, 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.18)';
+      ctx.fillRect(Math.round(sc.park[i][0] - sw / 2 - 2), sc.park[i][1] + 1, sw + 4, 1);
+    }
     drawF(ctx, f, sc.park[i][0], sc.park[i][1] + bob, sc2);
   });
 
