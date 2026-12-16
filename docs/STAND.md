@@ -138,7 +138,7 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Login mit Google oder anonym. Cloud-Spielstand `saves/{uid}`, Abgleich: das zuletzt aktiv gespielte Gerät gewinnt (`sync.js`, PR 3 bzw. v0.6.0; Einrichtung seit 2026-12-11).
 - Echte Mitspieler (PR 149, v0.9.113): öffentlicher Schnappschuss `players/{uid}`, Roster, Angriffe `attacks/{ziel}_{6h-Fenster}`, Startwelt-Claim `starts/{welt}`, Galaxie-Summe der Beiträge (`online.js`, `useOnline.js`).
 - PvP ohne Server: Der Angreifer rechnet die Schlacht, der Verteidiger prüft nach (`stationRaid.checkPlayerAttack`), 70-%-Regel, Schutz 6 h nach einem Angriff, 10 Min. Abstand zwischen Angriffen.
-- Telemetrie anonym und nur mit Zustimmung (Opt-in), Sammlung `telemetry/{sid}`, Auswertung `scripts/analyze-telemetry.mjs` (PR 55, v0.9.34).
+- Telemetrie anonym, standardmäßig an (Opt-out, v0.9.117): einmaliger Hinweis beim ersten Start, Abschalten in den Optionen. Sammlung `telemetry/{sid}`, Auswertung `scripts/analyze-telemetry.mjs` (PR 55, v0.9.34; Opt-out PR 157).
 - Push-Nachrichten: Token in `pushTokens/{uid}`, Versand über `api/push.js` (Vercel-Funktion, Dienstkonto in den Umgebungsvariablen), Fallback Abfrage beim Öffnen. Owner-Schritte in `docs/push-und-apk-anmeldung.md` (PR 145, v0.9.106).
 - Stationsangriffe auf die eigene Station (Spieler, Raubflotten, Purge) mit Alarm und Fairness (PR 123, v0.9.91).
 - Angriffe auf Mitspieler über Firestore: Bis die neuen Regeln in der Firebase-Konsole veröffentlicht sind, fehlen Schreibrechte (Owner-Schritt, siehe Offen-Liste).
@@ -226,7 +226,7 @@ Noch offen:
 - Signierte Release-APK und Widget-Test auf echtem Gerät.
 - Fremde Planetenbesitze auf der Karte noch nicht sichtbar.
 - Späteinsteiger-Fairness: Zeitdehnung als Hebel für den Neustart nach Purge offen (Level-Deckel 15/50 vorhanden).
-- Telemetrie-Entscheidung: Opt-in bleibt; rein anonyme Zähler ohne Abfrage wären möglich, Owner hat noch nicht entschieden.
+- Telemetrie-Entscheidung: Owner hat auf Opt-out umgestellt (standardmäßig an, Hinweis einmal, Abschalten in den Optionen). Offen ist nur, ob Zähler ganz ohne Schalter laufen sollen.
 - Ideen aus dem Backlog: Statistik-Seite, Offline-Benachrichtigungen, Expeditionen-Reste, Bank-Kader auf Missionen.
 - Saisonlänge, Heimatplanet-Schutz (vorgeschlagen: verschont), Kommandopunkte gedeckelt (offen, aber teils umgesetzt).
 - Purge-Teile offen: Nachfolger-Anwerbung, Kosmetik vererben, Ortskenntnis, Seitwärts-Upgrades, Story-Texte je Saison.
@@ -240,3 +240,4 @@ Noch offen:
 - 2026-12-16 (0.9.120): Verständlichkeits-Arbeit (Guides, Lager-Kacheln, Bonus-Chips) eingetragen, Offen-Punkte 3–10 aktualisiert.
 - 2026-12-16 (0.9.121): Auto-Upgrade für Fahrzeuge, Basisverteidigung durch Fahrzeuge, Mehrfach-Fahrzeuge, Ausnahmen eingetragen.
 - 2026-12-16 (0.9.122): Karte/Krieg-Erklärungen (Tips.jsx) eingetragen.
+- 2026-12-16 (0.9.117): Telemetrie auf Opt-out umgestellt (`initTelemetryMeta`, `noticeSeen`, Hinweis statt Ja/Nein-Abfrage), PR 157.
