@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.125';
+export const APP_VERSION = '0.9.126';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.126',
+    date: '2026-12-16',
+    changes: [
+      'Fenster von unten (Flotte, Belagerung, Statistik …) und Steckbriefe haben wieder einen deckenden Hintergrund statt durchzuscheinen',
+    ],
+  },
   {
     version: '0.9.125',
     date: '2026-12-16',

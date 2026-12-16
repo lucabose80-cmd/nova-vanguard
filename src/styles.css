@@ -996,3 +996,8 @@ body[data-guide-target="rivals"] [data-guide="rivals"] { outline: 2px solid #ffd
 .garrison-chips { gap: var(--sp-2); margin-top: var(--sp-1); }
 .bsheet-head b { font-size: var(--fs-lg); }
 .bsheet-body > * + * { margin-top: var(--sp-2); }
+
+/* Fenster behalten ihren deckenden Hintergrund (die allgemeine .card-Fläche ist durchscheinend) */
+.bsheet { background: #121834; }
+.sheet { background: linear-gradient(160deg, #1d2448, #10142b); }
+.modal.card { background: #121834; }
