@@ -272,3 +272,4 @@ Noch offen:
 1. Auf `develop`: `npx vite build`.
 2. `dist/index.html` mit Python so umbauen, dass alle CSS- und JS-Dateien eingebettet sind (Firebase-Chunks sind lazy und laufen im Artifact nicht).
 3. Ergebnis nach `/home/claude` kopieren und mit `publish_files` auf den Artifact-Slug `fd0008f7-b20c-45ce-ba65-7e4768eae238` veröffentlichen (`base_version` aus `get_artifact`).
+- 2026-12-16 (0.9.134): Armee-Begleiter im Bodenlager in eigener Reihe vorn (`campScene.js` view.army, `CampPanel.jsx`).

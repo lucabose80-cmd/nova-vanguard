@@ -49,7 +49,10 @@ function CampCanvas({ game, stageIdx }) {
       const guards = live && stageIdx === cur ? B.defenders(g) : [];
       const garage = G.garage(g);
       const away = B.vehiclesAway(g);
-      const ids = live ? Object.keys(garage.owned).filter((id) => !away.includes(id)) : ['transport'];
+      const army = live ? G.armyList(g) : [];
+      const groundStage = stage.env === 'ground';
+      // Bodenlager: Armee-Begleiter stehen in einer eigenen Reihe vorn, nicht im Hangar-Platz
+      const ids = live ? Object.keys(garage.owned).filter((id) => !away.includes(id) && !(groundStage && army.includes(id) && G.vehicleCount(g, id) <= army.filter((a) => a === id).length + (garage.active === id ? 1 : 0))) : ['transport'];
       ids.sort((a, b) => (a === garage.active ? -1 : b === garage.active ? 1 : 0));
       const ground = stage.env === 'ground';
       // Neue Überfälle erkennen (beim Öffnen des Tabs wird nur der Stand gemerkt, nicht abgespielt)
@@ -75,7 +78,7 @@ function CampCanvas({ game, stageIdx }) {
       const sv = campStationView(g, SR);
       ctx.setTransform(px, 0, 0, px, 0, 0);
       ctx.imageSmoothingEnabled = false;
-      const view = { fleet: stage.id === 'station' ? campFleetView(g) : null, guards, vehicles: ids, raid: rt.raid, banner: rt.banner, dt, hurt: sv.hurt, wreck: sv.wreck && stage.id !== 'camp' && !ground, inc: stageIdx === cur ? sv.inc : null };
+      const view = { fleet: stage.id === 'station' ? campFleetView(g) : null, guards, vehicles: ids, army: groundStage ? army : [], raid: rt.raid, banner: rt.banner, dt, hurt: sv.hurt, wreck: sv.wreck && stage.id !== 'camp' && !ground, inc: stageIdx === cur ? sv.inc : null };
       drawCamp(ctx, stage.id, stage, view, ms / 1000);
       if (rt.raid?.done) rt.raid = null;
       if (rt.banner && rt.banner.t > 3.2) rt.banner = null;
