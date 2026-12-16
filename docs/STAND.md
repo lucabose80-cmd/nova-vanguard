@@ -72,6 +72,7 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Laufende Einsätze (Angriffe, Landungen, Belagerungen, Rückflüge) als Streifen über der Karte mit Restzeit; Flug als Linie mit Schiffspfeil (v0.9.114).
 - Reisezeit und Anflugwarnung im Krieg (`travel.md`, PR 98, v0.9.72).
 - Karten-Etiketten ohne Überlappung, Lesbarkeitstest unter `tools/readability` (PR 140).
+- Karten aufgeräumt (v0.9.125): Galaxiekarte nur mit Systemnamen, Zusatzzeile/Flottenmarker nur im Infofenster (`FleetLine` in `GalaxySystemsMap.jsx`), Warn-/Fertig-Marker 🚨/✔ am System. Gebietskarte (`RegionMap.jsx`) im Stil von Galaxie/System: runde Zonen, Abschnittsetiketten (`.rm-pill`), ohne Raster/Schraffur/Kompass/Scanlinien. Neue Karten-Elemente mit `tools/readability/check.mjs` prüfen.
 - Haupt-Tabs am Handy: Kampf, Crew/Markt, Lager, Karte, Optionen u. a.
 
 ### 3.4 Lager, Basis, Fahrzeuge
@@ -251,3 +252,4 @@ Noch offen:
 - 2026-12-16 (0.9.121): Auto-Upgrade für Fahrzeuge, Basisverteidigung durch Fahrzeuge, Mehrfach-Fahrzeuge, Ausnahmen eingetragen.
 - 2026-12-16 (0.9.122): Karte/Krieg-Erklärungen (Tips.jsx) eingetragen.
 - 2026-12-16 (0.9.117): Telemetrie auf Opt-out umgestellt (`initTelemetryMeta`, `noticeSeen`, Hinweis statt Ja/Nein-Abfrage), PR 157.
+- 2026-12-16 (0.9.125): Karten aufgeräumt (Galaxie entrümpelt, Gebietskarte angeglichen).

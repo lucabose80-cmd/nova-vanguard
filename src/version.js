@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.124';
+export const APP_VERSION = '0.9.125';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.125',
+    date: '2026-12-16',
+    changes: [
+      'Karten aufgeräumt: Galaxiekarte zeigt nur noch Systemnamen (Details beim Antippen im Infofenster), weniger Marker, nichts mehr am Rand abgeschnitten. Gebietskarte im selben ruhigen Stil wie Galaxie und System: runde Zonen, keine Scanlinien, kein Raster, keine Schraffur, Abschnitte als Etiketten',
+    ],
+  },
   {
     version: '0.9.124',
     date: '2026-12-16',
