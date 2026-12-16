@@ -33,3 +33,19 @@ describe('Lager-Tab', () => {
     expect(b.result.n).toBe(a.result.n + 1);
   });
 });
+
+import { campFleetView } from './camp.js';
+describe('campFleetView', () => {
+  it('ohne Station keine Schiffe', () => {
+    expect(campFleetView({ fleet: {}, war: {} })).toEqual({ cruisers: [], escorts: [] });
+  });
+  it('zeigt nur Kreuzer ohne Auftrag mit ihren einsatzbereiten Begleitern', () => {
+    const state = { war: { time: 10 }, fleet: { station: { level: 1, system: 's1' }, cruisers: [
+      { id: 'k1', level: 2, escorts: [{ cls: 'fighter', level: 1 }, { cls: 'bomber', level: 1, repair: 99 }] },
+      { id: 'k2', level: 1, op: { planet: 'h1' } },
+    ] } };
+    const v = campFleetView(state);
+    expect(v.cruisers).toEqual([{ type: 'line', level: 2 }]);
+    expect(v.escorts).toEqual([{ cls: 'fighter', level: 1 }]);
+  });
+});

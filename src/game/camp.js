@@ -2,7 +2,8 @@
 // danach Raumschiff (Flaggschiff gebaut) und Raumstation (fleet.js).
 import { baseLevel, nextTierHint, expStatus } from './base.js';
 import { hasShip } from './engine.js';
-import { hasStation, stationWreck } from './fleet.js';
+import { hasStation, stationWreck, getFleet } from './fleet.js';
+import { cruiserPost, cruiserReady, cruiserType, escortsOf } from './flotilla.js';
 
 export const CAMP_STAGES = [
   { id: 'camp', name: 'Feldlager', icon: '⛺', env: 'ground', open: true },
@@ -46,4 +47,17 @@ export function campStationView(state, raidApi) {
   const inc = hasStation(state) ? raidApi.raidIncoming(state) : null;
   const now = state.war?.time ?? 0;
   return { wreck, hurt, inc: inc ? { p: Math.max(0, Math.min(1, (now - inc.from) / Math.max(1, inc.arrive - inc.from))), src: inc.src, alarm: !!inc.alarm } : null };
+}
+
+/**
+ * Eigene Schiffe, die an der Station liegen (für die Lager-Szene): Kreuzer ohne Auftrag und ohne Posten auf einem Planeten
+ * als { type, level }, dazu deren einsatzbereite Begleitschiffe als { cls, level }.
+ */
+export function campFleetView(state) {
+  if (!hasStation(state)) return { cruisers: [], escorts: [] };
+  const home = getFleet(state).cruisers.filter((c) => !c.op && !cruiserPost(state, c) && cruiserReady(state, c));
+  return {
+    cruisers: home.map((c) => ({ type: cruiserType(c), level: c.level ?? 1 })),
+    escorts: home.flatMap((c) => escortsOf(c).filter((e) => !e.repair || e.repair <= (state.war?.time ?? 0)).map((e) => ({ cls: e.cls, level: e.level ?? 1 }))),
+  };
 }
