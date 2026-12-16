@@ -280,7 +280,7 @@ export function claimExpedition(state, index, now = state.lastTick ?? Date.now()
  * als Anteil der voll besetzten Basis (empty: Anteil des Trupps, wenn niemand außerhalb des Trupps ist). loot: Beute bei Abwehr in Kills der vordersten Zone.
  * plunder: Anteil der Credits aus zurückgekehrten, nicht abgeholten Missionen, den Plünderer mitnehmen. tierMult: Festung ruft stärkere Angreifer (die volle Besetzung wächst sonst davon). steal: Anteil der Credits auf der Hand, den sie bei einer Niederlage zusätzlich erbeuten.
  */
-export const RAID = { interval: 4 * H, relative: 1.2, empty: 0.15, roll: [0.85, 1.15], steep: 1.2, loot: 25, plunder: 0.7, steal: 0.02, tierMult: [1, 1, 1.8], logSize: 5 };
+export const RAID = { interval: 4 * H, relative: 1.2, empty: 0.15, roll: [0.85, 1.15], steep: 1.2, loot: 25, plunder: 0.7, steal: 0.04, tierMult: [1, 1, 1.8], logSize: 5 };
 const RAID_FACTIONS = ['rust', 'swarm', 'iron'];
 export const raidsActive = (state) => baseLevel(state) >= 1;
 
