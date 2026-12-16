@@ -72,7 +72,7 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Laufende Einsätze (Angriffe, Landungen, Belagerungen, Rückflüge) als Streifen über der Karte mit Restzeit; Flug als Linie mit Schiffspfeil (v0.9.114).
 - Reisezeit und Anflugwarnung im Krieg (`travel.md`, PR 98, v0.9.72).
 - Karten-Etiketten ohne Überlappung, Lesbarkeitstest unter `tools/readability` (PR 140).
-- Karten aufgeräumt (v0.9.126): Galaxiekarte nur mit Systemnamen, Zusatzzeile/Flottenmarker nur im Infofenster (`FleetLine` in `GalaxySystemsMap.jsx`), Warn-/Fertig-Marker 🚨/✔ am System. Gebietskarte (`RegionMap.jsx`) im Stil von Galaxie/System: runde Zonen, Abschnittsetiketten (`.rm-pill`), ohne Raster/Schraffur/Kompass/Scanlinien. Neue Karten-Elemente mit `tools/readability/check.mjs` prüfen.
+- Karten aufgeräumt (v0.9.126): Galaxiekarte nur mit Systemnamen, Zusatzzeile/Flottenmarker nur im Infofenster (`FleetLine` in `GalaxySystemsMap.jsx`), Warn-/Fertig-Marker 🚨/✔ am System. Gebietskarte (`RegionMap.jsx`) im Stil von Galaxie/System: runde Zonen, Abschnittsetiketten (`.rm-pill`), ohne Raster/Schraffur/Kompass/Scanlinien. Neue Karten-Elemente mit `tools/readability/check.mjs` prüfen. v0.9.129: Systemkarte zeigt Flotten/Freigabering/Zusatzzeile nur beim gewählten Körper; Globus (`PlanetGlobe.jsx`) mit kompakten Marken für nicht gewählte Gebiete und ohne Basis-Tags, `PlanetMap.jsx` Info mit Gegner-Icons statt Abschnittsliste.
 - Haupt-Tabs am Handy: Kampf, Crew/Markt, Lager, Karte, Optionen u. a.
 
 ### 3.4 Lager, Basis, Fahrzeuge
@@ -255,3 +255,4 @@ Noch offen:
 - 2026-12-16 (0.9.117): Telemetrie auf Opt-out umgestellt (`initTelemetryMeta`, `noticeSeen`, Hinweis statt Ja/Nein-Abfrage), PR 157.
 - 2026-12-16 (0.9.125): Szenen-Vereinheitlichung. Gemeinsame abgesicherte Zeichenschleife `src/pixel/sceneLoop.js` (`startLoop`, try/catch je Bild, immer nächstes Bild geplant) in Kampf, Lager, Raumschlacht und Cutscene. `cutsceneArt.finish()` gibt allen 40 Cutscene-Themen denselben Abschluss (Verlauf-Himmel, Horizontdunst, Korn, Raster, Vignette, Balken oben und unten). Cutscene blendet zwischen Bildern über, Fortschrittspunkte. CSS am Ende von `styles.css`: gleiche Vignette/Innenkante für `.arena`, `.camp-view`, `.space-canvas-wrap`. Neue Szenen: nur Thema in `cutsceneArt.js` ergänzen, der Look kommt automatisch.
 - 2026-12-16 (0.9.126): Karten aufgeräumt (Galaxie entrümpelt, Gebietskarte angeglichen).
+- 2026-12-16 (0.9.129): System- und Planetenkarte beruhigt.

@@ -113,16 +113,7 @@ export default function PlanetMap({ game, planetId, wide, onOpen }) {
                 </dd>
               </div>
             </dl>
-            <ol className="pm-sections">
-              {cur.r.sections.map((s, i) => (
-                <li key={i}>
-                  <span>{s.name}</span>
-                  <span className="muted">
-                    {ENEMY_TYPES[s.enemy]?.icon} {ENEMY_TYPES[s.enemy]?.name}
-                  </span>
-                </li>
-              ))}
-            </ol>
+            <p className="muted">Gegner: {cur.r.sections.map((x) => ENEMY_TYPES[x.enemy]?.icon).join(' ')}</p>
             <button className="btn btn-primary rm-go" onClick={() => onOpen(cur.r.id)}>
               🗺️ Gebietskarte öffnen
             </button>
