@@ -14,11 +14,7 @@ export const RESEARCH = [
   { id: 'logistics', branch: 'economy', icon: '📦', name: 'Nachschub', desc: 'Credits', stat: 'credits', per: 0.01, max: 10, cost: 2, mins: 20 },
   { id: 'salvage', branch: 'economy', icon: '♻️', name: 'Bergungstrupps', desc: 'Boss-Credits', stat: 'bossCredits', per: 0.02, max: 5, cost: 3, mins: 30 },
   { id: 'garrison', branch: 'economy', icon: '🌙', name: 'Nachtschicht', desc: 'Offline-Einnahmen', stat: 'offline', per: 0.02, max: 5, cost: 3, mins: 45 },
-<<<<<<< HEAD
-  { id: 'rebuild', branch: 'economy', icon: '🏗️', name: 'Nachschubkorps', desc: 'Mehr Credit-Tempo nach einem Saison-Neustart', stat: 'rebuild', per: 0.12, max: 5, cost: 3, mins: 45 },
-=======
   { id: 'rebuild', branch: 'economy', icon: '🏗️', name: 'Wiederaufbaukorps', desc: 'Credit-Tempo nach dem Finale', stat: 'rebuild', per: 0.12, max: 5, cost: 3, mins: 45 },
->>>>>>> origin/develop
   { id: 'survey', branch: 'economy', icon: '🧭', name: 'Fundsuche', desc: 'Relikt-Fundchance', stat: 'relicLuck', per: 0.1, max: 5, cost: 3, mins: 45 },
 ];
 export const RESEARCH_BRANCHES = { combat: '⚔️ Kampf', economy: '💰 Wirtschaft' };
@@ -166,7 +162,7 @@ export const rebuildMeta = (state) => researchBonusRaw(state, 'rebuild') + relic
 export const offlineBonus = (state) => Math.min(0.2, researchBonusRaw(state, 'offline') + relicBonusRaw(state, 'offline'));
 
 /** Anzeigeliste der Boni für Beschriftungen. */
-export const BONUS_LABEL = { atk: 'Schaden', hpPct: 'Leben', heal: 'Heilung', spawnCut: 'schnellere Wellen', credits: 'Credits', bossCredits: 'Boss-Credits', offline: 'Offline-Einnahmen', relicLuck: 'Fundglück', rebuild: 'Nachschub-Tempo' };
+export const BONUS_LABEL = { atk: 'Schaden', hpPct: 'Leben', heal: 'Heilung', spawnCut: 'schnellere Wellen', credits: 'Credits', bossCredits: 'Boss-Credits', offline: 'Offline-Einnahmen', relicLuck: 'Fundglück', rebuild: 'Wiederaufbau-Tempo' };
 export function metaSummary(state) {
   const out = { ...metaBonus(state) };
   const c = metaCombat(state);

@@ -1,18 +1,14 @@
-<<<<<<< HEAD
-export const APP_VERSION = '0.9.115';
+export const APP_VERSION = '0.9.119';
 
 export const CHANGELOG = [
   {
-    version: '0.9.115',
+    version: '0.9.119',
     date: '2026-12-16',
     changes: [
       'Mehr Spannung in den ersten Gebieten: Normale Gegner schlagen ab Zone 3 deutlich härter zu (läuft bis Gebiet 3 aus). Heiler und Bollwerk schluckten vorher alles, jetzt muss man Trupp und Level im Auge behalten. Boss-Kämpfe und die Zeit bis Gebiet 1 bleiben gleich',
       'Schildgenerator: Eine einzelne Kuppel schluckt nur 10 % des Team-Lebens, die volle Kuppel (20 %) gibt es mit dem Bonus Schildwall (2 Bollwerke). Mehrere Schildgeneratoren zusammen höchstens 40 %',
-      'Forschung „Wiederaufbaukorps“ heißt jetzt „Nachschubkorps“ (Credit-Tempo nach einem Saison-Neustart)',
-=======
-export const APP_VERSION = '0.9.118';
-
-export const CHANGELOG = [
+    ],
+  },
   {
     version: '0.9.118',
     date: '2026-12-16',
@@ -43,7 +39,6 @@ export const CHANGELOG = [
       'Fehler behoben: Der Boss „Kriegsschmiede“ (Fabrikruinen) erschien nicht, die Kampfszene brach ab und die eigenen Figuren verschwanden. Ihr Rumpf und Kopf waren bei einem früheren Umbau verloren gegangen; beide sind wieder da, ein Test sichert alle Gegnerfiguren ab',
       'Globus: Beim Drehen mit dem Finger bleibt die Seite jetzt stehen, statt dass der Browser scrollt',
       'Das Wort „Purge“ ist aus den Spielertexten raus: Es heißt jetzt „das Finale“ (bzw. „Invasion“ bei Angriffen)',
->>>>>>> origin/develop
     ],
   },
   {
