@@ -8,7 +8,7 @@
 import { rigFor, getRig, frameAt } from '../pixel/rig/rig.js';
 import { sceneFor, drawBiome } from '../pixel/biomes.js';
 import { dockedShipImage } from '../pixel/spaceScene.js';
-import { RIGS, CHAR_POS, SEQ, LOOP, pose, shipPose, shipLayout, hitStops, finishRigs } from './rigs.js';
+import { RIGS, CHAR_POS, SEQ, LOOP, pose, shipPose, shipLayout, hitStops, finishRigs, buildFreshRig } from './rigs.js';
 
 const BASE = import.meta.env?.BASE_URL || './';
 const artUrl = (n) => window.PILOT_ART?.[n] ?? `${BASE}pilot/art/${n}`;
@@ -20,6 +20,8 @@ const info = document.getElementById('info');
 
 const INFO = {
   alt: 'Heutiger Stand: Pixel-Figuren aus dem Code-Rig. Effekte wie in A und B.',
+  h2: 'Handgezeichnet, neu: Figuren, Wüste, Weltraum und Schiffe ohne Vorlage neu gezeichnet (Tusche, flache Farben, wenig Details). Gleiche Teile-Animation.',
+  p2: 'Pixel-Art, neu: von Anfang an als Pixel-Art gezeichnet (Figuren ca. 100 Pixel hoch, 16 Farben), auf ihr echtes Raster zurückgerechnet. Die ganze Szene läuft auf dem Pixelraster.',
   a: 'KI-Look: KI-Bilder in Einzelteilen (Kopf, Torso, Arme, Beine, Waffe, Schild), im Code bewegt: Atmen, Rückstoß, Ausholen, Taumeln. Jede Bewegung kostet keine neuen Bilder.',
   hand: 'Handgezeichnet: dieselben Teile, umgezeichnet als Tusche-Comic mit flachen Farben, harten Schatten und weniger Kleinkram. Gleiche Teile-Animation.',
   pixel: 'Pixel-Art: dieselben Teile als hochwertige Pixel-Art (feste Palette, echtes Raster, keine weichen Kanten). Die ganze Szene läuft auf dem Pixelraster, auch Drehungen und Effekte. Gleiche Teile-Animation.',
@@ -29,9 +31,16 @@ const INFO = {
 // ---------- Bilder laden ----------
 const imgs = {};
 // Ansichten mit Teile-Rig und ihr Bildsatz (Dateipräfix)
-const PARTS_VIEWS = new Set(['a', 'hand', 'pixel']);
-const PRE = { hand: 'hand-', pixel: 'pixel-' };
+const PARTS_VIEWS = new Set(['a', 'hand', 'pixel', 'h2', 'p2']);
+const PRE = { hand: 'hand-', pixel: 'pixel-', h2: 'h2-', p2: 'p2-' };
 const SET = { hand: 'hand', pixel: 'pixel' };
+// Komplett neu gezeichnete Sätze haben eigene Teile und eigene (automatische) Gelenke
+const FRESH_VIEWS = new Set(['h2', 'p2']);
+const PIXEL_VIEWS = new Set(['pixel', 'p2']);
+const freshRigs = {};
+const rigOf = (id) => (FRESH_VIEWS.has(view) && freshRigs[view]?.[id]) || RIGS[id];
+const partSize = (id, name) => (FRESH_VIEWS.has(view) ? meta._fresh?.[view]?.[id]?.[name] : meta._sets?.[SET[view]]?.[id]?.[name]);
+let scene = new URLSearchParams(location.search).get('scene') ?? 'boden';
 let meta = null;
 function load(name) {
   return new Promise((res) => {
@@ -49,8 +58,17 @@ async function loadAll() {
     for (const p of Object.keys(parts)) for (const pre of ['', 'hand-', 'pixel-']) names.push(`${pre}${ch}-${p}.webp`);
     names.push(`${ch}-frames.webp`);
   }
+  for (const [set, chars] of Object.entries(meta._fresh ?? {})) {
+    for (const [ch, parts] of Object.entries(chars)) for (const p of Object.keys(parts)) if (!p.startsWith('_')) names.push(`${set}-${ch}-${p}.webp`);
+    for (const sh of Object.keys(meta._ships?.[set] ?? {})) names.push(`${set}-schiff-${sh}.webp`);
+    names.push(`${set}-bg-rostwueste.webp`, `${set}-bg-weltraum.webp`);
+  }
   await Promise.all(names.map(load));
   finishRigs(meta);
+  for (const [set, chars] of Object.entries(meta._fresh ?? {})) {
+    freshRigs[set] = {};
+    for (const [ch, m] of Object.entries(chars)) freshRigs[set][ch] = buildFreshRig(set, ch, m);
+  }
 }
 
 // ---------- Hilfen ----------
@@ -61,7 +79,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 
 // ---------- Ansicht und Zeit ----------
 const params = new URLSearchParams(location.search);
-let view = params.get('view') ?? 'a';
+let view = params.get('view') ?? 'h2';
 let speed = 1;
 let T = Number(params.get('t') ?? 0);
 let W = 0, H = 0, dpr = 1;
@@ -86,7 +104,7 @@ function layout() {
 // ---------- Teile-Rig (A) ----------
 // Matrizen je Teil: Bildpunkte des Teils -> Bildschirm.
 function rigMatrices(id, p, foot, scale, flip) {
-  const R = RIGS[id];
+  const R = rigOf(id);
   const mats = {};
   const order = Object.keys(R.parts);
   const done = new Set();
@@ -112,17 +130,17 @@ function rigMatrices(id, p, foot, scale, flip) {
 }
 
 function drawRigA(c, id, p, foot, scale, flip = false) {
-  const R = RIGS[id];
+  const R = rigOf(id);
   const mats = rigMatrices(id, p, foot, scale, flip);
   const list = Object.entries(R.parts).sort((a, b) => (p[a[0]]?.z ?? a[1].z) - (p[b[0]]?.z ?? b[1].z));
   for (const [name] of list) {
     if (p[name]?.hide) continue;
-    const im = imgs[`${PRE[view] ?? ''}${id}-${name}.webp`] ?? imgs[`${id}-${name}.webp`];
+    const im = imgs[`${PRE[view] ?? ''}${id}-${name}.webp`] ?? (FRESH_VIEWS.has(view) ? null : imgs[`${id}-${name}.webp`]);
     if (!im) continue;
     const m = mats[name];
     c.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
     // Umgezeichnete Teile (Handzeichnung, Pixel-Art) im Maßstab der Original-Teile, damit die Gelenke passen
-    const sz = meta._sets?.[SET[view]]?.[id]?.[name];
+    const sz = partSize(id, name);
     if (sz) c.drawImage(im, 0, 0, sz.w, sz.h);
     else c.drawImage(im, 0, 0);
   }
@@ -147,7 +165,7 @@ function drawFigure(c, id, T, L, tAnim) {
   const p = pose(id, tAnim);
   const pts = {};
   if (PARTS_VIEWS.has(view)) {
-    const R = RIGS[id];
+    const R = rigOf(id);
     const scale = figH / R.height;
     const mats = drawRigA(c, id, p, foot, scale);
     for (const [k, [part, x, y]] of Object.entries(R.points)) pts[k] = mats[part].transformPoint(new DOMPoint(x, y));
@@ -196,7 +214,7 @@ function drawBackground(T, shake) {
     ctx.imageSmoothingEnabled = true;
     return;
   }
-  const bg = imgs[`${PRE[view] ?? ''}bg-rostwueste.webp`];
+  const bg = imgs[`${PRE[view] ?? ''}bg-${scene === 'raum' ? 'weltraum' : 'rostwueste'}.webp`];
   if (!bg) return;
   // „cover“, Bodenlinie des Bildes (ca. 86 %) auf die Bodenlinie der Szene
   const s = Math.max(W / bg.width, H / bg.height) * 1.04;
@@ -210,7 +228,7 @@ const figLayer = document.createElement('canvas');
 const figCtx = figLayer.getContext('2d');
 function grade(c) {
   // Pixel-Art behält ihre feste Palette, kein Verlauf darüber
-  if (view === 'alt' || view === 'pixel') return;
+  if (view === 'alt' || PIXEL_VIEWS.has(view)) return;
   c.save();
   c.globalCompositeOperation = 'source-atop';
   const g = c.createLinearGradient(0, 0, W, H);
@@ -351,7 +369,19 @@ function drawShip(T, L) {
   const sp = shipLayout(T, W, H, L);
   if (!sp) return;
   const sw = Math.min(W * 0.4, H * 0.75);
-  if (PARTS_VIEWS.has(view)) {
+  if (FRESH_VIEWS.has(view)) {
+    const im = imgs[`${view}-schiff-eskorte.webp`];
+    if (im) {
+      const s = sw / im.width;
+      const p = shipPose(T);
+      ctx.save();
+      ctx.translate(sp.x, sp.y);
+      ctx.rotate(((p.rumpf.r ?? 0) * Math.PI) / 180);
+      flameFx([{ a: { x: -im.width * s * 0.48, y: im.height * s * 0.05 }, dir: Math.PI + (sp.landK * Math.PI) / 2.4 }], sw * 0.8, T, sp.thrust);
+      ctx.drawImage(im, (-im.width * s) / 2, (-im.height * s) / 2, im.width * s, im.height * s);
+      ctx.restore();
+    }
+  } else if (PARTS_VIEWS.has(view)) {
     const scale = sw / 976;
     const p = shipPose(T);
     const mats = rigMatrices('schiff', p, { x: sp.x, y: sp.y }, scale, false);
@@ -368,7 +398,7 @@ function drawShip(T, L) {
       const m = mats[name];
       ctx.setTransform(m.a, m.b, m.c, m.d, m.e, m.f);
       const im = imgs[`${PRE[view] ?? ''}schiff-${name}.webp`] ?? imgs[`schiff-${name}.webp`];
-      const sz = meta._sets?.[SET[view]]?.schiff?.[name];
+      const sz = partSize('schiff', name);
       const ox = name === 'tuer' ? (p.tuer?.slide ?? 0) : 0;
       if (sz) ctx.drawImage(im, ox, 0, sz.w, sz.h);
       else ctx.drawImage(im, ox, 0);
@@ -429,16 +459,23 @@ function flameFx(flames, sw, T, thrust) {
 // so bleiben auch gedrehte Teile und Effekte auf demselben Pixelraster.
 const lowCanvas = document.createElement('canvas');
 function renderView(Traw) {
-  if (view !== 'pixel') { render(Traw); return; }
+  const draw = scene === 'raum' ? renderSpace : render;
+  if (!PIXEL_VIEWS.has(view)) { draw(Traw); return; }
   const sW = W, sH = H;
-  const k = Math.min(1, 160 / layout().figH);
+  // Pixel-Art 1:1: Figuren bzw. Schiffe in ihrer echten Pixelgröße zeichnen
+  let k;
+  if (scene === 'raum' && view === 'p2') { const kz = imgs['p2-schiff-kreuzer.webp']; k = kz ? kz.width / 0.32 / W : 180 / H; }
+  else if (scene === 'raum') k = 180 / H;
+  else if (view === 'p2') k = (rigOf('bollwerk').height * (1 / 16 / 0.4)) / layout().figH;
+  else k = 160 / layout().figH;
+  k = Math.min(1, k);
   const lw = Math.max(120, Math.round(sW * k)), lh = Math.max(90, Math.round(sH * k));
   if (lowCanvas.width !== lw || lowCanvas.height !== lh) { lowCanvas.width = lw; lowCanvas.height = lh; }
   const lc = lowCanvas.getContext('2d');
   lc.imageSmoothingEnabled = false;
   figCtx.imageSmoothingEnabled = false;
   ctx = lc; W = lw; H = lh;
-  try { render(Traw); } finally { ctx = screenCtx; W = sW; H = sH; figCtx.imageSmoothingEnabled = true; }
+  try { draw(Traw); } finally { ctx = screenCtx; W = sW; H = sH; figCtx.imageSmoothingEnabled = true; }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(lowCanvas, 0, 0, W, H);
@@ -463,7 +500,7 @@ function render(Traw) {
   // Figuren: erst Schatten, dann alle Figuren in eine Ebene, Licht drüberlegen, einsetzen
   if (figLayer.width !== W || figLayer.height !== H) { figLayer.width = W; figLayer.height = H; }
   figCtx.setTransform(1, 0, 0, 1, 0, 0);
-  figCtx.imageSmoothingEnabled = view !== 'pixel';
+  figCtx.imageSmoothingEnabled = !PIXEL_VIEWS.has(view);
   figCtx.clearRect(0, 0, W, H);
   figCtx.save();
   figCtx.translate(shake.x, shake.y);
@@ -488,7 +525,7 @@ function render(Traw) {
 
   effects(T, L, crew);
   ambient(T, L);
-  label.textContent = { alt: 'Alt · Pixel-Rig', a: 'KI-Look · Teile am Rig', hand: 'Handgezeichnet · Teile am Rig', pixel: 'Pixel-Art · Teile am Rig', b: 'B · KI-Einzelbilder' }[view] + `  ·  ${T.toFixed(1)} s`;
+  label.textContent = { alt: 'Alt · Pixel-Rig', h2: 'Handgezeichnet neu · Teile am Rig', p2: 'Pixel-Art neu · Teile am Rig', a: 'KI-Look · Teile am Rig', hand: 'Handgezeichnet · Teile am Rig', pixel: 'Pixel-Art · Teile am Rig', b: 'B · KI-Einzelbilder' }[view] + `  ·  ${T.toFixed(1)} s`;
 }
 
 function effects(T, L, crew) {
@@ -727,12 +764,183 @@ function ambient(T, L) {
   c.globalAlpha = 1;
 }
 
+// ---------- Raumschiff-Ansicht ----------
+// Eigene Flotte links (Kreuzer mit Schild, zwei Begleitschiffe), Plünderer rechts mit ihrer Asteroiden-Station.
+// Ablauf 12 s: Laserfeuer der Begleiter, Breitseite des Kreuzers, Leuchtspur der Plünderer auf den Schild,
+// ein Plünderer explodiert und springt später neu ins Bild.
+const SPACE_LOOP = 12;
+const altShips = (() => { try { return { eskorte: dockedShipImage('fighter'), kreuzer: dockedShipImage('capital'), raider: dockedShipImage('frigate', { pal: 'rust', flip: true }), station: null }; } catch { return {}; } })();
+function shipImg(name) {
+  if (view === 'alt') { const a = altShips[name]; return a ? { img: a.img, w: a.w, h: a.h, pixel: true } : null; }
+  const im = imgs[`${view}-schiff-${name}.webp`];
+  return im ? { img: im, w: im.width, h: im.height, pixel: view === 'p2' } : null;
+}
+
+function renderSpace(Traw) {
+  const T = ((Traw % SPACE_LOOP) + SPACE_LOOP) % SPACE_LOOP;
+  const c = ctx;
+  const boom2 = 7.4, back2 = 10.2;
+  let sk = 0;
+  for (const [t0, pw] of [[boom2, 1], [2.3, 0.35], [6.3, 0.35]]) { const a = T - t0; if (a >= 0 && a < 0.4) sk += pw * (1 - a / 0.4); }
+  const shake = { x: Math.sin(T * 91) * sk * H * 0.012, y: Math.cos(T * 77) * sk * H * 0.01 };
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, W, H);
+  // Hintergrund
+  const bg = imgs[`${view}-bg-weltraum.webp`];
+  if (bg && view !== 'alt') {
+    const s = Math.max(W / bg.width, H / bg.height) * 1.03;
+    c.imageSmoothingEnabled = view !== 'p2';
+    c.drawImage(bg, (W - bg.width * s) / 2 + Math.sin(T * 0.1) * W * 0.004 + shake.x * 0.5, (H - bg.height * s) / 2 + shake.y * 0.5, bg.width * s, bg.height * s);
+  } else {
+    c.fillStyle = '#0a0a18'; c.fillRect(0, 0, W, H);
+    for (let i = 0; i < 90; i++) { c.fillStyle = i % 7 ? '#8a8ab0' : '#ffffff'; const px = Math.max(1, Math.round(H / 150)); c.fillRect(Math.floor(hash(i) * W), Math.floor(hash(i + 50) * H), px, px); }
+  }
+  // Schiffe: Größe aus dem Kreuzer (handgezeichnet: 34 % der Breite; Pixel-Art und alt: ganze Vielfache)
+  const kz = shipImg('kreuzer');
+  if (!kz) return;
+  let sc = Math.min(W * 0.34, H * 0.95) / kz.w;
+  if (kz.pixel) sc = Math.max(1, Math.floor(sc + 0.1));
+  c.imageSmoothingEnabled = !kz.pixel;
+  const u = H * 0.1;
+  const bob = (i, a = 1) => Math.sin(T * (0.9 + i * 0.17) + i * 2) * u * 0.08 * a;
+  const ships = {
+    k: { name: 'kreuzer', x: W * 0.25, y: H * 0.5 + bob(0), r: Math.sin(T * 0.7) * 1 },
+    e1: { name: 'eskorte', x: W * 0.15 + Math.sin(T * 0.8) * W * 0.02, y: H * 0.24 + bob(1, 2), r: Math.sin(T * 0.8) * 3 },
+    e2: { name: 'eskorte', x: W * 0.17 + Math.sin(T * 0.6 + 2) * W * 0.02, y: H * 0.78 + bob(2, 2), r: Math.sin(T * 0.6 + 2) * 3 },
+    r1: { name: 'raider', x: W * 0.68, y: H * 0.32 + bob(3, 1.5), r: Math.sin(T * 0.9) * 2, enemy: true },
+    r2: { name: 'raider', x: W * 0.72, y: H * 0.7 + bob(4, 1.5), r: Math.sin(T * 0.7 + 1) * 2, enemy: true },
+    st: { name: 'station', x: W * 0.9, y: H * 0.5 + bob(5, 0.5), r: T * 1.5, enemy: true },
+  };
+  // r2: explodiert bei boom2, springt bei back2 wieder herein
+  const r2gone = T >= boom2 && T < back2;
+  const warp = T >= back2 ? ease((T - back2) / 0.6) : 1;
+  ships.r2.x += (1 - warp) * W * 0.4;
+  const geo = {};
+  for (const [key, sh] of Object.entries(ships)) {
+    const im = shipImg(sh.name);
+    if (!im) continue;
+    const sz = sh.name === 'station' ? sc * 0.95 : sc;
+    geo[key] = { ...sh, im, w: im.w * sz, h: im.h * sz };
+  }
+  // Triebwerke (hinter den Schiffen)
+  c.save();
+  c.globalCompositeOperation = 'lighter';
+  for (const [key, g] of Object.entries(geo)) {
+    if (g.name === 'station' || (key === 'r2' && r2gone)) continue;
+    const dir = g.enemy ? 1 : -1;
+    const ex = g.x + dir * g.w * 0.47 + shake.x, ey = g.y + g.h * 0.08 + shake.y;
+    const len = g.w * (0.16 + 0.05 * Math.sin(T * 30 + ex)) * (key === 'r2' && T >= back2 ? 1 + (1 - warp) * 3 : 1);
+    const gr = c.createLinearGradient(ex, ey, ex + dir * len, ey);
+    gr.addColorStop(0, g.enemy ? 'rgba(255,230,160,0.95)' : 'rgba(255,220,210,0.95)');
+    gr.addColorStop(0.35, g.enemy ? 'rgba(255,150,40,0.8)' : 'rgba(255,60,40,0.8)');
+    gr.addColorStop(1, 'rgba(255,40,10,0)');
+    c.strokeStyle = gr; c.lineCap = 'round'; c.lineWidth = Math.max(2, g.h * 0.22);
+    c.beginPath(); c.moveTo(ex, ey); c.lineTo(ex + dir * len, ey); c.stroke();
+  }
+  c.restore();
+  // Schiffe zeichnen
+  for (const [key, g] of Object.entries(geo)) {
+    if (key === 'r2' && r2gone) continue;
+    c.save();
+    c.translate(Math.round(g.x + shake.x), Math.round(g.y + shake.y));
+    c.rotate((g.r * Math.PI) / 180);
+    if (key === 'r2' && T >= back2) c.globalAlpha = warp;
+    c.drawImage(g.im.img, -g.w / 2, -g.h / 2, g.w, g.h);
+    c.restore();
+  }
+  c.imageSmoothingEnabled = true;
+  const nose = (g) => ({ x: g.x + (g.enemy ? -1 : 1) * g.w * 0.46, y: g.y + g.h * 0.05 });
+  const mid = (g) => ({ x: g.x, y: g.y });
+  // Schild des Kreuzers mit Treffern
+  const k = geo.k, hitsOnK = [];
+  for (let i = 0; i < 9; i++) hitsOnK.push(1.0 + i * 0.12, 5.2 + i * 0.12);
+  c.save();
+  c.globalCompositeOperation = 'lighter';
+  const shieldA = 0.25 + 0.1 * Math.sin(T * 3);
+  c.strokeStyle = `rgba(255,90,70,${shieldA})`; c.lineWidth = Math.max(1.5, u * 0.04);
+  c.beginPath(); c.ellipse(k.x + shake.x, k.y + shake.y, k.w * 0.6, k.h * 1.1, 0, 0, Math.PI * 2); c.stroke();
+  for (const [i, t0] of hitsOnK.entries()) {
+    const a = T - t0 - 0.15;
+    // Leuchtspur von r1 bzw. r2 zum Schild
+    const from = nose(i % 2 && !r2gone ? geo.r2 : geo.r1);
+    const ang = Math.PI * (-0.15 + 0.3 * hash(i));
+    const to = { x: k.x + Math.cos(ang) * k.w * 0.6, y: k.y + Math.sin(ang) * k.h * 1.1 };
+    const f = T - t0;
+    if (f >= 0 && f < 0.15) {
+      const t = f / 0.15;
+      c.strokeStyle = 'rgba(255,210,120,0.95)'; c.lineWidth = Math.max(1.5, u * 0.03);
+      c.beginPath(); c.moveTo(lerp(from.x, to.x, Math.max(0, t - 0.3)), lerp(from.y, to.y, Math.max(0, t - 0.3))); c.lineTo(lerp(from.x, to.x, t), lerp(from.y, to.y, t)); c.stroke();
+      if (f < 0.05) glow(c, from.x, from.y, u * 0.25, 'rgba(255,200,90,A)', 1);
+    }
+    if (a >= 0 && a < 0.5) {
+      c.strokeStyle = `rgba(255,190,150,${0.9 * (1 - a / 0.5)})`; c.lineWidth = Math.max(1, u * 0.04 * (1 - a / 0.5));
+      c.beginPath(); c.arc(to.x, to.y, u * (0.1 + a * 0.8), 0, Math.PI * 2); c.stroke();
+      glow(c, to.x, to.y, u * 0.3 * (1 - a / 0.5), 'rgba(255,220,180,A)', 0.9);
+    }
+  }
+  // Laser der Begleiter auf r1/r2
+  for (let i = 0; i < 24; i++) {
+    const t0 = i * 0.5 + (i % 2) * 0.12, f = T - t0;
+    if (f < 0 || f > 0.2) continue;
+    const from = nose(i % 2 ? geo.e1 : geo.e2), tgt = i % 3 === 0 && !r2gone && T < boom2 ? geo.r2 : geo.r1;
+    const to = mid(tgt), t = f / 0.2;
+    c.strokeStyle = 'rgba(255,70,60,0.95)'; c.lineWidth = Math.max(1.5, u * 0.035);
+    c.beginPath(); c.moveTo(lerp(from.x, to.x, Math.max(0, t - 0.25)), lerp(from.y, to.y, Math.max(0, t - 0.25))); c.lineTo(lerp(from.x, to.x, t), lerp(from.y, to.y, t)); c.stroke();
+    if (t > 0.9) glow(c, to.x + (hash(i) - 0.5) * tgt.w * 0.3, to.y, u * 0.2, 'rgba(255,120,80,A)', 1);
+  }
+  c.restore();
+  // Breitseite des Kreuzers: drei schwere Granaten auf r1 (2,0 s) und r2 (6,0 s, 7,0 s -> Explosion)
+  for (const [t0, key] of [[2.0, 'r1'], [6.0, 'r2'], [7.1, 'r2']]) {
+    const f = T - t0, g = geo[key];
+    if (!g || f < 0) continue;
+    const from = nose(k), to = mid(g);
+    if (f < 0.3) {
+      const t = f / 0.3;
+      c.save(); c.globalCompositeOperation = 'lighter';
+      if (f < 0.06) glow(c, from.x, from.y, u * 0.5, 'rgba(255,190,120,A)', 1);
+      glow(c, lerp(from.x, to.x, t), lerp(from.y, to.y, t), u * 0.18, 'rgba(255,120,60,A)', 1);
+      c.restore();
+    }
+    explosion(f - 0.3, to, u * 2.2, key === 'r2' && t0 > 7 ? 1.8 : 0.9, Math.floor(t0 * 10));
+    dmgNumber(f - 0.3, key === 'r2' && t0 > 7 ? 'Zerstört!' : '-3.120', { x: to.x, y: to.y - g.h * 0.4 }, u * 3, '#ffcf5c', key === 'r2' && t0 > 7 ? 0.8 : 0.7);
+  }
+  // Trümmer nach der Explosion
+  if (T >= boom2 && T < boom2 + 2.5) {
+    const a = T - boom2, o = { x: W * 0.72, y: H * 0.7 };
+    for (let i = 0; i < 14; i++) {
+      c.save();
+      c.translate(o.x + (hash(i) - 0.5) * u * 6 * a, o.y + (hash(i + 3) - 0.5) * u * 5 * a);
+      c.rotate(a * (hash(i + 7) - 0.5) * 8);
+      c.globalAlpha = 1 - a / 2.5;
+      c.fillStyle = i % 3 ? '#4a3a2c' : '#c8803a';
+      c.fillRect(-u * 0.08, -u * 0.05, u * 0.16, u * 0.1);
+      c.restore();
+    }
+  }
+  // Station: Abwehrgeschütz blinkt
+  if (geo.st && Math.sin(T * 5) > 0.6) { c.save(); c.globalCompositeOperation = 'lighter'; glow(c, geo.st.x - geo.st.w * 0.35, geo.st.y - geo.st.h * 0.1, u * 0.3, 'rgba(255,80,40,A)', 0.8); c.restore(); }
+  label.textContent = { alt: 'Alt · Pixel-Schiffe', h2: 'Handgezeichnet neu · Raumschiffe', p2: 'Pixel-Art neu · Raumschiffe' }[view] + `  ·  ${T.toFixed(1)} s`;
+}
+
 // ---------- Bedienung ----------
+const SPACE_VIEWS = new Set(['alt', 'h2', 'p2']);
 function setView(v) {
+  if (scene === 'raum' && !SPACE_VIEWS.has(v)) v = 'h2';
   view = v;
-  for (const b of document.querySelectorAll('#views button')) b.classList.toggle('on', b.dataset.view === v);
+  for (const b of document.querySelectorAll('#views button')) {
+    b.classList.toggle('on', b.dataset.view === v);
+    b.hidden = scene === 'raum' && !SPACE_VIEWS.has(b.dataset.view);
+  }
   info.textContent = INFO[v];
 }
+function setScene(sc) {
+  scene = sc;
+  for (const b of document.querySelectorAll('#scenes button')) b.classList.toggle('on', b.dataset.scene === sc);
+  for (const b of document.querySelectorAll('#acts button')) b.hidden = sc === 'raum' && b.dataset.act !== 'restart' && b.dataset.act !== 'slow';
+  T = 0;
+  setView(view);
+}
+document.getElementById('scenes').addEventListener('click', (e) => { const sc = e.target.closest('button')?.dataset.scene; if (sc) setScene(sc); });
 document.getElementById('views').addEventListener('click', (e) => { const v = e.target.closest('button')?.dataset.view; if (v) setView(v); });
 document.getElementById('acts').addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -754,12 +962,14 @@ function frame(now) {
 window.pilot = {
   render: (t) => { manual = true; T = t; renderView(t); },
   setView,
+  setScene,
   resize: () => { resize(); renderView(T); },
   loop: LOOP,
 };
 
 resize();
 window.addEventListener('resize', resize);
+setScene(scene);
 setView(view);
 loadAll().then(() => {
   window.pilot.ready = true;

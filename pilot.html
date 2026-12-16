@@ -16,17 +16,25 @@
       .row + .row { margin-top: 6px; }
       button { flex: 0 0 auto; min-height: 42px; padding: 0 14px; border-radius: 21px; border: 1px solid #4a3a2c; background: #241c16; color: #f1e6d6; font-size: 15px; }
       button.on { background: #b3121b; border-color: #ff3b30; color: #fff; }
+      button[hidden] { display: none; }
+      #scenes button.on { background: #3a2e24; border-color: #c9b9a4; }
       #info { font-size: 13px; color: #c9b9a4; margin-top: 6px; line-height: 1.35; }
     </style>
   </head>
   <body>
     <div id="stage"><canvas id="scene"></canvas><div id="label"></div></div>
     <div id="bar">
+      <div class="row" id="scenes">
+        <button data-scene="boden" class="on">Bodenkampf</button>
+        <button data-scene="raum">Raumschiffe</button>
+      </div>
       <div class="row" id="views">
         <button data-view="alt">Alt</button>
-        <button data-view="a" class="on">KI-Look</button>
-        <button data-view="hand">Handgezeichnet</button>
-        <button data-view="pixel">Pixel-Art</button>
+        <button data-view="h2" class="on">Handgezeichnet neu</button>
+        <button data-view="p2">Pixel-Art neu</button>
+        <button data-view="a">KI-Look</button>
+        <button data-view="hand">Hand (umgezeichnet)</button>
+        <button data-view="pixel">Pixel (umgerechnet)</button>
         <button data-view="b">Einzelbilder</button>
       </div>
       <div class="row" id="acts">

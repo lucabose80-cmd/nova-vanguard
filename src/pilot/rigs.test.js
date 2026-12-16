@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
-import { RIGS, SEQ, LOOP, pose, shipPose, shipLayout, finishRigs, hitStops } from './rigs.js';
+import { RIGS, SEQ, LOOP, pose, shipPose, shipLayout, finishRigs, hitStops, buildFreshRig } from './rigs.js';
 
 const meta = JSON.parse(fs.readFileSync(new URL('../../public/pilot/art/rig.json', import.meta.url), 'utf8'));
 
@@ -43,5 +43,24 @@ describe('Grafik-Pilot', () => {
     expect(SEQ.trapRelease + SEQ.trapFly).toBeLessThan(SEQ.charge0);
     const T = SEQ.cannon + SEQ.cannonFly + 1;
     expect(T - hitStops(T).crew).toBeCloseTo(0.07, 5);
+  });
+
+  it('neu gezeichnete Sets: jedes Teil hat ein Bild, Gelenke sind endlich', () => {
+    for (const set of ['h2', 'p2']) {
+      for (const id of ['bollwerk', 'koloss', 'fallensteller', 'varok']) {
+        const m = meta._fresh?.[set]?.[id];
+        expect(m, `${set}-${id}`).toBeTruthy();
+        const R = buildFreshRig(set, id, m);
+        expect(R.height).toBeGreaterThan(R.hip);
+        for (const [name, d] of Object.entries(R.parts)) {
+          expect(fs.existsSync(new URL(`../../public/pilot/art/${set}-${id}-${name}.webp`, import.meta.url)), `${set}-${id}-${name}`).toBe(true);
+          if (d.parent) expect(R.parts[d.parent]).toBeTruthy();
+          expect([...d.pivot, ...(d.at ?? [])].every(Number.isFinite)).toBe(true);
+        }
+      }
+      for (const sh of ['eskorte', 'kreuzer', 'raider', 'station']) {
+        expect(fs.existsSync(new URL(`../../public/pilot/art/${set}-schiff-${sh}.webp`, import.meta.url))).toBe(true);
+      }
+    }
   });
 });

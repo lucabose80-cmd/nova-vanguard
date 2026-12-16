@@ -163,6 +163,16 @@ Owner wollte Varianten, die weniger nach KI aussehen, und hochwertige Pixel-Art.
 - Vergleichsvideo `nova-vanguard/grafik-pilot/vergleich-stile.mp4`.
 - Kosten: Ein neuer Stil für eine Figur kostet ein Bild (~0,05 $), solange die Teile-Bögen stehen.
 
+### Neu gezeichnet, Raumschiff-Ansicht (0.9.155)
+
+Owner: handgezeichnet gefällt besser als der KI-Look, will aber **komplett neue** Bilder statt umgezeichneter KI-Figuren und eine Pixel-Art, die kein Filter ist, dazu die Raumschiff-Ansicht.
+
+- Stufe 4 in `pilot.mjs`: zwei neue Sets **ohne Bildvorlage**, nur aus Text: `h2` (handgezeichnet, Tusche, flache Farben) und `p2` (echte Pixel-Art, Figuren ca. 100 Pixel hoch, 16 Farben). Je Set: Wüste, Weltraum, 4 ganze Figuren und ein Schiffsbogen (Eskorte, Kreuzer, Piraten-Raider, Piraten-Station). Stufe 5: Teile-Bögen je Figur mit der eigenen ganzen Figur als Vorlage. 22 Bilder, ca. 1,15 $.
+- Pixel-Art `p2`: `pilot_build.py` sucht das echte Raster im KI-Bild (`grid_of`, Periode 8 bis 23) und tastet je Rasterzelle ab (`grid_sample`). Ergebnis sind echte Pixelbilder (Torso ca. 33×48, Kreuzer 70×25, Hintergrund 160×90), die im Spiel 1:1 auf dem Pixelraster laufen.
+- Gelenke: `buildFreshRig` in `src/pilot/rigs.js` leitet die Gelenke aus Teilegröße und Lage ab (Schultern, Hüfte, Hals), Korrekturen in `FRESH_FIX`. Keine Handarbeit je Figur nötig.
+- Raumschiff-Ansicht (`?scene=raum`, Knopf „Raumschiffe“): Kreuzer mit Schild und zwei Eskorten gegen zwei Raider und eine Station, Laser, Breitseite, Explosion, Nachrücken. Alt (heutige Schiffe), h2 und p2.
+- Videos: `nova-vanguard/grafik-pilot/neu-hand-oben-pixel-unten.mp4` (Boden + Raum), `neu-bodenkampf.mp4`, `neu-raumschiffe.mp4`.
+
 ## Fraktions-Stilblätter (v0.9.149)
 
 Owner 2026-12-16: erst je Fraktion ein Stilblatt, dann Stil anpassen und erweitern. **Sci-Fi statt Realwelt-Vorbilder**, keine Kopien bekannter Filme oder Spiele.
