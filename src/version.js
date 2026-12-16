@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.146';
+export const APP_VERSION = '0.9.147';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.147',
+    date: '2026-12-16',
+    changes: [
+      'Mehr-Saisons-Simulation (Tool): Lauf lässt sich nach Abbruch fortsetzen, Chronik-Zeile des Spielleiters nennt bei erreichtem Wellenlimit mehrere Kompanien statt eines gedeckelten Rekords',
+    ],
+  },
   {
     version: '0.9.146',
     date: '2026-12-16',

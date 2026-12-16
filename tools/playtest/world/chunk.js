@@ -47,6 +47,7 @@ applyWorld(world);
 // ---------- Lauf ----------
 const bot = player.bot;
 const interval = Math.max(bot.interval ?? 15, 30);
+if (fs.existsSync(path.join(dir, `${pid}.s${season}.json`))) { console.log(`${pid} S${season}: bereits fertig, übersprungen`); process.exit(0); }
 const statePath = path.join(dir, `${pid}.state.json`);
 const memPath = path.join(dir, `${pid}.mem.json`);
 const start = season === 1 ? SE.seasonStart(1) : SE.seasonStart(season) + DAY;
