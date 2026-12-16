@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { drawText, shortNum } from './sprites.js';
+import { startLoop } from './sceneLoop.js';
 import { getRig, rigFor, frameAt, hasCharacter, CHARACTERS } from './rig/rig.js';
 import './rig/enemies.js';
 import './rig/purge.js';
@@ -147,7 +148,6 @@ export default function PixelBattle({ game }) {
     };
 
     let last = performance.now();
-    let raf;
     // Test-Modus: Fahrzeug-Ankunft ansehen, ohne das Gebiet zu wechseln
     const onArrival = () => {
       const vid = gameRef.current.vehicles?.active;
@@ -157,17 +157,7 @@ export default function PixelBattle({ game }) {
 
     // Handy: 30 statt 60 Bilder/s (halbiert die Zeichenlast, Pixelart wirkt gleich flüssig genug)
     const minFrameMs = window.matchMedia?.('(pointer: coarse)').matches ? 30 : 0;
-    // Ein Zeichenfehler darf die Szene nie einfrieren: Schleife läuft immer weiter, Fehler wird einmal gemeldet
-    let errored = false;
     const frame = (now) => {
-      try {
-        drawFrameOnce(now);
-      } catch (err) {
-        if (!errored) { errored = true; console.error('Kampfszene: Zeichenfehler', err); }
-      }
-      raf = requestAnimationFrame(frame);
-    };
-    const drawFrameOnce = (now) => {
       if (now - last < minFrameMs) return;
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
@@ -838,9 +828,9 @@ export default function PixelBattle({ game }) {
 
       if (vs.trans) drawSnapshotWipe(ctx, canvas, vs.trans);
     };
-    raf = requestAnimationFrame(frame);
+    const stopLoop = startLoop(frame, { onError: () => { last = performance.now(); } });
     return () => {
-      cancelAnimationFrame(raf);
+      stopLoop();
       window.removeEventListener('nv-veh-arrival', onArrival);
       ro.disconnect();
     };
