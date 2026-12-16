@@ -1,13 +1,22 @@
-export const APP_VERSION = '0.9.115';
+export const APP_VERSION = '0.9.116';
 
 export const CHANGELOG = [
   {
-    version: '0.9.115',
+    version: '0.9.116',
     date: '2026-12-16',
     changes: [
       'Auto-Upgrade rüstet jetzt auch Fahrzeuge auf. Neben dem 🤖-Knopf im Crew-Tab wählst du, was drankommt: 👥🚚 beides, 👥 nur Crew, 🚚 nur Fahrzeuge',
       'Fahrzeuge in der Garage helfen bei der Basisverteidigung: jedes daheim geparkte Exemplar gibt den Verteidigern +4 % plus 1 % je Stufe, höchstens +25 %. Fahrzeuge im Einsatz beim Trupp oder auf Mission zählen nicht',
       'Mehrere gleiche Fahrzeuge: Mit Kreuzern kannst du im Hangar (➕) weitere Exemplare kaufen, bis zu 4 (1 + Kreuzer). Sie teilen die Stufe und erlauben mehrere gleichartige Missionen gleichzeitig',
+    ],
+  },
+  {
+    version: '0.9.115',
+    date: '2026-12-16',
+    changes: [
+      'Fehler behoben: Der Boss „Kriegsschmiede“ (Fabrikruinen) erschien nicht, die Kampfszene brach ab und die eigenen Figuren verschwanden. Ihr Rumpf und Kopf waren bei einem früheren Umbau verloren gegangen; beide sind wieder da, ein Test sichert alle Gegnerfiguren ab',
+      'Globus: Beim Drehen mit dem Finger bleibt die Seite jetzt stehen, statt dass der Browser scrollt',
+      'Das Wort „Purge“ ist aus den Spielertexten raus: Es heißt jetzt „das Finale“ (bzw. „Invasion“ bei Angriffen)',
     ],
   },
   {

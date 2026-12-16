@@ -136,13 +136,13 @@ export default function DevPanel({ game, apply, dev, setDev, onOffline, onReset,
       </section>
 
       <section>
-        <h4>Saison und Purge</h4>
+        <h4>Saison und Finale</h4>
         <div className="muted">Saison {S.getSeason(game).id} ({S.cfg(game).eventName}): {S.phaseAt(game).label}, Beitrag {S.getSeason(game).points}, Galaxie {S.getSeason(game).galaxyTier}</div>
         <div className="dev-row">
           {btn('Phase springen', () => { apply((g) => S.devNextPhase(g)); say('Nächste Saisonphase'); }, 'btn-primary')}
           {btn('+1 Tag', () => { apply((g) => S.devSkipDay(g)); say('Einen Tag vorgespult'); })}
           {btn('Ereignis-Art wechseln', () => { apply((g) => S.devCycleKind(g)); say('Ereignis-Art gewechselt'); })}
-          {btn('Purge jetzt auslösen', () => { if (window.confirm('Purge jetzt? Crew, Fahrzeuge und Kampagne gehen verloren (Tipp: vorher Spielstand exportieren).')) { apply((g) => S.devPurgeNow(g)); say('Der Purge ist durch'); } }, 'btn-danger')}
+          {btn('Finale jetzt auslösen', () => { if (window.confirm('Finale jetzt? Crew, Fahrzeuge und Kampagne gehen verloren (Tipp: vorher Spielstand exportieren).')) { apply((g) => S.devPurgeNow(g)); say('Das Finale ist durch'); } }, 'btn-danger')}
         </div>
         <div className="muted">Galaxie: {activeEdgeAt(game.account?.galaxy).length} Randsysteme, Spielerzahl-Quelle {getPlayerCount()} (Ziel {edgeCountFor(getPlayerCount())}). Wächst am Saisonwechsel, schrumpft nur im Sternbruch.</div>
         <div className="dev-row">

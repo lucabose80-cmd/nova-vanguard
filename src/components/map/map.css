@@ -168,7 +168,8 @@
 .war-bar { display: flex; flex-direction: column; gap: 6px; }
 
 /* Globus */
-.pg-svg { cursor: grab; }
+.pg-svg { cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.pg-wrap { touch-action: none; overscroll-behavior: contain; }
 .pg-svg:active { cursor: grabbing; }
 .pg-mark { cursor: pointer; }
 .pg-tag-bg { fill: #05070fee; stroke: #ffffff88; stroke-width: 1; }
