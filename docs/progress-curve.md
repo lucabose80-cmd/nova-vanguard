@@ -79,3 +79,10 @@ PvE allein erreicht alle Ziele oben (Angebot reicht, KI-Stufen folgen der Kampag
 Kepler-7 unverändert, Kriegsstufe je Gebiet +0,8 bis +1,6, Planetengrenze Saison 1/3, Platz bis 8 Spieler,
 PvP-Beute-Reihenfolge. Lange Messungen: `node tools/playtest/curve.js --bot optimizer|casual|idler --hours N`
 (aktiv 32 h ~3 Min., mittel 120 h ~4 Min.), Saisons: `tools/playtest/world` (Spalten "Systeme max", "Hyperion fertig").
+
+## Frühe Gegnerhärte und Schildkuppel (0.9.115)
+- Owner-Test 0.9.105: Heiler + Bollwerk = kein gefühlter Schaden, fast immer Sieg im ersten Versuch. Messung (Bot "Igel"): Heilung war ab Zone 3 das 4-5-fache des Gegner-DPS, die Lebensleiste blieb praktisch bei 100 %.
+- Lösung: `engine.trashAtkMult(g)` (SCALE.trashAtk {start 16, rise 3, fade 40}) multipliziert nur den Angriff normaler Gegner: Zone 1-3 sanft, Spitze ab Zone 4 (x16), läuft bis Zone 40 (Gebiet 3) auf 1 aus. Bosse unverändert. Zeiten unverändert (Gebiet 1 ~22 Min., Gesamt Kepler-7 ~11 h), Brute-Bot verliert jetzt 5-10 Kämpfe in der ersten Stunde.
+- Ein globaler Faktor (x3-x10) machte Gebiet 5 ~2-3x länger, deshalb das Ausklingen.
+- Gebiet 1 in 10 Min. (Owner) ist mit Sturmbefehl, Relikten, Forschung und Aufträgen möglich; der Bot braucht 18-38 Min. Messwerkzeug: `onTick` in simulateRun.
+- Schildgenerator: einzelne Kuppel 10 % Team-Leben (BARRIER.soloShare 0,5), volle 20 % mit Schildwall (2 Bollwerke), Summe höchstens 40 % (BARRIER.cap).

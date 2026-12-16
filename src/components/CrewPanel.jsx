@@ -54,8 +54,8 @@ export default function CrewPanel({ game, actions }) {
         )}
         {G.autoUpgradeUnlocked(game) && (
           <>
-            <button className={`btn chip ${game.autoUpgrade ? 'on' : ''}`} onClick={() => actions.setAutoUpgrade(!game.autoUpgrade)} aria-pressed={!!game.autoUpgrade} aria-label="Auto-Upgrade" title="Auto-Upgrade: Credits über einer Rücklage von 20 % gehen automatisch in Aufrüstungen">
-              🤖 <b>{game.autoUpgrade ? 'an' : 'aus'}</b>
+            <button data-guide="auto-chip" className={`btn chip ${game.autoUpgrade ? 'on' : ''}`} onClick={() => actions.setAutoUpgrade(!game.autoUpgrade)} aria-pressed={!!game.autoUpgrade} aria-label="Auto-Upgrade" title="Auto-Upgrade: Credits über einer Rücklage von 20 % gehen automatisch in Aufrüstungen">
+              🤖 <span className="chip-label">Auto-Upgrade</span> <b>{game.autoUpgrade ? 'an' : 'aus'}</b>
             </button>
             {game.autoUpgrade && (
               <button className="btn chip" onClick={() => actions.setAutoUpgradeTarget(G.AUTO_TARGETS[(G.AUTO_TARGETS.indexOf(G.autoUpgradeTarget(game)) + 1) % G.AUTO_TARGETS.length])} aria-label="Auto-Upgrade Ziel wechseln" title="Was Auto-Upgrade aufrüstet: Crew + Fahrzeuge, nur Crew oder nur Fahrzeuge">
@@ -66,8 +66,9 @@ export default function CrewPanel({ game, actions }) {
         )}
         <DailyChip game={game} onClick={() => setPanel('daily')} />
         <ArchiveChip game={game} onClick={() => { setPanel('archive'); actions.seeRelics(); }} />
-        <button className="btn chip" onClick={() => setPanel('hangar')} aria-label="Hangar" disabled={!hangarOpen}>
+        <button className="btn chip" data-guide="hangar-chip" onClick={() => setPanel('hangar')} aria-label="Fahrzeuge (Hangar)" disabled={!hangarOpen}>
           {vehicle ? vehicle.icon : hangarOpen ? '🚚' : '🔒'}
+          <span className="chip-label">Fahrzeuge</span>
           {hangarOpen && !vehicle && <b className="dot-alert">!</b>}
         </button>
         <span className="crew-slots muted" title="Belegte Plätze">
@@ -106,6 +107,8 @@ export default function CrewPanel({ game, actions }) {
           );
         })}
       </ul>
+
+      <p className="muted tile-legend">⭐ im Team · 🏰 in Garnison · Figur antippen: Steckbrief, Eigenschaften, Team</p>
 
       {panel === 'syn' && (
         <Sheet title="Synergien" onClose={() => setPanel(null)}>

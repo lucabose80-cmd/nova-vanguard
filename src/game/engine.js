@@ -202,7 +202,7 @@ export function teamStats(state, opts = {}) {
     bossAtk: bossAtk * atkMult * (1 + syn.boss),
     // Eigene Mechaniken (jede nur aus einer Quelle)
     burst: burst * atkMult, // Überladungsschuss alle BURST.every Sekunden
-    barrier: sumTeam(members, 'barrier') * hp, // Barriere-Pool (Schildgenerator)
+    barrier: Math.min(BARRIER.cap, sumTeam(members, 'barrier')) * hp * (syn.chargeBlock > 0 ? 1 : BARRIER.soloShare), // Barriere-Pool (Schildgenerator): volle Kuppel erst mit Schildwall (2 Bollwerke)
     intercept: sumTeam(members, 'intercept'), // abgefangene Geschosse pro Salve
     reflect: syn.reflect, // Anteil zurückgeworfener Treffer (Androiden)
     dodge: Math.min(0.5, syn.dodge), // Anteil ausgewichener Treffer (Aschenorden)
@@ -243,7 +243,7 @@ export const STAGGER = { time: 4, mult: 1.75 }; // unterbrochener Boss taumelt u
 // Eigene Bonus-Mechaniken (siehe TRAITS/SYNERGIES in data.js)
 export const BURST = { every: 6 }; // Überladung: Schuss alle 6 s
 export const RUSH = { time: 10, mult: 1.4 }; // Anführer: Sturmangriff
-export const BARRIER = { delay: 4, rate: 0.25 }; // Barriere lädt nach 4 s ohne Treffer mit 25 %/s
+export const BARRIER = { delay: 4, rate: 0.25, soloShare: 0.5, cap: 0.4 }; // Barriere lädt nach 4 s ohne Treffer mit 25 %/s
 export const EXECUTE = { trash: 0.25, boss: 0.05 }; // Jäger-Synergie
 export const CRIT = { mult: 2.5 }; // Helix: kritischer Treffer
 export const SCOUT_CAP = 0.7; // Späh-Gleiter: höchstens 70 % kürzere Wartezeit
@@ -382,7 +382,7 @@ export function threatReport(attacks, enemyAtk, ts) {
 // pro Zone (LEVEL.exp 1,053); deren Kosten (COST.growth^2) wachsen etwas schneller als die Belohnung
 // (+16 %/Zone), deshalb werden Zonen sanft länger statt an einer Wand zu enden.
 // Skalierung pro Zone (über alle Gebiete fortlaufend)
-export const SCALE = { waves: WAVES_PER_ZONE, hp: 1.15, atk: 1.15, reward: 1.16, regionSteps: [4, 2, 1.15], bossHp: 10, bossAtk: 2.5, bossRelief: { hp: 0.8, atk: 0.8 }, bossReward: 60 };
+export const SCALE = { waves: WAVES_PER_ZONE, hp: 1.15, atk: 1.15, reward: 1.16, regionSteps: [4, 2, 1.15], trashAtk: { start: 16, rise: 3, fade: 40 }, bossHp: 10, bossAtk: 2.5, bossRelief: { hp: 0.8, atk: 0.8 }, bossReward: 60 };
 
 /**
  * Ab dem zweiten Planeten (Gebiet from = 5, Hyperion) wachsen die Gegner langsamer: Dort sind Trupp, Fahrzeuge,
@@ -392,6 +392,16 @@ export const SCALE = { waves: WAVES_PER_ZONE, hp: 1.15, atk: 1.15, reward: 1.16,
  * Zielkurve: docs/progress-curve.md.
  */
 export const LATE_SCALE = { from: 5, hp: 1.1, atk: 1.1, regionStep: 1 };
+
+/**
+ * Normale Gegner schlagen in den ersten Gebieten härter zu (Faktor start; steigt über die ersten rise Zonen an, damit der Einstieg sanft bleibt, und läuft über fade Zonen auf 1 aus).
+ * Grund (Owner-Test 0.9.105): Heilung wuchs schneller als der Gegnerangriff, ab Zone 3 war das Team nie in Gefahr
+ * (Heilung 4-5x Gegner-DPS). Bosse und spätere Gebiete bleiben unverändert.
+ */
+export function trashAtkMult(g) {
+  const { start, rise, fade } = SCALE.trashAtk;
+  return 1 + (start - 1) * Math.min(1, g / rise) * Math.max(0, 1 - g / fade);
+}
 
 /** Zonen-Wachstum der Gegner bis zur g-ten Zone (über alle Gebiete fortlaufend), Leben und Angriff getrennt. */
 export function enemyGrowth(g) {
@@ -445,7 +455,7 @@ export function zoneInfo(planetId, regionId, index) {
     planet, region, index, section,
     name: sec.name,
     waves: SCALE.waves,
-    enemy: { sprite: sec.enemy, name: type.name, icon: type.icon, hp: hp * type.hp, atk: atk * type.atk, attacks: type.attacks ?? ['claw'] },
+    enemy: { sprite: sec.enemy, name: type.name, icon: type.icon, hp: hp * type.hp, atk: atk * type.atk * trashAtkMult(g), attacks: type.attacks ?? ['claw'] },
     boss: isBossZone
       ? { sprite: region.boss.sprite, name: region.boss.name, icon: region.boss.icon, hp: hp * SCALE.bossHp * bossRelief(ord).hp, atk: atk * SCALE.bossAtk * bossRelief(ord).atk, attacks: region.boss.attacks ?? ['buttStrike', 'chaingun'] }
       : null,

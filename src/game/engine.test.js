@@ -158,8 +158,26 @@ describe('Eigenschaften und Synergien', () => {
   it('Schildgenerator baut eine Barriere statt pauschaler Schadensreduktion', () => {
     const ts = G.teamStats(withTeam([char('soldier', 'terran', ['shield'])]));
     expect(ts.armor).toBe(0);
-    expect(ts.barrier).toBeCloseTo(ts.hp * 0.2);
+    // Einzelner Schildgenerator ohne Schildwall: nur halbe Kuppel (10 %)
+    expect(ts.barrier).toBeCloseTo(ts.hp * 0.2 * G.BARRIER.soloShare);
     expect(MAX_ARMOR).toBeGreaterThan(0);
+  });
+
+  it('volle Schildkuppel (20 %) erst mit Schildwall (2 Bollwerke), insgesamt höchstens BARRIER.cap', () => {
+    const wall = G.teamStats(withTeam([char('guardian', 'terran', ['shield']), char('guardian', 'terran', [])]));
+    expect(wall.barrier / wall.hp).toBeGreaterThanOrEqual(0.2);
+    const solo = G.teamStats(withTeam([char('soldier', 'terran', ['shield']), char('soldier', 'terran', [])]));
+    expect(wall.barrier / wall.hp).toBeGreaterThan(solo.barrier / solo.hp);
+    const many = G.teamStats(withTeam([1, 2, 3, 4].map(() => char('guardian', 'terran', ['shield']))));
+    expect(many.barrier).toBeCloseTo(many.hp * G.BARRIER.cap);
+  });
+
+  it('normale Gegner schlagen anfangs sanft zu, dann deutlich härter, und gleichen sich später an', () => {
+    expect(G.trashAtkMult(0)).toBe(1);
+    expect(G.trashAtkMult(3)).toBeGreaterThan(10);
+    expect(G.trashAtkMult(20)).toBeGreaterThan(1);
+    expect(G.trashAtkMult(20)).toBeLessThan(G.trashAtkMult(3));
+    expect(G.trashAtkMult(60)).toBe(1);
   });
 
   it('Herkunft-Synergie ab 2 und stärker ab 3', () => {

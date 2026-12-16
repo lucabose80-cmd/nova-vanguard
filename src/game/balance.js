@@ -222,7 +222,7 @@ function nextRegion(s) {
  * Spielt Kepler-7 durch. every: Sekunden zwischen zwei Entscheidungen (10 = aktiv, 1800 = gelegentlich).
  * Liefert Zeit bis zu jedem Gebietsboss und Kennzahlen.
  */
-export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600, seed = 7, offlineProbe = false, planet = 'p1', rally = every < 600, away = every >= 600, warp = 1, start = null, clockMs = null } = {}) {
+export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600, seed = 7, offlineProbe = false, planet = 'p1', rally = every < 600, away = every >= 600, warp = 1, start = null, clockMs = null, onTick = null } = {}) {
   const rng = mulberry(seed);
   const arch = archetype ? ARCHETYPES[archetype] : null;
   let s = start ?? G.newGame(0);
@@ -325,6 +325,7 @@ export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600,
     const before = s.location.zoneIndex;
     const r = G.tick(s, 1, rng);
     s = r.state;
+    if (onTick) onTick(s, r.events, t);
     earned += r.events.credits;
     t += 1;
     if (r.events.defeated) {

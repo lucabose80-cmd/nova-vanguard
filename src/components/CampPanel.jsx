@@ -13,6 +13,9 @@ import FleetPanel from './FleetPanel.jsx';
 import { fleetSummary } from '../game/fleet.js';
 import { fmtDuration } from './format.js';
 
+import { dailyList } from '../game/daily.js';
+
+const TILE_SUB = { hq: 'Missionen losschicken', guard: 'Basis verteidigen', hangar: 'Fahrzeuge kaufen', lab: 'Forschung & Relikte', board: 'Tagesaufträge abholen' };
 const pct = (x) => `${Math.round(x * 100)} %`;
 
 /** Pixelszene des Lagers: zeichnet die gewählte Stufe, Wachen und geparkte Fahrzeuge. */
@@ -146,6 +149,8 @@ export default function CampPanel({ game, actions }) {
         })}
       </div>
 
+      {open && <p className="muted camp-scene-help">Im Bild: 🛡️ deine Wache, 🚚 geparkte Fahrzeuge (auf Mission fehlen sie), 🛰️ Begleitschiffe der Station. Die Kacheln darunter öffnen die Menüs.</p>}
+
       <div className="camp-info">
         <b>{stage.icon} {open ? B.baseName(game) : stage.name}</b>
         {open ? (
@@ -157,6 +162,21 @@ export default function CampPanel({ game, actions }) {
               : <span className="muted">Keine Überfälle</span>}
           </div>
         ) : <p className="muted">🔒 Vorschau. {stage.id === 'station' && sv.wreck ? 'Die alte Station ist als Wrack im Orbit. Neubau in der Werft (günstiger als der Erstbau).' : stage.hint}</p>}
+        {open && (
+          <div className="camp-tiles" data-guide="camp-tiles">
+            {CAMP_BUILDINGS.map((b) => {
+              const bd = b.id === 'board' ? (dailyList(game).filter((q) => q.ready).length || '') : badge(b.id);
+              const locked = b.id === 'hangar' && !hangarOpen;
+              return (
+                <button key={b.id} className="camp-tile" onClick={() => { setSheet(b.sheet); if (b.sheet === 'lab') actions.seeRelics(); }}>
+                  <span className="ct-icon">{locked ? '🔒' : b.icon}</span>
+                  <span><b>{b.name}</b><small>{TILE_SUB[b.id]}</small></span>
+                  {bd !== '' && <span className="ct-badge">{bd}</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
         {open && idx === cur && (sv.inc || sv.hurt) && (
           <button className="btn camp-fleet" onClick={() => setSheet('fleet')}>
             {sv.inc ? '🚨 Angriff im Anflug: zur Abwehr' : '🔧 Station beschädigt: Reparatur'}

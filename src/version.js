@@ -1,11 +1,42 @@
-export const APP_VERSION = '0.9.117';
+export const APP_VERSION = '0.9.121';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.121',
+    date: '2026-12-16',
+    changes: [
+      'Auto-Upgrade: Einzelne Figuren (im Steckbrief) und Fahrzeuge (im Hangar, 🤖✔/✖) lassen sich vom Auto-Upgrade ausnehmen',
+    ],
+  },
+  {
+    version: '0.9.120',
+    date: '2026-12-16',
+    changes: [
+      'Erste Schritte: Neue Spieler bekommen eine kurze Einführung (Kampf, Crew, Markt, Ziel), die die Tabs markiert und in den Optionen wiederholbar ist',
+      'Boni verständlicher: Im Synergien-Fenster sind die Teamboni kurze Chips; Antippen zeigt, was der Bonus tut und woher er kommt (Figur, Eigenschaft, Synergie). Eigenschaften und Herkunft einer Figur erklären sich beim Antippen (am Handy ohne Hover). Nächste Synergie-Stufe eingeklappt',
+      'Kleine Schrift auf Handy und PC größer (mindestens 0,8 rem), Erklärung der Szene im Lager',
+    ],
+  },
+  {
+    version: '0.9.119',
+    date: '2026-12-16',
+    changes: [
+      'Mehr Spannung in den ersten Gebieten: Normale Gegner schlagen ab Zone 3 deutlich härter zu (läuft bis Gebiet 3 aus). Heiler und Bollwerk schluckten vorher alles, jetzt muss man Trupp und Level im Auge behalten. Boss-Kämpfe und die Zeit bis Gebiet 1 bleiben gleich',
+      'Schildgenerator: Eine einzelne Kuppel schluckt nur 10 % des Team-Lebens, die volle Kuppel (20 %) gibt es mit dem Bonus Schildwall (2 Bollwerke). Mehrere Schildgeneratoren zusammen höchstens 40 %',
+    ],
+  },
+  {
+    version: '0.9.118',
+    date: '2026-12-16',
+    changes: [
+      'Verständlicher: Neue kurze Einführungen für Lager, Tagesaufträge, Fahrzeuge und Auto-Upgrade (erscheinen, wenn sie freigeschaltet sind, und markieren den richtigen Knopf). Das Lager zeigt Kommando, Wache, Hangar, Labor und Aufträge als große Kacheln mit Erklärung; Chips in der Crew-Leiste tragen jetzt Namen (Aufträge, Auto-Upgrade, Fahrzeuge). Kurze Hilfetexte in Missionen, Wache und Hangar',
+    ],
+  },
   {
     version: '0.9.117',
     date: '2026-12-16',
     changes: [
-      'Auto-Upgrade: Einzelne Figuren (im Steckbrief) und Fahrzeuge (im Hangar, 🤖✔/✖) lassen sich vom Auto-Upgrade ausnehmen',
+      'Anonyme Spieldaten sind jetzt standardmäßig eingeschaltet (Opt-out): Ein kurzer Hinweis erscheint einmal, Abschalten geht jederzeit in den Optionen. Es bleibt anonym, ohne Namen, E-Mail oder Konto-ID',
     ],
   },
   {

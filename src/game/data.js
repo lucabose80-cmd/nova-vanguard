@@ -49,7 +49,7 @@ export const ORIGINS = {
 // self: wirkt nur auf den Charakter selbst, team: wirkt auf das ganze Team.
 export const TRAITS = {
   // Jede Eigenschaft hat eine eigene Mechanik; keine zwei Boni tun dasselbe.
-  shield: { name: 'Schildgenerator', icon: '🛡️', desc: 'Barriere-Kuppel schluckt Schaden bis 20 % des Team-Lebens, lädt nach 4 s ohne Treffer wieder auf', team: { barrier: 0.2 } },
+  shield: { name: 'Schildgenerator', icon: '🛡️', desc: 'Barriere-Kuppel: schluckt Schaden bis 10 % des Team-Lebens, mit Schildwall (2 Bollwerke) bis 20 %; lädt nach 4 s ohne Treffer auf', team: { barrier: 0.2 } },
   overcharge: { name: 'Überladung', icon: '⚡', desc: 'Alle 6 s ein Überladungsschuss mit dem 2,5-Fachen des eigenen Schadens pro Sekunde', self: { burst: 2.5 } },
   bossHunter: { name: 'Großwildjäger', icon: '🎯', desc: '+60 % eigener Schaden gegen Bosse', self: { boss: 0.6 } },
   tough: { name: 'Panzerhaut', icon: '🧱', desc: '+35 % eigene Lebenspunkte', self: { hp: 0.35 } },
