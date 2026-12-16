@@ -292,3 +292,21 @@ export async function fetchStarts() {
   const snap = await F.getDocs(F.collection(db, 'starts'));
   return Object.fromEntries(snap.docs.map((d) => [d.id, { uid: d.data().uid, seen: toMs(d.data().seen) }]));
 }
+
+// ---------- Galaxie-Meldungen (src/game/news.js) ----------
+
+/** Meldung veröffentlichen (nur anlegen; die ID enthält die eigene UID, so wird nichts doppelt gemeldet). */
+export async function publishNews(uid, item, company) {
+  const { db, F } = await load();
+  const doc = { uid, name: company.name, icon: company.icon ?? '', kind: item.kind, pid: item.pid, planet: item.planet, at: F.serverTimestamp() };
+  if (item.target) doc.target = item.target;
+  await F.setDoc(F.doc(db, 'news', `${uid}_${item.key}`), doc);
+}
+
+/** Jüngste Meldungen ab sinceMs (höchstens 15, neueste zuerst). at in ms. */
+export async function fetchNews(sinceMs) {
+  const { db, F } = await load();
+  const q = F.query(F.collection(db, 'news'), F.where('at', '>', F.Timestamp.fromMillis(sinceMs)), F.orderBy('at', 'desc'), F.limit(15));
+  const snap = await F.getDocs(q);
+  return snap.docs.map((d) => ({ ...d.data(), id: d.id, at: toMs(d.data().at) }));
+}

@@ -1,11 +1,20 @@
-export const APP_VERSION = '0.9.131';
+export const APP_VERSION = '0.9.132';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.132',
+    date: '2026-12-16',
+    changes: [
+      'Fahrzeug-Armeen: Mit Kreuzern kannst du weitere Bodenfahrzeuge als Begleiter mit in den Kampf nehmen (🚙+ im Hangar). Pro Kreuzer ein Platz, bis zu 3. Jeder Begleiter gibt 50 % seines Bonus, belegt keinen Truppenplatz. Gleiche Fahrzeuge zweimal brauchen ein zweites Exemplar. Fahrzeuge auf Mission oder als Verteidiger sind nicht gleichzeitig Begleiter',
+    ],
+  },
   {
     version: '0.9.131',
     date: '2026-12-16',
     changes: [
-      'Fahrzeug-Armeen: Mit Kreuzern kannst du weitere Bodenfahrzeuge als Begleiter mit in den Kampf nehmen (🚙+ im Hangar). Pro Kreuzer ein Platz, bis zu 3. Jeder Begleiter gibt 50 % seines Bonus, belegt keinen Truppenplatz. Gleiche Fahrzeuge zweimal brauchen ein zweites Exemplar. Fahrzeuge auf Mission oder als Verteidiger sind nicht gleichzeitig Begleiter',
+      'Zwischensequenzen nennen und zeigen den Ort: links oben steht, wo die Kompanie gerade ist (z. B. „Kepler-7 · Rostwüste“, im Orbit „Bastion · Nova-System“), mit einem kleinen Bild des Planeten. Eroberungs- und Verlustszenen zeigen den Planeten und das Gebiet des Ereignisses',
+      'Story an alle Systeme angepasst: Kapiteltexte kennen jetzt Station und Schiff sowie andere Kompanien; das Ende der Invasion zerstört auch die Bastion und die Kreuzer; die Einleitung erwähnt eigene Heimatwelten, Schiff, Station und Rivalen. Szenen mit festem „Kepler-7“ nutzen jetzt den eigenen Heimatplaneten, erster Boss und erster Planet nennen den echten Ort',
+      'Neu: Meldungen der Galaxie. Erobert eine Kompanie einen Planeten oder zerschlägt eine Rivalen-Station, sehen es alle anderen als Banner („Kompanie X hat Y erobert.“); die letzten Meldungen stehen in den Annalen. Läuft über Firestore (gratis, ohne Cloud Functions). Owner-Schritt: neue Firestore-Regeln veröffentlichen (Abschnitt news in firestore.rules)',
     ],
   },
   {

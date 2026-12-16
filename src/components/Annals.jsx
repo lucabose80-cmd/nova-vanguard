@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Sheet from './Sheet.jsx';
 import * as ST from '../game/story.js';
+import { getNews, onNewsList, newsText, newsIcon } from '../game/news.js';
 import { annals, annalScene, ANNALS_NAME } from '../game/annals.js';
 
 const SHOWN = 5;
@@ -22,6 +23,8 @@ export function AnnalsSheet({ game, actions, onClose }) {
   const [now] = useState(Date.now);
   const [openKey, setOpenKey] = useState(null);
   const [all, setAll] = useState(false);
+  const [news, setNews] = useState(getNews);
+  useEffect(() => onNewsList(setNews), []);
   const list = annals(game, now);
   const shown = all ? list : list.slice(0, SHOWN);
   const play = (e) => actions.replayScene?.(annalScene(e));
@@ -30,6 +33,12 @@ export function AnnalsSheet({ game, actions, onClose }) {
       <div className="annals">
         <p className="muted">{ST.newcomerIntro(game, now)}</p>
         <button className="btn btn-small btn-ghost" style={{ minHeight: 40 }} onClick={() => actions.replayCutscene?.()}>▶ Aktuelles Kapitel</button>
+        {news.length > 0 && (
+          <div className="annals-news">
+            <b>📡 Meldungen der Galaxie</b>
+            {news.slice(0, 6).map((n) => <p key={n.id} className="muted">{newsIcon(n)} {newsText(n)}</p>)}
+          </div>
+        )}
         {list.length === 0 && <p className="muted">Noch ist kein Jahr vergangen. Die Annalen füllen sich mit der ersten Verheerung.</p>}
         {shown.map((e) => {
           const open = openKey === e.key;
