@@ -1,6 +1,6 @@
 # Bildgenerierung mit Nano Banana: Konzept und Pipeline
 
-Stand 2026-12-16 (v0.9.149). **Vorbereitet, noch kein Bild erzeugt, kein Geld ausgegeben.** Der Stil ist noch offen (Owner).
+Stand 2026-12-16 (v0.9.150). **Vorbereitet, noch kein Bild erzeugt, kein Geld ausgegeben.** Der Stil ist noch offen (Owner).
 Werkzeuge: `tools/imagegen/` (Bedienung siehe `tools/imagegen/README.md`).
 
 ## Grundsätze
@@ -22,11 +22,13 @@ Werkzeuge: `tools/imagegen/` (Bedienung siehe `tools/imagegen/README.md`).
 
 Quelle: [ai.google.dev/pricing](https://ai.google.dev/pricing), [techjacksolutions: Nano Banana 3](https://techjacksolutions.com/ai-tools/google-gemini/nano-banana-3-pricing-and-api/). Referenzbilder kosten zusätzlich Eingabe-Tokens (~1120 je Bild, in der Schätzung vorsichtig mit 2 $/Mio. Tokens angesetzt). Ein Gratis-Kontingent für die Bildmodelle gibt es laut Preisseite nicht. Modell-ID laut Quellen `gemini-nano-banana-3`, vor dem ersten Lauf in AI Studio bestätigen (`IMAGEGEN_MODEL`).
 
+**Zugang in der Claude-Umgebung (geprüft 2026-12-16):** Der Schlüssel ist in der Umgebung hinterlegt und wird unterwegs eingesetzt, es gibt keine Variable. Aufruf mit `--proxy-key` statt `GEMINI_API_KEY`. Modelle sichtbar, u. a. `gemini-nano-banana-3`. Der erste Testauftrag wurde mit 429 abgelehnt: Die Ausgabenobergrenze des AI-Studio-Projekts ist erreicht bzw. steht auf 0. Es wurde nichts berechnet.
+
 **Vor dem ersten Lauf prüfen (Owner):** Gilt das Guthaben von ~40 € (Antigravity/Google) für die Gemini API (AI-Studio-Abrechnung)? Falls es nur in der Antigravity-Oberfläche nutzbar ist, funktioniert die Pipeline trotzdem: Bilder dort erzeugen, als `out/raw/<job-id>.png` ablegen, ab `slice.py` geht alles gleich.
 
 **Ausgabenlimit (Empfehlung):**
 1. Eigenes Google-Cloud-Projekt nur für Bilder, eigener API-Schlüssel, nach Gebrauch löschbar.
-2. Budget-Alarm in Google Cloud Billing bei 10 €, 20 €, 30 €. Achtung: Budgets **warnen** nur, sie stoppen nicht von selbst.
+2. **Ausgabenobergrenze in AI Studio** (https://aistudio.google.com/spend): AI Studio hat eine harte Obergrenze je Projekt und Monat, die Anfragen darüber ablehnt (Fehler 429 „exceeded its monthly spending cap“). Empfehlung: 10 € pro Monat, bei Bedarf schrittweise erhöhen. Ein zusätzlicher Budget-Alarm in Google Cloud Billing warnt nur.
 3. Deshalb harte Bremse im Skript: höchstens 3 $ je Lauf, 35 $ gesamt (`IMAGEGEN_MAX_RUN_USD`, `IMAGEGEN_MAX_TOTAL_USD`), jeder Aufruf steht in `out/ledger.json`. `generate.mjs` ist ohne `--live` immer ein Probelauf, und ohne freigegebenen Stil erzeugt es nur die Stilproben.
 
 ## Mengenschätzung (aus den Spieldaten gezählt)
