@@ -4,6 +4,7 @@ import { ErrorBoundary } from '@sentry/react';
 import { initMonitoring } from './monitoring.js';
 import App from './App.jsx';
 import './styles.css';
+import './ui.css';
 
 initMonitoring();
 

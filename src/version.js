@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.134';
+export const APP_VERSION = '0.9.135';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.135',
+    date: '2026-12-16',
+    changes: [
+      'Karte neu aufgeräumt: Die Karte steht jetzt fast ganz oben. Statt Brotkrumen gibt es einen Zurück-Pfeil mit dem Ortsnamen, die Kriegslage steht als kleine Pillen darüber (Warnungen rot, Erklärung auf Tippen), alle laufenden Einsätze in einer Pille',
+      'Kommando, Meldungen und Bericht sind drei Kacheln unter der Karte und öffnen sich als Fenster. Kommando zeigt die Skills als Kacheln mit Stufenbalken, Details und Kauf auf Tippen; Ruhestand als eigener Reiter',
+      'Am Handy entfällt der Tab-Kopf (die Tab-Leiste zeigt schon, wo du bist): mehr Platz für den Inhalt',
+    ],
+  },
   {
     version: '0.9.134',
     date: '2026-12-16',
