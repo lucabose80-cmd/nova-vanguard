@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.114';
+export const APP_VERSION = '0.9.115';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.115',
+    date: '2026-12-16',
+    changes: [
+      'Fehler behoben: Der Boss „Kriegsschmiede“ (Fabrikruinen) erschien nicht, die Kampfszene brach ab und die eigenen Figuren verschwanden. Ihr Rumpf und Kopf waren bei einem früheren Umbau verloren gegangen; beide sind wieder da, ein Test sichert alle Gegnerfiguren ab',
+      'Globus: Beim Drehen mit dem Finger bleibt die Seite jetzt stehen, statt dass der Browser scrollt',
+      'Das Wort „Purge“ ist aus den Spielertexten raus: Es heißt jetzt „das Finale“ (bzw. „Invasion“ bei Angriffen)',
+    ],
+  },
   {
     version: '0.9.114',
     date: '2026-12-16',

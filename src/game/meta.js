@@ -14,7 +14,7 @@ export const RESEARCH = [
   { id: 'logistics', branch: 'economy', icon: '📦', name: 'Nachschub', desc: 'Credits', stat: 'credits', per: 0.01, max: 10, cost: 2, mins: 20 },
   { id: 'salvage', branch: 'economy', icon: '♻️', name: 'Bergungstrupps', desc: 'Boss-Credits', stat: 'bossCredits', per: 0.02, max: 5, cost: 3, mins: 30 },
   { id: 'garrison', branch: 'economy', icon: '🌙', name: 'Nachtschicht', desc: 'Offline-Einnahmen', stat: 'offline', per: 0.02, max: 5, cost: 3, mins: 45 },
-  { id: 'rebuild', branch: 'economy', icon: '🏗️', name: 'Wiederaufbaukorps', desc: 'Credit-Tempo nach dem Purge', stat: 'rebuild', per: 0.12, max: 5, cost: 3, mins: 45 },
+  { id: 'rebuild', branch: 'economy', icon: '🏗️', name: 'Wiederaufbaukorps', desc: 'Credit-Tempo nach dem Finale', stat: 'rebuild', per: 0.12, max: 5, cost: 3, mins: 45 },
   { id: 'survey', branch: 'economy', icon: '🧭', name: 'Fundsuche', desc: 'Relikt-Fundchance', stat: 'relicLuck', per: 0.1, max: 5, cost: 3, mins: 45 },
 ];
 export const RESEARCH_BRANCHES = { combat: '⚔️ Kampf', economy: '💰 Wirtschaft' };
@@ -90,7 +90,7 @@ export const RELICS = [
   { id: 'helix-vial', rarity: 'epic', icon: '🧪', name: 'Helix-Phiole', story: 'Das Etikett ist geschwärzt, der Inhalt leuchtet.', stat: 'atk', per: 0.01 },
   { id: 'ash-banner', rarity: 'epic', icon: '🏴', name: 'Aschenbanner', story: 'Wurde dreimal verbrannt und weht noch.', stat: 'hpPct', per: 0.01 },
   { id: 'vault-key', rarity: 'epic', icon: '🗝️', name: 'Tresorschlüssel', story: 'Passt in nichts, das wir kennen.', stat: 'credits', per: 0.012 },
-  { id: 'first-wave', rarity: 'legendary', icon: '🌠', name: 'Signal der ersten Welle', story: 'Älter als die Purges. Älter als Kepler-7.', stat: 'atk', per: 0.015 },
+  { id: 'first-wave', rarity: 'legendary', icon: '🌠', name: 'Signal der ersten Welle', story: 'Älter als die Verheerungen. Älter als Kepler-7.', stat: 'atk', per: 0.015 },
   { id: 'founder-seal', rarity: 'legendary', icon: '👑', name: 'Siegel der Gründer', story: 'Wer es trägt, wird gehört.', stat: 'credits', per: 0.02 },
 ];
 const R_BY_ID = Object.fromEntries(RELICS.map((r) => [r.id, r]));

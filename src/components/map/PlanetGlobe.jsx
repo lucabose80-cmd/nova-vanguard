@@ -144,7 +144,7 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
       onPointerMove={onMove}
       onPointerUp={onUp}
       onPointerCancel={onUp}
-      style={{ touchAction: 'pan-y' }}
+      style={{ touchAction: 'none' }}
     >
       <defs>
         {ring && (
