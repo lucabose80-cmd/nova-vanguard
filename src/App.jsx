@@ -16,6 +16,8 @@ import { startOta } from './native/ota.js';
 import CloudChoiceModal from './components/CloudChoiceModal.jsx';
 import { useCloudSync } from './online/useCloudSync.js';
 import { useTelemetry } from './online/useTelemetry.js';
+import Sheet from './components/Sheet.jsx';
+import SpaceBattleView from './components/SpaceBattleView.jsx';
 import { useOnline } from './online/useOnline.js';
 import * as ON from './game/online.js';
 import DevPanel from './components/DevPanel.jsx';
@@ -110,6 +112,7 @@ export default function App() {
   const [game, setGame] = useState(init.game);
   const [offline, setOffline] = useState(init.offline);
   const [replay, setReplay] = useState(null);
+  const [liveBattle, setLiveBattle] = useState(null); // Angriff eines Mitspielers, der gerade eingetroffen ist
   const [guideReplay, setGuideReplay] = useState(null);
   const [awayOpen, setAwayOpen] = useState(false);
   const [cutDone, setCutDone] = useState([]);
@@ -152,7 +155,7 @@ export default function App() {
 
   const telemetry = useTelemetry(gameRef, cloud.user, wide);
   // Echte Mitspieler: Schnappschüsse, Rivalen, Angriffe, Startwelt (online.js)
-  const online = useOnline(gameRef, cloud, (fn) => { forceRef.current = true; setGame((g) => fn(g)); });
+  const online = useOnline(gameRef, cloud, (fn) => { forceRef.current = true; setGame((g) => fn(g)); }, undefined, (rep) => setLiveBattle((cur) => cur ?? rep));
 
   const toggleDev = () => setDev(dev.on ? { on: false, speed: 1, infinite: false } : { ...dev, on: true });
 
@@ -422,6 +425,14 @@ export default function App() {
       )}
 
       {cloud.choice && <CloudChoiceModal choice={cloud.choice} onPick={cloud.resolveChoice} />}
+      {liveBattle && (
+        <SafeBoundary name="live-angriff" silent>
+          <Sheet title="🚨 Angriff auf deine Station" onClose={() => setLiveBattle(null)}>
+            <SpaceBattleView report={liveBattle} />
+            <button className="btn btn-primary" onClick={() => setLiveBattle(null)}>Schließen</button>
+          </Sheet>
+        </SafeBoundary>
+      )}
       <OtaUpdate />
       <SafeBoundary name="toasts" silent><MomentToasts game={game} onScene={(sc) => setReplay((r) => r ?? sc)} hold={!!(cutscene || showGuide || awayOpen || offline || cloud.choice)} /></SafeBoundary>
       {showGuide && <SafeBoundary name="einfuehrung" silent><GuideCard key={guide.id} guide={guide} onTab={setTab} onDone={() => { if (guideReplay) setGuideReplay(null); else actions.markGuideSeen(guide.id); }} onSkipAll={() => { setGuideReplay(null); actions.skipAllGuides(); }} /></SafeBoundary>}

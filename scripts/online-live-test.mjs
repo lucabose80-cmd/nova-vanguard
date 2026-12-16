@@ -1,6 +1,7 @@
 // Zwei-Konten-Test gegen die ECHTE Firestore (nur manuell): Angreifer und Verteidiger sehen dieselbe Schlacht.
 // Start: npx vite-node scripts/online-live-test.mjs   (legt zwei anonyme Konten an und löscht sie danach)
 // Rest: attacks/* ist per Regel unlöschbar; das Testdokument ist harmlos (Ziel = Testkonto) und kann in der Konsole gelöscht werden.
+import * as FF from 'firebase/firestore';
 import { initializeApp } from 'firebase/app';
 import { getAuth, signInAnonymously, deleteUser } from 'firebase/auth';
 import * as F from 'firebase/firestore/lite';
@@ -63,14 +64,24 @@ try {
   const res = W.advanceWar(SG.startSiege(sa, r.id, cids), SG.siegeTravel(sa, r.id) + 1, () => 0.5).state;
   const out = SG.getSiege(res).outbox[0];
   ok('Angriff im Postausgang', !!out);
+  // B hört live zu (onSnapshot wie firebase.js watchIncoming), bevor A angreift
+  const fdb = FF.getFirestore(B.db.app);
+  let liveAt = 0; let sentAt = 0; let resolveLive;
+  const liveGot = new Promise((r) => { resolveLive = r; });
+  const unsub = FF.onSnapshot(FF.query(FF.collection(fdb, 'attacks'), FF.where('target', '==', B.uid), FF.where('seen', '==', false), FF.limit(10)), (sn) => { if (sn.docs.length && !liveAt) { liveAt = Date.now(); resolveLive(sn.docs[0].data()); } });
+  await new Promise((r) => setTimeout(r, 1500));
   // A meldet wie firebase.js sendAttack
   const id = `${B.uid}_${Math.floor(Date.now() / (6 * 3600e3))}`;
   const batch = F.writeBatch(A.db);
   batch.set(F.doc(A.db, 'players', A.uid), { ...ON.buildSnapshot(sa, { uid: A.uid }), seen: F.serverTimestamp(), lastAttack: F.serverTimestamp() }, { merge: true });
   batch.set(F.doc(A.db, 'attacks', id), { attacker: A.uid, target: B.uid, aName: 'Testwölfe', aIcon: '🐺', won: !!out.won, seed: out.seed, hpB: out.hpB, atkPower: out.atkPower, defPower: out.defPower, battle: JSON.stringify({ a: out.a, b: out.b, dg: out.dg, ver: 't', rname: out.rname }), seen: false, at: F.serverTimestamp() });
+  sentAt = Date.now();
   await batch.commit();
   created.push(id);
   ok('A legt Angriff an (echte Regeln)', true);
+  const live = await Promise.race([liveGot, new Promise((r) => setTimeout(() => r(null), 15000))]);
+  ok('Live: B bekommt den Angriff per Listener', !!live, live ? `nach ${liveAt - sentAt} ms` : '');
+  unsub();
   // B holt ab wie fetchIncoming
   const q = F.query(F.collection(B.db, 'attacks'), F.where('target', '==', B.uid), F.where('seen', '==', false), F.limit(10));
   const inc = (await F.getDocs(q)).docs.map((d) => ({ ...d.data(), ...JSON.parse(d.data().battle), id: d.id, at: d.data().at.toMillis() }));

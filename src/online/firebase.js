@@ -270,6 +270,42 @@ export async function markAttackSeen(id, verdict = null, code = null) {
   await F.updateDoc(F.doc(db, 'attacks', id), data);
 }
 
+// ---------- Live (Echtzeit-Listener, gratis im Spark-Tarif: zählt nur als normale Lesezugriffe) ----------
+
+let fullDb = null;
+async function loadFull() {
+  const { db } = await load();
+  if (!fullDb) {
+    const F = await import('firebase/firestore');
+    const d = F.getFirestore(db.app);
+    if (import.meta.env?.VITE_FIREBASE_EMULATOR) F.connectFirestoreEmulator(d, '127.0.0.1', 8080);
+    fullDb = { db: d, F };
+  }
+  return fullDb;
+}
+
+/** Ungelesene Angriffe auf mich live: cb(liste) bei jeder Änderung (ein Listener, nur eigene Dokumente). Gibt unsubscribe zurück. */
+export async function watchIncoming(uid, cb, onError) {
+  const { db, F } = await loadFull();
+  const q = F.query(F.collection(db, 'attacks'), F.where('target', '==', uid), F.where('seen', '==', false), F.limit(10));
+  return F.onSnapshot(q, (snap) => {
+    cb(snap.docs.map((d) => {
+      const x = d.data();
+      let battle = {};
+      try { battle = JSON.parse(x.battle); } catch { /* beschädigt: Prüfung verwirft es */ }
+      return { ...x, ...battle, id: d.id, at: toMs(x.at) };
+    }));
+  }, (e) => onError?.(e));
+}
+
+/** Urteil zu einem eigenen Angriff live abwarten: cb({ seen, verdict, vcode }) bei jeder Änderung. Gibt unsubscribe zurück. */
+export async function watchVerdict(id, cb, onError) {
+  const { db, F } = await loadFull();
+  return F.onSnapshot(F.doc(db, 'attacks', id), (d) => {
+    if (d.exists()) cb({ seen: !!d.data().seen, verdict: d.data().verdict ?? null, vcode: d.data().vcode ?? '' });
+  }, (e) => onError?.(e));
+}
+
 /** Urteile zu meinen gesendeten Angriffen (ids = Dokument-IDs). Gibt { id: { seen, verdict, vcode } } zurück. */
 export async function fetchVerdicts(ids) {
   const { db, F } = await load();
