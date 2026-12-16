@@ -173,7 +173,7 @@ Archetypen vom Owner, zugeordnet zu den 6 Fraktionen im Spiel (Namen und Werte b
 | Nestkönige (Treibjagd) | Bestien, die Trophäen jagen | Kopfgeldjäger mit Trophäen | Helix: Technik, Kopfgeld-Plaketten, Fangnetz; keine Zähne, Klauen, Tier-Trophäen |
 | Die Stummen (Große Stille) | Funkstille, unsichtbare Angreifer | Androiden (kalte Maschinen) | Androiden: laut leuchtend (Cyan), sichtbar; Stumme bleiben schattenhaft ohne Licht |
 
-Umbenennung (Owner 2026-12-16, v0.9.150): Die Invasionsbrut des Glutsturms heißt jetzt **Glutbrut** statt „Aschenbrut“, damit sie nicht mit dem Aschenorden verwechselt wird.
+Umbenennung (Owner 2026-12-16, v0.9.152): Die Invasionsbrut des Glutsturms heißt jetzt **Glutbrut** statt „Aschenbrut“, damit sie nicht mit dem Aschenorden verwechselt wird.
 
 **Drei neue Fraktionen (Owner 2026-12-16, v0.9.150, angelegt):**
 - **Freihändler-Gilde** (`guild`): Stilblatt `factions/gilde.json`; grenzt sich von Piraten (kein Rost, keine Warnstreifen) und Helix (kein Konzern-Weiß) ab.
