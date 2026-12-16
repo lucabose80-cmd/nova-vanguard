@@ -1,13 +1,21 @@
-export const APP_VERSION = '0.9.109';
+export const APP_VERSION = '0.9.110';
 
 export const CHANGELOG = [
   {
-    version: '0.9.109',
+    version: '0.9.110',
     date: '2026-12-16',
     changes: [
       'Auto-Upgrade gibt es nur noch über den Kommando-Skill (vorher schon nach zwei Gebietsbossen, also viel zu früh)',
       'Nach einem Gebietsboss geht es nie mehr automatisch zum nächsten Planeten: Der Flug startet nur noch über den Weiter-Knopf',
       'Test-Freischaltungen (Krieg und Gratis-Raumschiff aus dem Test-Modus) werden im normalen Spiel zurückgenommen, solange Kepler-7 nicht erobert ist, damit keine frühen Angriffe auf Gebiete möglich sind',
+    ],
+  },
+  {
+    version: '0.9.109',
+    date: '2026-12-16',
+    changes: [
+      'Station im Lager: Deine Kreuzer liegen in den Docks, die Begleitschiffe patrouillieren um die Station, und bei einem Angriff fliegen sie raus, feuern auf die Angreifer und können fallen. Fahrzeuge stehen auf einer Landeplattform statt mitten im Hangarmodul',
+      'Weicher Verlauf statt harter Farbstreifen im Himmel (Kampfszene, Lager, Station); der Planet unter der Station hat eine echte Oberfläche, der Mond in der Kampfszene sitzt mit Lichtsaum im Himmel',
     ],
   },
   {

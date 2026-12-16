@@ -383,11 +383,16 @@ function drawGround(ctx, W, H, groundY, scroll, t, gr, sc) {
 export function drawBiome(ctx, W, H, groundY, scroll, t, sc) {
   const b = sc.biome;
   const sky = sc.sky;
-  const bandH = Math.ceil(groundY / sky.length);
-  sky.forEach((c, i) => {
-    ctx.fillStyle = c;
-    ctx.fillRect(0, i * bandH, W, bandH + 1);
-  });
+  // Himmel als weicher Verlauf (Zeile für Zeile), nicht als sieben harte Streifen
+  const n = sky.length;
+  for (let y = 0; y < groundY; y++) {
+    const u = (y / Math.max(1, groundY - 1)) * (n - 1);
+    const i = Math.min(n - 2, Math.floor(u));
+    let f = u - i;
+    f = f * f * (3 - 2 * f);
+    ctx.fillStyle = mix(sky[i], sky[i + 1], f);
+    ctx.fillRect(0, y, W, 1);
+  }
   // Sterne, je später, desto mehr
   const stars = Math.round(40 * b.stars * (0.3 + sc.late * 0.7));
   for (let i = 0; i < stars; i++) {
@@ -401,10 +406,23 @@ export function drawBiome(ctx, W, H, groundY, scroll, t, sc) {
     const { colors, x, y, r } = b.moon;
     const px = W * x;
     const py = groundY * (y + sc.late * 0.18);
+    // Atmosphärensaum: weiches Glühen, damit der Körper im Himmel sitzt und nicht darauf klebt
+    for (let k = 4; k >= 1; k--) {
+      ctx.globalAlpha = 0.05 * (5 - k);
+      ctx.fillStyle = colors[0];
+      ctx.beginPath();
+      ctx.arc(px, py, r + k * 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
     for (let dy = -r; dy <= r; dy++) {
       const half = Math.floor(Math.sqrt(r * r - dy * dy));
-      ctx.fillStyle = dy < -3 ? colors[0] : dy < 3 ? colors[1] : colors[2];
-      ctx.fillRect(Math.round(px - half), Math.round(py + dy), half * 2, 1);
+      for (let dx = -half; dx < half; dx++) {
+        // Licht von oben links: helle Sichel, dunkle Nachtseite unten rechts
+        const lit = (-dx * 0.7 - dy * 0.7) / r;
+        ctx.fillStyle = lit > 0.35 ? colors[0] : lit > -0.25 ? colors[1] : colors[2];
+        ctx.fillRect(Math.round(px + dx), Math.round(py + dy), 1, 1);
+      }
     }
   }
   drawFar(ctx, W, groundY, scroll, t, b.far, sc);
