@@ -596,8 +596,8 @@ export function setAutoUpgrade(state, on) {
   return { ...state, autoUpgrade: !!on };
 }
 
-/** Auto-Upgrade ist per Kommando-Skill frei oder schon nach den ersten zwei Gebietsbossen (Handy: weniger Antippen). */
-export const autoUpgradeUnlocked = (state) => autopilotUnlocked(state) || (state.stats?.bossKills ?? 0) >= 2;
+/** Auto-Upgrade gibt es nur über den Kommando-Skill (nicht schon durch frühe Bosskills). */
+export const autoUpgradeUnlocked = (state) => autopilotUnlocked(state);
 
 export function autoUpgrade(state) {
   if (!state.autoUpgrade || !autoUpgradeUnlocked(state)) return state;
@@ -1057,13 +1057,8 @@ function tickCore(state, dt, rdt, rng) {
         b.enemy = spawnEnemy(currentZone(s), false);
         events.advanced = true;
         addLog(b, `🚙 Weiter nach ${next.name}!`);
-      } else if (!next && hasShip(s) && nextPlanetOf(planet) && !regionLock(s, nextPlanetOf(planet).id, nextPlanetOf(planet).regions[0].id)) {
-        const np = nextPlanetOf(planet);
-        s.location = { planet: np.id, region: np.regions[0].id, zone: 'z1', zoneIndex: 1 };
-        b.enemy = spawnEnemy(currentZone(s), false);
-        events.advanced = true;
-        addLog(b, `🚀 Flug nach ${np.name}!`);
       }
+      // Planetenwechsel nie automatisch: Flug zum nächsten Planeten startet der Spieler selbst (Weiter-Knopf)
     }
     // Rückzug ins vorige Gebiet: genug gefarmt, neuer Versuch in Zone 1 des schweren Gebiets
     if (!events.advanced && b.retreatRegion && s.autoAdvance !== false && (b.farmKills ?? 0) >= RETREAT.retryKills) {

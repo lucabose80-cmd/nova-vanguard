@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.108';
+export const APP_VERSION = '0.9.109';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.109',
+    date: '2026-12-16',
+    changes: [
+      'Auto-Upgrade gibt es nur noch über den Kommando-Skill (vorher schon nach zwei Gebietsbossen, also viel zu früh)',
+      'Nach einem Gebietsboss geht es nie mehr automatisch zum nächsten Planeten: Der Flug startet nur noch über den Weiter-Knopf',
+      'Test-Freischaltungen (Krieg und Gratis-Raumschiff aus dem Test-Modus) werden im normalen Spiel zurückgenommen, solange Kepler-7 nicht erobert ist, damit keine frühen Angriffe auf Gebiete möglich sind',
+    ],
+  },
   {
     version: '0.9.108',
     date: '2026-12-11',

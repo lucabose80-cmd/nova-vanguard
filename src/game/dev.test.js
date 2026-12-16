@@ -72,3 +72,15 @@ describe('Test-Modus', () => {
     expect(D.importSave('kaputt')).toBeNull();
   });
 });
+
+describe('Test-Freischaltungen zurücknehmen', () => {
+  it('entfernt Krieg und Gratis-Raumschiff, solange Kepler-7 nicht erobert ist', () => {
+    const s = D.warUnlock(G.newGame(1));
+    expect(G.hasShip(s)).toBe(true);
+    const out = D.stripTestUnlocks(s);
+    expect(out.war.joined).toBe(false);
+    expect(out.war.forceUnlock).toBeUndefined();
+    expect(G.hasShip(out)).toBe(false);
+    expect(D.stripTestUnlocks(G.newGame(1)).war).toBeUndefined();
+  });
+});
