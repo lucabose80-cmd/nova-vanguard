@@ -21,6 +21,7 @@ import * as ON from './game/online.js';
 import DevPanel from './components/DevPanel.jsx';
 import * as W from './game/war.js';
 import * as O from './game/occupation.js';
+import * as OR from './game/occupationRaid.js';
 import * as F from './game/fleet.js';
 import * as FL from './game/flotilla.js';
 import * as SG from './game/siege.js';
@@ -291,6 +292,7 @@ export default function App() {
     callAlarm: act(W.callAlarm),
     abandonPlanet: act(W.abandonPlanet),
     sacrificePlanet: act(O.sacrificePlanet),
+    occAlarm: act(OR.occAlarm),
     retireVeteran: act(W.retireVeteran),
     buySkill: act(W.buySkill),
     setWarp: act(W.setWarp),

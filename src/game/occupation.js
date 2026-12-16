@@ -32,6 +32,7 @@ export const occFill = (state, pid) => Math.min(1, garrisonIds(state, pid).lengt
 
 export function occFactor(state, pid) {
   if (!campaignCleared(state, pid)) return 0;
+  if ((state.occRaid?.hurt?.[pid] ?? 0) > (state.occRaid?.t ?? 0)) return 0; // geplündert: Bonus ruht (occupationRaid.js)
   const fill = occFill(state, pid);
   return fill > 0 ? OCC_MIN_SHARE + (1 - OCC_MIN_SHARE) * fill : 0;
 }
