@@ -80,7 +80,7 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Fünf antippbare Gebäude: Kommando (Missionen), Wache, Hangar, Labor (Forschung), Aufträge (`CAMP_BUILDINGS`, `campScene.js`, PR 102, v0.9.73).
 - Missionen: Aufklärung zu Fuß, Versorgung (Transporter), Sturm (Läufer, Bresche am Boss), Rettung (Sanitätsgleiter), Schlag (Kanonenboot, 12 h Überfallschutz) und weitere (fortify, calibrate, sapper, airlift, bounty, firesupport, logistics). Details: `base.md`, `vehicles.md`.
 - Fahrzeugtypen mit eigenen Boni und Sprites (`vehicleArt.js`, Fraktions-Skins), Stampfer, Prisma-Panzer, Minenraupe, Sanitätsgleiter, Kanonenboot, Landungsschiff, Jagdbike, Schwebe-Artillerie, Drohnenträger (PR 84/85, v0.9.57/0.9.59).
-- Auto-Upgrade (`engine.js`): Ziel Crew/Fahrzeuge/beides (`autoUpgradeTarget`), Ausnahmen je Figur (Steckbrief) und Fahrzeug (Hangar, `autoUpgradeSkip`). Ein gewähltes Fahrzeug (`base.defender`, 🛡️ im Hangar, sonst das stärkste geparkte) gibt Verteidigern +6 % +1,5 %/Stufe, max +25 % (`vehicleDefense`, `defenderVehicle`, `setDefenderVehicle`). Spielertexte sagen nur „Invasion“ (nie „Purge“/„Finale“). Mehrere Exemplare je Fahrzeug über Kreuzer (`vehicles.count`, `vehicleCopyCap`, max 4, ➕ im Hangar).
+- Auto-Upgrade (`engine.js`): Ziel Crew/Fahrzeuge/beides (`autoUpgradeTarget`), Ausnahmen je Figur (Steckbrief) und Fahrzeug (Hangar, `autoUpgradeSkip`). Ein gewähltes Fahrzeug (`base.defender`, 🛡️ im Hangar, sonst das stärkste geparkte) gibt Verteidigern +6 % +1,5 %/Stufe, max +25 % (`vehicleDefense`, `defenderVehicle`, `setDefenderVehicle`). Spielertexte sagen nur „Invasion“ (nie „Purge“/„Finale“). Mehrere Exemplare je Fahrzeug über Kreuzer (`vehicles.count`, `vehicleCopyCap`, max 4, ➕ im Hangar). **Fahrzeug-Armee (v0.9.132):** `vehicles.army` (Liste Fahrzeug-IDs), Plätze = Kreuzer (`armySlots`, max `ARMY_MAX` 3), nur Bodenfahrzeuge. `armyList` kürzt zur Laufzeit auf freie Exemplare (nicht aktiv, nicht auf Mission, nicht doppelt) und Plätze; `armyBonus` gibt jedem Begleiter `ARMY_SHARE` 50 % seines Bonus (additiv in `teamStats`), keine Truppenplätze/Slots. `addToArmy`/`removeFromArmy`, Hangar-Knöpfe 🚙+/🚙−, Zeile „Armee n/m“, Eintrag in der Bonusliste (`bonusFx.js`). Geparkte Verteidiger zählen Begleiter nicht mit (`parkedVehicles`). Bot (`bots.js`) füllt freie Plätze. Test in `base.test.js`. Offen: Begleiter-Sprites in der Kampfszene, Missionen wechseln Begleiter automatisch (Armee wird nur gekürzt).
 - Überfälle alle 4 h, auch offline; Angreifer skaliert mit der Basis (`base.js`, `RAID`).
 - Wachen fest einteilbar (v0.9.56).
 - Wrack-/Neubau-Animationen und Zwischensequenzen (`cutscenes.js`, `cutsceneArt`).
@@ -162,7 +162,7 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 
 ---
 
-### 3.13a Story, Szenen-Ort und Galaxie-Meldungen (v0.9.131)
+### 3.13a Story, Szenen-Ort und Galaxie-Meldungen (v0.9.132)
 - Zwischensequenzen zeigen den Ort (`src/game/place.js` `placeNow`, Badge in `Cutscene.jsx`: Planetenbild + Zeile). Orbit-Szenen (Schiff, Station, Kreuzer) nennen Bastion und System. Kriegsszenen aus `moments.js` geben den Planeten des Ereignisses mit (`scene.place`). Annalen-Wiedergaben haben `noPlace`.
 - Story-Texte kennen Station, Schiff und andere Kompanien (`story.js` `situationLine`, an Kapiteltexte angehängt); das Invasions-Ende erwähnt zerstörte Bastion/Kreuzer. Alle Szenentexte laufen durch `withHome` (eigener Heimatplanet statt festem „Kepler-7“).
 - Galaxie-Meldungen (`src/game/news.js`, Firestore-Sammlung `news`, Regeln in `firestore.rules`): Eroberung eines Planeten (HQ) oder zerschlagene Rivalen-Station wird von der eigenen Kompanie gemeldet (`useOnline` newsOut, gemerkt in localStorage), andere sehen Banner (`MomentToasts`) und eine Liste in den Annalen. Kontingent: nur neue Einträge, Abfrage mit dem Roster-Takt. Owner-Schritt: Regeln neu veröffentlichen.
@@ -234,7 +234,7 @@ Noch offen:
 9. (v0.9.120 teilweise) Tippen auf Boni/Eigenschaften erklärt Wirkung und Herkunft; Sterne (⭐ im Team) in Legende. Karte/Krieg: Legende per ?-Knopf (v0.9.121).
 10. (v0.9.122 weitgehend erledigt) Schrift größer, Karte/Krieg mit Tipp-Chips und Legende; Restpolitur nach Owner-Test.
 11. ~~Fahrzeuge verteidigen die Basis mit~~ erledigt (v0.9.116, `vehicleDefense` in `base.js`, max +25 %).
-12. Mehrere gleiche Fahrzeuge erledigt (v0.9.116, mit Kreuzern, max 4). Offen: echte Armeen (mehrere Fahrzeuge zugleich im Kampf).
+12. Mehrere gleiche Fahrzeuge erledigt (v0.9.116, mit Kreuzern, max 4). Echte Armeen erledigt (v0.9.132, siehe Abschnitt Fahrzeuge).
 13. ~~Auto-Upgrade für Fahrzeuge, wählbar~~ erledigt (v0.9.116 Ziel Crew/Fahrzeuge/beides, v0.9.121 einzelne Figuren/Fahrzeuge abwählbar: `autoUpgradeSkip`).
 14. Begleitschiffe im Lager und beim Angriff kaum sichtbar. (v0.9.125: Szenen-Look vereinheitlicht und Zeichenschleife abgesichert, siehe 7.) Offen: weitere Cutscenes je Ereignis.
 15. Doku: Alles Abgeschlossene in dieser Datei und in `CLAUDE.md` pflegen (Regel gilt, siehe `CLAUDE.md`).
@@ -265,3 +265,4 @@ Noch offen:
 - 2026-12-16 (0.9.126): Karten aufgeräumt (Galaxie entrümpelt, Gebietskarte angeglichen).
 - 2026-12-16 (0.9.129): System- und Planetenkarte beruhigt.
 - 2026-12-16 (0.9.130): Besatzung der Kampagnenplaneten, Opfern von Hyperion.
+- 2026-12-16 (0.9.132): Fahrzeug-Armeen (Begleitfahrzeuge über Kreuzer-Plätze, 50 % Bonus), siehe Fahrzeuge.

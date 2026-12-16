@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.131';
+export const APP_VERSION = '0.9.132';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.132',
+    date: '2026-12-16',
+    changes: [
+      'Fahrzeug-Armeen: Mit Kreuzern kannst du weitere Bodenfahrzeuge als Begleiter mit in den Kampf nehmen (🚙+ im Hangar). Pro Kreuzer ein Platz, bis zu 3. Jeder Begleiter gibt 50 % seines Bonus, belegt keinen Truppenplatz. Gleiche Fahrzeuge zweimal brauchen ein zweites Exemplar. Fahrzeuge auf Mission oder als Verteidiger sind nicht gleichzeitig Begleiter',
+    ],
+  },
   {
     version: '0.9.131',
     date: '2026-12-16',

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as G from './engine.js';
 import * as B from './base.js';
-import { WORLD } from './data.js';
+import { WORLD, VEHICLES } from './data.js';
 
 const T0 = Date.UTC(2026, 11, 10, 12);
 const H = 3600e3;
@@ -271,6 +271,30 @@ describe('Fahrzeuge: Mehrfachbesitz, Basisverteidigung, Auto-Upgrade', () => {
     expect(B.missionBlock(a, 'supply', ['b1'])).toBeNull();
     const b = B.sendMission(a, 'supply', ['b1'], 1, T0);
     expect(B.missionBlock(b, 'supply', ['b2'])).toBeTruthy();
+  });
+
+  it('Fahrzeug-Armee: Plätze durch Kreuzer, 50 % Bonus, Exemplare werden nicht doppelt genutzt', () => {
+    let s = withBase({ credits: 1e12 });
+    expect(G.armySlots(s)).toBe(0);
+    expect(G.addToArmy(s, 'walker')).toBe(s);
+    s = { ...s, fleet: { ...(s.fleet ?? {}), cruisers: [{ id: 'k1', crew: [] }, { id: 'k2', crew: [] }] } };
+    expect(G.armySlots(s)).toBe(2);
+    const ids = Object.keys(s.vehicles.owned);
+    const other = ids.find((i) => i !== s.vehicles.active && VEHICLES[i].kind === 'ground');
+    if (other) {
+      const a = G.addToArmy(s, other);
+      expect(G.armyList(a)).toEqual([other]);
+      expect(G.addToArmy(a, other)).toBe(a); // kein zweites Exemplar
+      const key = Object.keys(VEHICLES[other].bonus)[0];
+      expect(G.armyBonus(a)[key]).toBeCloseTo(G.vehicleBonus(a, { id: other, level: a.vehicles.owned[other] })[key] * G.ARMY_SHARE);
+      expect(G.armyList(G.removeFromArmy(a, other))).toEqual([]);
+    }
+    // aktives Fahrzeug zweimal: Exemplar kaufen, dann darf eins als Begleiter mit
+    const act = 'walker';
+    s = { ...s, vehicles: { ...s.vehicles, active: act } };
+    const c = G.buyVehicleCopy(s, act);
+    expect(G.armyList(G.addToArmy(c, act))).toEqual([act]);
+    expect(G.armyList(G.addToArmy(s, act))).toEqual([]);
   });
 
   it('Auto-Upgrade wählt Ziel Crew, Fahrzeuge oder beides', () => {
