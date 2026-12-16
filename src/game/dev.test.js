@@ -81,6 +81,7 @@ describe('Test-Freischaltungen zurücknehmen', () => {
     expect(out.war.joined).toBe(false);
     expect(out.war.forceUnlock).toBeUndefined();
     expect(G.hasShip(out)).toBe(false);
-    expect(D.stripTestUnlocks(G.newGame(1)).war).toBeUndefined();
+    const fresh = G.newGame(1);
+    expect(D.stripTestUnlocks(fresh)).toBe(fresh);
   });
 });
