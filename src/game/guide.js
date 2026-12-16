@@ -7,6 +7,17 @@ import { hasStation } from './fleet.js';
 
 export const GUIDES = [
   {
+    id: 'start', icon: '🚀', title: 'Erste Schritte',
+    when: (s) => (s.stats?.kills ?? 0) < 60 && (s.stats?.zones ?? 0) < 2 && (s.roster?.length ?? 0) <= 2,
+    steps: [
+      { text: 'Dein Trupp kämpft von allein. Jeder Abschuss bringt Credits 💰.', tab: 'battle' },
+      { text: 'Crew: Mit ⬆ verstärkst du Figuren. Tippe eine Figur an für Steckbrief und Eigenschaften.', tab: 'crew', target: 'tab-crew' },
+      { text: 'Markt: Wirb neue Söldner an. Mehr Figuren machen den Trupp stärker.', tab: 'market', target: 'tab-market' },
+      { text: 'Räume Zone für Zone bis zum Gebietsboss. Danach öffnen sich Hangar und Lager.', tab: 'battle' },
+      { text: 'Der Streifen oben gibt Tipps. Diese Einführungen findest du in den Optionen wieder.', tab: 'settings', target: 'tab-settings' },
+    ],
+  },
+  {
     id: 'camp', icon: '🏕️', title: 'Dein Lager',
     when: (s) => (s.stats?.kills ?? 0) >= 15,
     steps: [

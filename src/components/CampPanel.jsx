@@ -149,6 +149,8 @@ export default function CampPanel({ game, actions }) {
         })}
       </div>
 
+      {open && <p className="muted camp-scene-help">Im Bild: 🛡️ deine Wache, 🚚 geparkte Fahrzeuge (auf Mission fehlen sie), 🛰️ Begleitschiffe der Station. Die Kacheln darunter öffnen die Menüs.</p>}
+
       <div className="camp-info">
         <b>{stage.icon} {open ? B.baseName(game) : stage.name}</b>
         {open ? (
