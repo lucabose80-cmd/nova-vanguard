@@ -6,7 +6,7 @@
 //
 // Stufe 1: Hintergrund, ganze Figuren, Schiff (Stil-Referenz: Fraktions-Stilblatt aus dem Projektordner).
 // Stufe 2: Teile-Bögen (A) und Sprite-Bögen (B), jeweils mit der ganzen Figur aus Stufe 1 als Referenz,
-// damit Gesicht, Rüstung und Farben gleich bleiben. Bremse und Protokoll wie generate.mjs (out/ledger.json).
+// damit Gesicht, Rüstung und Farben gleich bleiben. Stufe 3: dieselben Bögen in anderen Stilen (hand/, pixel/). Bremse und Protokoll wie generate.mjs (out/ledger.json).
 // Ergebnisse: out/raw/pilot/<id>.png. Weiterverarbeitung: tools/imagegen/pilot_build.py.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -61,6 +61,20 @@ jobs.push({ id: 'schiff-teile', stage: 2, size: '2K', aspect: '16:9', refs: ['@s
 jobs.push({ id: 'schiff-frames', stage: 2, size: '2K', aspect: '16:9', refs: ['@schiff-ganz'],
   prompt: `${STYLE} Sprite animation sheet of EXACTLY this drop ship, 4 columns x 2 rows of equal cells, same scale and position in every cell. Row 1: flying loop, 4 frames with flickering red engine exhaust and slight hull bob. Row 2: landing, 4 frames: engines swivel downward, thrust blast, troop door opens. No grid lines, no numbers. ${CHROMA}` });
 
+// Stufe 3: Umzeichnen in andere Stile (Owner 2026-12-16: „weniger nach KI aussehen“ und „hochwertige Pixel-Art“).
+// Bild-zu-Bild mit dem Bogen aus Stufe 1/2 als Vorlage, Lage und Größe der Teile bleiben gleich,
+// damit dieselben Gelenke (src/pilot/rigs.js) passen.
+const KEEP = 'Redraw the attached image in a different art style. Keep everything else exactly identical: the same pieces, the same positions and sizes on the canvas, the same silhouettes, poses and proportions, the same color scheme, the same composition. Where the attached image has a flat magenta (#FF00FF) background, keep it perfectly flat pure magenta with no texture.';
+const RESTYLE = {
+  hand: 'New style: hand-inked 2D game illustration like a printed graphic novel: confident black ink lines with clearly varying line weight, large solid shadow shapes, flat color fills with at most two hard-edged shadow tones, muted limited palette, no gradients, no airbrush, no glossy or wet highlights, no glow, far less tiny surface detail (no micro scratches, fewer rivets and panel lines), deliberately simplified shapes. It must look drawn by a human illustrator, not rendered.',
+  pixel: 'New style: high-quality hand-crafted pixel art by a professional pixel artist for a modern 2D game: a clearly visible uniform pixel grid where every art pixel is a square block of about 8x8 image pixels, crisp hard pixel edges, no anti-aliasing, no blur, no gradients, a limited palette of about 24 colors with hue-shifted shading ramps, clean readable pixel clusters, 1-pixel dark selective outlines, no noise and no dithering on large areas.',
+};
+for (const [set, style] of Object.entries(RESTYLE)) {
+  jobs.push({ id: `${set}/bg-rostwueste`, stage: 3, size: '2K', aspect: '16:9', refs: ['@bg-rostwueste'], prompt: `${KEEP} ${style}`.replace(' Where the attached image has a flat magenta (#FF00FF) background, keep it perfectly flat pure magenta with no texture.', '') });
+  for (const id of ['bollwerk', 'koloss', 'fallensteller', 'varok']) jobs.push({ id: `${set}/${id}-teile`, stage: 3, size: '2K', aspect: '1:1', refs: [`@${id}-teile`], prompt: `${KEEP} ${style}` });
+  jobs.push({ id: `${set}/schiff-teile`, stage: 3, size: '2K', aspect: '16:9', refs: ['@schiff-teile'], prompt: `${KEEP} ${style}` });
+}
+
 // ---- Ablauf
 const stage = Number(arg('stage', 0));
 const only = arg('only');
@@ -100,6 +114,7 @@ async function run(j) {
   ledger.push({ at: new Date().toISOString(), id: `pilot/${j.id}`, size: j.size, usd: res.ok ? cost(j) : 0, ok: !!img, status: res.status, tokens: usage?.totalTokenCount });
   fs.writeFileSync(ledgerPath, JSON.stringify(ledger, null, 1));
   if (!img) { console.error(`${j.id}: kein Bild (${res.status}) ${JSON.stringify(data).slice(0, 300)}`); return; }
+  fs.mkdirSync(path.dirname(path.join(RAW, `${j.id}.png`)), { recursive: true });
   fs.writeFileSync(path.join(RAW, `${j.id}.png`), Buffer.from((img.inlineData || img.inline_data).data, 'base64'));
   console.log(`${j.id}: gespeichert (${usage?.totalTokenCount ?? '?'} Tokens)`);
 }

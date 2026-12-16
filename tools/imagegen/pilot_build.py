@@ -19,6 +19,9 @@ RAW = os.path.join(HERE, 'out', 'raw', 'pilot')
 DST = os.path.join(HERE, '..', '..', 'public', 'pilot', 'art')
 PART_SCALE = 0.4     # 2K-Bogen -> Figur ca. 700 px hoch (scharf auf Retina-Handys)
 FRAME_SCALE = 0.5
+# Pixel-Art: Figur ca. 160 Pixel hoch (2K-Bogen -> etwa 1/12), Hintergrund 480 Pixel breit
+PIXEL_SCALE = 0.081
+SETS = ['hand', 'pixel']
 Q = 84
 
 # Reihenfolge der Flächen im Bogen (Scan von oben links), gesehen am Bogen vom 2026-12-16.
@@ -72,12 +75,17 @@ def ends(mask):
     return [float(xs[top].mean()), float(ys.min())], [float(xs[bot].mean()), float(ys.max())]
 
 
-def parts(name, rig):
-    im = np.array(Image.open(os.path.join(RAW, f'{name}-teile.png')).convert('RGB'))
+def components(path):
+    im = np.array(Image.open(path).convert('RGB'))
     a = alpha_of(im)
     m = cv2.morphologyEx((a > 128).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
-    k, lab, st, _ = cv2.connectedComponentsWithStats(m)
+    k, lab, st, cen = cv2.connectedComponentsWithStats(m)
     comps = [i for i in range(1, k) if st[i][4] >= 20000]
+    return im, a, lab, st, cen, comps
+
+
+def parts(name, rig):
+    im, a, lab, st, cen, comps = components(os.path.join(RAW, f'{name}-teile.png'))
     names = TEILE[name]
     assert len(comps) == len(names), f'{name}: {len(comps)} Teile gefunden, erwartet {len(names)}'
     rig[name] = {}
@@ -90,6 +98,46 @@ def parts(name, rig):
         top, bot = ends(al > 128)
         s = size[0] / w
         rig[name][pn] = {'w': size[0], 'h': size[1], 'oben': [round(top[0] * s), round(top[1] * s)], 'unten': [round(bot[0] * s), round(bot[1] * s)]}
+
+
+def restyled(set_, name, rig):
+    """Umgezeichneter Teile-Bogen (Stufe 3): Teile über die Lage im Original-Bogen zuordnen, damit dieselben
+    Gelenke passen. Pixel-Art wird auf ein echtes Raster verkleinert und auf eine feste Palette gebracht."""
+    _, _, _, st0, cen0, comps0 = components(os.path.join(RAW, f'{name}-teile.png'))
+    im, a, lab, st, cen, comps = components(os.path.join(RAW, set_, f'{name}-teile.png'))
+    comps = sorted(comps, key=lambda i: -st[i][4])[:len(comps0)]
+    out = rig.setdefault('_sets', {}).setdefault(set_, {}).setdefault(name, {})
+    used = set()
+    for i0, pn in zip(comps0, TEILE[name]):
+        i = min((c for c in comps if c not in used), key=lambda c: np.hypot(*(cen[c] - cen0[i0])))
+        used.add(i)
+        x, y, w, h, _ = st[i]
+        sel = cv2.dilate((lab[y:y + h, x:x + w] == i).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+        al = np.where(sel, a[y:y + h, x:x + w], 0).astype(np.uint8)
+        rgb = despill(im[y:y + h, x:x + w], al)
+        # Größe im gemeinsamen Maßstab (wie die Original-Teile), so passt das Rig
+        out[pn] = {'w': round(w * PART_SCALE), 'h': round(h * PART_SCALE)}
+        if set_ == 'pixel':
+            pix(np.dstack([rgb, al]), f'pixel-{name}-{pn}', PIXEL_SCALE)
+        else:
+            save(np.dstack([rgb, tighten(al)]), f'{set_}-{name}-{pn}', PART_SCALE)
+
+
+def pix(rgba, name, scale, colors=28):
+    """Echte Pixel-Art aus dem umgezeichneten Teil: nachschärfen, verkleinern, harte Alphakante,
+    feste Palette ohne Dithering, dunkle Innenkontur am Rand, verlustfrei gespeichert."""
+    from PIL import ImageFilter
+    img = Image.fromarray(rgba, 'RGBA')
+    rgb = img.convert('RGB').filter(ImageFilter.UnsharpMask(radius=3, percent=140, threshold=2))
+    w, h = max(1, round(img.width * scale)), max(1, round(img.height * scale))
+    small = np.array(rgb.resize((w, h), Image.LANCZOS))
+    alpha = np.array(img.getchannel('A').resize((w, h), Image.BOX))
+    alpha = np.where(alpha > 128, 255, 0).astype(np.uint8)
+    q = np.array(Image.fromarray(small, 'RGB').quantize(colors=colors, method=Image.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')).astype(np.int32)
+    # Kontur: Randpixel der Fläche dunkel und leicht bläulich (wie handgesetzte Pixel-Umrisse)
+    edge = (alpha > 0) & (cv2.erode(alpha, np.ones((3, 3), np.uint8)) == 0)
+    q[edge] = (q[edge] * np.array([0.35, 0.35, 0.45])).astype(np.int32) + np.array([10, 8, 14])
+    Image.fromarray(np.dstack([q.clip(0, 255).astype(np.uint8), alpha]), 'RGBA').save(os.path.join(DST, name + '.webp'), 'WEBP', lossless=True)
 
 
 def frames(name, rig):
@@ -132,6 +180,15 @@ def main():
         crop = np.dstack([despill(im, a), a])[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
         size = save(crop, f'{n}-ganz', PART_SCALE)
         rig.setdefault('_ganz', {})[n] = {'w': size[0], 'h': size[1]}
+    for set_ in SETS:
+        for n in TEILE:
+            if os.path.exists(os.path.join(RAW, set_, f'{n}-teile.png')):
+                restyled(set_, n, rig)
+    hb = Image.open(os.path.join(RAW, 'hand', 'bg-rostwueste.png')).convert('RGB')
+    hb.resize((1600, round(1600 * hb.height / hb.width)), Image.LANCZOS).save(os.path.join(DST, 'hand-bg-rostwueste.webp'), 'WEBP', quality=80)
+    pb = Image.open(os.path.join(RAW, 'pixel', 'bg-rostwueste.png')).convert('RGB')
+    pb = pb.resize((480, round(480 * pb.height / pb.width)), Image.BOX).quantize(colors=48, method=Image.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
+    pb.save(os.path.join(DST, 'pixel-bg-rostwueste.webp'), 'WEBP', lossless=True)
     bg = Image.open(os.path.join(RAW, 'bg-rostwueste.png')).convert('RGB')
     bg.resize((1600, round(1600 * bg.height / bg.width)), Image.LANCZOS).save(os.path.join(DST, 'bg-rostwueste.webp'), 'WEBP', quality=80)
     with open(os.path.join(DST, 'rig.json'), 'w') as f:
