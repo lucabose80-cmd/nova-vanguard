@@ -1,0 +1,56 @@
+/* Lager, Hangar, Missionen, Wache, Labor, Aufträge (Redesign 3.14) */
+.camp { display: flex; flex-direction: column; gap: 10px; }
+.camp-view .camp-tag { transform: translateY(30%); padding: 1px 6px; }
+.camp-stagebtn {
+  position: absolute; top: 8px; left: 8px; z-index: 2; min-height: 40px; max-width: 70%; display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 12px; border-radius: 999px; background: #070b1ad9; border: 1px solid var(--line, var(--panel-border)); color: var(--text); font: inherit; font-size: 0.85rem; cursor: pointer;
+}
+.camp-stagebtn b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.camp-qbtn {
+  position: absolute; top: 8px; right: 8px; z-index: 2; width: 40px; height: 40px; border-radius: 50%; background: #070b1ad9;
+  border: 1px solid var(--line, var(--panel-border)); color: var(--text); font: inherit; font-weight: 700; cursor: pointer;
+}
+.camp-pills { padding: 0 2px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.camp-pills .pill { flex: none; }
+.camp-tiles { gap: 8px; }
+.camp-tiles .hub-tile { min-height: 76px; padding: 10px 12px; }
+.camp-tiles .hub-tile.is-muted { opacity: .6; }
+.hub-tile.is-muted { opacity: .65; }
+.list-row.is-accent { background: rgba(124, 92, 255, .18); }
+.list-row.is-muted { opacity: .55; }
+.list-row.is-good .lr-text b { color: #b6f5cd; }
+.lager-help p { margin: 0 0 10px; font-size: 0.9rem; line-height: 1.4; }
+.lager-q {
+  display: inline-grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 50%; margin-left: auto;
+  background: rgba(255, 255, 255, .07); border: 1px solid var(--line, var(--panel-border)); color: var(--muted); font: inherit; font-weight: 700; cursor: pointer;
+}
+.lager-pills { margin: 8px 0; }
+.lager-seg { margin-bottom: 4px; }
+.hangar-pills { margin-bottom: 8px; }
+.veh-grid .hub-tile { min-height: 84px; }
+.veh-grid .hub-tile .ht-text b { font-size: 0.8rem; }
+.veh-grid .hub-tile .ht-icon { font-size: 28px; }
+.veh-grid .hub-tile .ht-badge { top: 4px; right: 4px; padding: 1px 6px; }
+.veh-detail { display: flex; flex-direction: column; gap: 10px; }
+.veh-desc { margin: 0; font-size: 0.9rem; }
+.veh-main { min-height: 48px; }
+.veh-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.veh-actions .btn { min-height: 44px; }
+.base-sheet { gap: 10px; }
+.crew-grid .hub-tile { min-height: 70px; padding: 8px 4px; }
+.crew-grid .hub-tile .ht-icon { font-size: 22px; }
+.mis-head { display: flex; align-items: center; justify-content: space-between; }
+.base-types button { min-height: 44px; }
+.mis-foot { display: flex; flex-direction: column; gap: 8px; }
+.mis-send { min-height: 48px; }
+.mis-pick { border: 1px solid var(--line, var(--panel-border)); border-radius: 12px; }
+.relic-grid .hub-tile { min-height: 96px; }
+.relic-grid .hub-tile .ht-text b { font-size: 0.8rem; }
+.relic-grid .hub-tile .ht-badge { top: 4px; right: 4px; padding: 1px 5px; letter-spacing: -1px; }
+.archive .list-row .lr-text small { font-size: 0.8rem; }
+.veh-grid .hub-tile .ht-text { align-items: center; }
+.veh-grid .hub-tile .ht-text b { white-space: normal; text-align: center; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; hyphens: auto; }
+.veh-grid .hub-tile { min-height: 92px; justify-content: flex-start; }
+.base-sheet .list-row .lr-icon { width: auto; min-width: 28px; white-space: nowrap; }
+.seg.base-types { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.seg.base-types button { flex: none; min-width: 0; font-size: 1rem; }
