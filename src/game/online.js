@@ -247,6 +247,28 @@ export function clearOutbox(state, ids) {
   return { ...state, siege: { ...sg, outbox: sg.outbox.filter((e) => !done.has(e.id)) } };
 }
 
+/** Gesendeten Angriff vormerken (Dokument-ID), damit das Urteil des Verteidigers später abgeholt wird. */
+export function noteSent(state, entry) {
+  const sg = SG.getSiege(state);
+  return { ...state, siege: { ...sg, sent: [...(sg.sent ?? []), entry].slice(-6) } };
+}
+
+/**
+ * Urteil des Verteidigers verbuchen: 'ok' = er hat dieselbe Schlacht nachgerechnet und verbucht,
+ * 'rejected' = er hat sie verworfen (Grund im Kriegslog). Der Eintrag verschwindet aus der Liste.
+ */
+export function applyVerdict(state, id, verdict, code = '') {
+  const sg = SG.getSiege(state);
+  const e = (sg.sent ?? []).find((x) => x.id === id);
+  if (!e) return state;
+  const who = e.rname ?? 'Der Gegner';
+  const line = verdict === 'ok'
+    ? `🤝 ${who} hat deinen Angriff nachgerechnet: gleiche Schlacht, gleiches Ergebnis.`
+    : `⚠️ ${who} hat deinen Angriff nicht anerkannt (${code || 'ohne Grund'}). Beute und Rückzug bleiben, der Gegner sieht keinen Angriff.`;
+  const war = state.war ? { ...state.war, log: [line, ...(state.war.log ?? [])].slice(0, 12) } : state.war;
+  return { ...state, war, siege: { ...sg, sent: sg.sent.filter((x) => x.id !== id) } };
+}
+
 /** Rivale zu einer Ziel-ID (für Texte). */
 export const rivalByUid = (uid) => SG.RIVALS.find((r) => r.uid === uid);
 

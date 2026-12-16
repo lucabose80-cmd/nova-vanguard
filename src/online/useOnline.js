@@ -3,6 +3,7 @@ import { onlineEnabled } from './firebaseConfig.js';
 import { sendAttackAlert } from './alerts.js';
 import * as ON from '../game/online.js';
 import * as SG from '../game/siege.js';
+import { APP_VERSION } from '../version.js';
 import { applyPlayerAttack } from '../game/stationRaid.js';
 import { getPlayerCount } from '../game/galaxySize.js';
 import * as NW from '../game/news.js';
@@ -11,7 +12,8 @@ import * as S from '../game/season.js';
 // Echte Mitspieler: Schnappschuss veröffentlichen, Mitspieler laden, Angriffe melden und empfangen, Startwelt beanspruchen.
 // Alles im kostenlosen Firestore-Kontingent: wenige Lese-/Schreibzugriffe je Spieler und Stunde, nur bei sichtbarem Spiel.
 const ROSTER_MS = 10 * 60e3; // Mitspieler neu laden
-const INBOX_MS = 3 * 60e3; // Angriffe auf dich abholen
+const INBOX_MS = 30e3; // Angriffe auf dich abholen (fast live: eine leere Abfrage kostet 1 Lesezugriff, nur bei sichtbarem Spiel)
+const VERDICT_MS = 45e3; // Urteile des Verteidigers zu eigenen Angriffen abholen
 const PUBLISH_CHECK_MS = 2 * 60e3; // prüfen, ob sich der eigene Schnappschuss merklich geändert hat
 const PUBLISH_MAX_MS = 30 * 60e3; // spätestens so oft veröffentlichen (Lebenszeichen)
 const OUTBOX_MS = 20e3; // eigene Angriffe melden
@@ -130,7 +132,7 @@ export function useOnline(gameRef, cloud, apply, notify) {
       for (const ev of list.sort((a, b) => a.at - b.at)) {
         const out = applyPlayerAttack(gameRef.current, ev); // nur für die Meldung; verbucht wird im Updater (doppelt geschützt über seenAttacks)
         applyRef.current((s) => applyPlayerAttack(s, ev).state);
-        await f.markAttackSeen(ev.id);
+        await f.markAttackSeen(ev.id, out?.ok ? 'ok' : 'rejected', out?.reason);
         if (out?.ok) notifyRef.current?.(out.won ? `🛡️ Angriff von ${ev.aName} abgewehrt` : `💥 ${ev.aName} hat deine Station getroffen`);
         else if (out) console.info('[online] Angriff verworfen:', out.reason);
       }
@@ -145,7 +147,8 @@ export function useOnline(gameRef, cloud, apply, notify) {
       const done = [];
       for (const ev of list) {
         try {
-          await f.sendAttack(uid, { ...ev, aName: comp.name, aIcon: comp.icon });
+          const docId = await f.sendAttack(uid, { ...ev, aName: comp.name, aIcon: comp.icon, ver: APP_VERSION });
+          applyRef.current((s) => ON.noteSent(s, { id: docId, rname: ev.rname, t: Date.now() }));
           sendAttackAlert(uid, ev.target, { kind: 'siege', text: `${comp.icon} ${comp.name} ${ev.won ? 'hat deine Station gestürmt!' : 'ist an deiner Station gescheitert.'}`.slice(0, 140), arriveAt: null }).catch(() => {});
           done.push(ev.id);
         } catch (e) {
@@ -156,12 +159,25 @@ export function useOnline(gameRef, cloud, apply, notify) {
       if (done.length) applyRef.current((s) => ON.clearOutbox(s, done));
     });
 
+    // Urteil des Verteidigers abholen: hat er dieselbe Schlacht nachgerechnet und verbucht, oder verworfen?
+    const verdicts = once('verdict', async () => {
+      const sent = (SG.getSiege(gameRef.current).sent ?? []).filter((e) => Date.now() - e.t < 24 * 3600e3);
+      if (!sent.length) { if ((SG.getSiege(gameRef.current).sent ?? []).length) applyRef.current((s) => ({ ...s, siege: { ...SG.getSiege(s), sent: [] } })); return; }
+      const got = await (await fb()).fetchVerdicts(sent.map((e) => e.id));
+      for (const [id, v] of Object.entries(got)) {
+        if (!v.verdict) continue;
+        applyRef.current((s) => ON.applyVerdict(s, id, v.verdict, v.vcode));
+        notifyRef.current?.(v.verdict === 'ok' ? '🤝 Gegner hat deinen Angriff bestätigt' : '⚠️ Gegner hat deinen Angriff nicht anerkannt');
+      }
+    });
+
     (async () => { await publish(); await loadRoster(); await inbox(); await newsOut(); await loadNews(); })();
     const ids = [
       setInterval(loadRoster, ROSTER_MS),
       setInterval(inbox, INBOX_MS),
       setInterval(publish, PUBLISH_CHECK_MS),
       setInterval(outbox, OUTBOX_MS),
+      setInterval(verdicts, VERDICT_MS),
       setInterval(newsOut, OUTBOX_MS),
       setInterval(loadNews, ROSTER_MS),
     ];

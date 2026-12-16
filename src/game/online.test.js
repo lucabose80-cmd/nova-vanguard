@@ -11,6 +11,7 @@ import { rollStart } from './startWorld.js';
 import { honorsOf } from './honors.js';
 import { WORLD } from './data.js';
 import { PLAYER } from './warData.js';
+import { detPow, simulateBattle, battleDigest } from './spaceBattle.js';
 
 function setup(cruisers = 3, level = 200) {
   const s0 = G.newGame();
@@ -185,5 +186,56 @@ describe('Startwelten, Galaxie, Ehrentitel', () => {
     expect(h.find((x) => x.id === 'raider')?.who).toMatch(/Glutraben/);
     const comps = ON.onlineCompanies(me, 3);
     expect(comps.map((c) => c.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('Beide Seiten sehen dieselbe Schlacht', () => {
+  const attack = () => {
+    const a = setup();
+    const b = setup();
+    ON.setRoster([snap(b, 'bob')], { selfUid: 'me', now: NOW });
+    const r = SG.RIVALS.find((x) => x.real);
+    const cids = F.getFleet(a).cruisers.map((c) => c.id);
+    const res = W.advanceWar(SG.startSiege(a, r.id, cids), SG.siegeTravel(a, r.id) + 1, () => 0.5).state;
+    // Weg über Firestore: nur JSON-Felder kommen an
+    const ev = JSON.parse(JSON.stringify({ ...SG.getSiege(res).outbox[0], aName: 'Testwölfe', id: 'bob_9', ver: 'x' }));
+    return { a, b, res, ev };
+  };
+  it('detPow ist exakt für ganze Stufen und nah an Math.pow für halbe', () => {
+    expect(detPow(1.5, 3)).toBe(3.375);
+    for (const e of [0, 0.5, 1.25, 2.75, 7.5, 12.125]) expect(detPow(1.37, e) / Math.pow(1.37, e)).toBeCloseTo(1, 2);
+  });
+  it('Replay des Angreifers und des Verteidigers sind identisch (Daten, Sieger, Verluste, Schüsse)', () => {
+    const { res, b, ev } = attack();
+    const mine = res.war.spaceLog.find((x) => x.kind === 'siege');
+    const got = R.applyPlayerAttack(b, ev);
+    expect(got.ok).toBe(true);
+    const theirs = got.state.war.spaceLog[0];
+    expect(theirs.seed).toBe(mine.seed);
+    expect(theirs.a).toEqual(mine.a);
+    expect(theirs.b).toEqual(mine.b);
+    expect(theirs.opts).toEqual(mine.opts);
+    expect(theirs.won).toBe(mine.won);
+    const r1 = simulateBattle(mine.a, mine.b, mine.seed, mine.opts);
+    const r2 = simulateBattle(theirs.a, theirs.b, theirs.seed, theirs.opts);
+    expect(r2).toEqual(r1);
+    expect(battleDigest(r1)).toBe(ev.dg);
+  });
+  it('anderer Fingerabdruck (andere Version/Engine) wird erkannt und verworfen', () => {
+    const { b, ev } = attack();
+    const bad = R.applyPlayerAttack(b, { ...ev, dg: 'abweichend' });
+    expect(bad.ok).toBe(false);
+    expect(bad.reason).toMatch(/rechnet anders/);
+    expect(bad.state.credits).toBe(b.credits);
+  });
+  it('Urteil des Verteidigers kommt beim Angreifer an', () => {
+    const { res } = attack();
+    const s1 = ON.noteSent(res, { id: 'bob_9', rname: 'Bob', t: 1 });
+    const ok = ON.applyVerdict(s1, 'bob_9', 'ok');
+    expect(SG.getSiege(ok).sent).toHaveLength(0);
+    expect(ok.war.log[0]).toMatch(/gleiche Schlacht/);
+    const no = ON.applyVerdict(s1, 'bob_9', 'rejected', 'Ergebnis passt nicht zur Schlacht');
+    expect(no.war.log[0]).toMatch(/nicht anerkannt/);
+    expect(ON.applyVerdict(no, 'bob_9', 'ok')).toBe(no);
   });
 });
