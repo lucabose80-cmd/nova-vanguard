@@ -348,7 +348,7 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="logo">
-          <span className="logo-mark">◉</span> NOVA <b>VANGUARD</b>
+          <span className="logo-mark">◉</span><span className="logo-text"> NOVA <b>VANGUARD</b></span>
         </div>
         <div className="topbar-right">
           <SeasonChip game={slowGame} actions={actions} />
@@ -360,7 +360,7 @@ export default function App() {
 
       {telemetry.showNotice && (
         <div className="hint-bar">
-          <span className="hint-text">📊 Anonyme Spieldaten helfen, das Spiel zu verbessern. Abschalten geht jederzeit in den Optionen.</span>
+          <span className="hint-text" title="Anonyme Spieldaten helfen, das Spiel zu verbessern. Abschalten geht jederzeit in den Optionen.">📊 Anonyme Spieldaten aktiv</span>
           <button className="btn btn-small" onClick={telemetry.acknowledge}>Verstanden</button>
         </div>
       )}
