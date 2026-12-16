@@ -172,6 +172,8 @@ export function teamStats(state, opts = {}) {
   const syn = synergyBonuses(members);
   const vb = vehicleBonus(state);
   for (const [k, v] of Object.entries(vb)) syn[k] = (syn[k] ?? 0) + v;
+  // Fahrzeug-Armee: Begleitfahrzeuge steuern einen Teil ihres Bonus bei
+  for (const [k, v] of Object.entries(armyBonus(state))) syn[k] = (syn[k] ?? 0) + v;
   // Galaxiekrieg (Herrschaftsboni) und Kommando-Baum
   for (const [k, v] of Object.entries(prestigeBonus(state, opts))) syn[k] = (syn[k] ?? 0) + v;
   // Forschung und Relikte (dauerhaft, überleben den Purge)
@@ -1470,6 +1472,56 @@ export function vehicleBonus(state, v = activeVehicle(state)) {
   if (!v) return {};
   const scale = 1 + 0.25 * (v.level - 1);
   return Object.fromEntries(Object.entries(VEHICLES[v.id].bonus).map(([k, x]) => [k, x * scale]));
+}
+
+// ---------- Fahrzeug-Armee ----------
+/** Begleitfahrzeuge im Kampf: Plätze = Kreuzer (max 3), jedes gibt 50 % seines Bonus. Kein Zusatzplatz fürs Team. */
+export const ARMY_MAX = 3;
+export const ARMY_SHARE = 0.5;
+export const armySlots = (state) => Math.min(ARMY_MAX, state.fleet?.cruisers?.length ?? 0);
+
+/** Wirksame Armee: gespeicherte Wahl, gekürzt auf freie Exemplare (nicht aktiv, nicht auf Mission) und Plätze. */
+export function armyList(state) {
+  const g = garage(state);
+  const picks = g.army ?? [];
+  const used = {};
+  const out = [];
+  for (const id of picks) {
+    if (out.length >= armySlots(state)) break;
+    if (!VEHICLES[id] || !g.owned[id] || VEHICLES[id].kind !== 'ground') continue;
+    const free = vehicleCount(state, id) - vehiclesOnMission(state, id) - (g.active === id ? 1 : 0) - (used[id] ?? 0);
+    if (free <= 0) continue;
+    used[id] = (used[id] ?? 0) + 1;
+    out.push(id);
+  }
+  return out;
+}
+
+export function armyBonus(state) {
+  const total = {};
+  for (const id of armyList(state)) {
+    const b = vehicleBonus(state, { id, level: garage(state).owned[id] });
+    for (const [k, v] of Object.entries(b)) total[k] = (total[k] ?? 0) + v * ARMY_SHARE;
+  }
+  return total;
+}
+
+/** Nächstes Exemplar als Begleiter einteilen (id) bzw. ein Exemplar abziehen. */
+export function addToArmy(state, id) {
+  const g = garage(state);
+  const cur = armyList(state);
+  if (cur.length >= armySlots(state) || !VEHICLES[id] || VEHICLES[id].kind !== 'ground') return state;
+  const next = [...cur, id];
+  if (armyList({ ...state, vehicles: { ...g, army: next } }).length !== next.length) return state;
+  return withTeamHpScaled(state, { ...state, vehicles: { ...g, army: next } });
+}
+
+export function removeFromArmy(state, id) {
+  const g = garage(state);
+  const cur = armyList(state);
+  const i = cur.lastIndexOf(id);
+  if (i < 0) return state;
+  return withTeamHpScaled(state, { ...state, vehicles: { ...g, army: cur.filter((_, j) => j !== i) } });
 }
 
 /** Preis eines Fahrzeugs. Mit Bauplan (nach einem Invasion zerstört) kostet der Neubau nur einen Teil. */

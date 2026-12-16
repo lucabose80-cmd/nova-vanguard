@@ -375,6 +375,12 @@ function makeOptimizer({ id, label, tactics, schedule, auto, season, warmup, sea
         if (best && best.vid !== G.garage(s).active) { s = ctx.act('setVehicle', G.setVehicle, s, best.vid); mem.lastTeam = -1e9; }
       }
       if (av && av.level < 10 && s.credits > G.vehicleUpgradeCost(av.id, av.level) * 3) s = ctx.act('upgradeVehicle', G.upgradeVehicle, s, av.id);
+      // Fahrzeug-Armee: freie Plätze mit den stärksten Bodenfahrzeugen füllen
+      for (let i = 0; i < G.ARMY_MAX && G.armyList(s).length < G.armySlots(s); i++) {
+        const pick = Object.keys(G.garage(s).owned).filter((vid) => VEHICLES[vid].kind === 'ground' && G.addToArmy(s, vid) !== s).sort((a, b) => G.garage(s).owned[b] - G.garage(s).owned[a])[0];
+        if (!pick) break;
+        s = ctx.act('addToArmy', G.addToArmy, s, pick);
+      }
     }
 
     // Rekrutieren: beste Seltenheit, passend zur Team-Herkunft, wenn bezahlbar mit Reserve

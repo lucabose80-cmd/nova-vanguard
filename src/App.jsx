@@ -247,6 +247,8 @@ export default function App() {
     toggleAutoUpgradeSkip: act(G.toggleAutoUpgradeSkip),
     setAutoUpgradeTarget: act(G.setAutoUpgradeTarget),
     buyVehicleCopy: act(G.buyVehicleCopy),
+    addToArmy: act(G.addToArmy),
+    removeFromArmy: act(G.removeFromArmy),
     openMarket: () => setTab('market'),
     upgrade: act(G.upgrade, 'upgrade'),
     toggleTeam: act(G.toggleTeam),
