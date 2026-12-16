@@ -34,7 +34,7 @@ export const SEASON = {
     { id: 'calm', label: 'Funkstille', icon: '📡', days: 2 }, // Ruhephase: kein PvP, Heimatsystem gesperrt, Zeit für den Spielleiter
     { id: 'reconquest', label: 'Rückeroberung', icon: '🚩', days: 21 },
     { id: 'omens', label: 'Vorboten', icon: '👁️', days: 4 },
-    { id: 'purge', label: 'Das Finale', icon: '☠️', days: 3 },
+    { id: 'purge', label: 'Die Invasion', icon: '☠️', days: 3 },
   ],
   // Verluste: höchstens so viele überleben, mindestens die Hälfte fällt (zugunsten des Spielers gerundet)
   survivorBase: 4,
@@ -85,7 +85,7 @@ export const SEASON = {
 };
 
 /**
- * Anpassung je Saison: jeder Purge wird für den nächsten nachjustiert, wie ein Balancing-Patch.
+ * Anpassung je Saison: jeder Invasion wird für den nächsten nachjustiert, wie ein Balancing-Patch.
  * Einträge überschreiben SEASON (flach, nur defense/rebuild werden zusammengeführt). Beispiel:
  *   2: { eventName: '...', enemyName: '...', survivorBase: 5, defense: { waveRatio: 1.0 } }
  * Auswertung über die Telemetrie (doc.season) und das Saison-Archiv (account.seasons).
@@ -145,7 +145,7 @@ export const seasonEffects = (id) => seasonConfig(id).effects;
 /** Faktor für den Abwehrweg, auf den die Art des Ereignisses setzt (waves | bastion | donate | scout). */
 export const focusMult = (C, path) => (C.focus === path ? FOCUS_MULT : 1);
 
-/** Schlüssel im Spielstand, die der Purge neu anlegt (außer den Verlusten an Crew, Fahrzeugen, Kampagne, Credits). */
+/** Schlüssel im Spielstand, die der Invasion neu anlegt (außer den Verlusten an Crew, Fahrzeugen, Kampagne, Credits). */
 export const SEASON_OWNED = ['war'];
 
 export const seasonLength = (id) => seasonConfig(id).phases.reduce((a, p) => a + p.days * DAY, 0);
@@ -196,7 +196,7 @@ export const getAccount = (state) => state.account ?? newAccount();
 /** Saisonuhr: echte Zeit plus Test-Verschiebung (nur im Dev-Modus ungleich 0). */
 export const seasonNow = (state, now = Date.now()) => now + (getSeason(state).skew ?? 0);
 
-/** Aktuelle Phase: { id, index, label, icon, left (ms bis zur nächsten Phase / zum Purge), seasonLeft }. */
+/** Aktuelle Phase: { id, index, label, icon, left (ms bis zur nächsten Phase / zum Invasion), seasonLeft }. */
 export function phaseAt(state, now = Date.now()) {
   const t = seasonNow(state, now);
   const id = getSeason(state).id;
@@ -229,7 +229,7 @@ export function survivorQuota(state) {
   return { base: C.survivorBase, contrib, galaxy, grace, shield, total };
 }
 
-/** Bollwerk: Vorteile gegen den Purge aus vollständig gehaltenen Systemen (siehe SEASON.systemShield). */
+/** Bollwerk: Vorteile gegen die Invasion aus vollständig gehaltenen Systemen (siehe SEASON.systemShield). */
 export function systemShield(state) {
   const C = cfg(state).systemShield ?? SEASON.systemShield;
   const n = Math.min(C.max, state.war ? systemBonusList(state).length : 0);
@@ -258,7 +258,7 @@ export function toggleBunker(state, charId) {
 }
 
 /**
- * Wer überlebt, wer fällt, wenn der Purge jetzt käme. Kommandant und Bunkerfiguren zuerst, dann Figuren,
+ * Wer überlebt, wer fällt, wenn der Invasion jetzt käme. Kommandant und Bunkerfiguren zuerst, dann Figuren,
  * die nicht im Kampf standen (Trupp, Garnison), nach Level. Mindestens die Hälfte fällt.
  */
 export function planPurge(state) {
@@ -292,7 +292,7 @@ export function planPurge(state) {
 // Vier Wege (Konzept): Wellen bekämpfen (aktiv), Bastion besetzen (idle), Nachschub spenden, Funkdienst (täglich).
 // Alle Punkte sind normiert: Wellen passen sich der eigenen Stärke an, Spenden zählen mit der Wurzel, jeder Weg hat ein Tagesgewicht.
 
-/** Das Ereignis läuft (Vorboten oder Finale): Abwehr offen, Gegner sichtbar. */
+/** Das Ereignis läuft (Vorboten oder Invasion): Abwehr offen, Gegner sichtbar. */
 export const EVENT_PHASES = ['omens', 'purge'];
 export const eventOn = (state, now = Date.now()) => EVENT_PHASES.includes(phaseAt(state, now).id);
 export const defenseOpen = eventOn;
@@ -443,10 +443,10 @@ export function settle(state, now = Date.now()) {
   return { ...s, season: { ...s.season, lastSettle: now, nestDay: day } };
 }
 
-/** Spielerkämpfe (PvP um Gebiete) sind im Finale nicht möglich: alle stehen gegen den gemeinsamen Gegner. */
+/** Spielerkämpfe (PvP um Gebiete) sind in der Invasion nicht möglich: alle stehen gegen den gemeinsamen Gegner. */
 export const pvpOpen = (state, now = Date.now()) => !['calm', 'purge'].includes(phaseAt(state, now).id);
 
-/** Fortschritt der Front (0 bis 1) über Vorboten und Finale, für den Balken. */
+/** Fortschritt der Front (0 bis 1) über Vorboten und Invasion, für den Balken. */
 export function frontProgress(state, now = Date.now()) {
   const id = getSeason(state).id;
   const open = eventStart(id);
@@ -456,7 +456,7 @@ export function frontProgress(state, now = Date.now()) {
 
 // ---------- Wiederaufbau-Bonus ----------
 
-/** Zusätzlicher Credit-Faktor (0 bis rebuild.base + 3·perTier), läuft nach dem Purge linear aus. */
+/** Zusätzlicher Credit-Faktor (0 bis rebuild.base + 3·perTier), läuft nach der Invasion linear aus. */
 export function rebuildBonus(state) {
   const r = state.season?.rebuild;
   if (!r) return 0;
@@ -519,8 +519,8 @@ export function collapseOutlook(state, now = Date.now()) {
 }
 
 /**
- * Kettenreaktion: Im Finale eines Sternbruchs bricht der bedrohte Planet ein und reißt sein System mit
- * (world.collapseChain). Einmal pro Saison; der Planet zerbricht dann beim Purge endgültig.
+ * Kettenreaktion: In der Invasion eines Sternbruchs bricht der bedrohte Planet ein und reißt sein System mit
+ * (world.collapseChain). Einmal pro Saison; der Planet zerbricht dann beim Invasion endgültig.
  */
 export function quakeCheck(state, now = Date.now()) {
   const s0 = getSeason(state);
@@ -564,7 +564,7 @@ function hangarKeeper(g) {
 const levelCapFor = (C, bunkered, id, grace = false) => (grace || bunkered.includes(id) ? C.bunkerCap : C.levelCap);
 
 /**
- * Der Purge: verbucht die Saison im Archiv, lässt die Crew fallen, zerstört Fahrzeuge, befällt die Kampagne,
+ * Die Invasion: verbucht die Saison im Archiv, lässt die Crew fallen, zerstört Fahrzeuge, befällt die Kampagne,
  * deckelt Credits und legt die Karte der neuen Saison an. Ewiges (Erfolge, Kommando, Statistik, Kosmetik) bleibt.
  * opts.toId: Ziel-Saison (Standard: die nächste), opts.now: echte Zeit, opts.skew: neue Test-Verschiebung.
  */
@@ -695,7 +695,7 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
 }
 
 /**
- * Prüft die Saisonuhr: Ist die Saison seit dem letzten Speichern zu Ende gegangen, kommt der Purge.
+ * Prüft die Saisonuhr: Ist die Saison seit dem letzten Speichern zu Ende gegangen, kommt der Invasion.
  * Gibt bei Wechsel { state, purged: true } zurück, sonst den unveränderten Stand.
  */
 export function checkSeason(state, now = Date.now()) {
@@ -710,12 +710,12 @@ export function checkSeason(state, now = Date.now()) {
   return { state: applyArchive(syncWorld(state)), purged: false };
 }
 
-/** Saisonrückblick nach dem Purge gelesen. */
+/** Saisonrückblick nach der Invasion gelesen. */
 export const dismissReport = (state) => (state.season?.report ? { ...state, season: { ...state.season, report: null } } : state);
 
 // ---------- Test-/Cheat-Funktionen (Dev-Panel) ----------
 
-/** Springt zum Beginn der nächsten Phase der laufenden Saison. In der letzten Phase kommt der Purge. */
+/** Springt zum Beginn der nächsten Phase der laufenden Saison. In der letzten Phase kommt der Invasion. */
 export function devNextPhase(state, now = Date.now()) {
   const ph = phaseAt(state, now);
   if (ph.index >= seasonConfig(getSeason(state).id).phases.length - 1) return devPurgeNow(state, now);
@@ -726,7 +726,7 @@ export function devNextPhase(state, now = Date.now()) {
   return out.battle ? { ...out, battle: { ...out.battle, teamHp: Math.min(out.battle.teamHp, G.teamStats(out).hp) } } : out;
 }
 
-/** Löst den Purge sofort aus. Die Saisonuhr springt an den Anfang der nächsten Saison, damit der Plan stimmig bleibt. */
+/** Löst die Invasion sofort aus. Die Saisonuhr springt an den Anfang der nächsten Saison, damit der Plan stimmig bleibt. */
 export function devPurgeNow(state, now = Date.now()) {
   const toId = getSeason(state).id + 1;
   return purgeTransition(state, { toId, now, skew: seasonStart(toId) + 60 * 1000 - now });

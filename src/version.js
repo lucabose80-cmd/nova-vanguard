@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.122';
+export const APP_VERSION = '0.9.123';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.123',
+    date: '2026-12-16',
+    changes: [
+      'Im ganzen Spiel heißt das Ereignis jetzt nur noch „Invasion“ (kein „Purge“ und kein „Finale“ mehr in Texten, Karte und Chronik)',
+      'Basisverteidigung: Nur noch EIN Fahrzeug verteidigt die Basis. Im Hangar wählst du es mit dem 🛡️-Knopf (nochmal tippen = Automatik, das stärkste geparkte Fahrzeug). Es gibt +6 % plus 1,5 % je Stufe, höchstens +25 %',
+    ],
+  },
   {
     version: '0.9.122',
     date: '2026-12-16',
@@ -61,7 +69,7 @@ export const CHANGELOG = [
     changes: [
       'Fehler behoben: Der Boss „Kriegsschmiede“ (Fabrikruinen) erschien nicht, die Kampfszene brach ab und die eigenen Figuren verschwanden. Ihr Rumpf und Kopf waren bei einem früheren Umbau verloren gegangen; beide sind wieder da, ein Test sichert alle Gegnerfiguren ab',
       'Globus: Beim Drehen mit dem Finger bleibt die Seite jetzt stehen, statt dass der Browser scrollt',
-      'Das Wort „Purge“ ist aus den Spielertexten raus: Es heißt jetzt „das Finale“ (bzw. „Invasion“ bei Angriffen)',
+      'Das Wort „Invasion“ ist aus den Spielertexten raus: Es heißt jetzt „die Invasion“ (bzw. „Invasion“ bei Angriffen)',
     ],
   },
   {
@@ -187,7 +195,7 @@ export const CHANGELOG = [
     date: '2026-12-11',
     changes: [
       'Flaggschiff mit eigener Begleitflotte: Wie ein Kreuzer bekommt das Flaggschiff Begleitschiffe (Jäger, Bomber, Zerstörer, Fregatten, Konterring), Stufen (bis 7) und Reparatur, im Lager unter „Flaggschiff“',
-      'Das Flaggschiff fliegt bei koordinierten Stationsangriffen mit (zählt als Schiff, braucht keine Crew). Solange es im Raumeinsatz ist, kann das Einsatzteam keine Bodenoperation starten und umgekehrt. Purge zerstört die Flotte mit dem Schiff',
+      'Das Flaggschiff fliegt bei koordinierten Stationsangriffen mit (zählt als Schiff, braucht keine Crew). Solange es im Raumeinsatz ist, kann das Einsatzteam keine Bodenoperation starten und umgekehrt. Invasion zerstört die Flotte mit dem Schiff',
       'Fünf neue Rivalen-Stationen in den Kernsystemen: leichte (0,6 bis 0,8) bis sehr starke Ziele. Rivalen außerhalb der Stationsreichweite sind am Handy eingeklappt, Tippflächen mindestens 40 px',
     ],
   },
@@ -268,14 +276,14 @@ export const CHANGELOG = [
     date: '2026-12-11',
     changes: [
       'Einführung für Flotte und Krieg: Beim Freischalten von Raumschiff, Galaxiekrieg, Station, Kreuzer und Stationsangriffen erscheint eine kurze Karte mit 2–3 Schritten. Der passende Knopf leuchtet, alles ist überspringbar und in den Optionen (🎓) erneut aufrufbar',
-      'Angriffe auf deine eigene Station: Vor allem Spieler (heute noch Stellvertreter), gelegentlich Raubflotten und in den Vorboten die Purge greifen an. Du bekommst eine Anflugwarnung (auch als Benachrichtigung in der APK) und kannst Alarm geben. Freie Kreuzer im Dock verteidigen mit Stationswache und Türmen. Fair: nur wenn deine Abwehr mindestens 70 % ihrer Kraft hat, höchstens zwei Angriffe am Tag, Schonfrist danach. Bei Niederlage wird geplündert und die Station ist 4 h beschädigt (Sofort-Reparatur im Lager), nichts geht endgültig verloren. Replays in der Kriegschronik',
+      'Angriffe auf deine eigene Station: Vor allem Spieler (heute noch Stellvertreter), gelegentlich Raubflotten und in den Vorboten die Invasion greifen an. Du bekommst eine Anflugwarnung (auch als Benachrichtigung in der APK) und kannst Alarm geben. Freie Kreuzer im Dock verteidigen mit Stationswache und Türmen. Fair: nur wenn deine Abwehr mindestens 70 % ihrer Kraft hat, höchstens zwei Angriffe am Tag, Schonfrist danach. Bei Niederlage wird geplündert und die Station ist 4 h beschädigt (Sofort-Reparatur im Lager), nichts geht endgültig verloren. Replays in der Kriegschronik',
     ],
   },
   {
     version: '0.9.89',
     date: '2026-12-11',
     changes: [
-      'Purge-Neustart: Überlebende fallen auf Level 15 (Bunkerplätze 50), und der Wiederaufbau-Bonus aus dem Saisonbeitrag ist kleiner. Das Tempo nach dem Purge kommt noch stärker aus Dauerfortschritt (Kommando, Forschung, gespielte Saisons). Aktive Veteranen sind danach etwa 1 bis 1,5 Std. durch den Startplaneten, wer selten spielt deutlich länger',
+      'Invasions-Neustart: Überlebende fallen auf Level 15 (Bunkerplätze 50), und der Wiederaufbau-Bonus aus dem Saisonbeitrag ist kleiner. Das Tempo nach der Invasion kommt noch stärker aus Dauerfortschritt (Kommando, Forschung, gespielte Saisons). Aktive Veteranen sind danach etwa 1 bis 1,5 Std. durch den Startplaneten, wer selten spielt deutlich länger',
     ],
   },
   {
@@ -313,8 +321,8 @@ export const CHANGELOG = [
     version: '0.9.84',
     date: '2026-12-11',
     changes: [
-      'Eigene Startplaneten: Jeder neue Spieler landet auf einem eigenen Heimatplaneten mit eigenem Heimatsystem an einer anderen Stelle am Rand der Galaxiekarte (8 Startwelten, zufällig gezogen, bleibt über Purges). Kampagne und Gegner sind für alle gleich. Bestehende Spielstände bleiben auf Kepler-7',
-      'Purge-Neustart: Das Wiederaufbau-Tempo (Credits nach dem Purge) kommt jetzt hauptsächlich aus Dauerfortschritt: gespielte Saisons und die neue Forschung „Wiederaufbaukorps“. Der Beitrag der Saison zählt nur noch wenig, der Startplanet selbst wird nicht einfacher',
+      'Eigene Startplaneten: Jeder neue Spieler landet auf einem eigenen Heimatplaneten mit eigenem Heimatsystem an einer anderen Stelle am Rand der Galaxiekarte (8 Startwelten, zufällig gezogen, bleibt über Invasionen). Kampagne und Gegner sind für alle gleich. Bestehende Spielstände bleiben auf Kepler-7',
+      'Invasions-Neustart: Das Wiederaufbau-Tempo (Credits nach der Invasion) kommt jetzt hauptsächlich aus Dauerfortschritt: gespielte Saisons und die neue Forschung „Wiederaufbaukorps“. Der Beitrag der Saison zählt nur noch wenig, der Startplanet selbst wird nicht einfacher',
     ],
   },
   {
@@ -322,7 +330,7 @@ export const CHANGELOG = [
     date: '2026-12-11',
     changes: [
       'Verteidigungsflotten: Auf jedem besetzten Planeten kannst du einen Kreuzer stationieren (Werft & Flotte → Kreuzer → „Auf … stationieren“). Greift eine KI-Flotte den Planeten an, kämpft deine Verteidigungsflotte vor der Landung im Orbit: Siegt sie, kommen die Angreifer nur mit 55 % an, die Garnison am Boden bekommt +10 %. Stationierte Kreuzer fliegen keine Angriffe, bis du sie zurück ins Dock holst. Verliert du den Planeten, endet die Stellung',
-      'Nach dem Purge: Die Station wird nicht mehr nur beschädigt, sondern ganz zerstört und muss neu gebaut werden wie vorher, aber günstiger und begrenzt: Neubau zu 60 % des Preises, Ausbau bis zur früheren Stufe zum halben Preis, darüber voller Preis. Schiffe und Kreuzer wie bisher zum halben Preis. Neue Zwischensequenz für den Neubau',
+      'Nach der Invasion: Die Station wird nicht mehr nur beschädigt, sondern ganz zerstört und muss neu gebaut werden wie vorher, aber günstiger und begrenzt: Neubau zu 60 % des Preises, Ausbau bis zur früheren Stufe zum halben Preis, darüber voller Preis. Schiffe und Kreuzer wie bisher zum halben Preis. Neue Zwischensequenz für den Neubau',
     ],
   },
   {
@@ -360,7 +368,7 @@ export const CHANGELOG = [
       'Raumschiff: Nach ganz Kepler-7 baust du in der Werft (Lager → Werft & Flotte) dein Flaggschiff „Vorhut“. Erst damit fliegst du nach Hyperion und ziehst in den Galaxiekrieg. Der Weiter-Knopf baut es auf Wunsch direkt',
       'Raumstation „Bastion“: deutlich teurer, baubar sobald dir im Krieg ein ganzer Planet gehört. Sie koordiniert Kreuzer mit eigener 3er-Crew, die parallel zum Flaggschiff angreifen (Knopf 🛰️ am Gebiet), im Stationssystem und hinter offenen Sprungpunkten. Garnisonen im Stationssystem +15 %, kein Anflug-Aufschlag',
       'Station ausbauen (Stufe 2 und 3) bringt mehr Docks für Kreuzer. Jeder Kreuzer bringt Quartiere für seine Crew mit, „Crew trainieren“ bringt sie mit einem Knopf auf Einsatzniveau. Station verlegen kostet das Dreifache des Stationspreises und dauert 8 Stunden',
-      'Purge: Flaggschiff und Kreuzer werden zerstört (Neubau nach Bauplan zum halben Preis), die Station bleibt beschädigt im Heimatsystem und muss repariert werden. Neue Zwischensequenzen für Ausbau und Reparatur',
+      'Invasion: Flaggschiff und Kreuzer werden zerstört (Neubau nach Bauplan zum halben Preis), die Station bleibt beschädigt im Heimatsystem und muss repariert werden. Neue Zwischensequenzen für Ausbau und Reparatur',
       'Fix: Wer in Zone 1 eines Gebiets immer wieder verliert, zieht sich jetzt ins vorige Gebiet zurück statt ohne Einnahmen festzuhängen. Die Festung auf Kepler-7 bleibt beim Flug nach Hyperion erhalten',
     ],
   },
@@ -368,8 +376,8 @@ export const CHANGELOG = [
     version: '0.9.78',
     date: '2026-12-10',
     changes: [
-      'Bollwerk: Ein ganz gehaltenes System (Systembonus aktiv) hilft jetzt auch gegen den Purge: je System +5 % Siegchance bei Wellen und +25 % Bastion-Punkte (höchstens 2 Systeme), dazu 1 Überlebender mehr (mindestens die Hälfte fällt weiterhin)',
-      'Kettenreaktion beim Sternbruch: Im Finale bricht der bedrohte Planet ein und reißt sein System mit. Der Planet fällt ganz an den Gegner, jeder andere Planet im System verliert ein Gebiet von dir (das HQ fällt ohne Mehrheit), Garnisonen dort kämpfen erschüttert (−30 %), und der Systembonus samt Bollwerk ist bis Saisonende weg. Ab den Vorboten warnt die Karte',
+      'Bollwerk: Ein ganz gehaltenes System (Systembonus aktiv) hilft jetzt auch gegen die Invasion: je System +5 % Siegchance bei Wellen und +25 % Bastion-Punkte (höchstens 2 Systeme), dazu 1 Überlebender mehr (mindestens die Hälfte fällt weiterhin)',
+      'Kettenreaktion beim Sternbruch: In der Invasion bricht der bedrohte Planet ein und reißt sein System mit. Der Planet fällt ganz an den Gegner, jeder andere Planet im System verliert ein Gebiet von dir (das HQ fällt ohne Mehrheit), Garnisonen dort kämpfen erschüttert (−30 %), und der Systembonus samt Bollwerk ist bis Saisonende weg. Ab den Vorboten warnt die Karte',
     ],
   },
   {
@@ -386,7 +394,7 @@ export const CHANGELOG = [
     date: '2026-12-10',
     changes: [
       'Sternbruch bekommt Animationen: Der Planet bebt, Risse glühen, dann zerbirst er, und aus dem Staub wächst eine neue Welt',
-      'Langes Ende jedes Purges: In den letzten 12 Stunden läuft eine Zwischensequenz mit eigener Geschichte je Art (Crew fällt, Basen gehen verloren, dann Übergang ins neue Jahr). Abschaltbar in den Optionen, überspringbar',
+      'Langes Ende jeder Invasion: In den letzten 12 Stunden läuft eine Zwischensequenz mit eigener Geschichte je Art (Crew fällt, Basen gehen verloren, dann Übergang ins neue Jahr). Abschaltbar in den Optionen, überspringbar',
     ],
   },
   {
@@ -402,7 +410,7 @@ export const CHANGELOG = [
     changes: [
       'Planetentypen: Jeder Planet ist jetzt eine Wüsten-, Lava-, Eis-, Dschungel-, Ozean-, Industrie- oder Kristallwelt oder ein Gasriese mit Ringen (Myrr). Jeder Typ hat eine Eigenheit im Krieg, z. B. Gasriese: längerer Anflug, aber +50 % Beute und +20 % Bonus; Eiswelt: Verteidiger +15 %',
       'Monde: Fünf Monde mit je einem Gebiet und eigenem kleinen Bonus. Wer einen Mond hält, hat Orbitalhoheit: Der Mutterplanet wehrt sich nur mit 80 %, die eigene Garnison dort hält 15 % besser. Monde zählen nicht zur Überdehnung',
-      'Neue Purge-Art „Der Sternbruch“: Die Kernfresser zerreißen einen Planeten (Trümmergürtel oder Kollapskern mit viel Beute), aus einer Staubwolke entsteht eine junge Welt, frühere Trümmer verdichten sich zu neuen Planeten. Die Karte ändert sich für alle gleich; welcher Planet bebt, zeigt die Karte ab den Vorboten',
+      'Neue Invasions-Art „Der Sternbruch“: Die Kernfresser zerreißen einen Planeten (Trümmergürtel oder Kollapskern mit viel Beute), aus einer Staubwolke entsteht eine junge Welt, frühere Trümmer verdichten sich zu neuen Planeten. Die Karte ändert sich für alle gleich; welcher Planet bebt, zeigt die Karte ab den Vorboten',
     ],
   },
   {
@@ -439,7 +447,7 @@ export const CHANGELOG = [
     version: '0.9.69',
     date: '2026-12-10',
     changes: [
-      'Purge: Beitragsstufen bei 300/600/950 Punkten, Galaxie-Stufen bei 500/950, Bastion bringt 0,6 Punkte pro Figur und Stunde. Wer nur die Bastion besetzt, erreicht Stufe 1, Gelegenheitsspieler Stufe 2, aktive Spieler Stufe 3',
+      'Invasion: Beitragsstufen bei 300/600/950 Punkten, Galaxie-Stufen bei 500/950, Bastion bringt 0,6 Punkte pro Figur und Stunde. Wer nur die Bastion besetzt, erreicht Stufe 1, Gelegenheitsspieler Stufe 2, aktive Spieler Stufe 3',
       'Basis-Überfälle sind stärker (Festung am meisten): Bei einer Niederlage geht mehr verloren, nämlich 70 % abholbereiter Missionsbeute und 2 % der Credits',
       'Jagdbike: jeder 5. Abschuss bringt 50 % mehr Credits (vorher doppelt). Kanonenboot: Flieger +12 % Schaden (vorher +25 %)',
     ],
@@ -467,15 +475,15 @@ export const CHANGELOG = [
     version: '0.9.66',
     date: '2026-12-10',
     changes: [
-      'Purge-Abwehr: Pro Tag zählen höchstens 12 Wellen (3 voll, 3 halb, 6 zu einem Viertel), danach „Tageslimit erreicht“. Vorher holte Dauertippen alle Stufen in etwa 2 Stunden',
-      'Nach dem Purge verschwinden gefallene Figuren auch aus den Basis-Wachen',
+      'Invasions-Abwehr: Pro Tag zählen höchstens 12 Wellen (3 voll, 3 halb, 6 zu einem Viertel), danach „Tageslimit erreicht“. Vorher holte Dauertippen alle Stufen in etwa 2 Stunden',
+      'Nach der Invasion verschwinden gefallene Figuren auch aus den Basis-Wachen',
     ],
   },
   {
     version: '0.9.65',
     date: '2026-12-10',
     changes: [
-      '🔬 Neu: Forschung. Acht dauerhafte Projekte (Schaden, Leben, Heilung, Credits, Offline u. a.), ein Projekt gleichzeitig, läuft auch offline und bleibt nach dem Purge. Daten gibt es für Erfolge, Bosse und Tagesaufträge',
+      '🔬 Neu: Forschung. Acht dauerhafte Projekte (Schaden, Leben, Heilung, Credits, Offline u. a.), ein Projekt gleichzeitig, läuft auch offline und bleibt nach der Invasion. Daten gibt es für Erfolge, Bosse und Tagesaufträge',
       '🏺 Neu: Relikte. Bosse lassen 16 seltene Funde fallen (Sammelbuch, Stufen durch Doppelfunde). Alles im neuen 🔬-Knopf der Crew-Leiste, dort auch die Erfolge',
       '🏆 Mehr Erfolge (10 Zähler, bis 40 Stufen): +0,1 % Credits und +0,05 % Schaden je Erfolg, dazu 2 Forschungsdaten',
     ],
@@ -552,7 +560,7 @@ export const CHANGELOG = [
     version: '0.9.55',
     date: '2026-12-10',
     changes: [
-      'Das Saison-Ereignis gibt es nur in den letzten 7 Tagen der Saison: 23 Tage normaler Krieg, 4 Tage Vorboten mit Abwehr, 3 Tage Finale. Im Finale sind keine Kämpfe zwischen Spielern mehr möglich',
+      'Das Saison-Ereignis gibt es nur in den letzten 7 Tagen der Saison: 23 Tage normaler Krieg, 4 Tage Vorboten mit Abwehr, 3 Tage Invasion. In der Invasion sind keine Kämpfe zwischen Spielern mehr möglich',
     ],
   },
   {
@@ -569,7 +577,7 @@ export const CHANGELOG = [
     version: '0.9.53',
     date: '2026-12-10',
     changes: [
-      'Das Saison-Ereignis ist nicht mehr von Anfang an da: 20 Tage normaler Krieg, dann 7 Tage Vorboten (Gegner taucht auf, Abwehr beginnt) und 3 Tage Finale',
+      'Das Saison-Ereignis ist nicht mehr von Anfang an da: 20 Tage normaler Krieg, dann 7 Tage Vorboten (Gegner taucht auf, Abwehr beginnt) und 3 Tage Invasion',
       'Vor den Vorboten zeigt das Saison-Sheet nur die Saison, danach Ereignis, Erwartete Verluste und Bunker',
     ],
   },
@@ -622,9 +630,9 @@ export const CHANGELOG = [
     version: '0.9.47',
     date: '2026-12-10',
     changes: [
-      'Saison-Ereignis ausgebaut: etwa ein Monat pro Saison (16 Tage Rückeroberung, 10 Tage Vorboten, 4 Tage Finale). Name von Ereignis und Gegner im Spiel sind pro Saison einstellbar (Platzhalter: „Die Verheerung“)',
-      'Abwehr in den Vorboten und im Finale: Wellen bekämpfen (auf deinen Trupp zugeschnitten, 3 volle pro Tag), Bastion besetzen (Punkte pro Stunde, auch offline), Nachschub spenden (Wurzel, Tagesdeckel), täglicher Funkdienst. Beitragsstufen senken die Verluste',
-      'Nester der Gegner werden jeden Tag schwächer. Belohnungen nach dem Finale: Titel, Banner, Trophäe, Kommandopunkte, Rückblick',
+      'Saison-Ereignis ausgebaut: etwa ein Monat pro Saison (16 Tage Rückeroberung, 10 Tage Vorboten, 4 Tage Invasion). Name von Ereignis und Gegner im Spiel sind pro Saison einstellbar (Platzhalter: „Die Verheerung“)',
+      'Abwehr in den Vorboten und in der Invasion: Wellen bekämpfen (auf deinen Trupp zugeschnitten, 3 volle pro Tag), Bastion besetzen (Punkte pro Stunde, auch offline), Nachschub spenden (Wurzel, Tagesdeckel), täglicher Funkdienst. Beitragsstufen senken die Verluste',
+      'Nester der Gegner werden jeden Tag schwächer. Belohnungen nach der Invasion: Titel, Banner, Trophäe, Kommandopunkte, Rückblick',
       'Jede Saison lässt sich über SEASON_PLAN anpassen, die Telemetrie meldet Beteiligung und Verluste pro Saison (Auswertung im Analyse-Skript). Test-Modus: +1 Tag',
     ],
   },
@@ -647,10 +655,10 @@ export const CHANGELOG = [
     version: '0.9.44',
     date: '2026-12-10',
     changes: [
-      'Der Purge kommt: Saisons mit festem Plan (4 Wochen Rückeroberung, 2 Wochen Vorboten, 1 Woche Purge). Am Ende fällt mindestens die Hälfte der Crew, wer mehr hat verliert mehr',
+      'Die Invasion kommt: Saisons mit festem Plan (4 Wochen Rückeroberung, 2 Wochen Vorboten, 1 Woche Invasion). Am Ende fällt mindestens die Hälfte der Crew, wer mehr hat verliert mehr',
       'Überlebende: höchstens 4 plus Beitrag und Galaxie-Ergebnis (bis 9), Bunkerplätze zählen dazu, der Kommandant überlebt immer. Level-Deckel für alle gleich, Fahrzeuge zerstört (Baupläne bleiben, Neubau 25 %), Kampagne befallen außer Kepler-7 Gebiet 1',
-      'Neue Saison: Karte aus Purge-Nestern und KI, Wiederaufbau-Bonus auf Credits, Ehrenmal der Gefallenen, Ausbilder ab Level 25',
-      'Neuer Chip in der Kopfzeile mit Saisonphase, Erwarteten Verlusten und Bunkerwahl. Im Test-Modus: Phase springen, Purge jetzt auslösen, Beitrag setzen',
+      'Neue Saison: Karte aus Invasions-Nestern und KI, Wiederaufbau-Bonus auf Credits, Ehrenmal der Gefallenen, Ausbilder ab Level 25',
+      'Neuer Chip in der Kopfzeile mit Saisonphase, Erwarteten Verlusten und Bunkerwahl. Im Test-Modus: Phase springen, Invasion jetzt auslösen, Beitrag setzen',
       'Spielstand-Version 5: bisheriger Fortschritt bleibt, es geht nichts verloren. Behoben: Laden aus der Cloud schlug fehl (fehlende Funktion)',
       'Kriegsbeute und Maut wachsen mit dem Fortschritt (10 Kills der vordersten Zone, je Planetenstufe verdoppelt) statt an einer festen frühen Boss-Belohnung zu hängen: die Maut kostet jetzt grob 2 bis 7 % des Einkommens einer Operation',
     ],

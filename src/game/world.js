@@ -120,7 +120,7 @@ export function quakeMult(war, pid) {
 }
 
 /**
- * Kettenreaktion: Planet pid bricht ein (Finale eines Sternbruchs). Gibt { war, lost } zurück:
+ * Kettenreaktion: Planet pid bricht ein (Invasion eines Sternbruchs). Gibt { war, lost } zurück:
  * pid geht ganz an den Gegner, jeder andere Körper im System verliert QUAKE.regionsLost Gebiete des Spielers
  * (Hauptquartiere fallen, wenn die Mehrheit weg ist), war.quake merkt sich das System bis zum Saisonende.
  */

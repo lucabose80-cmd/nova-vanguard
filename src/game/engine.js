@@ -1472,7 +1472,7 @@ export function vehicleBonus(state, v = activeVehicle(state)) {
   return Object.fromEntries(Object.entries(VEHICLES[v.id].bonus).map(([k, x]) => [k, x * scale]));
 }
 
-/** Preis eines Fahrzeugs. Mit Bauplan (nach einem Purge zerstört) kostet der Neubau nur einen Teil. */
+/** Preis eines Fahrzeugs. Mit Bauplan (nach einem Invasion zerstört) kostet der Neubau nur einen Teil. */
 export function vehicleCost(id, state = null) {
   const base = VEHICLES[id].cost;
   return state?.account?.blueprints?.includes(id) ? Math.ceil(base * SEASON.rebuildCost) : base;

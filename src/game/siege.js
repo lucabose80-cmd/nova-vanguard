@@ -233,7 +233,7 @@ export function siegePreview(state, rid, cids) {
   let reason = null;
   const cs = attackerCruisers(state, cids);
   if (!state.war?.joined || !F.stationActive(state)) reason = 'Erst die Station bauen';
-  else if (!pvpOpen(state)) reason = 'Spielerkämpfe ruhen (Funkstille und Finale)';
+  else if (!pvpOpen(state)) reason = 'Spielerkämpfe ruhen (Funkstille und Invasion)';
   else if (rivalDown(state, rid)) reason = 'Station liegt als Wrack, wird gerade neu gebaut';
   else if (rivalShielded(rid)) reason = 'Station steht nach einem Angriff unter Schutz';
   else if (!stationReach(state, rid)) reason = 'Außerhalb der Stationsreichweite';

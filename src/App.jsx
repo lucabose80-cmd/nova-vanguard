@@ -27,7 +27,7 @@ import * as D from './game/dev.js';
 import { syncDaily, claimDaily } from './game/daily.js';
 import { startResearch, syncResearch, seeRelics } from './game/meta.js';
 import { sendExpedition, claimExpedition } from './game/expedition.js';
-import { sendMission, toggleGuard } from './game/base.js';
+import { sendMission, toggleGuard, setDefenderVehicle } from './game/base.js';
 import { autoTeam } from './game/balance.js';
 import CampPanel from './components/CampPanel.jsx';
 import { tabBadges } from './game/badges.js';
@@ -51,7 +51,7 @@ import { rollStart } from './game/startWorld.js';
 const PANEL_MS = 500; // Takt für Panels außerhalb des Kampfs
 const OFFLINE_THRESHOLD = 10; // Sekunden: längere Lücken zählen als Offline-Zeit
 
-/** Holt einen geladenen Spielstand auf die Gegenwart: Saisonwechsel (Purge) und Offline-Zeit. */
+/** Holt einen geladenen Spielstand auf die Gegenwart: Saisonwechsel (Invasion) und Offline-Zeit. */
 function catchUp(saved, now = Date.now()) {
   const chk = checkSeason(saved, now);
   const base = chk.state;
@@ -260,6 +260,7 @@ export default function App() {
     claimExpedition: act(claimExpedition, 'claim'),
     sendMission: act((g, ...a) => { if (notifyEnabled()) askPermission(); return sendMission(g, ...a); }),
     toggleGuard: act(toggleGuard),
+    setDefenderVehicle: act(setDefenderVehicle),
     hintsOff: act((s) => ({ ...s, hintsOff: true })),
     markGuideSeen: act((s, id) => markGuideSeen(s, id)),
     skipAllGuides: act(skipAllGuides),

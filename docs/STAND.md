@@ -21,7 +21,7 @@ Grundsätze, die der Owner festgelegt hat:
 - **Idle-Spiel.** Aktives Spielen wird belohnt, aber schwächere oder weniger aktive Spieler dürfen nie aus dem Spiel gedrängt werden (Fairness, Schutzregeln, Späteinsteiger-Schutz).
 - **Keine Lootboxen.** Gezielte Anwerbung über den Markt, Eigenschaften und Teamsynergien.
 - **Militärischer Sci-Fi-Ton** (Söldner, Kopfgeldjäger, Gefechte), eigenständig, nichts kopiert.
-- **Story-Rahmen:** Zeitrechnung NZ („Nach dem Zusammenbruch“), wiederkehrende Saison-Ereignisse (Purge-Arten, siehe Abschnitt 5). Im Spiel heißt das Ereignis bisher „Purge“ bzw. „Die Verheerung“; der Owner will das Wort „Purge“ aus allen Spielertexten entfernen (Offen-Liste).
+- **Story-Rahmen:** Zeitrechnung NZ („Nach dem Zusammenbruch“), wiederkehrende Saison-Ereignisse (Invasions-Arten, siehe Abschnitt 5). Im Spiel heißt das Ereignis bisher „Invasion“ bzw. „Die Verheerung“; der Owner will das Wort „Invasion“ aus allen Spielertexten entfernen (Offen-Liste).
 
 ---
 
@@ -79,7 +79,7 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Fünf antippbare Gebäude: Kommando (Missionen), Wache, Hangar, Labor (Forschung), Aufträge (`CAMP_BUILDINGS`, `campScene.js`, PR 102, v0.9.73).
 - Missionen: Aufklärung zu Fuß, Versorgung (Transporter), Sturm (Läufer, Bresche am Boss), Rettung (Sanitätsgleiter), Schlag (Kanonenboot, 12 h Überfallschutz) und weitere (fortify, calibrate, sapper, airlift, bounty, firesupport, logistics). Details: `base.md`, `vehicles.md`.
 - Fahrzeugtypen mit eigenen Boni und Sprites (`vehicleArt.js`, Fraktions-Skins), Stampfer, Prisma-Panzer, Minenraupe, Sanitätsgleiter, Kanonenboot, Landungsschiff, Jagdbike, Schwebe-Artillerie, Drohnenträger (PR 84/85, v0.9.57/0.9.59).
-- Auto-Upgrade (`engine.js`): Ziel Crew/Fahrzeuge/beides (`autoUpgradeTarget`), Ausnahmen je Figur (Steckbrief) und Fahrzeug (Hangar, `autoUpgradeSkip`). Geparkte Fahrzeuge geben Verteidigern bis +25 % (`vehicleDefense`). Mehrere Exemplare je Fahrzeug über Kreuzer (`vehicles.count`, `vehicleCopyCap`, max 4, ➕ im Hangar).
+- Auto-Upgrade (`engine.js`): Ziel Crew/Fahrzeuge/beides (`autoUpgradeTarget`), Ausnahmen je Figur (Steckbrief) und Fahrzeug (Hangar, `autoUpgradeSkip`). Ein gewähltes Fahrzeug (`base.defender`, 🛡️ im Hangar, sonst das stärkste geparkte) gibt Verteidigern +6 % +1,5 %/Stufe, max +25 % (`vehicleDefense`, `defenderVehicle`, `setDefenderVehicle`). Spielertexte sagen nur „Invasion“ (nie „Purge“/„Finale“). Mehrere Exemplare je Fahrzeug über Kreuzer (`vehicles.count`, `vehicleCopyCap`, max 4, ➕ im Hangar).
 - Überfälle alle 4 h, auch offline; Angreifer skaliert mit der Basis (`base.js`, `RAID`).
 - Wachen fest einteilbar (v0.9.56).
 - Wrack-/Neubau-Animationen und Zwischensequenzen (`cutscenes.js`, `cutsceneArt`).
@@ -106,9 +106,9 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 ### 3.7 Fraktionen
 6 Fraktionen (vier vertieft plus Aschenorden und Helix-Konzern, PR 47/54, v0.9.34), mit Looks, Steckbriefen und Konterring. Daten in `warData.js` und `factions`-Notizen (`src/game/data.js`).
 
-### 3.8 Saisons, Purge-Ereignis und Story
-- Saison = 30 Tage. Phasen: Funkstille (2 Tage, kein PvP), Rückeroberung (21 Tage), Vorboten (4 Tage), Finale (3 Tage). Im Finale keine Spielerkämpfe (`season.js`, `EVENT_PHASES`, v0.9.44 ff.).
-- Ereignis = Purge-Art, zufällig für alle gleich, feste Rotation, letzte zwei Arten gesperrt (`purgeKinds.js`): swarm (Basis), ashstorm (Bastion x1,5), silence (Funk x3), return (Spenden x1,5), hunt (härtere Wellen), collapse (Sternbruch, die Karte ändert sich).
+### 3.8 Saisons, Invasions-Ereignis und Story
+- Saison = 30 Tage. Phasen: Funkstille (2 Tage, kein PvP), Rückeroberung (21 Tage), Vorboten (4 Tage), Invasion (3 Tage). In der Invasion keine Spielerkämpfe (`season.js`, `EVENT_PHASES`, v0.9.44 ff.).
+- Ereignis = Invasions-Art, zufällig für alle gleich, feste Rotation, letzte zwei Arten gesperrt (`purgeKinds.js`): swarm (Basis), ashstorm (Bastion x1,5), silence (Funk x3), return (Spenden x1,5), hunt (härtere Wellen), collapse (Sternbruch, die Karte ändert sich).
 - Wellen mit Tageslimit 12/Tag, Bastion, Spenden, Funkdienst, Stufen mit Belohnungen (Titel, Banner, Trophäen, Kommandopunkte) (PR 69, v0.9.47).
 - Überlebende: min(halbe Crew, Kontingent); Level-Deckel 40 bzw. 100 im Bunker; Credits-Höchstbetrag (PR 63, v0.9.44). Zusätzlich Schonfrist für Neue (Kontingent 9).
 - Chronik, Zeitrechnung NZ (Saison 1 = 412 NZ), Annalen von Kepler als Story-Archiv (PR 125, v0.9.92), Ehrentitel statt Ranglisten.
@@ -140,7 +140,7 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - PvP ohne Server: Der Angreifer rechnet die Schlacht, der Verteidiger prüft nach (`stationRaid.checkPlayerAttack`), 70-%-Regel, Schutz 6 h nach einem Angriff, 10 Min. Abstand zwischen Angriffen.
 - Telemetrie anonym, standardmäßig an (Opt-out, v0.9.117): einmaliger Hinweis beim ersten Start, Abschalten in den Optionen. Sammlung `telemetry/{sid}`, Auswertung `scripts/analyze-telemetry.mjs` (PR 55, v0.9.34; Opt-out PR 157).
 - Push-Nachrichten: Token in `pushTokens/{uid}`, Versand über `api/push.js` (Vercel-Funktion, Dienstkonto in den Umgebungsvariablen), Fallback Abfrage beim Öffnen. Owner-Schritte in `docs/push-und-apk-anmeldung.md` (PR 145, v0.9.106).
-- Stationsangriffe auf die eigene Station (Spieler, Raubflotten, Purge) mit Alarm und Fairness (PR 123, v0.9.91).
+- Stationsangriffe auf die eigene Station (Spieler, Raubflotten, Invasion) mit Alarm und Fairness (PR 123, v0.9.91).
 - Angriffe auf Mitspieler über Firestore: Bis die neuen Regeln in der Firebase-Konsole veröffentlicht sind, fehlen Schreibrechte (Owner-Schritt, siehe Offen-Liste).
 
 ### 3.12 Android-APK und Updates
@@ -200,7 +200,7 @@ Erledigt (in develop):
 - Gebiet wird nicht mehr in einem Angriff ohne Zonen eingenommen (Gebietseroberung behoben).
 - Flotten und Angriffe auf der Karte sichtbar (PR 152, Laufstreifen in 0.9.114).
 - Globus lässt sich ohne Bewegen der Browser-Seite drehen (PR 153).
-- „Purge“ aus den Spielertexten entfernt (PR 153).
+- „Invasion“ aus den Spielertexten entfernt (PR 153).
 - Planetenoberflächen typgerecht, Station mit sichtbarer Flotte, Galaxiekarte und Basis-Fahrzeuge überarbeitet (PR 146, 147, 150).
 
 Noch offen:
@@ -225,11 +225,11 @@ Noch offen:
 - Owner-Schritte Push/APK: SHA-1, `google-services.json`, Dienstkonto für `api/push.js`, APK lokal bauen (`docs/push-und-apk-anmeldung.md`).
 - Signierte Release-APK und Widget-Test auf echtem Gerät.
 - Fremde Planetenbesitze auf der Karte noch nicht sichtbar.
-- Späteinsteiger-Fairness: Zeitdehnung als Hebel für den Neustart nach Purge offen (Level-Deckel 15/50 vorhanden).
+- Späteinsteiger-Fairness: Zeitdehnung als Hebel für den Neustart nach Invasion offen (Level-Deckel 15/50 vorhanden).
 - Telemetrie-Entscheidung: Owner hat auf Opt-out umgestellt (standardmäßig an, Hinweis einmal, Abschalten in den Optionen). Offen ist nur, ob Zähler ganz ohne Schalter laufen sollen.
 - Ideen aus dem Backlog: Statistik-Seite, Offline-Benachrichtigungen, Expeditionen-Reste, Bank-Kader auf Missionen.
 - Saisonlänge, Heimatplanet-Schutz (vorgeschlagen: verschont), Kommandopunkte gedeckelt (offen, aber teils umgesetzt).
-- Purge-Teile offen: Nachfolger-Anwerbung, Kosmetik vererben, Ortskenntnis, Seitwärts-Upgrades, Story-Texte je Saison.
+- Invasions-Teile offen: Nachfolger-Anwerbung, Kosmetik vererben, Ortskenntnis, Seitwärts-Upgrades, Story-Texte je Saison.
 - Netzwerk-Spiel: serverseitige Kämpfe nicht geplant, PvP-Ergebnisse bleiben clientseitig mit Gegenprüfung.
 
 ---

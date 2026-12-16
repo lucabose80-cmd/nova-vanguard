@@ -239,11 +239,16 @@ describe('Balancing-Altlasten (0.9.102)', () => {
 describe('Fahrzeuge: Mehrfachbesitz, Basisverteidigung, Auto-Upgrade', () => {
   const withBase = (extra = {}) => ({ ...setup({ regions: 3, vehicles: { walker: 2, transport: 1 } }), ...extra });
 
-  it('geparkte Fahrzeuge verteidigen, aktives und Missions-Fahrzeug nicht, gedeckelt', () => {
+  it('nur EIN Fahrzeug verteidigt: Wahl, sonst das stärkste geparkte; aktives gilt nicht', () => {
     const s = withBase();
-    expect(B.vehicleDefense(s)).toBeCloseTo(0.06 + 0.05, 5);
-    expect(B.vehicleDefense({ ...s, vehicles: { ...s.vehicles, active: 'walker' } })).toBeCloseTo(0.05, 5);
-    expect(B.vehicleDefense({ ...s, vehicles: { owned: { walker: 10, transport: 10, medevac: 10, bike: 10 }, active: null } })).toBe(B.VEHICLE_DEFENSE.max);
+    expect(B.defenderVehicle(s)).toBe('walker');
+    expect(B.vehicleDefense(s)).toBeCloseTo(0.06 + 0.015 * 2, 5);
+    const pick = B.setDefenderVehicle(s, 'transport');
+    expect(B.defenderVehicle(pick)).toBe('transport');
+    expect(B.vehicleDefense(pick)).toBeCloseTo(0.06 + 0.015, 5);
+    expect(B.defenderVehicle(B.setDefenderVehicle(pick, 'transport'))).toBe('walker');
+    expect(B.defenderVehicle({ ...pick, vehicles: { ...pick.vehicles, active: 'transport' } })).toBe('walker');
+    expect(B.vehicleDefense({ ...s, vehicles: { owned: { walker: 30 }, active: null } })).toBe(B.VEHICLE_DEFENSE.max);
   });
 
   it('Verteidigung erhöht die Abwehrchance', () => {

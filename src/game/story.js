@@ -126,7 +126,7 @@ export function sitrep(state, now = Date.now()) {
 
 /**
  * Kapitel der laufenden Saison und Phase. Die Rückeroberung erzählt, wie die letzte Saison ausging
- * (und passt sich so dem Ergebnis der Spieler an). Vorboten und Finale erzählen die Art des Ereignisses.
+ * (und passt sich so dem Ergebnis der Spieler an). Vorboten und Invasion erzählen die Art des Ereignisses.
  * Gibt { key, title, date, text, rule } zurück. key dient dem "ungelesen"-Punkt.
  */
 export function chapter(state, now = Date.now()) {
