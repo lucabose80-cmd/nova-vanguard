@@ -5,7 +5,7 @@ Sie soll so geschrieben sein, dass jemand (Mensch oder KI, auch in einer neuen S
 
 **Pflicht bei jedem PR:** Wer etwas Neues baut, ändert oder abschließt, trägt es hier ein (Abschnitt Features, Änderungen an Regeln, Offen-Liste). Siehe auch `CLAUDE.md`.
 
-- Stand dieser Datei: Version **0.9.122** (develop, 2026-12-16)
+- Stand dieser Datei: Version **0.9.124** (develop, 2026-12-16)
 - Changelog: `src/version.js` (`CHANGELOG`, neueste Version oben)
 - Detaildokumente zu einzelnen Systemen: `docs/` (Spielleiter, Fortschrittskurve, Push/APK-Anmeldung, Widgets)
 
@@ -157,6 +157,12 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Regel-Tests: `npm test` (vitest, viele `*.test.js` neben den Modulen).
 - Online-Regeltest: `firebase emulators:exec --only firestore,auth --project demo-nv "node scripts/online-rules-test.mjs"`.
 
+### 3.14 Absturzschutz und Testnetz (0.9.124)
+- Zeichenschleifen laufen über `safeLoop` (`src/safe.jsx`): Ein Fehler beim Zeichnen wird gedrosselt gemeldet (Sentry), der Canvas-Zustand zurückgesetzt, das nächste Bild kommt normal. Nach 30 Fehlern in Folge (Zwischensequenz 5, Raumschlacht 10, Lager 20) stoppt nur diese Schleife; die Kampfszene zeigt dann einen Hinweis (`.scene-dead`), die Spiellogik läuft weiter. Angeschlossen: `PixelBattle.jsx`, `CampPanel.jsx`, `Cutscene.jsx`, `SpaceBattleView.jsx`.
+- `SafeBoundary` (React-Fehlergrenze, `src/safe.jsx`) umschließt Kampf-Tab, jeden Tab (setzt sich beim Tab-Wechsel zurück), jedes Fenster (`Sheet.jsx`), Toasts, Einführung, Zwischensequenz und Kriegsbericht. Mit „Erneut versuchen“; Zwischensequenz und Bericht gelten bei Fehler als erledigt, damit nichts hängen bleibt. Die oberste Grenze in `main.jsx` bleibt als letztes Netz.
+- Rendertest (`src/pixel/renderAll.test.js`, mit Schein-Canvas `src/testing/fakeCanvas.js`): baut und zeichnet jede Figur, jeden Gegner und Boss, jede Klasse/Unterklasse/Herkunft, jedes Gebiet mit Zonen, jedes Fahrzeug in jedem Skin, jedes Schiff, jeden Kreuzertyp, Basis- und Lagerbilder und alle Zwischensequenzen. Neue Figur, Fahrzeug, Szene oder Thema wird dadurch automatisch mitgeprüft.
+- Browser-Rauchtest (lokal, nicht in `npm test`): `npm run dev -- --port 5199`, dann `node tools/smoke/smoke.mjs <save.json>` (Spielstand z. B. mit `node tools/readability/mksave.mjs 24 /tmp/save-24.json`). Läuft alle Gebiete (Zone 1 und Boss 20) und alle Tabs samt Knöpfen auf Handy und PC ab und meldet Seiten-/Konsolenfehler, Ersatzanzeigen und ausgefallene Szenen. Stand 0.9.124: 450 Prüfungen, keine Befunde. Dauer ca. 12 Minuten je Gerät; nicht im Hintergrund laufen lassen und dann den Turn beenden.
+
 ---
 
 ## 4. Wichtige Dateien
@@ -241,3 +247,4 @@ Noch offen:
 - 2026-12-16 (0.9.121): Auto-Upgrade für Fahrzeuge, Basisverteidigung durch Fahrzeuge, Mehrfach-Fahrzeuge, Ausnahmen eingetragen.
 - 2026-12-16 (0.9.122): Karte/Krieg-Erklärungen (Tips.jsx) eingetragen.
 - 2026-12-16 (0.9.117): Telemetrie auf Opt-out umgestellt (`initTelemetryMeta`, `noticeSeen`, Hinweis statt Ja/Nein-Abfrage), PR 157.
+- 2026-12-16 (0.9.124): Absturzschutz (safeLoop, SafeBoundary), Rendertest und Browser-Rauchtest eingetragen (3.14).

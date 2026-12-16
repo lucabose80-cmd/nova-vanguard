@@ -1,3 +1,4 @@
+import { safeLoop, resetCtx } from '../safe.jsx';
 import { useEffect, useRef, useState } from 'react';
 import * as B from '../game/base.js';
 import * as G from '../game/engine.js';
@@ -27,7 +28,6 @@ function CampCanvas({ game, stageIdx }) {
   useEffect(() => {
     const canvas = ref.current;
     const ctx = canvas.getContext('2d');
-    let raf = 0;
     let last = 0;
     const fit = () => {
       const dpr = window.devicePixelRatio || 1;
@@ -37,7 +37,6 @@ function CampCanvas({ game, stageIdx }) {
     };
     const rt = { raid: null, banner: null, baseSeen: undefined, stSeen: undefined, last: 0 };
     const frame = (ms) => {
-      raf = requestAnimationFrame(frame);
       if (ms - last < 90) return; // ~11 Bilder pro Sekunde reichen für Pixelkunst und sparen Akku
       const dt = Math.min(0.25, last ? (ms - last) / 1000 : 0.09);
       last = ms;
@@ -81,8 +80,7 @@ function CampCanvas({ game, stageIdx }) {
       if (rt.raid?.done) rt.raid = null;
       if (rt.banner && rt.banner.t > 3.2) rt.banner = null;
     };
-    raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    return safeLoop(frame, { name: 'lager', reset: () => resetCtx(ctx), maxErrors: 20 });
   }, [stage, stageIdx]);
   return <canvas ref={ref} className="camp-canvas" aria-label={`${stage.name}: ${campDesc(stage.id)}`} />;
 }

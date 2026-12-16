@@ -1,4 +1,5 @@
 import MomentToasts from './components/MomentToasts.jsx';
+import { SafeBoundary } from './safe.jsx';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import * as G from './game/engine.js';
 import { loadGame, saveGame, deleteSave, exportCode, importCode } from './game/save.js';
@@ -368,9 +369,9 @@ export default function App() {
       <main className={`layout ${battleMode ? 'mode-battle' : 'mode-panel'}`}>
         <section className="battle-col">
           {wide || battleMode ? (
-            <BattlePanel game={game} actions={actions} />
+            <SafeBoundary name="kampf-tab"><BattlePanel game={game} actions={actions} /></SafeBoundary>
           ) : (
-            <BattleStrip game={game} actions={actions} onOpen={() => setTab('battle')} />
+            <SafeBoundary name="kampfleiste" silent><BattleStrip game={game} actions={actions} onOpen={() => setTab('battle')} /></SafeBoundary>
           )}
         </section>
         <section className="side-col">
@@ -385,11 +386,13 @@ export default function App() {
           </nav>
           {!battleMode && (
             <div className="panel-scroll">
+              <SafeBoundary name={`tab:${tab}`} resetKey={tab}>
               {tab === 'crew' && <MCrew game={slowGame} actions={actions} />}
               {tab === 'camp' && <MCamp game={slowGame} actions={actions} />}
               {tab === 'market' && <MMarket game={slowGame} actions={actions} />}
               {tab === 'map' && <MMap game={slowGame} actions={actions} />}
               {tab === 'settings' && <SettingsPanel game={slowGame} actions={actions} cloud={cloud} telemetry={telemetry} online={online} />}
+              </SafeBoundary>
             </div>
           )}
         </section>
@@ -413,10 +416,13 @@ export default function App() {
 
       {cloud.choice && <CloudChoiceModal choice={cloud.choice} onPick={cloud.resolveChoice} />}
       <OtaUpdate />
-      <MomentToasts game={game} onScene={(sc) => setReplay((r) => r ?? sc)} hold={!!(cutscene || showGuide || awayOpen || offline || cloud.choice)} />
-      {showGuide && <GuideCard key={guide.id} guide={guide} onTab={setTab} onDone={() => { if (guideReplay) setGuideReplay(null); else actions.markGuideSeen(guide.id); }} onSkipAll={() => { setGuideReplay(null); actions.skipAllGuides(); }} />}
-      {cutscene && !cloud.choice && !offline && <Cutscene key={cutscene.id} scene={cutscene} onDone={() => { if (replay) setReplay(null); else { setCutDone((d) => [...d, cutscene.id]); actions.markCutsceneSeen(cutscene.id); } }} />}
-      {awayOpen && !offline && <WarReport game={game} onClose={() => { setAwayOpen(false); actions.markWarSeen(); }} />}
+      <SafeBoundary name="toasts" silent><MomentToasts game={game} onScene={(sc) => setReplay((r) => r ?? sc)} hold={!!(cutscene || showGuide || awayOpen || offline || cloud.choice)} /></SafeBoundary>
+      {showGuide && <SafeBoundary name="einfuehrung" silent><GuideCard key={guide.id} guide={guide} onTab={setTab} onDone={() => { if (guideReplay) setGuideReplay(null); else actions.markGuideSeen(guide.id); }} onSkipAll={() => { setGuideReplay(null); actions.skipAllGuides(); }} /></SafeBoundary>}
+      {cutscene && !cloud.choice && !offline && (() => {
+        const done = () => { if (replay) setReplay(null); else { setCutDone((d) => [...d, cutscene.id]); actions.markCutsceneSeen(cutscene.id); } };
+        return <SafeBoundary name="zwischensequenz" silent key={cutscene.id} onError={done}><Cutscene key={cutscene.id} scene={cutscene} onDone={done} /></SafeBoundary>;
+      })()}
+      {awayOpen && !offline && <SafeBoundary name="kriegsbericht" silent onError={() => { setAwayOpen(false); actions.markWarSeen(); }}><WarReport game={game} onClose={() => { setAwayOpen(false); actions.markWarSeen(); }} /></SafeBoundary>}
       {!cloud.choice && offline && <OfflineModal
         summary={offline}
         game={game}

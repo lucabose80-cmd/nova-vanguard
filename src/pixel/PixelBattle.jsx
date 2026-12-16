@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { safeLoop, resetCtx } from '../safe.jsx';
 import { drawText, shortNum } from './sprites.js';
 import { getRig, rigFor, frameAt, hasCharacter, CHARACTERS } from './rig/rig.js';
 import './rig/enemies.js';
@@ -68,6 +69,7 @@ export default function PixelBattle({ game }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
   const calloutRef = useRef(null);
+  const [sceneDead, setSceneDead] = useState(false);
   const [bonusList, setBonusList] = useState([]);
   const bonusKey = useRef('');
   const [bonusInfo, setBonusInfo] = useState(null);
@@ -146,7 +148,6 @@ export default function PixelBattle({ game }) {
     };
 
     let last = performance.now();
-    let raf;
     // Test-Modus: Fahrzeug-Ankunft ansehen, ohne das Gebiet zu wechseln
     const onArrival = () => {
       const vid = gameRef.current.vehicles?.active;
@@ -157,10 +158,7 @@ export default function PixelBattle({ game }) {
     // Handy: 30 statt 60 Bilder/s (halbiert die Zeichenlast, Pixelart wirkt gleich flüssig genug)
     const minFrameMs = window.matchMedia?.('(pointer: coarse)').matches ? 30 : 0;
     const frame = (now) => {
-      if (now - last < minFrameMs) {
-        raf = requestAnimationFrame(frame);
-        return;
-      }
+      if (now - last < minFrameMs) return;
       const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
       vs.t += dt;
@@ -829,12 +827,20 @@ export default function PixelBattle({ game }) {
       ctx.globalAlpha = 1;
 
       if (vs.trans) drawSnapshotWipe(ctx, canvas, vs.trans);
-
-      raf = requestAnimationFrame(frame);
     };
-    raf = requestAnimationFrame(frame);
+    // Abgesichert: ein Zeichenfehler (z. B. fehlende Figur/Pose) friert nie das Spiel ein, die Schleife läuft weiter
+    const stopLoop = safeLoop(frame, {
+      name: 'kampfszene',
+      reset: () => {
+        resetCtx(ctx);
+        vs.trans = null;
+        vs.projectiles.length = 0;
+        vs.particles.length = 0;
+      },
+      onDead: () => setSceneDead(true),
+    });
     return () => {
-      cancelAnimationFrame(raf);
+      stopLoop();
       window.removeEventListener('nv-veh-arrival', onArrival);
       ro.disconnect();
     };
@@ -843,6 +849,7 @@ export default function PixelBattle({ game }) {
   return (
     <div className="pixel-scene" ref={wrapRef}>
       <canvas ref={canvasRef} />
+      {sceneDead && <div className="scene-dead" role="status">Die Kampfszene ist ausgefallen. Der Kampf läuft im Hintergrund weiter.</div>}
       <div className="boss-callout" ref={calloutRef} />
       {bonusList.length > 0 && (
         <div className="bonus-bar" aria-label="Aktive Boni">

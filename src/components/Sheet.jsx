@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { SafeBoundary } from '../safe.jsx';
 
 /** Fenster, das am Handy von unten hereinfährt. Schließt über X, Hintergrund oder Escape. */
 export default function Sheet({ title, onClose, children }) {
@@ -15,7 +16,7 @@ export default function Sheet({ title, onClose, children }) {
           <b>{title}</b>
           <button className="btn btn-ghost btn-small" onClick={onClose} aria-label="Schließen">✕</button>
         </div>
-        <div className="bsheet-body">{children}</div>
+        <div className="bsheet-body"><SafeBoundary name={`fenster:${title}`} title="Dieses Fenster konnte nicht angezeigt werden.">{children}</SafeBoundary></div>
       </div>
     </div>
   );

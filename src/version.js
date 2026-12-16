@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.123';
+export const APP_VERSION = '0.9.124';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.124',
+    date: '2026-12-16',
+    changes: [
+      'Absturzschutz: Ein Fehler in einer Szene (Kampf, Lager, Raumschlacht, Zwischensequenz) friert das Spiel nicht mehr ein, die Szene zeichnet weiter oder zeigt einen Hinweis',
+      'Jeder Tab und jedes Fenster hat eine eigene Fehlergrenze mit „Erneut versuchen“, der Rest des Spiels bleibt bedienbar',
+    ],
+  },
   {
     version: '0.9.123',
     date: '2026-12-16',
