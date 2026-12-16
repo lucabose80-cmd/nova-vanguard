@@ -44,7 +44,7 @@
   background: #03050d;
 }
 .rm-svg, .pm-svg, .sm-svg { display: block; width: 100%; height: auto; user-select: none; -webkit-tap-highlight-color: transparent; }
-.rm-svg text, .pm-svg text, .sm-svg text { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; }
+.rm-svg text, .pm-svg text, .sm-svg text { font-family: 'NovaIcons', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; }
 
 /* Gebietskarte: gleicher ruhiger Stil wie Galaxie- und Systemkarte */
 .rm-front { stroke: #ffffff; stroke-opacity: 0.14; stroke-width: 1; stroke-dasharray: 2 5; }
