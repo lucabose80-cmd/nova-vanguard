@@ -385,6 +385,22 @@ export function threatReport(attacks, enemyAtk, ts) {
 export const SCALE = { waves: WAVES_PER_ZONE, hp: 1.15, atk: 1.15, reward: 1.16, regionSteps: [4, 2, 1.15], bossHp: 10, bossAtk: 2.5, bossRelief: { hp: 0.8, atk: 0.8 }, bossReward: 60 };
 
 /**
+ * Ab dem zweiten Planeten (Gebiet from = 5, Hyperion) wachsen die Gegner langsamer: Dort sind Trupp, Fahrzeuge,
+ * Synergien und Meilensteine ausgereizt, jede Zone kostet nur noch Level. Mit +15 %/Zone wurde jedes Hyperion-Gebiet
+ * ~2,5x länger als das vorige (Optimierer: 11 h, 24 h, >24 h). Mit zone ~+9,5 % und ohne Gebietssprung wächst die
+ * Kampfkraft pro Gebiet ~x6 statt ~x19, das passt zu Kriegsstufe x5 (ungefähr eine Stufe je Hyperion-Gebiet).
+ * Zielkurve: docs/progress-curve.md.
+ */
+export const LATE_SCALE = { from: 5, hp: 1.1, atk: 1.1, regionStep: 1 };
+
+/** Zonen-Wachstum der Gegner bis zur g-ten Zone (über alle Gebiete fortlaufend), Leben und Angriff getrennt. */
+export function enemyGrowth(g) {
+  const early = Math.min(g, LATE_SCALE.from * ZONES_PER_REGION);
+  const late = Math.max(0, g - early);
+  return { hp: Math.pow(SCALE.hp, early) * Math.pow(LATE_SCALE.hp, late), atk: Math.pow(SCALE.atk, early) * Math.pow(LATE_SCALE.atk, late) };
+}
+
+/**
  * Zusätzlicher Faktor auf Gegnerleben/-angriff ab dem n-ten Gebiet. SCALE.regionSteps[i] ist der
  * Sprung beim Wechsel in Gebiet i+2; danach gilt der letzte Wert weiter. Der erste Sprung ist größer,
  * weil zwischen Gebiet 1 und 2 Team, Transporter und Synergien zusammenkommen.
@@ -392,7 +408,7 @@ export const SCALE = { waves: WAVES_PER_ZONE, hp: 1.15, atk: 1.15, reward: 1.16,
 export function regionDifficulty(ordinal) {
   let f = 1;
   const steps = SCALE.regionSteps;
-  for (let i = 0; i < ordinal; i++) f *= steps[Math.min(i, steps.length - 1)];
+  for (let i = 0; i < ordinal; i++) f *= i + 1 >= LATE_SCALE.from ? LATE_SCALE.regionStep : steps[Math.min(i, steps.length - 1)];
   return f;
 }
 
@@ -419,8 +435,9 @@ export function zoneInfo(planetId, regionId, index) {
   // Jedes neue Gebiet macht einen Sprung (regionStep), damit Gebiete zunehmend länger dauern,
   // obwohl Team, Fahrzeuge und Synergien früh große Einmal-Schübe bringen.
   const step = regionDifficulty(ord);
-  const hp = 60 * Math.pow(SCALE.hp, g) * step;
-  const atk = 3 * Math.pow(SCALE.atk, g) * step;
+  const grow = enemyGrowth(g);
+  const hp = 60 * grow.hp * step;
+  const atk = 3 * grow.atk * step;
   const isBossZone = index === ZONES_PER_REGION;
   return {
     id: zoneKey(planetId, regionId, index),
@@ -584,6 +601,10 @@ export const autoUpgradeUnlocked = (state) => autopilotUnlocked(state) || (state
 
 export function autoUpgrade(state) {
   if (!state.autoUpgrade || !autoUpgradeUnlocked(state)) return state;
+  // Vor einem Pflichtkauf (Raumschiff zum nächsten Planeten, Fahrzeug fürs nächste Gebiet) spart Auto-Upgrade:
+  // Sonst frisst es jedes Einkommen, und Gelegenheits-/Idle-Spieler warteten bis zu 18 h vor Hyperion.
+  const step = nextRegionStep(state);
+  if (step && (step.kind === 'ship' || step.kind === 'poor')) return state;
   let s = state;
   for (let i = 0; i < AUTO_UPGRADE.perTick; i++) {
     let best = null;

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { mix } from '../../pixel/biomes.js';
 import { iconUrl } from '../../pixel/icons.js';
 import { globeCells, globeProject } from './mapLayout.js';
+import { surfaceTexture, renderSphere, surfaceKindOf } from '../../pixel/planetSurface.js';
 
 const S = 360;
 const TILT = 22;
@@ -13,6 +14,7 @@ const TILT = 22;
  */
 export default function PlanetGlobe({ seedId, regions, markers = [], selected, onSelect, aria, look }) {
   const ids = regions.map((r) => r.id);
+  const canvasRef = useRef(null);
   const geo = useMemo(() => globeCells(seedId, ids), [seedId, ids.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const byId = Object.fromEntries(regions.map((r) => [r.id, r]));
   const focus = (id) => {
@@ -25,6 +27,18 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
   const cx = S / 2;
   const cy = S / 2;
   const R = S * (look?.rings ? 0.31 : 0.43); // mit Ringen kleiner, damit die Ringe ins Bild passen
+
+  // Oberfläche: typgerechte Textur auf der Kugel (Canvas hinter den Gebietsflächen)
+  const kind = surfaceKindOf(look?.kind ?? 'rock');
+  const tex = useMemo(() => surfaceTexture(kind, look?.colors, seedId, { glow: look?.glow, bands: look?.bands }), [kind, seedId, look]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const cv = canvasRef.current;
+    if (!cv) return;
+    const g = cv.getContext('2d');
+    const img = g.createImageData(S, S);
+    renderSphere(img, S, tex, { yaw: view.yaw, tilt: view.tilt, R, cx, cy, rimAmt: kind === 'ocean' || kind === 'jungle' ? 0.6 : 0.3 });
+    g.putImageData(img, 0, 0);
+  }, [tex, view, R, kind]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Beim Wählen eines Gebiets sanft dorthin drehen
   const turnTo = (id) => {
@@ -78,7 +92,7 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
   };
 
   // Ringe neigen sich mit dem Blickwinkel: flach von der Seite, offen von oben
-  const ring = look?.rings ? { rx: R * 1.5, ry: Math.max(4, R * 1.5 * Math.abs(Math.sin((view.tilt * Math.PI) / 180))), w: R * 0.16, rot: -8 } : null;
+  const ring = look?.rings ? { rx: R * 1.36, ry: Math.max(4, R * 1.36 * Math.abs(Math.sin((view.tilt * Math.PI) / 180))), w: R * 0.16, rot: -8 } : null;
   const P = (lat, lon) => globeProject(lat, lon, view.yaw, view.tilt, R, cx, cy);
   const polys = [];
   for (const c of geo.cells) {
@@ -86,15 +100,15 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
     if (mid.z < 0.02) continue;
     const st = byId[c.region];
     if (!st) continue;
-    let fill;
-    // Gasriese: Wolkenbänder nach Breitengrad statt einer Grundfarbe
-    const base = look?.bands ? mix(look.bands[Math.min(look.bands.length - 1, Math.floor(((c.latc + 90) / 180) * look.bands.length))], st.base, 0.3) : st.base;
-    if (st.locked) fill = mix(base, '#05070f', 0.7);
-    else if (st.lib == null) fill = st.tint ? mix(base, st.tint, 0.5) : base;
-    else if (c.order <= st.lib) fill = mix(base, st.tint ?? '#3ee0ff', 0.4);
-    else fill = mix(base, '#7a1420', 0.45);
+    // Besitzer-/Fortschrittsfarbe nur als zarte Tönung über der Oberfläche
+    let fill = null;
+    let alpha = 0;
+    if (st.locked) { fill = '#05070f'; alpha = 0.5; }
+    else if (st.lib == null) { if (st.tint) { fill = st.tint; alpha = 0.16; } }
+    else if (c.order <= st.lib) { fill = st.tint ?? '#3ee0ff'; alpha = 0.16; }
+    else { fill = "#7a1420"; alpha = 0.08; }
     const corners = [P(c.lat0, c.lon0), P(c.lat0, c.lon1), P(c.lat1, c.lon1), P(c.lat1, c.lon0)];
-    polys.push({ c, st, fill, mid, pts: corners.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '), corners });
+    polys.push({ c, st, fill, alpha, mid, pts: corners.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '), corners });
   }
   // Kanten zu fremden Gebieten: oben (lat1), unten (lat0), links (lon0), rechts (lon1)
   const edges = [];
@@ -119,6 +133,8 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
   const labels = geo.regions.map((g) => ({ g, p: P(g.lat, g.lon) })).filter((l) => l.p.z > 0.3 && byId[l.g.id]);
 
   return (
+    <div className="pg-wrap">
+    <canvas ref={canvasRef} width={S} height={S} className="pg-canvas" aria-hidden="true" />
     <svg
       viewBox={`0 0 ${S} ${S}`}
       className="pm-svg pg-svg"
@@ -138,6 +154,11 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
             <clipPath id={`gr-front-${seedId}`}><rect x="0" y={view.tilt >= 0 ? cy : 0} width={S} height={cy} /></clipPath>
           </>
         )}
+        <filter id={`gb-${seedId}`} x="-10%" y="-10%" width="120%" height="120%" colorInterpolationFilters="sRGB">
+          <feGaussianBlur stdDeviation="6" />
+        </filter>
+        <filter id={`gl-${seedId}`} x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="2.4" /></filter>
+        <clipPath id={`go-${seedId}`}><path clipRule="evenodd" d={`M0 0H${S}V${S}H0Z M${cx - R} ${cy}a${R} ${R} 0 1 0 ${2 * R} 0a${R} ${R} 0 1 0 ${-2 * R} 0Z`} /></clipPath>
         <clipPath id={`gg-${seedId}`}><circle cx={cx} cy={cy} r={R} /></clipPath>
         <radialGradient id={`gs-${seedId}`} cx="0.36" cy="0.3" r="0.75">
           <stop offset="0" stopColor="#fff" stopOpacity="0.16" />
@@ -152,23 +173,36 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
       </defs>
       <circle cx={cx} cy={cy} r={R * 1.12} fill={`url(#ga-${seedId})`} pointerEvents="none" />
       {look?.glow && <circle cx={cx} cy={cy} r={R * 1.2} fill={look.glow} opacity="0.14" pointerEvents="none" />}
-      {ring && <ellipse cx={cx} cy={cy} rx={ring.rx} ry={ring.ry} fill="none" stroke={look.rings} strokeOpacity="0.4" strokeWidth={ring.w} transform={`rotate(${ring.rot} ${cx} ${cy})`} clipPath={`url(#gr-back-${seedId})`} pointerEvents="none" />}
-      <circle cx={cx} cy={cy} r={R} fill="#05070f" />
+      {ring && (
+        <g clipPath={`url(#gr-back-${seedId})`} pointerEvents="none">
+          <g clipPath={`url(#go-${seedId})`}>
+            <ellipse cx={cx} cy={cy} rx={ring.rx} ry={ring.ry} fill="none" stroke={look.rings} strokeOpacity="0.55" strokeWidth={ring.w} transform={`rotate(${ring.rot} ${cx} ${cy})`} />
+            <ellipse cx={cx} cy={cy} rx={ring.rx * 1.14} ry={ring.ry * 1.14} fill="none" stroke={look.rings} strokeOpacity="0.3" strokeWidth={ring.w * 0.4} transform={`rotate(${ring.rot} ${cx} ${cy})`} />
+          </g>
+        </g>
+      )}
       <g clipPath={`url(#gg-${seedId})`}>
-        {polys.map(({ c, st, fill, pts }) => (
-          <polygon
-            key={`${c.b}-${c.i}`}
-            points={pts}
-            fill={fill}
-            stroke={fill}
-            strokeWidth="0.5"
-            className={`pm-cell ${c.region === selected ? 'sel' : ''}`}
-            onClick={() => tap(st.id)}
-          />
+        {/* Farbschicht: Zellen weich verrechnet (Unschärfe), damit keine Kacheln sichtbar sind */}
+        <g filter={`url(#gb-${seedId})`} pointerEvents="none">
+          {polys.filter(({ fill }) => fill).map(({ c, fill, alpha, pts }) => (
+            <polygon key={`${c.b}-${c.i}`} points={pts} fill={fill} fillOpacity={alpha} stroke={fill} strokeOpacity={alpha} strokeWidth="1" strokeLinejoin="round" />
+          ))}
+        </g>
+        {/* Ausgewähltes Gebiet: weiches Aufhellen statt Kachel-Rahmen */}
+        <g filter={`url(#gb-${seedId})`} pointerEvents="none">
+          {polys.filter(({ c }) => c.region === selected).map(({ c, pts }) => (
+            <polygon key={`s-${c.b}-${c.i}`} points={pts} fill="#fff" fillOpacity="0.22" stroke="#fff" strokeOpacity="0.22" strokeWidth="3" />
+          ))}
+        </g>
+        {/* Tippziele je Gebiet (unsichtbar) */}
+        {polys.map(({ c, st, pts }) => (
+          <polygon key={`h-${c.b}-${c.i}`} points={pts} fill="transparent" stroke="none" className="pg-hit" onClick={() => tap(st.id)} />
         ))}
-        {edges.map((e) => (
-          <line key={e.k} x1={e.a.x} y1={e.a.y} x2={e.b.x} y2={e.b.y} className="pm-border" pointerEvents="none" />
-        ))}
+        <g filter={`url(#gl-${seedId})`} pointerEvents="none" opacity="1">
+          {edges.map((e) => (
+            <line key={e.k} x1={e.a.x} y1={e.a.y} x2={e.b.x} y2={e.b.y} className="pm-border" />
+          ))}
+        </g>
         {spriteMarks.map((m) => {
           // Basis steht auf der Oberfläche: Bodenplatte liegt flach auf dem Globus, Gebäude zeigt senkrecht nach außen
           const dx = m.p.x - cx;
@@ -189,7 +223,12 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
         })}
         <circle cx={cx} cy={cy} r={R} fill={`url(#gs-${seedId})`} pointerEvents="none" />
       </g>
-      {ring && <ellipse cx={cx} cy={cy} rx={ring.rx} ry={ring.ry} fill="none" stroke={look.rings} strokeOpacity="0.85" strokeWidth={ring.w} transform={`rotate(${ring.rot} ${cx} ${cy})`} clipPath={`url(#gr-front-${seedId})`} pointerEvents="none" />}
+      {ring && (
+        <g clipPath={`url(#gr-front-${seedId})`} pointerEvents="none">
+          <ellipse cx={cx} cy={cy} rx={ring.rx} ry={ring.ry} fill="none" stroke={look.rings} strokeOpacity="0.9" strokeWidth={ring.w} transform={`rotate(${ring.rot} ${cx} ${cy})`} />
+          <ellipse cx={cx} cy={cy} rx={ring.rx * 1.14} ry={ring.ry * 1.14} fill="none" stroke={look.rings} strokeOpacity="0.5" strokeWidth={ring.w * 0.4} transform={`rotate(${ring.rot} ${cx} ${cy})`} />
+        </g>
+      )}
       {labels.map(({ g, p }) => {
         const st = byId[g.id];
         return (
@@ -220,5 +259,6 @@ export default function PlanetGlobe({ seedId, regions, markers = [], selected, o
         </g>
       ))}
     </svg>
+    </div>
   );
 }

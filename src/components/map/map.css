@@ -47,6 +47,7 @@
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background: repeating-linear-gradient(0deg, #0000 0 2px, #00000026 2px 3px);
 }
+.rm-svgwrap:has(.pg-svg)::after { display: none; } /* Globus ohne Scanlinien: glatte Kugel */
 .rm-svg, .pm-svg, .sm-svg { display: block; width: 100%; height: auto; user-select: none; -webkit-tap-highlight-color: transparent; }
 .rm-svg text, .pm-svg text, .sm-svg text { font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; }
 
@@ -114,7 +115,8 @@
 /* Weltkarte */
 .pm-cell { stroke: #00000066; stroke-width: 0.6; cursor: pointer; transition: filter 0.15s; }
 .pm-cell.sel { filter: brightness(1.35); }
-.pm-border { stroke: #e8ecff; stroke-opacity: 0.7; stroke-width: 1.4; stroke-linecap: round; }
+.pm-border { stroke: #e8ecff; stroke-opacity: 0.5; stroke-width: 1.6; stroke-linecap: round; }
+.pg-hit { cursor: pointer; }
 .pm-edge { stroke: #000; stroke-opacity: 0.5; stroke-width: 1; }
 .pm-orbit { fill: none; stroke: #3ee0ff; stroke-opacity: 0.25; stroke-dasharray: 2 6; }
 .pm-scan line { stroke: #3ee0ff; stroke-opacity: 0.35; stroke-width: 1.5; }
@@ -139,7 +141,7 @@
 .sm-libring { fill: none; stroke: #3ee0ff; stroke-width: 2.5; stroke-linecap: round; }
 .sm-name { paint-order: stroke; stroke: #03050dcc; stroke-width: 3px; fill: #e8ecff; font-size: 10px; font-weight: 800; letter-spacing: 0.14em; }
 .sm-sub { paint-order: stroke; stroke: #03050dcc; stroke-width: 2.5px; fill: #9fe8ff; font-size: 9px; }
-.sm-lock { font-size: 16px; }
+.sm-lock { font-size: 12px; paint-order: stroke; stroke: #03050dcc; stroke-width: 3px; } /* Marke am Planetenrand statt mitten auf der Oberfläche */
 
 @media (prefers-reduced-motion: reduce) {
   .zn-pulse, .zn-hazard, .zn-squad, .pm-scan, .sm-route.open { animation: none; }
@@ -190,3 +192,7 @@
 .rm-svgwrap.gal-scroll { overflow: auto; max-height: 62vh; touch-action: pan-x pan-y; }
 .rm-svgwrap.gal-scroll .sm-svg { width: auto; max-width: none; }
 .rm-svgwrap.gal-scroll::after { display: none; }
+
+.pg-wrap { position: relative; line-height: 0; }
+.pg-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.pg-wrap .pg-svg { position: relative; display: block; }

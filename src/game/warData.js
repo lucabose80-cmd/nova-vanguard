@@ -125,7 +125,10 @@ export const WAR = {
   hqShare: 0.5,
   // Herrschaft
   diminish: 0.8, // n-ter Planet zählt 0.8^(n-1)
-  baseCommandLimit: 2, // so viele Planeten ohne Überdehnung
+  baseCommandLimit: 3, // so viele Planeten ohne Überdehnung (dazu Logistik und Veteranen-Saisons)
+  veteranCommand: 1, // je überstandener Saison (Konto) +1 Planet Kommandolimit ...
+  veteranCommandMax: 2, // ... höchstens für 2 Saisons (Saison 3+: 8 Planeten = Heimat + 2 Systeme, mit Überdehnung 9)
+  overreach: 1, // über dem Kommandolimit höchstens so viele Planeten mehr (mit Überdehnung), dann keine neuen
   overextendPenalty: 0.2, // Garnison -20 % pro Planet über dem Limit
   overextendFloor: 0.4,
   captureShield: 30 * 60, // Sekunden ohne Gegenangriff nach Eroberung
@@ -158,6 +161,9 @@ export const WAR = {
   // dein letztes Gebiet nimmt dir niemand; im PvP darfst du nur Ziele mit mindestens minTargetRatio deiner Stärke angreifen.
   aiRelative: 0.8,
   minTargetRatio: 0.7,
+  // Spielerkampf lohnt sich (Anteil der KI-Beute desselben Planeten, war.pvpLoot): erobern mehr als von der KI,
+  // zurückerobern wie KI, Abwehr gibt ein Kopfgeld. Planeten bleiben Beute (wechseln den Besitzer).
+  pvp: { captureLoot: 1.5, retakeLoot: 1.0, defendBounty: 0.5 },
   // Vergeltungsrecht: Wer ein Gebiet an einen Spieler verliert, darf genau dieses Gebiet so lange ohne 70-%-Regel zurückfordern.
   revengeTime: 24 * 3600,
   // Sprungpunkte: Blockade so stark wie ein Gebiet der Stufe x blockade; Tor kostet x Kepler-7-Endboss-Belohnung

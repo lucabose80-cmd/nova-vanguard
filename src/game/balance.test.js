@@ -118,3 +118,67 @@ describe('Auto-Team', () => {
     expect(autoTeam(t).team).toEqual(t.team);
   });
 });
+
+// ---------- Zielkurve nach dem Startplaneten (docs/progress-curve.md) ----------
+// Lange Messungen (Tage) laufen mit `node tools/playtest/curve.js`; hier nur die Bauregeln, die sie tragen.
+import { WORLD, ZONES_PER_REGION } from './data.js';
+import * as W from './war.js';
+import { WAR, ALL_SYSTEMS, SECTOR } from './warData.js';
+import { BLUEPRINT } from './galaxyGen.js';
+import { edgeCountFor, EDGE_ORDER } from './galaxySize.js';
+
+describe('Zielkurve Hyperion und Galaxiekrieg', () => {
+  const bossPower = (pi, ri) => { const b = G.zoneInfo(WORLD[pi].id, WORLD[pi].regions[ri].id, ZONES_PER_REGION).boss; return Math.sqrt(b.hp * b.atk); };
+  const zonePower = (pi, ri, z) => { const e = G.zoneInfo(WORLD[pi].id, WORLD[pi].regions[ri].id, z).enemy; return Math.sqrt(e.hp * e.atk); };
+
+  it('Hyperion: Gegner wachsen je Gebiet x5-x8 (nicht x19 wie auf Kepler-7), ohne Gebietssprung', () => {
+    for (let ri = 1; ri < WORLD[1].regions.length; ri++) {
+      const step = zonePower(1, ri, 1) / zonePower(1, ri - 1, 1);
+      expect(step).toBeGreaterThan(5);
+      expect(step).toBeLessThan(8);
+    }
+    // Kepler-7 bleibt unverändert (Zielkurve Startplanet)
+    expect(G.regionDifficulty(4)).toBeCloseTo(4 * 2 * 1.15 * 1.15, 5);
+  });
+
+  it('Kriegsstufen folgen Hyperion: ungefähr eine Stufe je Gebiet, Stufe 5 erst gegen Ende', () => {
+    // Bezug: Kampfkraft, die einen Gebietsboss schlägt (~ seine eigene). Stufe-k-Garnison wie ein Hyperion-Boss?
+    const anchor = W.anchorPower();
+    const tierAt = (power) => 1 + Math.log(power / (anchor * WAR.garrison.base)) / Math.log(WAR.garrison.step);
+    const tiers = WORLD[1].regions.map((_, ri) => tierAt(bossPower(1, ri) / Math.pow(G.SCALE.bossRelief.hp, 5 + ri) * Math.pow(G.SCALE.bossRelief.hp, 4)));
+    for (let i = 1; i < tiers.length; i++) expect(tiers[i] - tiers[i - 1]).toBeGreaterThan(0.8);
+    for (let i = 1; i < tiers.length; i++) expect(tiers[i] - tiers[i - 1]).toBeLessThan(1.6);
+  });
+
+  it('Planetengrenze: Saison 1 Heimat + 1-2 Systeme, ab Saison 3 Heimat + 2-3 Systeme', () => {
+    const logistics = 3; // Logistik voll (18 Punkte, schafft auch ein Gelegenheitsspieler in Saison 1)
+    const s1 = WAR.baseCommandLimit + logistics + WAR.overreach;
+    const s3 = s1 + WAR.veteranCommandMax * WAR.veteranCommand;
+    expect(s1).toBeGreaterThanOrEqual(2 + 3); // Heimat (2) + ein ganzes System
+    expect(s1).toBeLessThanOrEqual(2 + 6); // höchstens zwei weitere Systeme
+    expect(s3).toBeGreaterThanOrEqual(2 + 6);
+    expect(s3).toBeLessThanOrEqual(2 + 9);
+  });
+
+  it('Platz für alle: bis 8 Spieler reichen die Planeten, auch wenn jeder die Grenze ausreizt', () => {
+    const maxCap = WAR.baseCommandLimit + 3 + WAR.veteranCommandMax * WAR.veteranCommand + WAR.overreach;
+    // Erzeugte Systeme aus der Blaupause (unabhängig davon, welche gerade angewandt sind), Altsysteme aus SECTOR
+    const count = (id) => BLUEPRINT.find((b) => b.id === id)?.tiers.length ?? SECTOR.planets.filter((p) => p.system === id && !p.moonOf).length;
+    const planetsOf = (ids) => ids.reduce((n, id) => n + count(id), 0);
+    const fixed = Object.keys(ALL_SYSTEMS).filter((id) => !EDGE_ORDER.includes(id) && !ALL_SYSTEMS[id].home);
+    for (let n = 2; n <= 8; n++) {
+      const edge = EDGE_ORDER.slice(0, edgeCountFor(n));
+      const supply = planetsOf([...fixed, ...edge]);
+      const demand = n * (maxCap - 2); // ohne Heimatsystem
+      expect(supply).toBeGreaterThanOrEqual(demand);
+    }
+  });
+
+  it('Spielerkampf lohnt sich, ist aber keine Pflicht', () => {
+    const s = G.newGame(0);
+    const ai = W.captureLoot('w2', s);
+    expect(W.pvpLoot('w2', s, 'capture')).toBeGreaterThan(ai);
+    expect(W.pvpLoot('w2', s, 'retake')).toBeGreaterThanOrEqual(ai);
+    expect(W.pvpLoot('w2', s, 'defend')).toBeGreaterThan(0);
+  });
+});
