@@ -143,6 +143,17 @@ Dafür braucht jede Figur zusätzliche Teile (Wurfarm-Pose, Falle, Störsender, 
 
 Umfang ~20 Bilder, mit Nachbessern rund **1-2 $**. Läuft parallel zum alten Look hinter einem Schalter in den Optionen, damit der Owner direkt vergleichen kann. Erst nach seinem Okay folgen die restlichen Gruppen.
 
+## Grafik-Pilot (v0.9.153)
+
+Owner 2026-12-16: Stilblätter gefallen, Pilot animiert testen, einmal mit Einzelteilen und einmal mit Sprites. Umsetzung als **Vergleichsseite `pilot.html`** (läuft auch als Claude-Artifact), noch nicht im Spiel.
+
+- **Szene:** Rostwüste, Absturzstelle. Trupp: Bollwerk (Schildträger) + Koloss bilden den Schildwall, Fallensteller wirft die Falle; Boss Kriegsherr Varok mit Gatling; Landungsschiff der Legion. Ablauf 18 s in Schleife: Landung, Schildwall (Schilde rammen in den Boden, Energiebögen von Kern zu Kern, Kuppel), Salve auf die Kuppel (Wellenringe), Kanonentreffer (Hit-Stop, Wackeln, Aufblitzen, Zahl), Falle im Bogen, Ladeangriff, Falle schnappt zu (Balken zerbricht, „Unterbrochen!“), Pistolenschüsse.
+- **Drei Ansichten:** alt (heutiges Pixel-Rig), **A** (KI-Bild in Einzelteilen: Kopf, Torso, 2 Arme, 2 Beine, Waffe, Schild/Falle/Banner; Gelenke in `src/pilot/rigs.js`, bewegt per Code: Atmen, Rückstoß, Ausholen, Taumeln), **B** (KI malt 8 Einzelbilder je Figur: 4 Stand, 4 Angriff). Effekte sind in allen Ansichten gleich (Code).
+- **Bilder:** `tools/imagegen/pilot.mjs` (16 Bilder: Hintergrund, 4 ganze Figuren + Schiff mit Fraktions-Stilblatt als Referenz; danach je Figur Teile-Bogen und Frame-Bogen mit der ganzen Figur als Referenz). `pilot_build.py` stellt frei (Magenta-Saum wird entfernt), zerlegt die Teile-Bögen automatisch nach Flächen und richtet Frames auf eine Fußlinie aus. Ergebnis `public/pilot/art/` (~2 MB WebP, nicht im OTA-Paket). Kosten ca. 1 $ (Listenpreis 0,85 $ plus Denk-Tokens).
+- **Integration:** Szenenlicht (warm von oben links, Sand-Rückstrahlung unten) wird auf alle Figuren gelegt, weiche Kontaktschatten, Staub, Treffer mit Licht.
+- **Erkenntnisse:** Die KI liefert Teile-Bögen erstaunlich sauber (8 getrennte Teile, gleiche Rüstung und Farben wie die ganze Figur). Automatisches Einpassen der Teile in die ganze Figur klappt nicht (Teile sind in anderer Pose gezeichnet); die Gelenkpunkte werden je Figur einmal von Hand gesetzt (rund 10 Minuten je Figur). Die Kugelgelenke der hinteren Arme müssen hinter den Torso. Sprite-Frames (B) sind schnell, aber Bewegungen sind auf die 8 gemalten Bilder begrenzt und wirken ruckeliger.
+- **Empfehlung:** A für Figuren, Gegner, Bosse und Fahrzeuge; B höchstens für Effekte. Entscheidung beim Owner.
+
 ## Fraktions-Stilblätter (v0.9.149)
 
 Owner 2026-12-16: erst je Fraktion ein Stilblatt, dann Stil anpassen und erweitern. **Sci-Fi statt Realwelt-Vorbilder**, keine Kopien bekannter Filme oder Spiele.

@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.152';
+export const APP_VERSION = '0.9.153';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.153',
+    date: '2026-12-16',
+    changes: [
+      'Grafik-Pilot (Vergleichsseite pilot.html, noch nicht im Spiel): Rostwüste mit Trupp, Kriegsherr Varok und Landungsschiff in drei Darstellungen: heutige Pixel-Figuren, KI-Bilder in Einzelteilen am Rig (A) und KI-Einzelbilder (B), mit Schildwall, Falle, Ladeangriff und Wucht-Effekten',
+    ],
+  },
   {
     version: '0.9.152',
     date: '2026-12-16',

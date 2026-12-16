@@ -17,3 +17,4 @@ Vorbereitet, noch nicht benutzt. Konzept und Antworten: `docs/bildgenerierung.md
 - Bilder, die von Hand (z. B. in Antigravity) entstehen, als `out/raw/<job-id>.png` ablegen; `node tools/imagegen/plan.mjs --json` listet alle IDs.
 - Stil-Anker: 2-3 freigegebene Bilder als `styles/<stil>/anker-1.png` usw. ablegen; sie gehen bei jedem Auftrag als Referenz mit.
 - Fraktions-Stilblätter vor der Stilwahl mit `--style konzept` (neutraler Konzeptblatt-Look). Erster Lauf 2026-12-16: Ergebnisse im Projektordner `nova-vanguard/stilblaetter/`.
+- Grafik-Pilot: `NODE_USE_ENV_PROXY=1 node tools/imagegen/pilot.mjs --live --proxy-key --stage 1` (dann `--stage 2`), danach `python3 tools/imagegen/pilot_build.py` (braucht `opencv-python-headless`). Ansehen: `npm run dev`, dann `/pilot.html`.
