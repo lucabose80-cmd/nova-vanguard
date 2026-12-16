@@ -190,6 +190,12 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - **Begleitflotte:** `components/ShipBanner.jsx` (Kreuzer vorn, Begleitschiffe dahinter) in der Schiffsansicht (`FleetPanel.jsx`), Typkacheln mit Schiffsbild (`FleetTypes.jsx`), Raumschiff-Lagerstufe zeigt patrouillierende Begleitschiffe (`camp.js` campShipFleetView).
 - **Orbit auf der Karte:** `flotilla.js` orbitStatus; `SystemMap.jsx` zeichnet Ringe (grün gestrichelt = Stellplatz frei, blau = eigene Wache, rot = Orbitalwache) mit Legende; die Planetenkarte (`WarPanel.jsx` OrbitLine) bietet Knöpfe „Kreuzer abstellen“.
 
+### 3.17 Neue Grafik im Spiel, Etappe 1 (v0.9.156)
+- **Handgezeichnete Figuren im Kampf** für Kepler-7 · Rostwüste (`HD_REGIONS` in `src/pixel/hd/hdScene.js`): alle 12 Unterklassen, Schrott-Bot, Schrott-Schütze, Plünderer, schwerer Plünderer, Boss Varok, neuer Wüstenhintergrund. Teile-Animation (`src/pixel/hd/rig.js`), Bilder und Gerüst in `public/art/h2/` (gehen ins OTA-Paket). Andere Gebiete und der Schalter „aus“ zeigen die alte Pixelgrafik.
+- **Schalter** in den Optionen: „Neue Grafik (Test)“ (localStorage `nova-vanguard-hd-art`, Standard an).
+- **Falle des Fallenstellers** fliegt bei unterbrochenem Ladeangriff zum Gegner und schnappt zu.
+- Erzeugung und Gelenk-Bestimmung: `tools/imagegen/spielgrafik.mjs`, `spiel_build.py`, `rig_fit.py`; Ablauf in `docs/bildgenerierung.md` (Etappe 1).
+
 ### 3.14 Designsystem (Menüs und Panels)
 Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16: modern, aufgeräumt, gut erklärt). Regeln:
 - **Tokens** (oben in `src/styles.css`): Abstände `--sp-1..4` (4/8/12/16 px), Schrift `--fs-sm` 0,8 rem (Minimum), `--fs-md` 0,95, `--fs-lg` 1,15, `--fs-xl` 1,4, Flächen `--surface`, `--surface-2`, Linie `--line`, Tippfläche `--tap` 44 px.
@@ -227,7 +233,7 @@ Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16:
 - `src/App.jsx`: Hauptschleife, Tabs, Aktionen (`act(fn, sound)`).
 - `src/components/primaryAction.js`, `nextRegionAction.js`: Haupt-Knopf am Handy.
 - `src/pixel/`: Grafik (Szenen, Baukasten, Fahrzeuge, Schiffe, Planeten).
-- `tools/imagegen/`: Bild-Pipeline für KI-Grafik (Nano Banana), Konzept `docs/bildgenerierung.md`. Grafik-Pilot: `pilot.mjs` (Bilder), `pilot_build.py` (Teile/Frames), Vergleichsseite `pilot.html` + `src/pilot/` (Rig, Ablauf, Effekte), Bilder `public/pilot/art/` (nicht im OTA-Paket).
+- `tools/imagegen/`: Bild-Pipeline für KI-Grafik (Nano Banana), Konzept `docs/bildgenerierung.md`. Grafik-Pilot: `pilot.mjs` (Bilder), `pilot_build.py` (Teile/Frames), Vergleichsseite `pilot.html` + `src/pilot/` (Rig, Ablauf, Effekte), Bilder `public/pilot/art/` (nicht im OTA-Paket). Spielgrafik Etappe 1: `spielgrafik.mjs`, `spiel_build.py`, `rig_fit.py` → `public/art/h2/`, Code in `src/pixel/hd/`.
 - `firestore.rules`, `firebase.json`, `api/push.js`, `scripts/`, `tools/`: Backend-Regeln, Push, Skripte, Playtest, Lesbarkeitstest.
 - Ältere Konzeptnotizen liegen im Projektordner des Owners (Konzepte, Playtest-Berichte Runde 1–6, Saison-Simulation).
 
@@ -329,3 +335,4 @@ Noch offen:
 - 2026-12-16 (0.9.153): Grafik-Pilot als Vergleichsseite `pilot.html` (nicht im Spiel): Rostwüste/Absturzstelle, Bollwerk + Koloss (Schildwall), Fallensteller (Falle), Kriegsherr Varok, Landungsschiff. Drei Ansichten: alt (Pixel-Rig), A (KI-Teile am Rig in `src/pilot/rigs.js`), B (KI-Sprite-Frames). Effekte und Wucht (Kuppel, Energiebögen, Salven, Hit-Stop, Wackeln, Schadenszahlen, Ladebalken bricht) als Code. 16 KI-Bilder, ca. 1 $. Videos im Projektordner `nova-vanguard/grafik-pilot/`. Bilder unter `public/pilot/art/`, vom OTA-Paket ausgenommen.
 - 2026-12-16 (0.9.154): Grafik-Pilot um zwei Stile erweitert (Owner: A gefällt, aber zu KI-artig): handgezeichnet und hochwertige Pixel-Art, per Bild-zu-Bild aus denselben Teile-Bögen (Stufe 3 in `pilot.mjs`), Teile-Zuordnung über die Lage, Pixel-Art mit fester Palette und Szene auf dem Pixelraster. 12 Bilder, ca. 0,65 $. Video `nova-vanguard/grafik-pilot/vergleich-stile.mp4`.
 - 2026-12-16 (0.9.155): Grafik-Pilot: komplett neu gezeichnete Sets ohne Vorlage (handgezeichnet `h2`, echte Pixel-Art `p2` mit Rastererkennung), automatische Gelenke (`buildFreshRig`), Raumschiff-Ansicht (`?scene=raum`). 22 Bilder, ca. 1,15 $. Videos `nova-vanguard/grafik-pilot/neu-*.mp4`.
+- 2026-12-16 (0.9.156): Neue Grafik Etappe 1 im Spiel: handgezeichnete Teile-Figuren (12 Unterklassen, Rostwüsten-Gegner, Varok) und Hintergrund für Kepler-7 · Rostwüste, Gelenke automatisch aus dem ganzen Bild (`rig_fit.py`), geworfene Falle, Schalter in den Optionen. 33 Bilder, ca. 1,75 $. Offen: Basis-Gebäude im Kampf noch Pixelgrafik, weitere Gebiete, Schiffe, Karten, Zwischensequenzen.

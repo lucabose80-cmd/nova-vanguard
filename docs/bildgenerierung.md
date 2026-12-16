@@ -173,6 +173,18 @@ Owner: handgezeichnet gefällt besser als der KI-Look, will aber **komplett neue
 - Raumschiff-Ansicht (`?scene=raum`, Knopf „Raumschiffe“): Kreuzer mit Schild und zwei Eskorten gegen zwei Raider und eine Station, Laser, Breitseite, Explosion, Nachrücken. Alt (heutige Schiffe), h2 und p2.
 - Videos: `nova-vanguard/grafik-pilot/neu-hand-oben-pixel-unten.mp4` (Boden + Raum), `neu-bodenkampf.mp4`, `neu-raumschiffe.mp4`.
 
+## Etappe 1: Pilot-Gebiet im Spiel (0.9.156)
+
+Owner-Entscheid (2026-12-16): Stil „Handgezeichnet neu“ (`h2`) mit Teile-Animation, für Boden und Weltraum. Rückmeldung zum Pilot: Falle sah schlecht aus, Gelenke sichtbar, Köpfe verschoben. Darum sitzen die Teile jetzt automatisch nach dem ganzen Bild.
+
+- **Bilder** (`tools/imagegen/spielgrafik.mjs`, Ausgabe `out/raw/spiel/`): je Figur ein ganzes Bild (Stil-Vorlage `pilot:h2/...`) und ein Teile-Bogen mit dem ganzen Bild als Vorlage. Passt der Bogen nicht zum ganzen Bild, wird `<id>-ganz2` aus dem Bogen zusammengesetzt (Bild-zu-Bild) und dient als Vorlage für die Gelenke. Dazu die Falle in drei Zuständen (zu, offen, zugeschnappt). 33 Bilder, ca. 1,75 $ (gesamt bisher ca. 4,35 $).
+- **Teile und Gerüst** (`tools/imagegen/spiel_build.py` → `public/art/h2/`, 134 Dateien, ca. 690 KB): Magenta-Freistellung, Teile per Zusammenhangskomponenten, Namen über die feste Reihenfolge in `FIGS`. `rig.json` enthält je Figur Bildmaße und `_rig`.
+- **Gelenke aus dem ganzen Bild** (`tools/imagegen/rig_fit.py`): Torso, Kopf und starre Teile per Schablonensuche (Viertelauflösung, Maske, Farbe plus wahlweise Kanten) im ganzen Bild. Arme und Beine an beiden Enden (oberes und unteres Drittel) mit Drehung −60 bis 60°, Suchfenster relativ zum Torso. Gehaltene Teile (Waffe, Falle, Granate, Medkit, Sender, Pistole) zuletzt, −90 bis 90°. Reihenfolge aus Farbvergleich der Überlappungen (Kopf vor Torso, Beine hinter Torso, Zyklen an der schwächsten Kante gebrochen). Danach: gehaltene Teile direkt hinter die Hand, Schild davor; verdeckte Waffen nach vorn; misslungene Gliedmaßen spiegeln den Partner; Beine an die Torso-Unterkante. Beide Merkmalsarten werden gerechnet, das Ergebnis mit dem kleineren Bildfehler gewinnt.
+- **Spiel** (`src/pixel/hd/`): `rig.js` (Gerüst, Posen idle/walk/attack/throw/hurt/death, Zeichnen per Matrixkette), `hdScene.js` (Schalter, Gebiete `HD_REGIONS` = nur `p1/r1`, Laden auf Abruf, Hintergrund, Schatten, Falle). `PixelBattle.jsx` nutzt die neue Grafik, wenn Schalter an, Gebiet freigegeben und Bilder geladen; sonst die alte Pixelgrafik. Effekte, Geschosse und Zahlen bleiben Code.
+- **Falle:** Bei einem unterbrochenen Ladeangriff wirft der Fallensteller die Falle im Bogen, sie schnappt vor dem Gegner zu (Funken, leichtes Wackeln).
+- **Prüfen:** `tools/hd/vorschau.html` (alle Figuren neben ihrem ganzen Bild, `?state=&a=&t=&ganz=&only=`), Test `src/pixel/hd/rig.test.js`.
+- **Offen für die nächsten Etappen:** Basis-Gebäude im Kampf sind noch Pixelgrafik; weitere Gebiete und Fraktions-Varianten der Crew; Gegner anderer Gebiete; Schiffe; Karten; Zwischensequenzen. Kleinigkeiten: Pistolen von Drohnenarzt und Saboteur in der Ruhepose verdeckt, Gewehr des Spähers liegt quer.
+
 ## Fraktions-Stilblätter (v0.9.149)
 
 Owner 2026-12-16: erst je Fraktion ein Stilblatt, dann Stil anpassen und erweitern. **Sci-Fi statt Realwelt-Vorbilder**, keine Kopien bekannter Filme oder Spiele.
