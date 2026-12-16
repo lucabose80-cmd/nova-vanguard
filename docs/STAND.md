@@ -182,6 +182,12 @@ Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16:
   - Am Handy ist `PageHead` ausgeblendet (die Tab-Leiste benennt den Tab), am PC bleibt er.
   - Karte: Kopf = Zurück-Pfeil + Ortsname (+ Ebene darüber) + ⌖ ? ⛶; Kriegslage als Pillen (`WarBar`), Einsätze als eine Pille (`ActivityPill`), Kommando/Meldungen/Bericht als Kachelleiste (`WarTiles`) mit Sheets. Die Kopfzeilen der Kartenansichten (`.rm-head`) sind in der Karte ausgeblendet.
   - Kommando: Segment Skills/Ruhestand, Skills als 3er-Kacheln mit Stufenbalken, Detail + Kauf unter dem Raster.
+  - Bereichs-CSS je Bereich in eigener Datei: `src/ui-flotte.css`, `ui-lager.css`, `ui-crew.css`, `ui-optionen.css` (vermeidet Konflikte bei parallelen Threads). Neue Bereiche genauso.
+  - Lager (0.9.136): Szene mit Stufen-Pille (Sheet) und `?`, darunter Pillenzeile und 6 Kacheln (Missionen, Wache, Flotte, Hangar, Labor, Aufträge); Alarm als rote Pille/Kachel. Hangar als 3er-Kachelraster mit Detail-Sheet je Fahrzeug. Hilfe-Knopf `HelpButton` in `LagerHelp.jsx`.
+  - Flotte (0.9.136): Hauptansicht = Station-Zeile + 2er-Schiffskacheln (Badge, Balken) + Aktionskacheln. Details im selben Sheet mit „‹ Flotte“-Zurück: Schiff (Crew/Flotte/Typ & Wache), Station (Abwehr/Ausrichtung/Verlegen), Werft, Rivalen. `FleetTypes` hat `plain`-Variante.
+  - Crew (0.9.136): Pillenzeile (Team, Synergien, Auto, ⋯-Sheet mit Aufträgen/Forschung/Hangar/Auto-Ziel), Segment ×1…Max, 4er-Raster, Team = goldener Rahmen. Guide-Ziele `daily-chip`/`hangar-chip` auf bedingten Pillen. Steckbrief mit Reitern, Markt als Kachelraster.
+  - Optionen (0.9.136): 4 Listen (Konto als `CloudRow`, Einstellungen, Daten, Version); Auswahlen als Sheets. Testmodus (7× tippen) jetzt auf der OTA-Zeile im Versions-Sheet. Handy: Logo nur „◉“, Telemetrie-Hinweis einzeilig.
+  - Messung 390 px (Spielstand 72 h): Karte 1,8→1,2, Kommando 2,9→1,1, Flotte 2,8→0,5, Hangar 5,1→0,8, Crew 2,8→1,8, Optionen 1,9→1,0 Bildschirme.
 
 ## 4. Wichtige Dateien
 

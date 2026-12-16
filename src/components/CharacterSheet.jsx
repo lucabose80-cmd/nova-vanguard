@@ -1,4 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { Pill, PillRow, Segment, List, ListRow } from './ui.jsx';
+import '../ui-crew.css';
 import { CLASSES, SUBCLASSES, RARITIES, ORIGINS } from '../game/data.js';
 import { charStats, nextMilestone } from '../game/engine.js';
 import { FACTION_LORE, CLASS_LORE, classCounters, characterBio } from '../game/lore.js';
@@ -6,7 +8,7 @@ import { rigFor } from '../pixel/rig/rig.js';
 import { fmt } from './format.js';
 
 /** Großer Steckbrief einer Figur. `extra` nimmt z. B. Eigenschaften und Synergien auf. */
-export default function CharacterSheet({ c, inTeam, onClose, extra }) {
+export default function CharacterSheet({ c, inTeam, onClose, extra, traits }) {
   const cls = CLASSES[c.classId];
   const sub = SUBCLASSES[c.subclassId];
   const origin = ORIGINS[c.origin];
@@ -17,55 +19,66 @@ export default function CharacterSheet({ c, inTeam, onClose, extra }) {
   const counters = useMemo(() => classCounters(c.classId), [c.classId]);
   const sprite = useMemo(() => rigFor(c).idle[0].img.toDataURL(), [c.classId, c.subclassId, c.origin, (c.traits ?? []).join()]);
 
+  const [tab, setTab] = useState('main');
+  const tabs = [{ id: 'main', label: 'Übersicht' }, { id: 'traits', label: 'Eigenschaften' }, ...(fl ? [{ id: 'bio', label: 'Hintergrund' }] : [])];
+
   return (
-    <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal card sheet rarity-${c.rarity}`} role="dialog" aria-label={`Steckbrief ${c.name}`}>
-        <button className="sheet-close" onClick={onClose} aria-label="Schließen">✕</button>
-        <div className="sheet-top">
-          <div className={`sheet-portrait origin-bg-${c.origin}`}>
-            <img src={sprite} alt="" />
-          </div>
-          <div className="sheet-head">
-            <h2>{c.name}</h2>
-            <div className="sheet-class">{bio.rank} · {cls.icon} {cls.name}</div>
-            {sub && <div className="sheet-sub">{sub.name}</div>}
-            <span className={`rarity-tag rarity-${c.rarity}`}>{RARITIES[c.rarity].name}</span>
-            {origin && <span className={`tag origin origin-${c.origin}`}>{origin.icon} {origin.short}</span>}
-            {inTeam && <span className="sheet-team">Im Team</span>}
-          </div>
+    <div className="bsheet-backdrop" onClick={onClose}>
+      <div className={`bsheet card csheet rarity-${c.rarity}`} role="dialog" aria-label={`Steckbrief ${c.name}`} onClick={(e) => e.stopPropagation()}>
+        <div className="bsheet-head">
+          <b>Steckbrief</b>
+          <button className="btn btn-ghost btn-small" onClick={onClose} aria-label="Schließen">✕</button>
         </div>
-        {bio.quote && <p className="sheet-quote">„{bio.quote}“</p>}
-        <div className="sheet-stats">
-          <div><span>Level</span><b>{c.level}</b></div>
-          <div><span>Angriff</span><b>{fmt(st.atk)}</b></div>
-          <div><span>Leben</span><b>{fmt(st.hp)}</b></div>
-          {st.heal > 0 && <div><span>Heilung/s</span><b>{fmt(st.heal)}</b></div>}
+        <div className="bsheet-body">
+          <div className="cs-top">
+            <div className={`cs-portrait sheet-portrait origin-bg-${c.origin}`}>
+              <img src={sprite} alt="" />
+            </div>
+            <div className="cs-head">
+              <h2>{c.name}</h2>
+              <div className="cs-class">{bio.rank} · {cls.icon} {cls.name}{sub ? ` · ${sub.name}` : ''}</div>
+              <PillRow>
+                <Pill tone={c.rarity === 'common' ? undefined : 'info'}>{RARITIES[c.rarity].name}</Pill>
+                {origin && <Pill>{origin.icon} {origin.short}</Pill>}
+                {inTeam && <Pill tone="good">⭐ Team</Pill>}
+              </PillRow>
+            </div>
+          </div>
+          <PillRow className="cs-stats">
+            <Pill tone="accent">Lv {c.level}</Pill>
+            <Pill icon="⚔️">{fmt(st.atk)}</Pill>
+            <Pill icon="❤️">{fmt(st.hp)}</Pill>
+            {st.heal > 0 && <Pill icon="💚">{fmt(st.heal)}/s</Pill>}
+            {nextMilestone(c.level) && <Pill tone="info" title="Nächster Meilenstein: Schaden ×2">Lv {nextMilestone(c.level)} = ×2</Pill>}
+          </PillRow>
+          <Segment className="cs-tabs" value={tab} onChange={setTab} items={tabs} />
+          {tab === 'main' && (
+            <>
+              {extra}
+              {cl?.role && <p className="cs-role">{cl.role}</p>}
+            </>
+          )}
+          {tab === 'traits' && (
+            <>
+              {traits}
+              <List title="Stärken und Schwächen">
+                {cl && <ListRow icon="✅" title={cl.plus} />}
+                {fl && <ListRow icon="✅" title={fl.plus} />}
+                {counters.beats.length > 0 && <ListRow icon="✅" title={`Im Krieg stark gegen ${counters.beats.join(', ')}`} />}
+                {cl && <ListRow icon="⚠️" title={cl.minus} />}
+                {fl && <ListRow icon="⚠️" title={fl.minus} />}
+                {counters.fears.length > 0 && <ListRow icon="⚠️" title={`Im Krieg anfällig für ${counters.fears.join(', ')}`} />}
+              </List>
+            </>
+          )}
+          {tab === 'bio' && fl && (
+            <>
+              {bio.quote && <p className="sheet-quote">„{bio.quote}“</p>}
+              <p className="sheet-bio"><b>Heimat:</b> {bio.world}. {bio.story}</p>
+              <p className="sheet-bio"><b>{origin.name}:</b> {fl.lore} <i>„{fl.motto}“</i></p>
+            </>
+          )}
         </div>
-        {nextMilestone(c.level) && <div className="sheet-milestone">Nächster Meilenstein: Lv. {nextMilestone(c.level)}, Schaden ×2</div>}
-        <p className="sheet-role">{cl?.role}</p>
-        <details className="sheet-more">
-          <summary>💪 Stärken und Schwächen</summary>
-          <ul className="sheet-list">
-            {cl && <li className="good">{cl.plus}</li>}
-            {fl && <li className="good">{fl.plus}</li>}
-            {counters.beats.length > 0 && <li className="good">Im Krieg stark gegen {counters.beats.join(', ')}</li>}
-            {cl && <li className="bad">{cl.minus}</li>}
-            {fl && <li className="bad">{fl.minus}</li>}
-            {counters.fears.length > 0 && <li className="bad">Im Krieg anfällig für {counters.fears.join(', ')}</li>}
-          </ul>
-        </details>
-        {fl && (
-          <details className="sheet-more">
-            <summary>📜 Hintergrund</summary>
-            <p className="sheet-bio">
-              <b>Heimat:</b> {bio.world}. {bio.story}
-            </p>
-            <p className="sheet-bio">
-              <b>{origin.name}:</b> {fl.lore} <i>„{fl.motto}“</i>
-            </p>
-          </details>
-        )}
-        {extra}
       </div>
     </div>
   );

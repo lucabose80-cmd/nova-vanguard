@@ -1,0 +1,20 @@
+/* Optionen: Einstellungsliste (Designsystem 3.14) und schlanke Kopfzeile am Handy */
+.opt-list { display: flex; flex-direction: column; gap: 12px; padding: 8px 4px 16px; }
+.opt-list .list-group { margin: 0; }
+.list-row { min-height: 48px; }
+.list-row.lr-switch { cursor: pointer; }
+.list-row.lr-switch .lr-text { flex: 1; }
+.list-row .lr-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; background: none; border: 0; color: inherit; font: inherit; text-align: left; padding: 0; min-height: 40px; cursor: pointer; }
+.list-row.cloud-error .lr-text small, .list-row.cloud-outdated .lr-text small { color: #ffb3c1; }
+.bsheet-body .list-box + .muted, .bsheet-body .muted + .list-box { margin-top: 10px; }
+.bsheet-body p.muted { font-size: 0.85rem; margin: 6px 0; }
+.bsheet-body .save-code { width: 100%; margin: 8px 0; }
+.bsheet-body .row { margin-bottom: 8px; }
+
+@media (max-width: 859px), (orientation: portrait) {
+  .topbar .logo { font-size: 1.1rem; letter-spacing: 0; }
+  .topbar .logo-text { display: none; }
+  .hint-bar .hint-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+  .hint-bar { padding: 4px 8px; gap: 6px; }
+  .hint-bar .btn { min-height: 36px; }
+}

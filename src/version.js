@@ -1,6 +1,17 @@
-export const APP_VERSION = '0.9.135';
+export const APP_VERSION = '0.9.136';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.136',
+    date: '2026-12-16',
+    changes: [
+      'Alle Menüs neu aufgeräumt, im selben Kachel-Stil wie die Karte: weniger Text, Details und Erklärungen erst auf Tippen (?), kaum noch Scrollen',
+      'Lager: Szene oben, darunter sechs Kacheln (Missionen, Wache, Flotte, Hangar, Labor, Aufträge). Hangar zeigt Fahrzeuge als Kachelraster, ein Tipp öffnet Kaufen, Aufrüsten und Einsetzen',
+      'Werft & Flotte: Station als eine Zeile, Schiffe als Kacheln mit Status und Fortschritt, darunter die Aktionen. Crew, Typ, Ausrichtung und Abwehr auf Tippen',
+      'Crew: schlanke Pillenzeile, 4 Figuren pro Zeile mit Level und Upgrade-Preis. Steckbrief mit Reitern (Übersicht, Eigenschaften, Hintergrund). Markt zeigt Kandidaten als Kacheln',
+      'Optionen als übersichtliche Einstellungsliste mit Schaltern. Kopfzeile und Hinweisleiste am Handy schlanker',
+    ],
+  },
   {
     version: '0.9.135',
     date: '2026-12-16',
