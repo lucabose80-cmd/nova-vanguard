@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import * as B from '../game/base.js';
-import { VEHICLES } from '../game/data.js';
+import { VEHICLES, CLASSES, SUBCLASSES, TRAITS } from '../game/data.js';
+import Portrait from '../pixel/Portrait.jsx';
 import Sheet from './Sheet.jsx';
 import { fmt, fmtDuration } from './format.js';
 import { HubGrid, HubTile, Pill, PillRow, List, ListRow } from './ui.jsx';
@@ -18,6 +19,19 @@ export function BaseChip({ game, onClick }) {
       <b>{s.running}/{s.slots}</b>
       {s.ready > 0 && <b className="dot-alert">!</b>}
     </button>
+  );
+}
+
+/** Figuren-Kachel für Wache und Mission: Porträt, Klasse, Stufe, Eigenschaften als Symbole. */
+function FigureTile({ c, badge, tone, onClick }) {
+  const cls = SUBCLASSES[c.subclassId]?.name ?? CLASSES[c.classId]?.name ?? '';
+  const traits = (c.traits ?? []).map((t) => TRAITS[t]?.icon).filter(Boolean).join('');
+  return (
+    <HubTile icon={<span className="fig-portrait"><Portrait c={c} />{badge && <i className="fig-badge">{badge}</i>}</span>}
+      title={c.name.split(' ')[0]} sub={<>{cls}<br />Lv {c.level}</>} tone={tone} onClick={onClick}
+      aria-label={`${c.name}, ${cls}, Stufe ${c.level}`}>
+      {traits && <span className="fig-traits" title={(c.traits ?? []).map((t) => TRAITS[t]?.name).join(', ')}>{traits}</span>}
+    </HubTile>
   );
 }
 
@@ -94,10 +108,10 @@ export default function BaseSheet({ game, actions, onClose, part = 'all' }) {
         {free.length === 0
           ? <p className="muted">Niemand frei: alle im Trupp oder auf Mission</p>
           : <HubGrid cols={3} className="crew-grid">
-            {free.slice(0, 12).map((c) => {
+            {free.slice(0, 24).map((c) => {
               const pinned = guards.includes(c.id);
               const on = defIds.includes(c.id);
-              return <HubTile key={c.id} icon={pinned ? '📌' : on ? '🛡️' : '💤'} title={c.name} sub={`Lv ${c.level}`} tone={pinned ? 'accent' : on ? 'good' : undefined} onClick={() => actions.toggleGuard(c.id)} />;
+              return <FigureTile key={c.id} c={c} badge={pinned ? '📌' : on ? '🛡️' : '💤'} tone={pinned ? 'accent' : on ? 'good' : undefined} onClick={() => actions.toggleGuard(c.id)} />;
             })}
           </HubGrid>}
 
@@ -141,8 +155,8 @@ export default function BaseSheet({ game, actions, onClose, part = 'all' }) {
         {free.length === 0
           ? <p className="muted">Keine freie Figur in der Basis</p>
           : <HubGrid cols={3} className="crew-grid">
-            {free.slice(0, 12).map((c) => (
-              <HubTile key={c.id} icon={crew.includes(c.id) ? '✔️' : guards.includes(c.id) ? '📌' : '👤'} title={c.name} sub={`Lv ${c.level}`} tone={crew.includes(c.id) ? 'accent' : undefined} onClick={() => toggle(c.id)} />
+            {free.slice(0, 24).map((c) => (
+              <FigureTile key={c.id} c={c} badge={crew.includes(c.id) ? '✔️' : guards.includes(c.id) ? '📌' : ''} tone={crew.includes(c.id) ? 'accent' : undefined} onClick={() => toggle(c.id)} />
             ))}
           </HubGrid>}
         <div className="mis-foot">

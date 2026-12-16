@@ -90,7 +90,7 @@ function synergyIcon(s) {
   if (s.kind === 'class') return CLASSES[s.key]?.icon ?? '✦';
   if (s.kind === 'flying') return '🚀';
   if (s.kind === 'distinct') return '🎲';
-  return { terran: '🎖️', android: '🤖', xeno: '👽', pirate: '🏴‍☠️' }[s.key] ?? '✦';
+  return { terran: '🎖️', android: '🤖', xeno: '👽', pirate: '\uE110' }[s.key] ?? '✦';
 }
 
 // ---------- Zeichnen ----------

@@ -301,13 +301,15 @@ export function drawCamp(ctx, stageId, stage, view, t) {
   // Wachen (bei einem Überfall zeichnet die Überfall-Animation die Verteidiger selbst)
   const posts = campPosts(stageId);
   const groundRaid = view.raid?.kind === 'ground';
-  (groundRaid ? [] : view.guards ?? []).slice(0, posts.length).forEach((c, i) => {
+  // Im Raumschiff und in der Station stehen keine Figuren/Fahrzeuge frei im Bild: sie würden schweben
+  const inSpace = stageId === 'ship' || stageId === 'station';
+  (groundRaid || inSpace ? [] : view.guards ?? []).slice(0, posts.length).forEach((c, i) => {
     const rig = rigFor(c);
     drawF(ctx, frameAt(rig, 'idle', t + i * 0.37, 4), posts[i][0], posts[i][1] + 1, 0.5);
   });
 
   // Fahrzeuge im Hangar
-  (view.vehicles ?? []).slice(0, sc.park.length).forEach((vid, i) => {
+  (inSpace ? [] : view.vehicles ?? []).slice(0, sc.park.length).forEach((vid, i) => {
     const v = drawnVehicle(vid, view.skin ?? '');
     if (!v) return;
     const f = v.idle[Math.floor(t * 2 + i) % v.idle.length];
@@ -337,7 +339,7 @@ export function drawCamp(ctx, stageId, stage, view, t) {
   });
 
   // Eigene Schiffe an der Station: Kreuzer liegen in den Docks, Begleitschiffe patrouillieren (im Angriff fliegen sie raus und kämpfen)
-  if (stageId === 'station' && view.fleet) drawDockedFleet(ctx, view.fleet, t, view.raid?.kind === 'space' ? view.raid : null);
+  if ((stageId === 'station' || stageId === 'ship') && view.fleet) drawDockedFleet(ctx, view.fleet, t, view.raid?.kind === 'space' ? view.raid : null);
 
   // Zustand der Station und Überfälle
   if (stageId === 'station' || stageId === 'ship') drawStationState(ctx, stageId, view, t);
@@ -383,7 +385,7 @@ export function drawBanner(ctx, b, dt) {
   if (a <= 0) return;
   ctx.save();
   ctx.globalAlpha = a;
-  ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = "bold 9px 'NovaIcons', monospace"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const w = Math.ceil(ctx.measureText(b.text).width) + 8;
   ctx.fillStyle = '#05070dcc'; ctx.fillRect(Math.round(CAMP_W / 2 - w / 2), 6, w, 12);
   ctx.fillStyle = { good: '#7dffb0', danger: '#ff6b6b', warn: '#ffd24d' }[b.tone] ?? '#fff';
@@ -516,7 +518,7 @@ export function drawIncoming(ctx, inc, t) {
     ctx.fillStyle = '#ff4d4d88';
     ctx.fillRect(0, 0, CAMP_W, 1); ctx.fillRect(0, CAMP_H - 1, CAMP_W, 1); ctx.fillRect(0, 0, 1, CAMP_H); ctx.fillRect(CAMP_W - 1, 0, 1, CAMP_H);
   }
-  ctx.font = 'bold 8px monospace'; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
+  ctx.font = "bold 8px 'NovaIcons', monospace"; ctx.textAlign = 'right'; ctx.textBaseline = 'top';
   ctx.fillStyle = inc.alarm ? '#ffd24d' : '#ff6b6b';
   ctx.fillText(inc.alarm ? '📯 ALARM' : 'ANFLUG', CAMP_W - 3, 3);
 }

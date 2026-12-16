@@ -177,6 +177,13 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Story-Texte kennen Station, Schiff und andere Kompanien (`story.js` `situationLine`, an Kapiteltexte angehängt); das Invasions-Ende erwähnt zerstörte Bastion/Kreuzer. Alle Szenentexte laufen durch `withHome` (eigener Heimatplanet statt festem „Kepler-7“).
 - Galaxie-Meldungen (`src/game/news.js`, Firestore-Sammlung `news`, Regeln in `firestore.rules`): Eroberung eines Planeten (HQ) oder zerschlagene Rivalen-Station wird von der eigenen Kompanie gemeldet (`useOnline` newsOut, gemerkt in localStorage), andere sehen Banner (`MomentToasts`) und eine Liste in den Annalen. Kontingent: nur neue Einträge, Abfrage mit dem Roster-Takt. Owner-Schritt: Regeln neu veröffentlichen.
 
+### 3.16 Pixel-Symbole, Missionsauswahl, Flottenanzeige (v0.9.142)
+- **Pixel-Schrift statt Emojis:** `tools/pixelfont/glyphs.mjs` (10x10-Raster je Symbol, Palette, Kontur automatisch) -> `node tools/pixelfont/build.mjs && python3 tools/pixelfont/build.py` (braucht `pip install fonttools`) erzeugt `src/pixel/nova-icons.ttf` (COLRv0-Farbschrift) und `src/pixel/icon-font.css` (unicode-range). `styles.css` setzt `NovaIcons` als erste Schrift, die Canvas-Texte in `campScene.js` ebenso. Dadurch ersetzt die Schrift die System-Emojis überall (Text, Buttons, SVG). Fahrzeuge und Piraten haben eigene Codepunkte (U+E100..E110, `VEHICLES[].icon`, `'\uE110'`). Neues Symbol: in `glyphs.mjs` ein `def([...Emojis], rows)` ergänzen und neu bauen. Nicht abgedeckte Emojis fallen auf das System-Emoji zurück; Textzeichen (✓ ✕ ★ ✦ ☀) bleiben Text.
+- **Missionen:** `FigureTile` in `BasePanel.jsx` (Porträt, Klasse/Unterklasse, Stufe, Eigenschafts-Symbole) für Wache und Missionsauswahl.
+- **Raumschiff/Station:** `campScene.js` zeichnet dort keine Wachen und Fahrzeuge mehr (sie schwebten).
+- **Begleitflotte:** `components/ShipBanner.jsx` (Kreuzer vorn, Begleitschiffe dahinter) in der Schiffsansicht (`FleetPanel.jsx`), Typkacheln mit Schiffsbild (`FleetTypes.jsx`), Raumschiff-Lagerstufe zeigt patrouillierende Begleitschiffe (`camp.js` campShipFleetView).
+- **Orbit auf der Karte:** `flotilla.js` orbitStatus; `SystemMap.jsx` zeichnet Ringe (grün gestrichelt = Stellplatz frei, blau = eigene Wache, rot = Orbitalwache) mit Legende; die Planetenkarte (`WarPanel.jsx` OrbitLine) bietet Knöpfe „Kreuzer abstellen“.
+
 ### 3.14 Designsystem (Menüs und Panels)
 Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16: modern, aufgeräumt, gut erklärt). Regeln:
 - **Tokens** (oben in `src/styles.css`): Abstände `--sp-1..4` (4/8/12/16 px), Schrift `--fs-sm` 0,8 rem (Minimum), `--fs-md` 0,95, `--fs-lg` 1,15, `--fs-xl` 1,4, Flächen `--surface`, `--surface-2`, Linie `--line`, Tippfläche `--tap` 44 px.
@@ -300,3 +307,4 @@ Noch offen:
 - 2026-12-16 (0.9.139): PvP-Synchronität (Fingerabdruck, Urteil des Verteidigers, 30-s-Abgleich, detPow), siehe 3.11.
 - 2026-12-16 (0.9.138): Absturzschutz (SafeBoundary), Rendertest und Browser-Rauchtest eingetragen (3.15).
 - 2026-12-16 (0.9.141): Ereignisse greifen unbesetzte und schwach besetzte Kampagnenplaneten an (3.x Besatzung, `occupationRaid.js`).
+- 2026-12-16 (0.9.142): Pixel-Schrift statt Emojis, Missionsauswahl mit Porträts/Klasse, keine schwebenden Figuren im Schiff/Station, Begleitflotte im Hintergrund, Orbit-Markierungen auf der Karte (3.16).
