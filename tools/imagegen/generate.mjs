@@ -54,7 +54,8 @@ for (const j of jobs) {
 if (!live) { console.log('\nProbelauf. Mit --live wirklich erzeugen.'); process.exit(0); }
 if (!budget.ok) { console.error(`Abbruch: ${budget.reason}`); process.exit(2); }
 const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
-if (!key) { console.error('GEMINI_API_KEY fehlt (nur als Umgebungsvariable, nie ins Repo).'); process.exit(1); }
+// --proxy-key: der Schlüssel wird unterwegs eingesetzt (Claude-Umgebung mit hinterlegtem Zugang), daher keinen Header senden.
+if (!key && !flag('proxy-key')) { console.error('GEMINI_API_KEY fehlt (nur als Umgebungsvariable, nie ins Repo). In der Claude-Umgebung: --proxy-key.'); process.exit(1); }
 
 const inline = (f) => ({ inline_data: { mime_type: f.endsWith('.png') ? 'image/png' : 'image/jpeg', data: fs.readFileSync(f).toString('base64') } });
 fs.mkdirSync(path.join(OUT, 'raw'), { recursive: true });
@@ -65,7 +66,7 @@ for (const j of jobs) {
     generationConfig: { responseModalities: ['IMAGE'], imageConfig: { imageSize: j.size, aspectRatio: j.faction ? '1:1' : j.id.startsWith('planet/') && j.grid[0] === 1 ? '2:1' : (j.size === '2K' && !j.chroma ? '16:9' : '1:1') } },
   };
   const res = await fetch(`${API_BASE}/models/${MODEL}:generateContent`, {
-    method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body),
+    method: 'POST', headers: { 'content-type': 'application/json', ...(key ? { 'x-goog-api-key': key } : {}) }, body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
   const img = data?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData || p.inline_data);

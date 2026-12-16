@@ -6,7 +6,7 @@ Vorbereitet, noch nicht benutzt. Konzept und Antworten: `docs/bildgenerierung.md
 |---|---|---|
 | Menge und Preis anzeigen | `node tools/imagegen/plan.mjs [--batch]` | nichts |
 | Prompts ansehen (Probelauf) | `node tools/imagegen/generate.mjs --style stil2 --group crew --limit 3` | nichts |
-| Erzeugen | dasselbe mit `--live`, Schlüssel nur als `GEMINI_API_KEY` in der Umgebung | ja, mit Bremse |
+| Erzeugen | dasselbe mit `--live`, Schlüssel nur als `GEMINI_API_KEY` in der Umgebung (in der Claude-Umgebung stattdessen `--proxy-key`) | ja, mit Bremse |
 | Fraktions-Stilblätter (Prompts für AI Studio) | `node tools/imagegen/stilblatt.mjs [--style stil2] [legion]` | nichts |
 | Zerschneiden, freistellen, WebP | `python3 tools/imagegen/slice.py [crew/]` | nichts |
 | Freigeben ins Spiel | `node tools/imagegen/approve.mjs crew/vanguard-terran` | nichts |
