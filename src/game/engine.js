@@ -8,6 +8,7 @@ import {
 import { achievementBonus } from './achievements.js';
 import { metaBonus, offlineBonus, rollRelic, relicRng } from './meta.js';
 import { advanceBase, breachOf } from './base.js';
+import { advanceOccRaids } from './occupationRaid.js';
 import { rebuildBonus, newSeasonState, newAccount, seasonIdAt, SEASON } from './season.js';
 import { applyStart } from './startWorld.js';
 import { initialGalaxy } from './galaxySize.js';
@@ -825,6 +826,14 @@ function tickCore(state, dt, rdt, rng) {
       events.raid = r.raid;
       addLog(b, r.raid.won ? '🛡️ Überfall auf die Basis abgewehrt' : '🔥 Basis überfallen');
     }
+  }
+  // Eroberte, schwach besetzte Kampagnenplaneten: Ereignisse greifen an (echte Zeit, auch offline)
+  if (rdt > 0) {
+    const oe = {};
+    const o = advanceOccRaids(s, rdt, rng, oe);
+    if (o !== s) { s.occRaid = o.occRaid; s.credits = o.credits; }
+    if (oe.occIncoming) events.occIncoming = oe.occIncoming;
+    if (oe.occResult) { events.occResult = oe.occResult; addLog(b, oe.occResult.line); }
   }
   const ts = teamStats(s);
 

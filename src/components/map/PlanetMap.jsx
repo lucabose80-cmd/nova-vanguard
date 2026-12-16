@@ -8,6 +8,8 @@ import { BASE_TIERS, baseLevel, nextTierHint } from '../../game/base.js';
 import { baseIconName } from '../../pixel/icons.js';
 import { lookOf } from '../../game/world.js';
 import * as O from '../../game/occupation.js';
+import * as OR from '../../game/occupationRaid.js';
+import { Pill, PillRow } from '../ui.jsx';
 import * as W from '../../game/war.js';
 import { WAR } from '../../game/warData.js';
 import { CLASSES } from '../../game/data.js';
@@ -159,6 +161,45 @@ function OccupationHead({ game, planet }) {
   );
 }
 
+/** Bedrohung durch Ereignisse: Anflugwarnung mit Alarm, Hinweis bei schwacher Besatzung, Plünderung. */
+function OccThreat({ game, pid, actions }) {
+  const inc = OR.occIncoming(game);
+  const here = inc && inc.pid === pid ? inc : null;
+  const raid = OR.getOccRaid(game);
+  const pv = here ? OR.occPreview(game, here) : null;
+  const left = here ? Math.max(0, here.arrive - raid.t) : 0;
+  const total = here ? Math.max(1, here.arrive - here.from) : 1;
+  const weak = OR.isWeak(game, pid);
+  const hurt = OR.isHurt(game, pid);
+  const last = raid.history.find((h) => h.pid === pid);
+  return (
+    <div className={`fleet-card ${here ? 'war-op war-op-alert' : ''}`}>
+      {here && (
+        <>
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <span>🚨 {here.icon} {here.name} greifen an</span>
+            <span className="muted">{fmtDuration(left)}</span>
+          </div>
+          <div className="bar bar-wave"><div className="bar-fill" style={{ width: `${Math.round((1 - left / total) * 100)}%`, background: 'var(--danger, #e55)' }} /></div>
+          <div className="muted">
+            {pv.posts === 0 ? 'Niemand hält den Planeten. ' : `${pv.posts} Posten halten. `}
+            Haltechance ca. {Math.round(pv.hold * 100)} %. Teile jetzt Kader als Garnison ein, das hilft sofort.
+          </div>
+          <button className="btn" disabled={here.alarm} onClick={actions.occAlarm}>{here.alarm ? '📯 Alarm gegeben' : '📯 Alarm (Garnison +30 %)'}</button>
+        </>
+      )}
+      {!here && (
+        <PillRow>
+          {hurt && <Pill icon="💥" tone="alert">Geplündert, Bonus ruht {fmtDuration(OR.hurtLeft(game, pid))}</Pill>}
+          {!hurt && weak && <Pill icon="⚠️" tone="alert">Ungeschützt: ab {OR.OCC_RAID.safePosts} Posten sicher vor Überfällen</Pill>}
+          {!hurt && !weak && <Pill icon="🛡️" tone="good">Sicher vor Überfällen</Pill>}
+        </PillRow>
+      )}
+      {!here && last && <div className="muted">Zuletzt: {last.held ? '✅ abgewehrt' : '💥 geplündert'} ({last.name})</div>}
+    </div>
+  );
+}
+
 /** Besatzung: Garnison aus dem Kader, Bonus, Opfern für Punkte. */
 function Occupation({ game, planet, actions }) {
   const [confirm, setConfirm] = useState(false);
@@ -171,6 +212,7 @@ function Occupation({ game, planet, actions }) {
   const fmtB = (k, v) => `+${Math.round(v * 100)} % ${{ credits: 'Credits', hpPct: 'Leben' }[k] ?? k}`;
   return (
     <div className="garrison">
+      <OccThreat game={game} pid={pid} actions={actions} />
       <h4>
         🏰 Garnison <span className="muted">{garrison.length}/{WAR.garrisonSize}</span>
       </h4>
