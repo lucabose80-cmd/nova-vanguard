@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.156';
+export const APP_VERSION = '0.9.157';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.157',
+    date: '2026-12-17',
+    changes: [
+      'Neue Grafik: Figuren sind jetzt aus einem Guss. Kopf, Arme und Waffen sitzen genau wie in der Zeichnung, nur die Beine bewegen sich beim Laufen. Kein schwebender Kopf und kein Arm hinter dem Körper mehr.',
+      'Rostwüste ohne Zeilenraster und ohne die alte Pixel-Basis im Hintergrund (die Basis erscheint nur bei einem Überfall).',
+    ],
+  },
   {
     version: '0.9.156',
     date: '2026-12-16',

@@ -189,6 +189,8 @@ export default function PixelBattle({ game }) {
       const eScale = boss ? 2 : 1;
       // Neue Grafik (handgezeichnete Teile-Figuren), sobald geladen; sonst Pixel-Figuren
       const hd = hdArtEnabled() && hdRegion(g.location) && hdReady();
+      // Neue Grafik: kein Zeilenraster über der gezeichneten Szene (CSS .arena-hd)
+      if (hd !== vs.hdOn) { vs.hdOn = hd; wrap.closest('.arena')?.classList.toggle('arena-hd', hd); }
       const eFig = hd ? enemyFig(enemyRigName, boss) : null;
       const eSize = boss ? HD_SIZE.boss : HD_SIZE.enemy;
 
@@ -593,8 +595,10 @@ export default function PixelBattle({ game }) {
           vb.seen = key;
           if (lr && !vb.raid && !document.hidden) vb.raid = startRaid(lr, baseDefenders(g), vb.approach, Math.floor(vs.t * 10));
         }
-        const bd = drawBase(ctx, vb.tier, groundY, { shake: vb.raid?.hit > 0.2, glowRed: vb.raid?.hit ?? 0 });
-        if (vb.raid && !drawRaid(ctx, vb.raid, dt, { W, groundY, posts: bd.posts, right: bd.right, burst, say })) vb.raid = null;
+        // Neue Grafik: die Pixel-Basis passt nicht in die gezeichnete Szene, sie erscheint nur während eines Überfalls
+        // (Basis-Gebäude im neuen Stil folgen in einer späteren Etappe)
+        const bd = hd && !vb.raid ? null : drawBase(ctx, vb.tier, groundY, { shake: vb.raid?.hit > 0.2, glowRed: vb.raid?.hit ?? 0 });
+        if (bd && vb.raid && !drawRaid(ctx, vb.raid, dt, { W, groundY, posts: bd.posts, right: bd.right, burst, say })) vb.raid = null;
       }
 
       // Gefallene Gegner (ziehen beim Weiterlaufen mit dem Boden mit)
@@ -662,9 +666,8 @@ export default function PixelBattle({ game }) {
           else if (ms.throwT != null && ms.throwT < 0.45) { state = 'throw'; a = ms.throwT; }
           else if (ms.attackT < 0.4) { state = 'attack'; a = ms.attackT; }
           if (ms.throwT != null) ms.throwT += dt;
-          const trapOut = vs.trapFx && vs.trapFx.id === m.c.id;
           hdShadow(ctx, m.x + 1, m.ground, m.fly ? 10 : 16);
-          drawHdFigure(ctx, figFor(m.c), { x: m.x, y: m.y, size: HD_SIZE.crew, state, a, t: vs.t, ph: i * 1.7, white: ms.flash > 0, trap: trapOut ? 'none' : 'hand' });
+          drawHdFigure(ctx, figFor(m.c), { x: m.x, y: m.y, size: HD_SIZE.crew, state, a, t: vs.t, ph: i * 1.7, white: ms.flash > 0 });
           return;
         }
         if (recovering) f = frameAt(m.rig, 'death', 5 - b.recoverIn, 8, false);
