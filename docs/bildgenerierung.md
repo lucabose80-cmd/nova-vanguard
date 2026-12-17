@@ -194,6 +194,12 @@ Owner 2026-12-17 nach dem Test auf dem Handy: Kopf schwebt, Arm liegt hinter dem
 - Arme bewegen sich nicht mehr einzeln; Wucht kommt aus Rückstoß, Effekten und Treffern. Einzelteile bleiben als Material in `out/teile/` (`spiel_build.py`), falls später einzelne Arme animiert werden sollen.
 - In der neuen Grafik kein Zeilenraster über der Szene (`.arena-hd`) und keine Pixel-Basis außer während eines Überfalls.
 
+## Etappe 2: Fraktionen und Klasseneffekte (0.9.158)
+
+- `tools/imagegen/fraktionen.mjs --fac <herkunft> --live --proxy-key`: je Klasse ein ganzes Bild (2K, Magenta) mit Referenzen Stil-Anker (Legion-Frontkämpfer) und Fraktions-Stilblatt, Prompt aus `factions/<id>.json` plus Klassenausrüstung. 12 Bilder je Fraktion, ca. 0,6 $. Danach `python3 tools/imagegen/figur_build.py` (nimmt `out/raw/fraktionen/<herkunft>-<klasse>-ganz.png` automatisch auf). Anker neu erzeugen, falls `out/` fehlt: Legion-Frontkämpfer aus `fig-vanguard-*.webp` auf Magenta zusammensetzen.
+- Erfahrungen: Teile-Bögen werden nicht mehr gebraucht. Die Ganzfigur-Qualität ist stabil (Fraktion und Klasse gut erkennbar). Beinerkennung braucht Zusammenfassen naher Strecken (Krallen, Zehen). Google-Obergrenze (429) betrifft das ganze Projekt: bei Fehler Owner bitten, unter aistudio.google.com/spend zu erhöhen.
+- Effekte: `src/pixel/hd/classFx.js`, siehe docs/STAND.md 3.18.
+
 ## Fraktions-Stilblätter (v0.9.149)
 
 Owner 2026-12-16: erst je Fraktion ein Stilblatt, dann Stil anpassen und erweitern. **Sci-Fi statt Realwelt-Vorbilder**, keine Kopien bekannter Filme oder Spiele.

@@ -27,7 +27,7 @@ export const ENEMY_FIG = { scrapbot: 'scrapbot', scrapGunner: 'scrapGunner', rai
 const BASE = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/');
 const url = (n) => `${BASE}art/h2/${n}`;
 
-const S = { state: 'idle', meta: null, rigs: {}, imgs: {}, bg: null, falle: {} }; // rigs = Ganzfiguren (figur.js)
+const S = { state: 'idle', meta: null, rigs: {}, imgs: {}, loaded: {}, bg: null, falle: {} }; // rigs = Ganzfiguren (figur.js)
 
 function loadImg(src) {
   return new Promise((res) => {
@@ -36,6 +36,15 @@ function loadImg(src) {
     i.onerror = () => res(null);
     i.src = src;
   });
+}
+
+const loading = {};
+/** Lädt die Bilder einer Figur einmal; Rückgabe: Promise. */
+function loadFigure(id) {
+  const F = S.rigs[id];
+  if (!F) return Promise.resolve();
+  loading[id] ??= Promise.all(F.pieces.map((n) => loadImg(url(`fig-${id}-${n}.webp`)).then((im) => { S.imgs[id][n] = im; }))).then(() => { S.loaded[id] = true; });
+  return loading[id];
 }
 
 /** Lädt alles einmal (im Hintergrund). Gibt true zurück, sobald es fertig ist. */
@@ -53,11 +62,13 @@ export function hdReady() {
           if (!F) continue;
           S.rigs[id] = F;
           S.imgs[id] = {};
-          for (const n of F.pieces) jobs.push(loadImg(url(`fig-${id}-${n}.webp`)).then((im) => { S.imgs[id][n] = im; }));
+          // Fraktions-Varianten (<herkunft>-<klasse>) erst bei Bedarf laden, Legion und Gegner sofort
+          if (!id.includes('-')) jobs.push(loadFigure(id));
         }
         for (const n of ['zu', 'offen', 'geschnappt']) jobs.push(loadImg(url(`falle-${n}.webp`)).then((im) => { S.falle[n] = im; }));
         jobs.push(loadImg(url('bg-rostwueste.webp')).then((im) => { S.bg = im; }));
         await Promise.all(jobs);
+        for (const id of Object.keys(S.rigs)) if (!id.includes('-')) S.loaded[id] = true;
         S.state = 'ready';
       } catch {
         S.state = 'failed';
@@ -67,10 +78,23 @@ export function hdReady() {
   return false;
 }
 
-export function figFor(c) {
-  if (c?.subclassId && S.rigs[c.subclassId]) return c.subclassId;
+/** Klasse (Legion-Figur) eines Charakters. */
+function baseFig(c) {
+  if (c?.subclassId && S.rigs[c.subclassId] && !c.subclassId.includes('-')) return c.subclassId;
   return CLASS_FIG[c?.classId] ?? 'vanguard';
 }
+/** Figur eines Charakters: Fraktions-Variante, sobald geladen (sonst Legion-Figur, die Variante lädt im Hintergrund). */
+export function figFor(c) {
+  const base = baseFig(c);
+  const key = c?.origin && c.origin !== 'terran' ? `${c.origin === 'colonist' ? 'pirate' : c.origin}-${base}` : null;
+  if (key && S.rigs[key]) {
+    if (S.loaded[key]) return key;
+    loadFigure(key);
+  }
+  return base;
+}
+/** Klasse einer Figur-ID ohne Fraktion (z. B. 'xeno-trapper' -> 'trapper'). */
+export const figClass = (id) => id.slice(id.lastIndexOf('-') + 1);
 export const enemyFig = (rigName, boss) => (boss ? 'varok' : ENEMY_FIG[rigName] ?? 'scrapbot');
 export const rigOf = (id) => S.rigs[id];
 
