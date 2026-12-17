@@ -16,6 +16,7 @@ import { drawBase, startRaid, drawRaid } from './baseScene.js';
 import { baseTier, defenders as baseDefenders } from '../game/base.js';
 import { charStats, teamMembers, armyList, SPAWN_DELAY } from '../game/engine.js';
 import { hdArtEnabled, hdRegion, hdReady, figFor, figClass, enemyFig, drawHdBg, drawHdFigure, hdPoint, hdShadow, drawTrap, hdVehicle, hdVehicleGeom, drawHdVehicle, HD_SIZE } from './hd/hdScene.js';
+import { setTheme } from './hd/theme.js';
 import { createCfx, cfxFire, cfxStep, cfxDraw, cfxAmbient, cfxBack, cfxDomeHit } from './hd/classFx.js';
 
 // Logische Höhe der Szene in Pixelart-Pixeln. Die Breite ergibt sich aus dem Platz.
@@ -176,8 +177,14 @@ export default function PixelBattle({ game }) {
       const fighting = !recovering && !traveling && b.enemy.hp > 0;
       const boss = b.enemy.boss;
 
+      const HD_LANE = 50;
       const hd = hdArtEnabled() && hdRegion(g.location) && hdReady();
       vs.hd = hd;
+      if (hd) {
+        const cnt = {};
+        for (const c of g.team.map((id) => g.roster.find((r) => r.id === id)).filter(Boolean)) cnt[c.origin ?? 'terran'] = (cnt[c.origin ?? 'terran'] ?? 0) + 1;
+        setTheme(Object.entries(cnt).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'terran');
+      } else setTheme(null);
       // Neue Grafik: Zonen- und Gebietswechsel per kurzer Schwarzblende statt Laufen und Fahrzeug-Einfahrt
       const zoneKey = `${g.location.planet}/${g.location.region}/${g.location.zone}`;
       if (hd && vs.zoneKey && vs.zoneKey !== zoneKey) vs.fade = { t: 0 };
@@ -236,7 +243,7 @@ export default function PixelBattle({ game }) {
       const startX = baseX + reserve;
       const team = members.map((c, i) => {
         const rig = rigFor(c);
-        const fly = rig.flying && !recovering ? (hd ? 22 + Math.sin(vs.t * 2.2 + i) * 2 : 14 + Math.round(Math.sin(vs.t * 2.5 + i) * 1.5)) : 0;
+        const fly = (hd ? figClass(figFor(c)) === 'jetpack' : rig.flying) && !recovering ? (hd ? 22 + Math.sin(vs.t * 2.2 + i) * 2 : 14 + Math.round(Math.sin(vs.t * 2.5 + i) * 1.5)) : 0;
         return { c, x: startX + i * spacing, y: groundY - (i % 2 ? 0 : 2) - fly, ground: groundY - (i % 2 ? 0 : 2), rig, fly };
       });
       const front = team[team.length - 1];
@@ -312,6 +319,7 @@ export default function PixelBattle({ game }) {
         const vv = vs.veh;
         vv.attackT += dt;
         vPos = vehicleSpot(veh, vid, { W, groundY, t: vs.t, traveling, trans: vs.trans });
+        if (hd) vPos = { ...vPos, x: Math.max(70, W * 0.22), y: groundY - HD_LANE - (veh.hover ? 30 : 0), groundY: groundY - HD_LANE };
         if (fighting) {
           vv.atkT += dt;
           const period = vid === 'gunship' ? 0.35 : vid === 'dropship' ? 0.5 : vid === 'carrier' ? 0.6 : vid === 'bike' ? 0.45 : vid === 'artillery' ? 2.1 : vid === 'stomper' ? 2.6 : vid === 'miner' ? 1.8 : veh.walker ? (vid === 'striker' ? 0.9 : vid === 'titan' ? 2.2 : 1.6) : vid === 'medevac' ? 1.5 : 0; // Prisma-Panzer: Dauerstrahl statt Schüssen
@@ -648,8 +656,8 @@ export default function PixelBattle({ game }) {
           if (!av) return;
           const k = 0.82 - i * 0.05;
           const sp = vehicleSpot(av, aid, { W, groundY, t: vs.t + i * 1.3, traveling, trans: vs.trans });
-          const dx = Math.max(-60, (vPos ? vPos.x : sp.x) - 34 * (i + 1) - 6);
-          const y = sp.groundY - 3 * (i + 1);
+          const dx = hd ? (vPos ? vPos.x : Math.max(70, W * 0.22)) + 72 * (i + 1) : Math.max(-60, (vPos ? vPos.x : sp.x) - 34 * (i + 1) - 6);
+          const y = hd ? groundY - HD_LANE - 2 * (i + 1) : sp.groundY - 3 * (i + 1);
           const f = vehicleFrame(av, { moving, attackT: fighting ? ((vs.t * 0.7 + i * 0.4) % 1.6) : 9, t: vs.t + i * 0.7 });
           const hva = hd ? hdVehicle(aid) : null;
           if (hva) { drawHdVehicle(ctx, aid, hva, dx, av.hover ? y - 26 : y, { hover: !!av.hover, alpha: 0.95, k, tilt: av.hover ? Math.sin(vs.t * 2 + i) * 1.2 : 0 }); return; }

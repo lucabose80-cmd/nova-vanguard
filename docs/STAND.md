@@ -199,6 +199,13 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Schildwall: `cfxBack` (Rückwand, Bodenlicht) vor den Figuren, Vorderkante mit Wabengitter und Einschlagwellen (`cfxDomeHit`); alter Viertelkreis-Schild nur noch ohne neue Grafik.
 - Offen: Fahrzeuge je Fraktion, Effektstärke in Optionen.
 
+### 3.18c Schaukasten und Fraktionsfarben (v0.9.161)
+- `galerie.html` + `src/galerie/main.js` (mitgebaut): Tabs Figuren (9 Fraktionen x 12 Klassen), Fahrzeuge (15, groß), Effekte (Klasse einzeln, Alle, Schildwall, Barriere; Auto-Schuss). Als eigenes Test-Artifact veröffentlicht.
+- `src/pixel/hd/theme.js`: `setTheme(origin)`, `T(farbe)` dreht blaue Töne auf die Fraktionsfarbe (`FACTION_HUE`); genutzt in Kuppel/Schildwall (`classFx.js`) und Barriere (`bonusScene.js`). Theme = häufigste Herkunft im Trupp.
+- Fahrzeuge in der Kampfszene (neue Grafik): Spur `HD_LANE` 50 px über der Bodenlinie, Hauptfahrzeug links, Armee rechts daneben, Größe x1,2.
+- Nur Jetpack-Figuren schweben (Späher stehen am Boden).
+- Probe: `VEH=stomper tools/hd/fx-probe.mjs ...` setzt ein aktives Fahrzeug.
+
 ### 3.18 Neue Grafik Etappe 2: Fraktions-Figuren und Klasseneffekte (v0.9.158)
 - **Fraktions-Figuren:** alle 9 Fraktionen x 12 Unterklassen als handgezeichnete Ganzfiguren (`public/art/h2/fig-<herkunft>-<klasse>-*.webp`, Herkunft = Schlüssel aus `ORIGINS`, Legion/`terran` bleibt ohne Präfix). Erzeugung `tools/imagegen/fraktionen.mjs --fac <herkunft>` (je Klasse EIN ganzes Bild; Stil-Anker Legion-Frontkämpfer `out/raw/anker/vanguard.png`, Fraktions-Stilblatt als zweite Vorlage, Gilde/Miliz/Syndikat nur per Text), Bau `figur_build.py` (nimmt vorhandene Bilder automatisch auf; Beinerkennung jetzt auch bei Krallenfüßen). 96 Bilder, ca. 5,5 $ (gesamt bisher ca. 10 $). Einige Figuren ohne Beintrennung (Geschützbauer mit Geschütz, einzelne Mäntel): starr, funktioniert.
 - **Spiel:** `hdScene.js` `figFor(c)` nimmt `<c.origin>-<Klasse>`, sobald geladen (Bilder laden bei Bedarf, bis dahin Legion-Figur), `figClass(id)` liefert die Klasse. Test `classFx.test.js` prüft alle Fraktionen x Klassen.
@@ -355,3 +362,4 @@ Noch offen:
 - 2026-12-17 (0.9.158): Neue Grafik Etappe 2: 96 Fraktions-Figuren (9 Fraktionen x 12 Klassen, Ganzfiguren, Laden bei Bedarf), Klasseneffekte aller 12 Unterklassen und Schildwall-Bögen (`classFx.js`), Hit-Stop und Wackeln. Stand: siehe 3.18.
 - 2026-12-17 (0.9.159): Android-APK-Build & App-Hub-Anbindung (wie AniTracker/Aufgabenliste): `.github/workflows/build-android-apk.yml` veröffentlicht signierte `NovaVanguard.apk` unter `android-latest`, `@capacitor/app` + `openExternalUrl` in `NovaWidgetPlugin.java`, `src/native/apkUpdate.js`, `kill`-Delay + Resume/Online-Checks in `src/native/ota.js`, einheitlicher zentrierter Update-Screen (`src/components/OtaUpdate.jsx`, Top-Layer-`<dialog>`) und APK-Check im Versions-Sheet (`SettingsPanel.jsx`).
 - 2026-12-17 (0.9.160): Etappe 2 Nachbesserung: Bodenschatten, handgezeichnete Fahrzeuge, Schwarzblende statt Laufen, Schildwall mit Tiefe. Siehe 3.18b.
+- 2026-12-17 (0.9.161): Schaukasten (galerie.html), Fraktionsfarben für Schilde/Barrieren, Fahrzeuge sichtbar im Hintergrund, nur Jetpack schwebt. Siehe 3.18c.

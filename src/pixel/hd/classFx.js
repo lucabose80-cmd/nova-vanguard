@@ -7,6 +7,7 @@ const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
+import { T } from './theme.js';
 export const createCfx = () => ({ items: [], parts: [], stop: 0, cool: 0, calm: false });
 
 /** Alle Klassen, für die es einen Effekt gibt (Test prüft, dass jede Unterklasse dabei ist). */
@@ -419,7 +420,7 @@ function domePath(ctx, d, front) {
 /** Wabenmuster auf der Kuppel (perspektivisch gestaucht zum Rand). */
 function hexLattice(ctx, d, t, a) {
   ctx.globalAlpha = a * (0.7 + 0.3 * Math.sin(t * 2));
-  ctx.strokeStyle = '#bff6ff';
+  ctx.strokeStyle = T('#bff6ff');
   ctx.lineWidth = 0.35;
   const sz = 7;
   for (let row = 0; row < d.H / (sz * 0.86) + 1; row++) {
@@ -448,8 +449,8 @@ export function cfxBack(ctx, c, team, t) {
   // Lichtfleck am Boden
   ctx.globalCompositeOperation = 'lighter';
   const gg = ctx.createRadialGradient(d.mid, d.gy, 0, d.mid, d.gy, d.rx);
-  gg.addColorStop(0, `rgba(90,200,255,${0.18 + 0.06 * pulse})`);
-  gg.addColorStop(1, 'rgba(90,200,255,0)');
+  gg.addColorStop(0, T(`rgba(90,200,255,${0.18 + 0.06 * pulse})`));
+  gg.addColorStop(1, T('rgba(90,200,255,0)'));
   ctx.fillStyle = gg;
   ctx.beginPath();
   ctx.ellipse(d.mid, d.gy + 1, d.rx, d.rx * 0.16, 0, 0, TAU);
@@ -457,16 +458,16 @@ export function cfxBack(ctx, c, team, t) {
   ctx.globalCompositeOperation = 'source-over';
   // Innenwand: Verlauf von transparent (Mitte) zu hell (Rand)
   const g = ctx.createRadialGradient(d.mid, d.gy, d.rx * 0.15, d.mid, d.gy, d.rx * 1.05);
-  g.addColorStop(0, 'rgba(110,220,255,0)');
-  g.addColorStop(0.8, `rgba(110,220,255,${0.08 + 0.05 * pulse})`);
-  g.addColorStop(1, 'rgba(160,240,255,0.3)');
+  g.addColorStop(0, T('rgba(110,220,255,0)'));
+  g.addColorStop(0.8, T(`rgba(110,220,255,${0.08 + 0.05 * pulse})`));
+  g.addColorStop(1, T('rgba(160,240,255,0.3)'));
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.ellipse(d.mid, d.gy, d.rx, d.H, 0, Math.PI, TAU);
   ctx.fill();
   // hinterer Rand (dünn, schwach)
   ctx.globalAlpha = 0.35;
-  ctx.strokeStyle = '#8fe8ff';
+  ctx.strokeStyle = T('#8fe8ff');
   ctx.lineWidth = 0.7;
   ctx.beginPath();
   ctx.ellipse(d.mid, d.gy, d.rx, d.rx * 0.16, 0, Math.PI, TAU);
@@ -497,31 +498,31 @@ export function cfxAmbient(ctx, c, team, target, t, groundY) {
     hexLattice(ctx, d, t, 0.16);
     const sweep = ((t * 0.25) % 1.4) - 0.2;
     const g = ctx.createLinearGradient(d.x0 + (d.x1 - d.x0) * (sweep - 0.12), 0, d.x0 + (d.x1 - d.x0) * (sweep + 0.12), 0);
-    g.addColorStop(0, 'rgba(200,250,255,0)');
-    g.addColorStop(0.5, 'rgba(200,250,255,0.22)');
-    g.addColorStop(1, 'rgba(200,250,255,0)');
+    g.addColorStop(0, T('rgba(200,250,255,0)'));
+    g.addColorStop(0.5, T('rgba(200,250,255,0.22)'));
+    g.addColorStop(1, T('rgba(200,250,255,0)'));
     ctx.fillStyle = g;
     ctx.fillRect(d.x0, d.gy - d.H, d.x1 - d.x0, d.H);
     for (const r of c.items) {
       if (r.k !== 'ripple') continue;
       const k = clamp(r.t / r.dur);
       ctx.globalAlpha = (1 - k) * 0.9;
-      ctx.strokeStyle = '#d8fbff';
+      ctx.strokeStyle = T('#d8fbff');
       ctx.lineWidth = 1.2 * (1 - k) + 0.3;
       ctx.beginPath();
       ctx.arc(r.x, r.y, 3 + 16 * k, 0, TAU);
       ctx.stroke();
-      flash(ctx, r.x, r.y, 6 * (1 - k) + 2, '#9ff0ff', (1 - k) * 0.8);
+      flash(ctx, r.x, r.y, 6 * (1 - k) + 2, T('#9ff0ff'), (1 - k) * 0.8);
     }
     ctx.restore();
     ctx.globalAlpha = 0.9;
-    ctx.strokeStyle = '#bff6ff';
+    ctx.strokeStyle = T('#bff6ff');
     ctx.lineWidth = 1;
     domePath(ctx, d, true);
     ctx.stroke();
     ctx.globalAlpha = 0.35;
     ctx.lineWidth = 3;
-    ctx.strokeStyle = '#6fd8ff';
+    ctx.strokeStyle = T('#6fd8ff');
     domePath(ctx, d, true);
     ctx.stroke();
     // Energiebögen zwischen den Schilden (dicker, mit Funkenschlag)
@@ -530,14 +531,14 @@ export function cfxAmbient(ctx, c, team, target, t, groundY) {
       const a = w[i], b = w[i + 1];
       for (let j = 0; j < 3; j++) {
         bolt(ctx, a.hx ?? a.cx, (a.hy ?? a.cy) - 2, b.cx - b.size * 0.1, b.cy - 2, 8, 3.2, Math.floor(t * 14) + j * 5 + i * 11);
-        glowLine(ctx, '#7fe8ff', j ? 0.6 : 1.1, 0.5 + 0.35 * Math.sin(t * 20 + j));
+        glowLine(ctx, T('#7fe8ff'), j ? 0.6 : 1.1, 0.5 + 0.35 * Math.sin(t * 20 + j));
       }
-      if (Math.random() < 0.08) sparks(c, (a.cx + b.cx) / 2, (a.cy + b.cy) / 2 - 2, 3, ['#bff6ff', '#ffffff'], 24, 80, 0.3);
+      if (Math.random() < 0.08) sparks(c, (a.cx + b.cx) / 2, (a.cy + b.cy) / 2 - 2, 3, [T('#bff6ff'), T('#ffffff')], 24, 80, 0.3);
     }
   } else {
     for (const m of walls) {
       ctx.globalAlpha = 0.22 + 0.1 * Math.sin(t * 3 + m.x);
-      ctx.strokeStyle = '#7fe8ff';
+      ctx.strokeStyle = T('#7fe8ff');
       ctx.lineWidth = 0.8;
       ctx.beginPath();
       ctx.ellipse(m.x + m.size * 0.1, m.y, m.size * 0.55, m.size * 0.85, 0, Math.PI, TAU);
