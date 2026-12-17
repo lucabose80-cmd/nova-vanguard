@@ -44,6 +44,14 @@ FIGS = {
     'raiderHeavy': ('spiel/raiderHeavy', -1, False),
 }
 
+# Fraktions-Varianten (fraktionen.mjs, Etappe 2): <origin>-<klasse>, nur wenn das ganze Bild vorhanden ist
+CLASSES = ['vanguard', 'grenadier', 'shieldbearer', 'colossus', 'fieldmedic', 'dronedoc', 'marksman', 'scout', 'jetpack', 'trapper', 'turret', 'saboteur']
+ORIGINS = ['android', 'helix', 'pirate', 'order', 'xeno', 'guild', 'militia', 'syndicate']
+for _o in ORIGINS:
+    for _c in CLASSES:
+        if os.path.exists(os.path.join(RAW, 'fraktionen', f'{_o}-{_c}-ganz.png')):
+            FIGS[f'{_o}-{_c}'] = (f'fraktionen/{_o}-{_c}', 1, _c in ('scout', 'jetpack'))
+
 # Mündung von Hand, wo der äußerste Punkt nicht die Waffe ist (Schild ragt weiter vor): Anteil von Breite/Höhe
 MUZZLE = {'shieldbearer': (0.55, 0.33), 'colossus': (0.6, 0.3)}
 # Kopfoberkante von Hand, wo etwas über den Kopf ragt (Banner): Anteil der Höhe
@@ -75,6 +83,17 @@ def runs(row):
     return list(zip(np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]))
 
 
+def merged(rs, gap):
+    """Strecken, die näher als gap beieinander liegen (Krallen, Zehen), zu einer Strecke verbinden."""
+    out = []
+    for s0, e0 in rs:
+        if out and s0 - out[-1][1] < gap:
+            out[-1] = (out[-1][0], e0)
+        else:
+            out.append((s0, e0))
+    return out
+
+
 def legs(m):
     """Hüfte und Beintrennung: Füße = die zwei breitesten Strecken knapp über dem Boden, dann nach oben bis zum Schritt.
     Gibt (hipY, gap[y] für die Beinzeilen) oder None zurück."""
@@ -82,8 +101,8 @@ def legs(m):
     ys = np.nonzero(m.any(1))[0]
     bot = ys.max()
     feet = None
-    for y in range(bot - int(h * 0.02), bot - int(h * 0.12), -1):
-        r = sorted(runs(m[y]), key=lambda s: s[1] - s[0], reverse=True)[:2]
+    for y in range(bot - int(h * 0.02), bot - int(h * 0.25), -1):
+        r = sorted(merged(runs(m[y]), w * 0.05), key=lambda s: s[1] - s[0], reverse=True)[:2]
         if len(r) == 2 and min(s[1] - s[0] for s in r) > w * 0.04:
             feet = (y, sorted(r))
             break
@@ -109,7 +128,7 @@ def legs(m):
         gx = best
         gap[y] = gx
         y -= 1
-    if len(gap) < h * 0.12:
+    if len(gap) < h * 0.08:
         return None
     hip = min(gap)
     return hip, gap

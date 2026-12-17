@@ -15,7 +15,8 @@ import { bonusFlags, fxBack, fxFront, fxEnemy, fxSky, stepAirBomb, decorateShot,
 import { drawBase, startRaid, drawRaid } from './baseScene.js';
 import { baseTier, defenders as baseDefenders } from '../game/base.js';
 import { charStats, teamMembers, armyList, SPAWN_DELAY } from '../game/engine.js';
-import { hdArtEnabled, hdRegion, hdReady, figFor, enemyFig, drawHdBg, drawHdFigure, hdPoint, hdShadow, drawTrap, HD_SIZE } from './hd/hdScene.js';
+import { hdArtEnabled, hdRegion, hdReady, figFor, figClass, enemyFig, drawHdBg, drawHdFigure, hdPoint, hdShadow, drawTrap, HD_SIZE } from './hd/hdScene.js';
+import { createCfx, cfxFire, cfxStep, cfxDraw, cfxAmbient } from './hd/classFx.js';
 
 // Logische Höhe der Szene in Pixelart-Pixeln. Die Breite ergibt sich aus dem Platz.
 const LOGICAL_H = 112;
@@ -123,6 +124,7 @@ export default function PixelBattle({ game }) {
       enemy: { flash: 0, atkT: 0, attackT: 9, hurtT: 0 },
       veh: { atkT: 0, attackT: 9 },
       shake: 0,
+      cfx: createCfx(),
       lastKills: null,
       lastBossKills: null,
       lastBoss: false,
@@ -160,8 +162,11 @@ export default function PixelBattle({ game }) {
     const minFrameMs = window.matchMedia?.('(pointer: coarse)').matches ? 30 : 0;
     const frame = (now) => {
       if (now - last < minFrameMs) return;
-      const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
+      let dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
+      const rawDt = dt;
+      // Hit-Stop: kurzes Einfrieren bei schweren Treffern (Wucht), Zeichnen läuft weiter
+      if (vs.cfx.stop > 0) { vs.cfx.stop -= dt; dt = 0; }
       vs.t += dt;
       const g = gameRef.current;
       const b = g.battle;
@@ -267,6 +272,18 @@ export default function PixelBattle({ game }) {
         const mz = hm ? [hm.x, hm.y] : m.rig.attack[1].muzzle ?? [8, -16];
         const hx = m.x + mz[0];
         const hy = m.y + mz[1];
+        if (hd) {
+          // Klasseneffekt: geht von der Figur aus (Mündung, Hand, Körpermitte)
+          const fid = figFor(m.c);
+          const hnd = hdPoint(fid, 'hand', m.x, m.y, HD_SIZE.crew);
+          const ctr = hdPoint(fid, 'center', m.x, m.y, HD_SIZE.crew);
+          const res = cfxFire(vs.cfx, {
+            cls: figClass(fid), x: m.x, y: m.y, size: HD_SIZE.crew, mx: hx, my: hy, hx: hnd.x, hy: hnd.y, cx: ctr.x, cy: ctr.y,
+            tx: ex - eW / 2, ty: ey - eH / 2, groundY, boss, team: team.map((o) => ({ x: o.x, y: o.y, cx: o.x, cy: o.y - HD_SIZE.crew * 0.55 })),
+          });
+          vs.shake = Math.max(vs.shake, res.shake);
+          if (res.stop) vs.cfx.stop = Math.max(vs.cfx.stop, res.stop);
+        }
         if (a.kind === 'shot') {
           for (const pr of decorateShot({ flags, boss }, m, { x: hx, y: hy, delay: 0.1, color: a.color, speed: a.speed, dmg })) vs.projectiles.push(pr);
         } else if (a.kind === 'beam') {
@@ -406,9 +423,9 @@ export default function PixelBattle({ game }) {
         if (h.interrupted) {
           say('Unterbrochen!', 'good');
           // Neue Grafik: der Fallensteller wirft seine Falle, sie schnappt am Gegner zu
-          const tr = hd && team.find((m) => figFor(m.c) === 'trapper');
+          const tr = hd && team.find((m) => figClass(figFor(m.c)) === 'trapper');
           if (tr) {
-            const hp = hdPoint('trapper', 'hand', tr.x, tr.y, HD_SIZE.crew);
+            const hp = hdPoint(figFor(tr.c), 'hand', tr.x, tr.y, HD_SIZE.crew);
             vs.trapFx = { t: 0, x0: hp.x, y0: hp.y, x1: ex - eW * 0.2, id: tr.c.id };
             const tms = vs.members[tr.c.id];
             if (tms) tms.throwT = 0;
@@ -505,6 +522,8 @@ export default function PixelBattle({ game }) {
         }
         return true;
       });
+
+      cfxStep(vs.cfx, rawDt, { shake: (v) => { vs.shake = Math.max(vs.shake, v); }, stop: (v) => { vs.cfx.stop = Math.max(vs.cfx.stop, v); } });
 
       vs.particles = vs.particles.filter((p) => {
         p.life -= dt;
@@ -759,6 +778,20 @@ export default function PixelBattle({ game }) {
             ctx.fillRect(Math.round(lx + Math.cos(a) * 6 * eScale * 0.7), Math.round(ey - eH - 3 + Math.sin(a) * 2), 1, 1);
           }
         }
+      }
+
+      // Klasseneffekte (neue Grafik): Dauereffekte nur im Kampf, Einzeleffekte immer fertig laufen lassen
+      if (hd) {
+        if (fighting) {
+          const amb = team.map((m) => {
+            const fid = figFor(m.c);
+            const ctr = hdPoint(fid, 'center', m.x, m.y, HD_SIZE.crew);
+            const hnd = hdPoint(fid, 'hand', m.x, m.y, HD_SIZE.crew);
+            return { x: m.x, y: m.y, cls: figClass(fid), cx: ctr.x, cy: ctr.y, hx: hnd.x, hy: hnd.y, size: HD_SIZE.crew };
+          });
+          cfxAmbient(ctx, vs.cfx, amb, { x: ex - eW / 2, y: ey - eH / 2 }, vs.t, groundY);
+        }
+        cfxDraw(ctx, vs.cfx, groundY);
       }
 
       // Geworfene Falle (neue Grafik): fliegt im Bogen, schnappt vor dem Gegner zu, bleibt kurz liegen

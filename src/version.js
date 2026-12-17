@@ -1,12 +1,20 @@
-export const APP_VERSION = '0.9.158';
+export const APP_VERSION = '0.9.159';
 
 export const CHANGELOG = [
   {
-    version: '0.9.158',
+    version: '0.9.159',
     date: '2026-12-17',
     changes: [
       'Android-APK über GitHub Actions & App-Hub: fest signierte Release-APK (NovaVanguard.apk unter Release android-latest) direkt über die Hub-App installier- und aktualisierbar.',
       'Einheitlicher zentrierter Update-Screen in der APK für neue APK-Versionen (Browser-Download über App-Hub) und geladene OTA-Updates, inklusive automatischer Prüfung beim Start, Resume und Netz-Rückkehr sowie manueller Suche in den Optionen.',
+    ],
+  },
+  {
+    version: '0.9.158',
+    date: '2026-12-17',
+    changes: [
+      'Neue Grafik: Jede Fraktion hat jetzt für alle 12 Klassen eigene handgezeichnete Figuren (Legion, Androiden, Helix, Piraten, Orden, Xeno, Gilde, Miliz, Syndikat). Dein Trupp zeigt die Fraktion der Crew, Bilder laden bei Bedarf.',
+      'Klasseneffekte für alle Klassen, vom Charakter aus: Mündungsfeuer und Hülsen, Granatenwurf mit Druckwelle, Schildpuls, Koloss-Stampfer mit Staub, Heilwellen und Heilstrahl, Laser und Kopftreffer, Zielerfassung, Düsenflammen, Fangdraht, Geschütz-Salve, Blitze des Saboteurs. Zwei Bollwerke oder Kolosse spannen den Schildwall mit Energiebögen. Schwere Treffer frieren kurz ein und wackeln.',
     ],
   },
   {
