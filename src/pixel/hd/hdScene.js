@@ -126,12 +126,19 @@ export function drawHdBg(ctx, W, H, groundY, scroll) {
   return true;
 }
 
-/** Weicher Schatten unter einer Figur. */
-export function hdShadow(ctx, x, y, w) {
+/** Schatten unter einer Figur: dunkler Kern mit weichem Rand, damit sie fest auf dem Boden steht. Flieger: kleiner und blasser. */
+export function hdShadow(ctx, x, y, w, k = 1, fly = 0) {
+  const f = fly ? Math.max(0.35, 1 - fly / 40) : 1;
   ctx.save();
-  ctx.fillStyle = 'rgba(40,20,10,0.35)';
+  ctx.globalAlpha = k;
+  const ry = Math.max(1.4, w * 0.13);
+  const g = ctx.createRadialGradient(x, y + 0.5, 0, x, y + 0.5, w * 0.55 * f);
+  g.addColorStop(0, `rgba(25,12,8,${0.7 * f})`);
+  g.addColorStop(0.55, `rgba(25,12,8,${0.45 * f})`);
+  g.addColorStop(1, 'rgba(25,12,8,0)');
+  ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.ellipse(x, y + 0.5, w / 2, Math.max(1.2, w * 0.12), 0, 0, Math.PI * 2);
+  ctx.ellipse(x, y + 0.5, w * 0.55 * f, ry * (0.9 + 0.2 * f), 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -144,7 +151,7 @@ export function drawHdFigure(ctx, id, { x, y, size, state = 'idle', a = 0, t = 0
   if (!F) return null;
   const scale = size / F.height;
   const pose = poseFig(F, state, a, t, ph);
-  drawFig(ctx, F, S.imgs[id], pose, x, y, scale, { white, alpha });
+  drawFig(ctx, F, S.imgs[id], pose, x, y + (F.fly ? 0 : 0.8), scale, { white, alpha });
   return { pose, scale, F };
 }
 
@@ -161,4 +168,50 @@ export function drawTrap(ctx, kind, x, y, w) {
   if (!im) return;
   const k = w / im.width;
   ctx.drawImage(im, x - (im.width * k) / 2, y - im.height * k, im.width * k, im.height * k);
+}
+
+// ---------- Fahrzeuge (vehikel.json, veh-<id>.webp), laden bei Bedarf ----------
+/** Größe in Szenenpixeln: Breite w oder (bei hohen Läufern) Höhe h. */
+const VEH_SIZE = {
+  transport: { w: 54 }, walker: { h: 40 }, scout: { w: 44 }, bunker: { w: 60 }, striker: { h: 38 }, titan: { w: 62 }, bike: { w: 40 },
+  artillery: { w: 56 }, stomper: { h: 40 }, prism: { w: 58 }, miner: { w: 58 }, medevac: { w: 52 }, gunship: { w: 58 }, carrier: { w: 60 }, dropship: { w: 56 },
+};
+const V = { meta: null, imgs: {}, state: 'idle' };
+function loadVehicles() {
+  if (V.state !== 'idle') return;
+  V.state = 'loading';
+  fetch(url('vehikel.json')).then((r) => r.json()).then((meta) => { V.meta = meta; V.state = 'ready'; }).catch(() => { V.state = 'failed'; });
+}
+/** Fahrzeugbild bereit? Gibt { img, m } oder null zurück und lädt es sonst im Hintergrund. */
+export function hdVehicle(id) {
+  loadVehicles();
+  const m = V.meta?.[id];
+  if (!m) return null;
+  if (V.imgs[id] === undefined) { V.imgs[id] = null; loadImg(url(`veh-${id}.webp`)).then((im) => { V.imgs[id] = im; }); }
+  return V.imgs[id] ? { img: V.imgs[id], m } : null;
+}
+/**
+ * Fahrzeug zeichnen. x = Mitte, y = Boden (bei Schwebern Mitte), hover = schwebt, kick = Rückstoß 0..1, tilt = Neigung in Grad.
+ * Gibt die Mündung in Szenenkoordinaten zurück.
+ */
+export function hdVehicleGeom(id, v, x, y, { hover = false, kick = 0, k = 1 } = {}) {
+  const spec = VEH_SIZE[id] ?? { w: 50 };
+  const s = ((spec.h ? spec.h / v.m.h : spec.w / v.m.w)) * k;
+  const w = v.m.w * s, h = v.m.h * s;
+  const bottom = hover ? y + h / 2 : y;
+  const cx = x - kick * 2;
+  return { s, w, h, bottom, cx, mx: cx + (v.m.muzzle[0] - v.m.w / 2) * s, my: bottom - (v.m.h - v.m.muzzle[1]) * s };
+}
+export function drawHdVehicle(ctx, id, v, x, y, { hover = false, kick = 0, tilt = 0, alpha = 1, k = 1, shadow = true } = {}) {
+  const { w, h, bottom, cx, mx, my } = hdVehicleGeom(id, v, x, y, { hover, kick, k });
+  if (shadow) hdShadow(ctx, x, hover ? y + 30 : y + 0.5, w * 0.8, alpha, hover ? 26 : 0);
+  ctx.save();
+  ctx.globalAlpha *= alpha;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.translate(cx, bottom);
+  ctx.rotate((tilt * Math.PI) / 180);
+  ctx.drawImage(v.img, -w / 2, -h, w, h);
+  ctx.restore();
+  return { x: mx, y: my, w, h };
 }

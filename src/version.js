@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.159';
+export const APP_VERSION = '0.9.160';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.160',
+    date: '2026-12-17',
+    changes: [
+      'Neue Grafik überarbeitet: Figuren stehen mit weichem Schatten fest am Boden, Fahrzeuge sind jetzt handgezeichnet statt gepixelt (15 Typen, Rückstoß beim Schuss).',
+      'Kein Laufen mehr: Zonenwechsel per kurzer Schwarzblende, Gegner blenden ein. Späher und Jetpack schweben höher, bleiben aber innerhalb der Schildkuppel.',
+      'Schildwall mit Tiefe: Kuppel mit Rückwand, Boden-Lichtfleck, Wabengitter, Lichtstreifen und Einschlagwellen; Blitze und Leuchteffekte additiv.',
+    ],
+  },
   {
     version: '0.9.159',
     date: '2026-12-17',

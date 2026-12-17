@@ -191,6 +191,14 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - **Begleitflotte:** `components/ShipBanner.jsx` (Kreuzer vorn, Begleitschiffe dahinter) in der Schiffsansicht (`FleetPanel.jsx`), Typkacheln mit Schiffsbild (`FleetTypes.jsx`), Raumschiff-Lagerstufe zeigt patrouillierende Begleitschiffe (`camp.js` campShipFleetView).
 - **Orbit auf der Karte:** `flotilla.js` orbitStatus; `SystemMap.jsx` zeichnet Ringe (grün gestrichelt = Stellplatz frei, blau = eigene Wache, rot = Orbitalwache) mit Legende; die Planetenkarte (`WarPanel.jsx` OrbitLine) bietet Knöpfe „Kreuzer abstellen“.
 
+### 3.18b Etappe 2, Nachbesserung (v0.9.160)
+- Owner-Feedback: rau, Figuren schweben, Fahrzeuge gepixelt, Effekte ohne Tiefe, Laufen wirkt komisch.
+- Boden: weicher Radialschatten (`hdShadow`), Füße leicht eingesunken. Fliegende Klassen schweben 22 px hoch, Schatten kleiner.
+- Fahrzeuge: `tools/imagegen/vehikel.mjs` (15 Bilder, Legion-Look) + `vehikel_build.py` -> `public/art/h2/veh-<id>.webp`, `vehikel.json`; `drawHdVehicle` in `hdScene.js`. Eine Haut für alle Fraktionen.
+- Zonenwechsel in der neuen Grafik: Schwarzblende (`vs.fade`), kein Laufen, Gegner blendet ein.
+- Schildwall: `cfxBack` (Rückwand, Bodenlicht) vor den Figuren, Vorderkante mit Wabengitter und Einschlagwellen (`cfxDomeHit`); alter Viertelkreis-Schild nur noch ohne neue Grafik.
+- Offen: Fahrzeuge je Fraktion, Effektstärke in Optionen.
+
 ### 3.18 Neue Grafik Etappe 2: Fraktions-Figuren und Klasseneffekte (v0.9.158)
 - **Fraktions-Figuren:** alle 9 Fraktionen x 12 Unterklassen als handgezeichnete Ganzfiguren (`public/art/h2/fig-<herkunft>-<klasse>-*.webp`, Herkunft = Schlüssel aus `ORIGINS`, Legion/`terran` bleibt ohne Präfix). Erzeugung `tools/imagegen/fraktionen.mjs --fac <herkunft>` (je Klasse EIN ganzes Bild; Stil-Anker Legion-Frontkämpfer `out/raw/anker/vanguard.png`, Fraktions-Stilblatt als zweite Vorlage, Gilde/Miliz/Syndikat nur per Text), Bau `figur_build.py` (nimmt vorhandene Bilder automatisch auf; Beinerkennung jetzt auch bei Krallenfüßen). 96 Bilder, ca. 5,5 $ (gesamt bisher ca. 10 $). Einige Figuren ohne Beintrennung (Geschützbauer mit Geschütz, einzelne Mäntel): starr, funktioniert.
 - **Spiel:** `hdScene.js` `figFor(c)` nimmt `<c.origin>-<Klasse>`, sobald geladen (Bilder laden bei Bedarf, bis dahin Legion-Figur), `figClass(id)` liefert die Klasse. Test `classFx.test.js` prüft alle Fraktionen x Klassen.
@@ -346,3 +354,4 @@ Noch offen:
 - 2026-12-17 (0.9.157): Neue Grafik auf Ganzfiguren umgestellt (Owner: Kopf schwebt, Arm hinter Körper). Figuren aus dem ganzen Bild, nur Beine bewegen sich; `figur_build.py`, `figur.js`; `rig.js` entfernt. Zeilenraster und Pixel-Basis in der Rostwüste aus.
 - 2026-12-17 (0.9.158): Neue Grafik Etappe 2: 96 Fraktions-Figuren (9 Fraktionen x 12 Klassen, Ganzfiguren, Laden bei Bedarf), Klasseneffekte aller 12 Unterklassen und Schildwall-Bögen (`classFx.js`), Hit-Stop und Wackeln. Stand: siehe 3.18.
 - 2026-12-17 (0.9.159): Android-APK-Build & App-Hub-Anbindung (wie AniTracker/Aufgabenliste): `.github/workflows/build-android-apk.yml` veröffentlicht signierte `NovaVanguard.apk` unter `android-latest`, `@capacitor/app` + `openExternalUrl` in `NovaWidgetPlugin.java`, `src/native/apkUpdate.js`, `kill`-Delay + Resume/Online-Checks in `src/native/ota.js`, einheitlicher zentrierter Update-Screen (`src/components/OtaUpdate.jsx`, Top-Layer-`<dialog>`) und APK-Check im Versions-Sheet (`SettingsPanel.jsx`).
+- 2026-12-17 (0.9.160): Etappe 2 Nachbesserung: Bodenschatten, handgezeichnete Fahrzeuge, Schwarzblende statt Laufen, Schildwall mit Tiefe. Siehe 3.18b.

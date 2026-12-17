@@ -195,7 +195,7 @@ export function fxFront(ctx, S) {
   if (bigShield) {
     vs.domeFlash = Math.max(0, (vs.domeFlash ?? 0) - dt);
     const strength = has(S, 's:guardian') ? 1 : 0.45;
-    drawShield(ctx, front.x + 22, groundY, t, strength, vs.domeFlash, '#6ec8ff', front.y - 18, c);
+    if (!vs.hd) drawShield(ctx, front.x + 22, groundY, t, strength, vs.domeFlash, '#6ec8ff', front.y - 18, c);
   }
 
   // Schildgenerator: Barriere-Blasen um jede Figur. Füllung zeigt den Barriere-Vorrat,
