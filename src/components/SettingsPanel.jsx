@@ -2,6 +2,14 @@ import { useState, useEffect } from 'react';
 import { getAudio, setAudio, onAudioChange } from '../audio.js';
 import { APP_VERSION, CHANGELOG } from '../version.js';
 import { OTA, useOta, checkForUpdate, applyUpdate, otaSupported } from '../native/ota.js';
+import {
+  useApkUpdate,
+  checkForApkUpdate,
+  openApkUpdateInBrowser,
+  buildAppHubPageUrl,
+  formatApkVersionTag,
+  isNativeAndroid,
+} from '../native/apkUpdate.js';
 import { fmt, fmtDuration, NOTATIONS, getNotation } from './format.js';
 import { notifySupported, notifyEnabled, setNotifyEnabled } from '../native/notify.js';
 import { CloudRow } from './CloudCard.jsx';
@@ -12,6 +20,7 @@ import { statsGroups } from '../game/stats.js';
 import { unlockedGuides } from '../game/guide.js';
 import { AnnalsSheet } from './Annals.jsx';
 import { cutscenesEnabled, setCutscenesEnabled, onCutsceneSetting } from '../game/cutscenes.js';
+import { hdArtEnabled, setHdArtEnabled, onHdArtSetting } from '../pixel/hd/hdScene.js';
 
 /** Statistik-Fenster: Gruppen mit Symbolen und Zahlen, Details gibt es nicht. */
 function StatsSheet({ game }) {
@@ -179,20 +188,76 @@ function TelemetrySheet({ telemetry, onClose }) {
 
 function VersionSheet({ onClose, onTap }) {
   const [showAll, setShowAll] = useState(false);
+  const [checking, setChecking] = useState(false);
   const ota = useOta();
+  const apk = useApkUpdate();
+  const nativeAndroid = isNativeAndroid();
+  const nativeUpdates = nativeAndroid || otaSupported();
+  const busy = checking || ota.status === 'checking' || ota.status === 'downloading' || apk.status === 'checking';
+
+  const handleManualCheck = async () => {
+    setChecking(true);
+    try {
+      await Promise.all([
+        otaSupported() ? checkForUpdate({ manual: true }) : Promise.resolve(),
+        nativeAndroid ? checkForApkUpdate({ force: true }) : Promise.resolve(),
+      ]);
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  let statusText = '';
+  if (busy) {
+    statusText = ota.status === 'downloading' ? 'Lade Update …' : 'Suche …';
+  } else if (apk.update && ota.status !== 'ready') {
+    statusText = `Neue APK (${formatApkVersionTag(apk.update.latestVersion) || 'verfügbar'}) über App-Hub verfügbar.`;
+  } else if (ota.status === 'error' || apk.status === 'error') {
+    statusText = `Fehler: ${ota.error || apk.error}`;
+  } else if (ota.status === 'current' || apk.status === 'current') {
+    statusText = 'Aktuell';
+  }
+
+  const installedLabel = apk.installed?.version
+    ? ` · APK ${formatApkVersionTag(apk.installed.version)}${apk.installed.buildCode > 0 ? ` (#${apk.installed.buildCode})` : ''}`
+    : '';
+
   return (
     <Sheet title={`🆕 Version ${APP_VERSION}`} onClose={onClose}>
       <div className="muted" style={{ fontSize: 12, marginBottom: 6, userSelect: 'none' }} onClick={onTap}>
-        OTA {OTA.id}{OTA.time ? ` · ${new Date(OTA.time).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}` : ''}
+        OTA {OTA.id}{OTA.time ? ` · ${new Date(OTA.time).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}` : ''}{installedLabel}
       </div>
-      {otaSupported() && (
-        <div className="row" style={{ marginBottom: 8 }}>
-          {ota.status === 'ready'
-            ? <button className="btn btn-small" onClick={applyUpdate}>Update {ota.version} jetzt laden</button>
-            : <button className="btn btn-small btn-ghost" disabled={ota.status === 'checking' || ota.status === 'downloading'} onClick={() => checkForUpdate({ manual: true })}>Nach Updates suchen</button>}
-          <span className="muted" style={{ fontSize: 12 }}>
-            {{ checking: 'Suche …', downloading: 'Lade Update …', current: 'Aktuell', error: `Fehler: ${ota.error}` }[ota.status] ?? ''}
-          </span>
+      {nativeUpdates && (
+        <div className="row" style={{ marginBottom: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          {ota.status === 'ready' ? (
+            <button className="btn btn-small btn-primary" disabled={ota.applying} onClick={applyUpdate}>
+              {ota.applying ? 'Lädt neu …' : `Update ${ota.version} jetzt laden`}
+            </button>
+          ) : (
+            <button className="btn btn-small btn-ghost" disabled={busy} onClick={handleManualCheck}>
+              {busy ? 'Prüfe …' : 'Nach Updates suchen'}
+            </button>
+          )}
+          {nativeAndroid && (
+            <button className="btn btn-small btn-ghost" onClick={() => openApkUpdateInBrowser(buildAppHubPageUrl())}>
+              App-Hub öffnen
+            </button>
+          )}
+          {statusText && <span className="muted" style={{ fontSize: 12 }}>{statusText}</span>}
+        </div>
+      )}
+      {apk.update && (
+        <div className="apk-update-card">
+          <div>
+            <b>Neue Android-APK: {formatApkVersionTag(apk.update.latestVersion) || 'Update verfügbar'}</b>
+            <div className="muted" style={{ fontSize: 12 }}>
+              Installiert: {formatApkVersionTag(apk.update.currentVersion)}
+              {apk.update.sizeLabel ? ` · ${apk.update.sizeLabel}` : ''}
+            </div>
+          </div>
+          <button className="btn btn-small btn-primary" onClick={() => openApkUpdateInBrowser(apk.update.updateUrl)}>
+            APK im Browser laden{apk.update.sizeLabel ? ` (${apk.update.sizeLabel})` : ''}
+          </button>
         </div>
       )}
       {CHANGELOG.slice(0, showAll ? CHANGELOG.length : 1).map((e) => (
@@ -217,7 +282,9 @@ export default function SettingsPanel({ game, actions, cloud, telemetry, online 
   const [notify, setNotify] = useState(notifyEnabled);
   const [a, setA] = useState(getAudio);
   const [notation, setNotationState] = useState(getNotation);
+  const [hdArt, setHdArt] = useState(hdArtEnabled);
   useEffect(() => onCutsceneSetting(setCut), []);
+  useEffect(() => onHdArtSetting(setHdArt), []);
   useEffect(() => onAudioChange(setA), []);
   useEffect(() => { if (sheet == null) setNotationState(getNotation()); }, [sheet]);
   const close = () => setSheet(null);
@@ -238,6 +305,7 @@ export default function SettingsPanel({ game, actions, cloud, telemetry, online 
         <ListRow icon="🔊" title="Ton" value={sound || 'aus'} onClick={() => setSheet('sound')} />
         <ListRow icon="🔢" title="Zahlen" value={NOTATIONS.find((x) => x.id === notation)?.label} onClick={() => setSheet('notation')} />
         <SwitchRow icon="🎬" title="Zwischensequenzen" checked={cut} onChange={setCutscenesEnabled} />
+        <SwitchRow icon="✨" title="Neue Grafik (Test)" sub="Handgezeichnet, zuerst Rostwüste" checked={hdArt} onChange={setHdArtEnabled} />
         {hasGuides && <ListRow icon="🎓" title="Einführungen" value={onOff(guideOn)} onClick={() => setSheet('guide')} />}
         {notifySupported() && (
           <SwitchRow icon="🔔" title="Benachrichtigungen" sub="Mission fertig, Basis überfallen" checked={notify} onChange={(v) => { setNotifyEnabled(v); setNotify(v); }} />

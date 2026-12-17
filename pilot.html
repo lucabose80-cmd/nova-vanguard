@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nova Vanguard · Grafik-Pilot</title>
+    <meta name="claude:search" content="Vergleichsseite für die Grafik eines Sci-Fi-Idle-Spiels: dieselbe animierte Wüstenszene mit gepanzertem Trupp, Schildkuppel, geworfener Falle, Kriegsherr mit Gatling und landendem Truppenschiff in drei Darstellungen. Umschalten zwischen alten Pixel-Figuren, KI-Bildern in Einzelteilen und KI-Einzelbildern, Knöpfe springen zu Landung, Schildwall, Falle und Salve." />
+    <style>
+      html, body { margin: 0; height: 100%; background: #0d0b0a; color: #f1e6d6; font-family: system-ui, sans-serif; }
+      body { display: flex; flex-direction: column; }
+      #stage { position: relative; flex: 1 1 auto; min-height: 0; }
+      #scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+      #label { position: absolute; left: 10px; top: 8px; padding: 4px 10px; border-radius: 8px; background: rgba(13, 11, 10, 0.62); font-size: 13px; pointer-events: none; }
+      #bar { flex: 0 0 auto; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); background: #171310; border-top: 1px solid #3a2e24; }
+      .row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+      .row + .row { margin-top: 6px; }
+      button { flex: 0 0 auto; min-height: 42px; padding: 0 14px; border-radius: 21px; border: 1px solid #4a3a2c; background: #241c16; color: #f1e6d6; font-size: 15px; }
+      button.on { background: #b3121b; border-color: #ff3b30; color: #fff; }
+      button[hidden] { display: none; }
+      #scenes button.on { background: #3a2e24; border-color: #c9b9a4; }
+      #info { font-size: 13px; color: #c9b9a4; margin-top: 6px; line-height: 1.35; }
+    </style>
+  </head>
+  <body>
+    <div id="stage"><canvas id="scene"></canvas><div id="label"></div></div>
+    <div id="bar">
+      <div class="row" id="scenes">
+        <button data-scene="boden" class="on">Bodenkampf</button>
+        <button data-scene="raum">Raumschiffe</button>
+      </div>
+      <div class="row" id="views">
+        <button data-view="alt">Alt</button>
+        <button data-view="h2" class="on">Handgezeichnet neu</button>
+        <button data-view="p2">Pixel-Art neu</button>
+        <button data-view="a">KI-Look</button>
+        <button data-view="hand">Hand (umgezeichnet)</button>
+        <button data-view="pixel">Pixel (umgerechnet)</button>
+        <button data-view="b">Einzelbilder</button>
+      </div>
+      <div class="row" id="acts">
+        <button data-act="restart">Von vorn</button>
+        <button data-act="schiff">Landung</button>
+        <button data-act="wall">Schildwall</button>
+        <button data-act="trap">Falle</button>
+        <button data-act="burst">Varok feuert</button>
+        <button data-act="slow">Zeitlupe</button>
+      </div>
+      <div id="info"></div>
+    </div>
+    <script type="module" src="/src/pilot/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "id": "legion",
+  "origin": "terran",
+  "archetyp": "Diktatorische Macht",
+  "name": "Terranische Legion",
+  "kern": "Militärdiktatur der Menschheit: alles gehorcht, alles marschiert im Gleichschritt, Macht wird zur Schau gestellt; einschüchternd, kalt, monumental.",
+  "form": "Monumentale, blockige Grundformen mit scharfen Schrägen, hohe Schultern, spitze Helmkämme, strenge Symmetrie; große glatte Panzerflächen wie Mauern, alles wirkt in Serie gebaut und bedrohlich.",
+  "material": "Schwarz lackierter Stahl mit Hochglanz-Kanten, dunkles Gunmetal, rote Leuchtstreifen, eingestanzte Rangnummern, schwere Nieten.",
+  "palette": {
+    "haupt": "#1c1c22",
+    "schatten": "#0d0d10",
+    "licht": "#3a3a44",
+    "akzent": "#b3121b",
+    "signal": "#ff3b30",
+    "metall": "#8a8f98"
+  },
+  "merkmal": "Rote Visierschlitze und rote Leuchtstreifen in einer senkrechten Linie, ein eigenes Machtsymbol (stilisierter Dreizack im Kreis) als Relief, Triebwerke glühen tiefrot.",
+  "einheit": "Legionär in schwarzer Plattenrüstung mit hohem, spitzem Helm und rotem Visierschlitz, roter Stoffstreifen über der Brust, kompaktes schweres Gewehr, starre Wachhaltung.",
+  "fahrzeug": "Schwerer Kettenpanzer wie ein schwarzer Bunker auf Ketten, keilförmiger Bug, lange Hauptkanone, rote Leuchtstreifen und Machtsymbol an der Seite.",
+  "raumschiff": "Langes, dolchförmiges Schlachtschiff in Schwarz, gestufte Decks wie ein Turmbau, Brückenturm hinten, rote Lichtlinien, tiefrot glühende Triebwerke.",
+  "station": "Festung im All: schwarzer Turmring mit Geschützbastionen, riesiges Machtsymbol als Relief, rote Scheinwerferkegel, Andockarme wie Zinnen.",
+  "vermeiden": "Keine Verwesung, keine Risse, keine zerfetzten Rüstungen (das sind die Wiedergänger); keine echten Regime, Armeen, Uniformen, Symbole oder Hoheitszeichen; keine Vorbilder aus Filmen oder Spielen."
+}

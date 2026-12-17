@@ -335,19 +335,26 @@ export function fleetBadge(fleet) {
 }
 
 /** Alle Flotten-Marker für die Karte: eigene Kreuzer, Orbitalwachen, Angriffsflotten im Anflug. */
+/** Anflug einer Operation: `flying` solange die Reisezeit läuft, `eta` = Sekunden bis zur Ankunft. */
+function flightOf(op) {
+  if (!op?.travel) return {};
+  const eta = op.left - (op.total - op.travel);
+  return eta > 0 ? { flying: true, eta } : {};
+}
+
 export function mapFleets(state) {
   const out = [];
   const station = state.fleet?.station;
   for (const c of getCruisers(state)) {
     const f = cruiserFleet(state, c);
     const target = c.op?.planet ?? c.op?.pid;
-    out.push({ kind: 'own', id: c.id, name: f.name, system: target ? planet(target)?.system : cruiserPost(state, c) ? planet(cruiserPost(state, c))?.system : station?.system, pid: target ?? cruiserPost(state, c) ?? null, posted: !!cruiserPost(state, c), ready: cruiserReady(state, c), ...fleetBadge(f) });
+    out.push({ kind: 'own', id: c.id, name: f.name, system: target ? planet(target)?.system : cruiserPost(state, c) ? planet(cruiserPost(state, c))?.system : station?.system, pid: target ?? cruiserPost(state, c) ?? null, posted: !!cruiserPost(state, c), ready: cruiserReady(state, c), ...flightOf(c.op), ...fleetBadge(f) });
   }
   const fl = getFlagship(state);
   if (fl && (state.fleet?.flag?.escorts?.length || fl.op)) {
     const f = cruiserFleet(state, fl);
     const target = fl.op?.planet;
-    out.push({ kind: 'own', id: FLAG_ID, name: f.name, system: target ? planet(target)?.system : station?.system, pid: target ?? null, posted: false, ready: cruiserReady(state, fl), ...fleetBadge(f) });
+    out.push({ kind: 'own', id: FLAG_ID, name: f.name, system: target ? planet(target)?.system : station?.system, pid: target ?? null, posted: false, ready: cruiserReady(state, fl), ...flightOf(fl.op), ...fleetBadge(f) });
   }
   for (const p of SECTOR.planets) {
     const g = guardFleet(state, p.id);

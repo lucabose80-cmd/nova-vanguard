@@ -1,0 +1,10 @@
+{
+  "name": "Gemalte Konzeptkunst",
+  "probeNr": 3,
+  "freigegeben": false,
+  "prompt": "Painterly semi-realistic sci-fi concept art for a 2D game: visible brush strokes, cinematic atmosphere, dust and haze, desaturated palette with warm highlights, battle-worn military equipment, original designs, readable silhouette at small size.",
+  "light": "Key light from the upper left, cool rim light from the right, soft contact shadow under every subject.",
+  "perspective": "Side view slightly from above (3/4), crew faces right, enemies face left, ground line at the bottom of each cell.",
+  "referenzen": ["anker-1.png", "anker-2.png", "anker-3.png"],
+  "zusatz": {}
+}

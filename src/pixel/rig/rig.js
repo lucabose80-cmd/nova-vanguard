@@ -403,6 +403,7 @@ const ORIGIN_SKIN = {
   pirate: { s: '#e8b48a', S: '#c98f6a' },
   android: { s: '#b8c4d6', S: '#8d9bb0', e: '#3ee0ff' },
   xeno: { s: '#8fc9a8', S: '#6aa386', e: '#7a1fa8' },
+  syndicate: { s: '#c9b8b0', S: '#9c8a82' },
 };
 const DRONE_TRAITS = ['combatDrone', 'healDrone', 'shieldDrone'];
 

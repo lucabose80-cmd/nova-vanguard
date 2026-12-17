@@ -4,3 +4,5 @@ dist
 *.local
 playtest-report
 *-debug.log
+tools/imagegen/out
+__pycache__

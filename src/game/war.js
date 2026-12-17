@@ -381,9 +381,13 @@ export function formatBonus(bonus) {
 export function powerOfStats(ts) {
   // Eigene Bonus-Mechaniken zählen mit: Barriere als Zusatzleben, Reaktivpanzer/Stim als Faktor,
   // Überladung als Zusatzschaden.
-  const ehp = (((ts.hp + (ts.barrier ?? 0) * 2) / (1 - (ts.armor ?? 0)) + (ts.heal ?? 0) * 10) * (1 + (ts.stim ?? 0))) / (1 - (ts.dodge ?? 0));
-  // Gegenschlag (Aschenorden): grob ein gegnerischer Treffer alle 2,5 s
-  const atk = ((ts.atk ?? 0) + (ts.burst ?? 0) / 6) * (1 + (ts.reflect ?? 0) * 0.5) * (1 + ((ts.dodge ?? 0) * (ts.riposte ?? 0)) / 2.5);
+  // Eingraben (Grenzsiedler): im Mittel drei Viertel des vollen Schutzes
+  const ehp = (((ts.hp + (ts.barrier ?? 0) * 2) / (1 - (ts.armor ?? 0)) + (ts.heal ?? 0) * 10) * (1 + (ts.stim ?? 0))) / (1 - (ts.dodge ?? 0)) / (1 - (ts.entrench ?? 0) * 0.75);
+  // Gegenschlag (Aschenorden): grob ein gegnerischer Treffer alle 2,5 s.
+  // Dividende (Freihändler): im Schnitt halb gefüllte Stapel. Nervengift (Syndikat): grob 20 s Gefecht.
+  // Stellungsfeuer (Grenzsiedler): drei Viertel von ENTRENCH.fire.
+  const atk = ((ts.atk ?? 0) + (ts.burst ?? 0) / 6) * (1 + (ts.reflect ?? 0) * 0.5) * (1 + ((ts.dodge ?? 0) * (ts.riposte ?? 0)) / 2.5)
+    * (1 + (ts.dividend ?? 0) * 5) * (1 + (ts.venom ?? 0) * 20) * (1 + (ts.entrench ?? 0) * 0.6);
   return Math.sqrt(Math.max(0, atk) * Math.max(0, ehp));
 }
 

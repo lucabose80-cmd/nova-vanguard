@@ -1,0 +1,23 @@
+{
+  "id": "piraten",
+  "origin": "pirate",
+  "archetyp": "Scavenger-Fraktion",
+  "name": "Randwelt-Piraten",
+  "kern": "Schrottsammler und Plünderer vom Rand der Galaxie: leben von Wracks und Beute, improvisiert, laut, jedes Stück ein Einzelstück.",
+  "form": "Asymmetrisch und zusammengestückelt: ungleiche Panzerplatten, angeschweißte Teile, Rohre und Kabel außen, schiefe Antennen; Silhouette nie ganz symmetrisch.",
+  "material": "Rostiges, mehrfach überlackiertes Blech, Schweißnähte, Lederriemen, Stoffbahnen, Warnstreifen, Kratzer und Brandspuren.",
+  "palette": {
+    "haupt": "#8a4a2e",
+    "schatten": "#5e3020",
+    "licht": "#b87050",
+    "akzent": "#e8c23a",
+    "signal": "#ffb13d",
+    "tuch": "#b8302a"
+  },
+  "merkmal": "Gelb-schwarze Warnstreifen, rotes Kopftuch oder Stoffwimpel, aufgemaltes Zahn-Grinsen als Bandenzeichen; Triebwerke rußig gelb-orange mit Funken.",
+  "einheit": "Pirat mit Kopftuch und Atemmaske, Schrott-Rüstung aus ungleichen Platten, Beutesack, zusammengebastelte Schrotflinte, lässige, angriffslustige Haltung.",
+  "fahrzeug": "Geländebuggy aus Schrott mit großen ungleichen Rädern, offenem Überrollbügel, aufgeschweißter Harpunenkanone, Warnstreifen und Wimpel.",
+  "raumschiff": "Kanonenboot aus mehreren verschweißten Rümpfen, ungleich große Triebwerke, Enterhaken und Rammsporn vorn, aufgemaltes Grinsen am Bug.",
+  "station": "Ausgeschlachteter Asteroid mit angedockten Wracks als Hallen, Schrottkräne, Flutlichter, Wimpel und Warnstreifen, ein Basar-Ring aus Containern.",
+  "vermeiden": "Keine klassischen Seeräuber-Klischees als Kopie (Totenkopfflagge, Dreispitz), keine bekannten Filmschiffe oder Marken."
+}

@@ -13,6 +13,7 @@ import SettingsPanel from './components/SettingsPanel.jsx';
 import OfflineModal from './components/OfflineModal.jsx';
 import OtaUpdate from './components/OtaUpdate.jsx';
 import { startOta } from './native/ota.js';
+import { startApkUpdateChecks } from './native/apkUpdate.js';
 import CloudChoiceModal from './components/CloudChoiceModal.jsx';
 import { useCloudSync } from './online/useCloudSync.js';
 import { useTelemetry } from './online/useTelemetry.js';
@@ -160,8 +161,16 @@ export default function App() {
 
   const toggleDev = () => setDev(dev.on ? { on: false, speed: 1, infinite: false } : { ...dev, on: true });
 
-  // OTA-Update der APK: bereit melden, nach neuem Stand suchen (nur in der APK aktiv)
-  useEffect(() => { startOta(); unlockAudio(); }, []);
+  // OTA- und APK-Update-Prüfung (nur in der APK aktiv)
+  useEffect(() => {
+    unlockAudio();
+    const stopOta = startOta();
+    const stopApk = startApkUpdateChecks();
+    return () => {
+      stopOta?.();
+      stopApk?.();
+    };
+  }, []);
 
   // Klang bei besiegtem Boss
   const prevBoss = useRef(game.stats.bossKills);

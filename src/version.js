@@ -1,6 +1,136 @@
-export const APP_VERSION = '0.9.142';
+export const APP_VERSION = '0.9.159';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.159',
+    date: '2026-12-17',
+    changes: [
+      'Android-APK über GitHub Actions & App-Hub: fest signierte Release-APK (NovaVanguard.apk unter Release android-latest) direkt über die Hub-App installier- und aktualisierbar.',
+      'Einheitlicher zentrierter Update-Screen in der APK für neue APK-Versionen (Browser-Download über App-Hub) und geladene OTA-Updates, inklusive automatischer Prüfung beim Start, Resume und Netz-Rückkehr sowie manueller Suche in den Optionen.',
+    ],
+  },
+  {
+    version: '0.9.158',
+    date: '2026-12-17',
+    changes: [
+      'Neue Grafik: Jede Fraktion hat jetzt für alle 12 Klassen eigene handgezeichnete Figuren (Legion, Androiden, Helix, Piraten, Orden, Xeno, Gilde, Miliz, Syndikat). Dein Trupp zeigt die Fraktion der Crew, Bilder laden bei Bedarf.',
+      'Klasseneffekte für alle Klassen, vom Charakter aus: Mündungsfeuer und Hülsen, Granatenwurf mit Druckwelle, Schildpuls, Koloss-Stampfer mit Staub, Heilwellen und Heilstrahl, Laser und Kopftreffer, Zielerfassung, Düsenflammen, Fangdraht, Geschütz-Salve, Blitze des Saboteurs. Zwei Bollwerke oder Kolosse spannen den Schildwall mit Energiebögen. Schwere Treffer frieren kurz ein und wackeln.',
+    ],
+  },
+  {
+    version: '0.9.157',
+    date: '2026-12-17',
+    changes: [
+      'Neue Grafik: Figuren sind jetzt aus einem Guss. Kopf, Arme und Waffen sitzen genau wie in der Zeichnung, nur die Beine bewegen sich beim Laufen. Kein schwebender Kopf und kein Arm hinter dem Körper mehr.',
+      'Rostwüste ohne Zeilenraster und ohne die alte Pixel-Basis im Hintergrund (die Basis erscheint nur bei einem Überfall).',
+    ],
+  },
+  {
+    version: '0.9.156',
+    date: '2026-12-16',
+    changes: [
+      'Neue Grafik im Spiel (Test, zuerst Kepler-7 · Rostwüste): handgezeichnete Figuren für alle 12 Unterklassen, die Gegner der Rostwüste und Kriegsherr Varok, dazu der neue Wüstenhintergrund. Köpfe und Gelenke sitzen jetzt wie im Vorbild, keine sichtbaren Lücken mehr.',
+      'Der Fallensteller wirft seine Falle sichtbar: sie fliegt zum Gegner und schnappt zu, wenn ein Ladeangriff unterbrochen wird.',
+      'Optionen: Schalter „Neue Grafik (Test)“, um zwischen alter und neuer Grafik zu wechseln.',
+    ],
+  },
+  {
+    version: '0.9.155',
+    date: '2026-12-16',
+    changes: [
+      'Grafik-Pilot (Vergleichsseite, noch nicht im Spiel): komplett neu gezeichnete Figuren, Wüste und Schiffe ohne KI-Vorlage, einmal handgezeichnet und einmal als echte Pixel-Art auf festem Raster. Neu: Raumschiff-Ansicht mit Kreuzer, Eskorten, Piraten-Raidern und Station.',
+    ],
+  },
+  {
+    version: '0.9.154',
+    date: '2026-12-16',
+    changes: [
+      'Grafik-Pilot (Vergleichsseite, noch nicht im Spiel): zwei weitere Stile mit derselben Teile-Animation: handgezeichnet (Tusche-Comic, flache Farben) und hochwertige Pixel-Art (feste Palette, ganze Szene auf dem Pixelraster)',
+    ],
+  },
+  {
+    version: '0.9.153',
+    date: '2026-12-16',
+    changes: [
+      'Grafik-Pilot (Vergleichsseite pilot.html, noch nicht im Spiel): Rostwüste mit Trupp, Kriegsherr Varok und Landungsschiff in drei Darstellungen: heutige Pixel-Figuren, KI-Bilder in Einzelteilen am Rig (A) und KI-Einzelbilder (B), mit Schildwall, Falle, Ladeangriff und Wucht-Effekten',
+    ],
+  },
+  {
+    version: '0.9.152',
+    date: '2026-12-16',
+    changes: [
+      'Drei neue Fraktionen auf dem Markt: Freihändler-Gilde 🤝 (Handelsbund: jeder Abschuss gibt mehr Schaden, bis zum Rückzug), Grenzsiedler-Miliz 🏠 (Schanzwerk: graben sich im Gefecht ein, nehmen weniger und machen mehr Schaden) und Schattensyndikat 🗝️ (Nervengift: Gegner verlieren laufend Leben, an der Panzerung vorbei)',
+      'Fraktionsring mit neun Fraktionen: Legion > Xeno > Helix > Androiden > Miliz > Piraten > Gilde > Syndikat > Orden > Legion, alle Fraktionen im Krieg gleich stark (48-51 % Siegquote)',
+      'Der Invasionsgegner des Glutsturms heißt jetzt „Die Glutbrut“ (vorher Aschenbrut), damit er nicht mit dem Aschenorden verwechselt wird',
+    ],
+  },
+  {
+    version: '0.9.151',
+    date: '2026-12-16',
+    changes: [
+      'Bild-Pipeline (Tool): neutraler Stil „konzept“ für Fraktions-Stilblätter, erste 6 Stilblätter erzeugt (liegen im Projektordner, noch nicht im Spiel)',
+    ],
+  },
+  {
+    version: '0.9.150',
+    date: '2026-12-16',
+    changes: [
+      'Bild-Pipeline (Tool): Aufruf ohne eigenen Schlüssel in der Claude-Umgebung (--proxy-key), Hinweis auf die harte Ausgabenobergrenze in AI Studio',
+    ],
+  },
+  {
+    version: '0.9.149',
+    date: '2026-12-16',
+    changes: [
+      'Vorbereitung (Tool, noch ohne Bilder): Fraktions-Stilblätter für alle 6 Fraktionen nach den Owner-Archetypen (Diktatur, Maschinen, Kopfgeldjäger, Scavenger, Spirituell, Alien), klar abgegrenzt von den Invasionsgegnern, als fertige Prompts für Google AI Studio',
+    ],
+  },
+  {
+    version: '0.9.148',
+    date: '2026-12-16',
+    changes: [
+      'Vorbereitung (Tool, noch ohne Bilder): Pipeline für KI-Grafik mit Nano Banana (Mengen- und Kostenplan aus den Spieldaten, Probelauf, Ausgabenbremse, Zerschneiden/Freistellen/WebP, Prüfordner mit Freigabe), Konzept in docs/bildgenerierung.md',
+    ],
+  },
+  {
+    version: '0.9.147',
+    date: '2026-12-16',
+    changes: [
+      'Mehr-Saisons-Simulation (Tool): Lauf lässt sich nach Abbruch fortsetzen, Chronik-Zeile des Spielleiters nennt bei erreichtem Wellenlimit mehrere Kompanien statt eines gedeckelten Rekords',
+    ],
+  },
+  {
+    version: '0.9.146',
+    date: '2026-12-16',
+    changes: [
+      'Balancing: Bossmauer abgemildert. Jede verlorene Bossschlacht zermürbt den Gebietsboss stärker (7 % statt 6 %, bis höchstens 80 % statt 70 %), Gelegenheitsspieler mit Auto-Upgrade schaffen Kepler-7 / Fabrikruinen nach rund 21 h statt 27 h',
+      'Balancing: Ein verlorener Basis-Überfall kostet 4 % statt 2 % der Credits (Missionsbeute-Raub unverändert)',
+      'Balancing: Gemischte Trupps bekommen im Gefecht bis zu +9 % gegenüber Einheiten-Monokulturen (je weitere Klasse, ab 5 Klassen voll), damit 5× Techniker/Scharfschütze/Sturmsoldat den gemischten Trupp nicht mehr schlagen',
+    ],
+  },
+  {
+    version: '0.9.145',
+    date: '2026-12-16',
+    changes: [
+      'Karten: Symbole (🚀 Anflug, Orbit-Marken, Flottenmarker) erscheinen jetzt in der Pixel-Schrift statt als System-Emoji',
+    ],
+  },
+  {
+    version: '0.9.144',
+    date: '2026-12-16',
+    changes: [
+      'Karte: eigene Flotten im Anflug sind jetzt sichtbar (🚀 mit Stufe und Restzeit am Zielplaneten), im Orbit zeigt der Ring die stationierten Kreuzer wie bisher',
+      'Playtest: Kurz-Tests mit 60 s Zeitgrenze statt 5 s, Fahrzeug-Probe meldet keine Schein-Ausreißer mehr, Bericht des großen Flotten-Laufs in den Projektdateien',
+    ],
+  },
+  {
+    version: '0.9.143',
+    date: '2026-12-16',
+    changes: [
+      'Frontbericht: Angriffe auf eroberte Planeten (abgewehrt oder geplündert) erscheinen jetzt in der Chronik und im Bericht „Während du weg warst“',
+      'APK: Push-Meldungen kommen auf einem eigenen Kanal („Angriffe und Alarme“) mit hoher Dringlichkeit, Ton und Vibration',
+    ],
+  },
   {
     version: '0.9.142',
     date: '2026-12-16',

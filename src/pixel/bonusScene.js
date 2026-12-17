@@ -566,6 +566,18 @@ export function playEvents(S, list, say) {
       // Klingentanz: Glutspur beim Ausweichen und Gegenschlag zum Gegner
       vs.numbers.push({ x: front.x, y: front.y - 34, text: 'Ausgewichen', color: '#ffb35c', life: 0.8 });
       for (let i = 0; i < 8; i++) vs.particles.push({ x: front.x - 4 + i * 3, y: front.y - 14 - (i % 3) * 5, vx: 60 + i * 12, vy: (Math.random() - 0.5) * 20, life: 0.3, color: i % 2 ? '#ff7a2a' : '#ffd27a', g: 0, soft: true });
+    } else if (e.type === 'dividend') {
+      // Handelsbund: Goldmünze steigt auf, Stapelzähler
+      for (let i = 0; i < 5; i++) vs.particles.push({ x: front.x - 6 + i * 3, y: front.y - 30, vx: (Math.random() - 0.5) * 20, vy: -40 - Math.random() * 20, life: 0.6, color: i % 2 ? '#e8b84a' : '#fff4d6', g: 40, size: 2, soft: true });
+      if (e.amount) vs.numbers.push({ x: front.x, y: front.y - 40, text: `×${Math.round(e.amount)}`, color: '#e8b84a', life: 0.8 });
+    } else if (e.type === 'entrench') {
+      // Schanzwerk: Erdwall wächst vor dem Team
+      say?.('Eingegraben!', 'good');
+      for (let i = 0; i < 14; i++) vs.particles.push({ x: front.x + 10 + (i % 7) * 3, y: groundY - 2, vx: (Math.random() - 0.5) * 10, vy: -20 - Math.random() * 20, life: 0.6, color: i % 2 ? '#9a9660' : '#6b5a3a', g: 60, size: 2, soft: true });
+    } else if (e.type === 'venom') {
+      // Nervengift: magentafarbene Tropfen sickern am Gegner herab
+      for (let i = 0; i < 6; i++) vs.particles.push({ x: ex - 8 + Math.random() * 16, y: ey - eH * (0.3 + Math.random() * 0.5), vx: 0, vy: 12 + Math.random() * 10, life: 0.7, color: i % 2 ? '#ff3d9a' : '#ffd0e8', g: 20, size: 1, soft: true });
+      if (e.amount) vs.numbers.push({ x: ex + 8, y: ey - eH - 4, text: String(Math.round(e.amount)), color: '#ff7ac0', life: 0.8 });
     } else if (e.type === 'stim') {
       say?.('Notfall-Stim!', 'good');
       for (const m of team) for (let i = 0; i < 6; i++) vs.particles.push({ x: m.x, y: m.y - 20, vx: (Math.random() - 0.5) * 40, vy: -30 - Math.random() * 30, life: 0.9, color: '#5dff8f', g: 40, plus: true, soft: true });

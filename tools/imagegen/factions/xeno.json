@@ -1,0 +1,23 @@
+{
+  "id": "xeno",
+  "origin": "xeno",
+  "archetyp": "Alien-Fraktion",
+  "name": "Xeno-Söldner",
+  "kern": "Hochgewachsenes, uraltes Volk, das für Credits kämpft: elegant, ruhig, überlegen; heilt sich selbst, seine Technik ist aus Kristall gewachsen.",
+  "form": "Hohe, schlanke Silhouetten, lange glatte Bögen, kristalline Spitzen und Facetten, schwebende Teile; anmutig und geordnet, nie Schwarm, nie Insekt.",
+  "material": "Glatte, perlmuttartige Haut, Saphir-Kristall, polierte Bronze-Beschläge, Licht, das durch Kristall bricht.",
+  "palette": {
+    "haupt": "#2a3f7a",
+    "schatten": "#1a2650",
+    "licht": "#6f8fd8",
+    "akzent": "#ffc24a",
+    "haut": "#c9d3ea",
+    "kristall": "#f2e6c9"
+  },
+  "merkmal": "Schmaler, hoher Schädel mit Kristallkrone, goldene Lichtadern unter perlmuttfarbener Haut, schwebende Kristallsplitter um Waffen und Antriebe; Triebwerke leuchten golden.",
+  "einheit": "Hochgewachsener Xeno-Krieger mit schmalem Schädel und Kristallkrone, perlmuttfarbene Haut mit goldenen Lichtadern, saphirblaue Kristallrüstung, Lanzengewehr mit schwebendem Kristall.",
+  "fahrzeug": "Schwebender Kristallgleiter ohne Räder, schlanker Saphirrumpf, schwebende Kristallsplitter als Geschütze, goldene Lichtlinien.",
+  "raumschiff": "Elegantes Kristallschiff wie eine lange Klinge aus Saphir, Bronzeringe, goldenes Licht bricht durch den Rumpf, Antrieb als leuchtender Kristallkern.",
+  "station": "Schwebender Kristallturm aus Saphirspitzen um einen goldenen Lichtkern, Bronzeringe, Hangars in Kristallblüten.",
+  "vermeiden": "Nichts Schwarm- oder Insektenhaftes, kein violettes Chitin, kein grünes Gift (das ist die Invasionsbrut); keine bekannten Aliens aus Filmen oder Spielen."
+}
