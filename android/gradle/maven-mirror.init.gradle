@@ -1,0 +1,28 @@
+import org.gradle.api.artifacts.repositories.ArtifactRepository
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+// Route Maven Central requests through Google's official Maven Central mirror
+// to avoid HTTP 429 rate-limiting on shared CI runner IPs.
+def rewriteMavenCentral = { ArtifactRepository repo ->
+    if (repo instanceof MavenArtifactRepository) {
+        def urlStr = repo.url?.toString()
+        if (urlStr != null && (
+            urlStr.startsWith("https://repo.maven.apache.org/maven2") ||
+            urlStr.startsWith("http://repo.maven.apache.org/maven2") ||
+            urlStr.startsWith("https://repo1.maven.org/maven2") ||
+            urlStr.startsWith("http://repo1.maven.org/maven2")
+        )) {
+            repo.setUrl("https://maven-central.storage-download.googleapis.com/maven2")
+        }
+    }
+}
+
+beforeSettings { settings ->
+    settings.pluginManagement.repositories.all(rewriteMavenCentral)
+    settings.dependencyResolutionManagement.repositories.all(rewriteMavenCentral)
+}
+
+allprojects { project ->
+    project.buildscript.repositories.all(rewriteMavenCentral)
+    project.repositories.all(rewriteMavenCentral)
+}
