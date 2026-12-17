@@ -1,6 +1,16 @@
-export const APP_VERSION = '0.9.160';
+export const APP_VERSION = '0.9.161';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.161',
+    date: '2026-12-17',
+    changes: [
+      'Neue Grafik: Schilde, Kuppeln und Barrieren nehmen die Farbe der Fraktion an (Legion rot, Orden gold, Syndikat magenta usw.).',
+      'Fahrzeuge stehen jetzt sichtbar im Hintergrund über dem Team und werden nicht mehr verdeckt; die Begleitfahrzeuge stehen daneben.',
+      'Nur noch Jetpack-Figuren schweben in der Luft; alle anderen stehen am Boden.',
+      'Neuer Schaukasten (galerie.html): alle Fraktionen mit 12 Klassen, 15 Fahrzeuge groß und alle Klasseneffekte einzeln abspielbar.',
+    ],
+  },
   {
     version: '0.9.160',
     date: '2026-12-17',

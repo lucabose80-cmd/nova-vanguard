@@ -6,10 +6,11 @@
 // Gezeichnet wird weich in voller Auflösung (softFx.js), nicht in Spielpixeln.
 // Gegen Überladung: feste Plätze (Abzeichen-Leiste über dem Kopf, ein Bodenband,
 // Gegner-Markierungen an getrennten Stellen) und eine Dämpfung, je mehr gleichzeitig läuft.
+import { T } from './hd/theme.js';
 import { drawShield, drawStar } from './bonusFx.js';
 import { glow, softEllipse, glowLine, strokePath, glowArc, roundRect, boltPts, rgba } from './softFx.js';
 
-const CLASS_COLOR = { soldier: '#ff9e3d', guardian: '#6ec8ff', medic: '#5dff8f', sniper: '#ff3d3d', hunter: '#c9a24a', engineer: '#ffd24d' };
+const CLASS_COLOR = { soldier: '#ff9e3d', guardian: T('#6ec8ff'), medic: '#5dff8f', sniper: '#ff3d3d', hunter: '#c9a24a', engineer: '#ffd24d' };
 
 /** Aktive Bonus-IDs als Set (s:… Synergie, t:… Eigenschaft, v:… Fahrzeug, x:… weitere). */
 export function bonusFlags(bonus) {
@@ -195,7 +196,7 @@ export function fxFront(ctx, S) {
   if (bigShield) {
     vs.domeFlash = Math.max(0, (vs.domeFlash ?? 0) - dt);
     const strength = has(S, 's:guardian') ? 1 : 0.45;
-    if (!vs.hd) drawShield(ctx, front.x + 22, groundY, t, strength, vs.domeFlash, '#6ec8ff', front.y - 18, c);
+    if (!vs.hd) drawShield(ctx, front.x + 22, groundY, t, strength, vs.domeFlash, T('#6ec8ff'), front.y - 18, c);
   }
 
   // Schildgenerator: Barriere-Blasen um jede Figur. Füllung zeigt den Barriere-Vorrat,
@@ -204,7 +205,7 @@ export function fxFront(ctx, S) {
     const bar = S.battle?.barrier;
     const fill = bar && bar.max > 0 ? Math.max(0, Math.min(1, bar.hp / bar.max)) : 1;
     if (vs.barrierFill != null && vs.barrierFill > 0.02 && fill <= 0.02) {
-      for (const m of team) for (let i = 0; i < 10; i++) vs.particles.push({ x: m.x + (Math.random() - 0.5) * 16, y: m.y - 15 + (Math.random() - 0.5) * 30, vx: (Math.random() - 0.5) * 60, vy: (Math.random() - 0.5) * 60, life: 0.4, color: '#9fe0ff', g: 80, soft: true });
+      for (const m of team) for (let i = 0; i < 10; i++) vs.particles.push({ x: m.x + (Math.random() - 0.5) * 16, y: m.y - 15 + (Math.random() - 0.5) * 30, vx: (Math.random() - 0.5) * 60, vy: (Math.random() - 0.5) * 60, life: 0.4, color: T('#9fe0ff'), g: 80, soft: true });
     }
     vs.barrierFill = fill;
     if (fill > 0.02) {
@@ -216,13 +217,13 @@ export function fxFront(ctx, S) {
         ctx.translate(cx, cy);
         ctx.scale(9, 17);
         const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-        g.addColorStop(0, rgba('#9fe0ff', 0));
-        g.addColorStop(0.7, rgba('#9fe0ff', (0.03 + fill * 0.07) * k));
-        g.addColorStop(1, rgba('#9fe0ff', (0.12 + fill * 0.22) * k));
+        g.addColorStop(0, rgba(T('#9fe0ff'), 0));
+        g.addColorStop(0.7, rgba(T('#9fe0ff'), (0.03 + fill * 0.07) * k));
+        g.addColorStop(1, rgba(T('#9fe0ff'), (0.12 + fill * 0.22) * k));
         ctx.fillStyle = g;
         ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
-        glowArc(ctx, cx, cy, 9, 17, 0, Math.PI * 2, '#bfeaff', (0.25 + fill * 0.4) * k, 0.45);
+        glowArc(ctx, cx, cy, 9, 17, 0, Math.PI * 2, T('#bfeaff'), (0.25 + fill * 0.4) * k, 0.45);
         const a = t * 2.4 + m.x;
         glowArc(ctx, cx, cy, 9, 17, a, a + 0.5, '#ffffff', (0.5 + fill * 0.4) * k, 0.8);
       }
@@ -251,15 +252,15 @@ export function fxFront(ctx, S) {
   if (has(S, 't:shieldDrone')) {
     const dx = front.x + 10, dy = front.y - 38 + Math.sin(t * 3) * 1.5;
     const wx = front.x + 15, wTop = front.y - 32;
-    strokePath(ctx, [[dx, dy + 2], [wx, wTop]], '#3ee0ff', 0.3 * c, 0.4);
-    strokePath(ctx, [[dx, dy + 2], [wx, groundY]], '#3ee0ff', 0.3 * c, 0.4);
+    strokePath(ctx, [[dx, dy + 2], [wx, wTop]], T('#3ee0ff'), 0.3 * c, 0.4);
+    strokePath(ctx, [[dx, dy + 2], [wx, groundY]], T('#3ee0ff'), 0.3 * c, 0.4);
     roundRect(ctx, dx - 3.5, dy - 0.5, 7, 3, 1.2, '#5a6a80');
-    glow(ctx, dx, dy + 1, 3, '#3ee0ff', 0.9);
+    glow(ctx, dx, dy + 1, 3, T('#3ee0ff'), 0.9);
     const flick = 0.8 + Math.sin(t * 20) * 0.1;
     const g = ctx.createLinearGradient(0, wTop, 0, groundY);
-    g.addColorStop(0, rgba('#3ee0ff', 0.15 * c));
-    g.addColorStop(0.5, rgba('#3ee0ff', 0.55 * c * flick));
-    g.addColorStop(1, rgba('#3ee0ff', 0.25 * c));
+    g.addColorStop(0, rgba(T('#3ee0ff'), 0.15 * c));
+    g.addColorStop(0.5, rgba(T('#3ee0ff'), 0.55 * c * flick));
+    g.addColorStop(1, rgba(T('#3ee0ff'), 0.25 * c));
     ctx.save();
     ctx.fillStyle = g;
     ctx.beginPath();
@@ -309,8 +310,8 @@ export function fxFront(ctx, S) {
       if (m.c.classId === 'engineer') spots.push([m.x + 11, groundY - 4]);
       if ((m.c.traits ?? []).some((x) => x.endsWith('Drone')) || m.c.subclassId === 'dronedoc') spots.push([m.x - 9, m.y - 28]);
       for (const [sx, sy] of spots) {
-        glow(ctx, sx, sy, 7, '#3ee0ff', (0.45 + Math.sin(t * 6 + sx) * 0.2) * c);
-        if (Math.random() < dt * 8 * c) vs.particles.push({ x: sx, y: sy, vx: (Math.random() - 0.5) * 40, vy: -20 - Math.random() * 20, life: 0.3, color: Math.random() < 0.5 ? '#ffd24d' : '#3ee0ff', g: 120, soft: true, size: 1 });
+        glow(ctx, sx, sy, 7, T('#3ee0ff'), (0.45 + Math.sin(t * 6 + sx) * 0.2) * c);
+        if (Math.random() < dt * 8 * c) vs.particles.push({ x: sx, y: sy, vx: (Math.random() - 0.5) * 40, vy: -20 - Math.random() * 20, life: 0.3, color: Math.random() < 0.5 ? '#ffd24d' : T('#3ee0ff'), g: 120, soft: true, size: 1 });
       }
     }
   }
@@ -447,7 +448,7 @@ export function fxEnemy(ctx, S) {
     st[m.c.id] = (st[m.c.id] ?? Math.random()) + dt;
     if (st[m.c.id] > 0.45) {
       st[m.c.id] = 0;
-      vs.projectiles.push({ x: m.x - 6, y: m.y - 28, delay: 0, color: '#3ee0ff', speed: 280, dmg: null, vy: (cy - (m.y - 28)) / Math.max(20, cx - m.x) * 280 });
+      vs.projectiles.push({ x: m.x - 6, y: m.y - 28, delay: 0, color: T('#3ee0ff'), speed: 280, dmg: null, vy: (cy - (m.y - 28)) / Math.max(20, cx - m.x) * 280 });
     }
   }
 }
@@ -543,7 +544,7 @@ export function playEvents(S, list, say) {
     if (seen.size > 200) seen.clear();
     if (e.type === 'intercept' || e.type === 'intercepted') {
       // Schilddrohne fängt Geschosse ab
-      for (let i = 0; i < 8; i++) vs.particles.push({ x: front.x + 15, y: front.y - 30 + Math.random() * 28, vx: 20 + Math.random() * 30, vy: (Math.random() - 0.5) * 40, life: 0.3, color: i % 2 ? '#3ee0ff' : '#ffffff', g: 0, soft: true });
+      for (let i = 0; i < 8; i++) vs.particles.push({ x: front.x + 15, y: front.y - 30 + Math.random() * 28, vx: 20 + Math.random() * 30, vy: (Math.random() - 0.5) * 40, life: 0.3, color: i % 2 ? T('#3ee0ff') : '#ffffff', g: 0, soft: true });
     } else if (e.type === 'barrier') {
       // Barriere schluckt einen Treffer: Blasen leuchten kurz auf
       vs.barrierHit = 0.3;

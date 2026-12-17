@@ -196,7 +196,7 @@ export function hdVehicle(id) {
  */
 export function hdVehicleGeom(id, v, x, y, { hover = false, kick = 0, k = 1 } = {}) {
   const spec = VEH_SIZE[id] ?? { w: 50 };
-  const s = ((spec.h ? spec.h / v.m.h : spec.w / v.m.w)) * k;
+  const s = ((spec.h ? spec.h / v.m.h : spec.w / v.m.w)) * k * 1.2;
   const w = v.m.w * s, h = v.m.h * s;
   const bottom = hover ? y + h / 2 : y;
   const cx = x - kick * 2;
@@ -215,3 +215,9 @@ export function drawHdVehicle(ctx, id, v, x, y, { hover = false, kick = 0, tilt 
   ctx.restore();
   return { x: mx, y: my, w, h };
 }
+
+/** Für die Galerie (galerie.html): alle Figuren-IDs, Laden einer Figur, Ladezustand. */
+export const hdFigureIds = () => Object.keys(S.rigs);
+export const hdLoadFigure = (id) => loadFigure(id);
+export const hdFigureLoaded = (id) => !!S.loaded[id];
+export const hdVehicleIds = () => Object.keys(VEH_SIZE);
