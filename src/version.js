@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.158';
+export const APP_VERSION = '0.9.159';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.159',
+    date: '2026-12-17',
+    changes: [
+      'Android-APK über GitHub Actions & App-Hub: fest signierte Release-APK (NovaVanguard.apk unter Release android-latest) direkt über die Hub-App installier- und aktualisierbar.',
+      'Einheitlicher zentrierter Update-Screen in der APK für neue APK-Versionen (Browser-Download über App-Hub) und geladene OTA-Updates, inklusive automatischer Prüfung beim Start, Resume und Netz-Rückkehr sowie manueller Suche in den Optionen.',
+    ],
+  },
   {
     version: '0.9.158',
     date: '2026-12-17',

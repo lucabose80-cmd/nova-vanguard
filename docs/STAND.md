@@ -155,11 +155,12 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Angriffe auf Mitspieler über Firestore: Bis die neuen Regeln in der Firebase-Konsole veröffentlicht sind, fehlen Schreibrechte (Owner-Schritt, siehe Offen-Liste).
 
 ### 3.12 Android-APK und Updates
-- Capacitor-Hülle (`android/`, appId `de.novavanguard.app`), Homescreen-Widgets (`NovaWidget`, `RunWidget`, `WarWidget`, PR 70, v0.9.50).
-- Eigene OTA-Updates: `scripts/ota-bundle.mjs` (zip + SHA-256 im Manifest), `vercel.json` (CORS, no-store), `src/native/ota.js` (Capgo, Neuladen nur auf Tipp), `OtaUpdate.jsx` (PR 86, v0.9.60).
+- Capacitor-Hülle (`android/`, appId `de.novavanguard.app`), Homescreen-Widgets (`NovaWidget`, `RunWidget`, `WarWidget`, PR 70, v0.9.50) und `openExternalUrl` in `NovaWidgetPlugin.java`.
+- Eigene OTA-Updates: `scripts/ota-bundle.mjs` (zip + SHA-256 im Manifest), `vercel.json` (CORS, no-store), `src/native/ota.js` (Capgo, `kill`-Delay + Neuladen nur auf Tipp, Resume/Online-Check), `src/native/apkUpdate.js` (`@capacitor/app`, App-Hub-API `https://app-hub-nu-lemon.vercel.app`, Start-/Resume-/Online-Check, Back-Button-Schutz).
+- Einheitlicher, zentrierter Update-Screen (`src/components/OtaUpdate.jsx` als blockierendes Top-Layer-`<dialog>` für APK- und OTA-Updates) und Versions-Sheet in `SettingsPanel.jsx` (installierte APK-Version, kombinierte Update-Suche, direkter App-Hub-Link).
+- Signierte Release-APK & App-Hub (v0.9.159): `.github/workflows/build-android-apk.yml` baut bei nativen Änderungen auf `main` oder manuell (`workflow_dispatch`) die fest signierte `NovaVanguard.apk` (`versionCode = 100 + github.run_number`) und veröffentlicht sie auf GitHub Release `android-latest` für App-Hub. `playtest.yml` bleibt manuell.
 - OTA-Nummer und Anzeige in den Optionen (PR 65, v0.9.45).
 - Native Google-Anmeldung für die APK (PR 145).
-- **APK-Builds laufen nicht mehr automatisch.** GitHub Actions ist abgeschaltet (Owner-Vorgabe: nie Kontingent verbrauchen). Die Workflows `android.yml` und `playtest.yml` starten nur noch von Hand, und `gh workflow disable` ist gesetzt. Eine signierte Release-APK braucht einen anderen Weg.
 
 ### 3.13 Balancing und Tests
 - Zielkurve (aktiv): Gebiet 1 ~20 Min., Gebiet 2 ~35 Min., Gebiet 3 ~1,5 h, Gebiet 4 ~2,5 h, Gebiet 5 ~4 h, Kepler-7 ~9 h (`balancing.md`, `progress-curve.md`).
@@ -291,7 +292,7 @@ Noch offen:
 ### 6.2 Vorhandene Offen-Punkte aus den Projektnotizen
 - Owner-Schritte Firebase: autorisierte Domain `nova-vanguard.vercel.app` eintragen, Google und Anonym aktivieren, neue `firestore.rules` veröffentlichen (Datei `firestore-regeln-0.9.113.rules` im Projektordner).
 - Owner-Schritte Push/APK: SHA-1, `google-services.json`, Dienstkonto für `api/push.js`, APK lokal bauen (`docs/push-und-apk-anmeldung.md`).
-- Signierte Release-APK und Widget-Test auf echtem Gerät.
+- ~~Signierte Release-APK~~ (v0.9.159: `build-android-apk.yml` + `android-latest` + App-Hub-Anbindung); offen: Widget- und Update-Screen-Test auf echtem Gerät.
 - Fremde Planetenbesitze auf der Karte noch nicht sichtbar.
 - Späteinsteiger-Fairness: Zeitdehnung als Hebel für den Neustart nach Invasion offen (Level-Deckel 15/50 vorhanden).
 - Telemetrie-Entscheidung: Owner hat auf Opt-out umgestellt (standardmäßig an, Hinweis einmal, Abschalten in den Optionen). Offen ist nur, ob Zähler ganz ohne Schalter laufen sollen.
@@ -344,3 +345,4 @@ Noch offen:
 - 2026-12-16 (0.9.156): Neue Grafik Etappe 1 im Spiel: handgezeichnete Teile-Figuren (12 Unterklassen, Rostwüsten-Gegner, Varok) und Hintergrund für Kepler-7 · Rostwüste, Gelenke automatisch aus dem ganzen Bild (`rig_fit.py`), geworfene Falle, Schalter in den Optionen. 33 Bilder, ca. 1,75 $. Offen: Basis-Gebäude im Kampf noch Pixelgrafik, weitere Gebiete, Schiffe, Karten, Zwischensequenzen.
 - 2026-12-17 (0.9.157): Neue Grafik auf Ganzfiguren umgestellt (Owner: Kopf schwebt, Arm hinter Körper). Figuren aus dem ganzen Bild, nur Beine bewegen sich; `figur_build.py`, `figur.js`; `rig.js` entfernt. Zeilenraster und Pixel-Basis in der Rostwüste aus.
 - 2026-12-17 (0.9.158): Neue Grafik Etappe 2: 96 Fraktions-Figuren (9 Fraktionen x 12 Klassen, Ganzfiguren, Laden bei Bedarf), Klasseneffekte aller 12 Unterklassen und Schildwall-Bögen (`classFx.js`), Hit-Stop und Wackeln. Stand: siehe 3.18.
+- 2026-12-17 (0.9.159): Android-APK-Build & App-Hub-Anbindung (wie AniTracker/Aufgabenliste): `.github/workflows/build-android-apk.yml` veröffentlicht signierte `NovaVanguard.apk` unter `android-latest`, `@capacitor/app` + `openExternalUrl` in `NovaWidgetPlugin.java`, `src/native/apkUpdate.js`, `kill`-Delay + Resume/Online-Checks in `src/native/ota.js`, einheitlicher zentrierter Update-Screen (`src/components/OtaUpdate.jsx`, Top-Layer-`<dialog>`) und APK-Check im Versions-Sheet (`SettingsPanel.jsx`).
