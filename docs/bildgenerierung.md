@@ -185,6 +185,15 @@ Owner-Entscheid (2026-12-16): Stil „Handgezeichnet neu“ (`h2`) mit Teile-Ani
 - **Prüfen:** `tools/hd/vorschau.html` (alle Figuren neben ihrem ganzen Bild, `?state=&a=&t=&ganz=&only=`), Test `src/pixel/hd/rig.test.js`.
 - **Offen für die nächsten Etappen:** Basis-Gebäude im Kampf sind noch Pixelgrafik; weitere Gebiete und Fraktions-Varianten der Crew; Gegner anderer Gebiete; Schiffe; Karten; Zwischensequenzen. Kleinigkeiten: Pistolen von Drohnenarzt und Saboteur in der Ruhepose verdeckt, Gewehr des Spähers liegt quer.
 
+### Ganzfiguren statt Einzelteile (0.9.157)
+
+Owner 2026-12-17 nach dem Test auf dem Handy: Kopf schwebt, Arm liegt hinter dem Körper (z. B. Plünderer). Ursache: Die Teile-Bögen sind eigene KI-Bilder und passen nie genau zum ganzen Bild; die automatische Ausrichtung (`rig_fit.py`) trifft nicht bei jeder Figur.
+
+- **Neu:** `tools/imagegen/figur_build.py` baut jede Figur aus ihrem **ganzen** Bild (`<quelle>-ganz.png`). Es wird nur an der Hüfte geschnitten: `fig-<id>-oben.webp` (Oberkörper mit Kopf, Armen, Waffe; unten weich ausgeblendet) und `fig-<id>-beinL/beinR.webp`. Die Beine werden von den Füßen nach oben verfolgt; Schild, Waffen und Hände, die ein Bein berühren, bleiben am Oberkörper. Ruhepose = exakt das ganze Bild. Kennpunkte (Mündung, Hand, Kopf) aus dem Umriss, Ausnahmen in `MUZZLE`/`TOP`. Ausgabe `figuren.json`.
+- **Spiel:** `src/pixel/hd/figur.js` (Posen: Atmen, Laufen mit schwingenden Beinen, Rückstoß, Wurf, Treffer, Fallen), `hdScene.js` lädt `figuren.json`. `rig.js` entfällt. Test `src/pixel/hd/figur.test.js`.
+- Arme bewegen sich nicht mehr einzeln; Wucht kommt aus Rückstoß, Effekten und Treffern. Einzelteile bleiben als Material in `out/teile/` (`spiel_build.py`), falls später einzelne Arme animiert werden sollen.
+- In der neuen Grafik kein Zeilenraster über der Szene (`.arena-hd`) und keine Pixel-Basis außer während eines Überfalls.
+
 ## Fraktions-Stilblätter (v0.9.149)
 
 Owner 2026-12-16: erst je Fraktion ein Stilblatt, dann Stil anpassen und erweitern. **Sci-Fi statt Realwelt-Vorbilder**, keine Kopien bekannter Filme oder Spiele.

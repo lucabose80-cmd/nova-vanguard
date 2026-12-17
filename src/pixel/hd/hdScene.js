@@ -2,7 +2,7 @@
 // Lädt Figuren und Hintergrund aus public/art/h2/ erst, wenn sie gebraucht werden, und zeichnet sie in die
 // bestehende Kampfszene (PixelBattle). Spiellogik, Treffer und Effekte bleiben unverändert.
 // Schalter in den Optionen (localStorage), Standard: an.
-import { buildRig, poseFor, drawRig, pointOf } from './rig.js';
+import { buildFig, poseFig, drawFig, pointFig } from './figur.js';
 
 const LS_KEY = 'nova-vanguard-hd-art';
 const listeners = new Set();
@@ -27,7 +27,7 @@ export const ENEMY_FIG = { scrapbot: 'scrapbot', scrapGunner: 'scrapGunner', rai
 const BASE = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/');
 const url = (n) => `${BASE}art/h2/${n}`;
 
-const S = { state: 'idle', meta: null, rigs: {}, imgs: {}, bg: null, falle: {} };
+const S = { state: 'idle', meta: null, rigs: {}, imgs: {}, bg: null, falle: {} }; // rigs = Ganzfiguren (figur.js)
 
 function loadImg(src) {
   return new Promise((res) => {
@@ -45,16 +45,15 @@ export function hdReady() {
     S.state = 'loading';
     (async () => {
       try {
-        const meta = await (await fetch(url('rig.json'))).json();
+        const meta = await (await fetch(url('figuren.json'))).json();
         S.meta = meta;
         const jobs = [];
         for (const id of Object.keys(meta)) {
-          if (id.startsWith('_')) continue;
-          const R = buildRig(id, meta);
-          if (!R) continue;
-          S.rigs[id] = R;
+          const F = buildFig(id, meta);
+          if (!F) continue;
+          S.rigs[id] = F;
           S.imgs[id] = {};
-          for (const n of Object.keys(R.parts)) jobs.push(loadImg(url(`${id}-${n}.webp`)).then((im) => { S.imgs[id][n] = im; }));
+          for (const n of F.pieces) jobs.push(loadImg(url(`fig-${id}-${n}.webp`)).then((im) => { S.imgs[id][n] = im; }));
         }
         for (const n of ['zu', 'offen', 'geschnappt']) jobs.push(loadImg(url(`falle-${n}.webp`)).then((im) => { S.falle[n] = im; }));
         jobs.push(loadImg(url('bg-rostwueste.webp')).then((im) => { S.bg = im; }));
@@ -114,33 +113,22 @@ export function hdShadow(ctx, x, y, w) {
 }
 
 /**
- * Figur zeichnen. state: idle | walk | attack | hurt | death; a = Zeit im Zustand; size = Höhe in Szenenpixeln.
- * Gibt Kennpunkte zurück (Mündung, Mitte, Kopf) für Geschosse und Zahlen.
+ * Figur zeichnen. state: idle | walk | attack | throw | hurt | death; a = Zeit im Zustand; size = Höhe in Szenenpixeln.
  */
-export function drawHdFigure(ctx, id, { x, y, size, state = 'idle', a = 0, t = 0, ph = 0, white = false, alpha = 1, trap = 'hand' }) {
-  const R = S.rigs[id];
-  if (!R) return null;
-  const scale = size / R.height;
-  const pose = poseFor(R, state, a, t, ph);
-  const hide = id === 'trapper' ? new Set(['falle']) : null;
-  drawRig(ctx, R, S.imgs[id], pose, x, y, scale, { white, alpha, hide });
-  if (id === 'trapper' && trap === 'hand' && S.falle.zu) {
-    const h = pointOf(R, pose, R.hand, x, y, scale);
-    const im = S.falle.zu;
-    const k = (size * 0.2) / im.width;
-    ctx.save();
-    ctx.globalAlpha *= alpha;
-    ctx.drawImage(im, h.x - im.width * k / 2, h.y - im.height * k * 0.3, im.width * k, im.height * k);
-    ctx.restore();
-  }
-  return { pose, scale, R };
+export function drawHdFigure(ctx, id, { x, y, size, state = 'idle', a = 0, t = 0, ph = 0, white = false, alpha = 1 }) {
+  const F = S.rigs[id];
+  if (!F) return null;
+  const scale = size / F.height;
+  const pose = poseFig(F, state, a, t, ph);
+  drawFig(ctx, F, S.imgs[id], pose, x, y, scale, { white, alpha });
+  return { pose, scale, F };
 }
 
-/** Kennpunkt (muzzle, center, headTop) einer gezeichneten Figur in Szenenkoordinaten. */
+/** Kennpunkt (muzzle, hand, center, headTop) einer Figur in Ruhe, in Szenenkoordinaten. */
 export function hdPoint(id, which, x, y, size) {
-  const R = S.rigs[id];
-  if (!R) return { x, y: y - size / 2 };
-  return pointOf(R, poseFor(R, 'idle', 0, 0), R[which], x, y, size / R.height);
+  const F = S.rigs[id];
+  if (!F) return { x, y: y - size / 2 };
+  return pointFig(F, poseFig(F, 'idle', 0, 0), F[which], x, y, size / F.height);
 }
 
 /** Falle in einem Zustand zeichnen (am Boden). */

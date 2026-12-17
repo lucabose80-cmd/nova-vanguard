@@ -20,6 +20,8 @@ import math  # noqa: E402
 
 RAW = os.path.join(HERE, 'out', 'raw')
 DST = os.path.join(HERE, '..', '..', 'public', 'art', 'h2')
+# Einzelteile werden im Spiel nicht mehr genutzt (Ganzfiguren, figur_build.py); sie bleiben als Material in out/teile/
+TEILE = os.path.join(HERE, 'out', 'teile')
 SCALE = 0.2   # 2K-Bogen -> Figur ca. 350 px hoch: scharf bis etwa 6-fache Spielpixel
 Q = 82
 SKIP = '_'    # Fläche verwerfen (doppelte Teile)
@@ -62,7 +64,7 @@ def figure(fid, src, names, meta):
         rgb = despill(im[y:y + h, x:x + w], al)
         img = Image.fromarray(np.dstack([rgb, tighten(al)]), 'RGBA')
         img = img.resize((max(1, round(w * SCALE)), max(1, round(h * SCALE))), Image.LANCZOS)
-        img.save(os.path.join(DST, f'{fid}-{pn}.webp'), 'WEBP', quality=Q)
+        img.save(os.path.join(TEILE, f'{fid}-{pn}.webp'), 'WEBP', quality=Q)
         top, bot = ends(al > 128)
         out[pn] = {'w': img.width, 'h': img.height, 'oben': [round(top[0] * SCALE), round(top[1] * SCALE)], 'unten': [round(bot[0] * SCALE), round(bot[1] * SCALE)],
                    'rows': profile(al > 128)}
@@ -207,6 +209,7 @@ def profile(mask, n=20):
 
 def main():
     os.makedirs(DST, exist_ok=True)
+    os.makedirs(TEILE, exist_ok=True)
     meta = {'_scale': SCALE}
     for fid, (src, names) in FIGS.items():
         figure(fid, src, names, meta)
@@ -225,7 +228,7 @@ def main():
     for name, src in BGS.items():
         img = Image.open(os.path.join(RAW, f'{src}.png')).convert('RGB')
         img.resize((1280, round(1280 * img.height / img.width)), Image.LANCZOS).save(os.path.join(DST, f'bg-{name}.webp'), 'WEBP', quality=78)
-    with open(os.path.join(DST, 'rig.json'), 'w') as f:
+    with open(os.path.join(TEILE, 'rig.json'), 'w') as f:
         json.dump(meta, f, separators=(',', ':'))
     total = sum(os.path.getsize(os.path.join(DST, n)) for n in os.listdir(DST))
     print(f'{len(os.listdir(DST))} Dateien, {total // 1024} KB')
