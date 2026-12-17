@@ -263,3 +263,6 @@ Bedienung:
 | 3 | **Gemalte Konzeptkunst** (halbrealistisch, Pinselstrich) | stimmungsvoll, filmisch, stark für Zwischensequenzen | klein schlechter lesbar, Teile-Animation sichtbarer, Konsistenz schwerer |
 
 Empfehlung: **Stil 2**, weil er am Handy am besten lesbar ist und die Teile-Animation dort am natürlichsten wirkt. Die Prompts für alle drei liegen in `tools/imagegen/styles/`.
+
+## Fahrzeuge (v0.9.160)
+`node tools/imagegen/vehikel.mjs --live --proxy-key [--redo --only id]` erzeugt 15 Fahrzeugbilder (16:9, Magenta-Hintergrund), `python3 tools/imagegen/vehikel_build.py` keyt sie nach `public/art/h2/veh-<id>.webp` + `vehikel.json` (Größe, Mündung, Fuß). Kosten ~0,8 $.

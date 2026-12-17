@@ -15,8 +15,8 @@ import { bonusFlags, fxBack, fxFront, fxEnemy, fxSky, stepAirBomb, decorateShot,
 import { drawBase, startRaid, drawRaid } from './baseScene.js';
 import { baseTier, defenders as baseDefenders } from '../game/base.js';
 import { charStats, teamMembers, armyList, SPAWN_DELAY } from '../game/engine.js';
-import { hdArtEnabled, hdRegion, hdReady, figFor, figClass, enemyFig, drawHdBg, drawHdFigure, hdPoint, hdShadow, drawTrap, HD_SIZE } from './hd/hdScene.js';
-import { createCfx, cfxFire, cfxStep, cfxDraw, cfxAmbient } from './hd/classFx.js';
+import { hdArtEnabled, hdRegion, hdReady, figFor, figClass, enemyFig, drawHdBg, drawHdFigure, hdPoint, hdShadow, drawTrap, hdVehicle, hdVehicleGeom, drawHdVehicle, HD_SIZE } from './hd/hdScene.js';
+import { createCfx, cfxFire, cfxStep, cfxDraw, cfxAmbient, cfxBack, cfxDomeHit } from './hd/classFx.js';
 
 // Logische Höhe der Szene in Pixelart-Pixeln. Die Breite ergibt sich aus dem Platz.
 const LOGICAL_H = 112;
@@ -176,9 +176,16 @@ export default function PixelBattle({ game }) {
       const fighting = !recovering && !traveling && b.enemy.hp > 0;
       const boss = b.enemy.boss;
 
+      const hd = hdArtEnabled() && hdRegion(g.location) && hdReady();
+      vs.hd = hd;
+      // Neue Grafik: Zonen- und Gebietswechsel per kurzer Schwarzblende statt Laufen und Fahrzeug-Einfahrt
+      const zoneKey = `${g.location.planet}/${g.location.region}/${g.location.zone}`;
+      if (hd && vs.zoneKey && vs.zoneKey !== zoneKey) vs.fade = { t: 0 };
+      vs.zoneKey = zoneKey;
+
       // Gebietswechsel mit Fahrzeug: Bild der alten Szene merken, Fahrzeug fährt in die neue
       const locKey = `${g.location.planet}/${g.location.region}`;
-      if (vs.locKey && vs.locKey !== locKey && g.vehicles?.active && !vs.trans) {
+      if (!hd && vs.locKey && vs.locKey !== locKey && g.vehicles?.active && !vs.trans) {
         vs.trans = { t: 0, snap: snapshotCanvas(canvas), vid: g.vehicles.active };
       }
       vs.locKey = locKey;
@@ -193,7 +200,6 @@ export default function PixelBattle({ game }) {
       const enemyMelee = CHARACTERS[enemyRigName]?.stance === 'melee';
       const eScale = boss ? 2 : 1;
       // Neue Grafik (handgezeichnete Teile-Figuren), sobald geladen; sonst Pixel-Figuren
-      const hd = hdArtEnabled() && hdRegion(g.location) && hdReady();
       // Neue Grafik: kein Zeilenraster über der gezeichneten Szene (CSS .arena-hd)
       if (hd !== vs.hdOn) { vs.hdOn = hd; wrap.closest('.arena')?.classList.toggle('arena-hd', hd); }
       const eFig = hd ? enemyFig(enemyRigName, boss) : null;
@@ -216,7 +222,7 @@ export default function PixelBattle({ game }) {
       if (boss && !vs.lastBoss) vs.shake = 0.4;
       vs.lastBoss = boss;
 
-      if (traveling) vs.scroll += 40 * dt;
+      if (traveling && !hd) vs.scroll += 40 * dt;
 
       // Team-Positionen (Wächter vorne)
       const members = [...teamMembers(g)].sort((a, c) => FRONT_ORDER[c.classId] - FRONT_ORDER[a.classId]);
@@ -230,7 +236,7 @@ export default function PixelBattle({ game }) {
       const startX = baseX + reserve;
       const team = members.map((c, i) => {
         const rig = rigFor(c);
-        const fly = rig.flying && !recovering ? 14 + Math.round(Math.sin(vs.t * 2.5 + i) * 1.5) : 0;
+        const fly = rig.flying && !recovering ? (hd ? 22 + Math.sin(vs.t * 2.2 + i) * 2 : 14 + Math.round(Math.sin(vs.t * 2.5 + i) * 1.5)) : 0;
         return { c, x: startX + i * spacing, y: groundY - (i % 2 ? 0 : 2) - fly, ground: groundY - (i % 2 ? 0 : 2), rig, fly };
       });
       const front = team[team.length - 1];
@@ -249,7 +255,7 @@ export default function PixelBattle({ game }) {
       const eW = hd ? eSize * 0.45 : 14 * eScale;
       const eH = hd ? eSize : 30 * eScale;
       const spot = Math.max(front ? front.x + 28 + eW / 2 : 60, W - eW - 8);
-      const enter = traveling ? b.spawnIn / SPAWN_DELAY : 0;
+      const enter = traveling && !hd ? b.spawnIn / SPAWN_DELAY : 0;
       const ex = spot + enter * (W + 20 - spot);
       const ey = groundY;
       vs.enemyPos = { x: ex, y: ey, w: eW, h: eH, rig: enemyRig, scale: eScale, hdFig: eFig, size: eSize };
@@ -316,7 +322,9 @@ export default function PixelBattle({ game }) {
               for (const o of team) vs.particles.push({ x: o.x, y: o.y - 30, vx: 0, vy: -14, life: 0.8, color: '#5dff8f', g: 0, plus: true });
             } else {
               const mz0 = veh.muzzle ?? [14, -30];
-              const mz = [mz0[0] * veh.scale, mz0[1] * veh.scale];
+              let mz = [mz0[0] * veh.scale, mz0[1] * veh.scale];
+              const hv = hd ? hdVehicle(vid) : null;
+              if (hv) { const gm = hdVehicleGeom(vid, hv, vPos.x, vPos.y, { hover: !!veh.hover }); mz = [gm.mx - vPos.x, gm.my - vPos.y]; }
               vs.projectiles.push({ x: vPos.x + mz[0], y: vPos.y + mz[1], delay: 0, color: vid === 'gunship' ? '#ff5c3d' : vid === 'dropship' ? '#ff9a3d' : vid === 'carrier' ? '#3dd6e8' : vid === 'bike' ? '#3dffb0' : vid === 'artillery' ? '#ffcf3d' : vid === 'miner' ? '#ff7a1a' : '#ffd24d', speed: vid === 'miner' ? 220 : 300, big: vid === 'stomper' || vid === 'miner' || vid === 'artillery', dmg: null, vy: (vid === 'gunship' || vid === 'dropship' || vid === 'carrier') ? (ey - 14 - (vPos.y + mz[1])) / Math.max(20, ex - vPos.x) * 300 : 0 });
             }
           }
@@ -454,7 +462,7 @@ export default function PixelBattle({ game }) {
             vs.shake = Math.max(vs.shake, 0.45);
           }
           if (boss && (h.kind === 'melee' || h.kind === 'blast')) vs.shake = Math.max(vs.shake, 0.2);
-          if (shieldUp && h.kind !== 'blast') vs.domeFlash = 0.35;
+          if (shieldUp && h.kind !== 'blast') { vs.domeFlash = 0.35; if (hd) cfxDomeHit(vs.cfx, team.map((m) => ({ x: m.x, y: m.y, ground: m.ground, fly: m.fly, cls: figClass(figFor(m.c)), size: HD_SIZE.crew }))); }
           if (h.blocked > 0) {
             vs.shield = { m: front.c.id, life: 0.5 };
             if (h.blocked >= 0.3 && (boss || h.blocked >= 0.6) && vs.t - (vs.lastSay ?? -9) > 5) { vs.lastSay = vs.t; say(h.blocked >= 0.6 ? 'Geblockt!' : 'Abgeschwächt', 'good'); }
@@ -643,6 +651,8 @@ export default function PixelBattle({ game }) {
           const dx = Math.max(-60, (vPos ? vPos.x : sp.x) - 34 * (i + 1) - 6);
           const y = sp.groundY - 3 * (i + 1);
           const f = vehicleFrame(av, { moving, attackT: fighting ? ((vs.t * 0.7 + i * 0.4) % 1.6) : 9, t: vs.t + i * 0.7 });
+          const hva = hd ? hdVehicle(aid) : null;
+          if (hva) { drawHdVehicle(ctx, aid, hva, dx, av.hover ? y - 26 : y, { hover: !!av.hover, alpha: 0.95, k, tilt: av.hover ? Math.sin(vs.t * 2 + i) * 1.2 : 0 }); return; }
           shadow(ctx, dx, y, Math.round(f.w * av.scale * k * 0.6));
           drawFrame(ctx, f, dx, y, { scale: av.scale * k, alpha: 0.92 });
         });
@@ -652,8 +662,12 @@ export default function PixelBattle({ game }) {
       if (veh && vPos) {
         const moving = traveling || (vs.trans && vs.trans.t < TRANS.drive);
         const f = vehicleFrame(veh, { moving, attackT: vs.veh.attackT, t: vs.t });
-        shadow(ctx, vPos.x, vPos.groundY, veh.hover ? 30 : Math.round(f.w * veh.scale * 0.6));
-        drawFrame(ctx, f, vPos.x, vPos.y, { scale: veh.scale });
+        const hvm = hd ? hdVehicle(vid) : null;
+        if (hvm) drawHdVehicle(ctx, vid, hvm, vPos.x, vPos.y, { hover: !!veh.hover, kick: Math.exp(-vs.veh.attackT * 12), tilt: (veh.hover ? Math.sin(vs.t * 2) * 1.2 : 0) + (moving ? 1.5 : 0) });
+        else {
+          shadow(ctx, vPos.x, vPos.groundY, veh.hover ? 30 : Math.round(f.w * veh.scale * 0.6));
+          drawFrame(ctx, f, vPos.x, vPos.y, { scale: veh.scale });
+        }
         // Prisma-Panzer: Dauerstrahl, der sich mit der Zeit auf demselben Gegner bündelt
         if (vid === 'prism' && fighting && !recovering && !traveling && veh.muzzle) {
           const k = Math.min(1, (b.enemy?.age ?? 0) / 10);
@@ -672,6 +686,14 @@ export default function PixelBattle({ game }) {
       vs.S = S;
       fxBack(ctx, S);
 
+      const ambOf = () => team.map((m) => {
+        const fid = figFor(m.c);
+        const ctr = hdPoint(fid, 'center', m.x, m.y, HD_SIZE.crew);
+        const hnd = hdPoint(fid, 'hand', m.x, m.y, HD_SIZE.crew);
+        return { x: m.x, y: m.y, ground: m.ground, fly: m.fly, cls: figClass(fid), cx: ctr.x, cy: ctr.y, hx: hnd.x, hy: hnd.y, size: HD_SIZE.crew };
+      });
+      if (hd && fighting) cfxBack(ctx, vs.cfx, ambOf(), vs.t);
+
       // Team
       team.forEach((m, i) => {
         const ms = vs.members[m.c.id] ?? { attackT: 9, hurtT: 0, flash: 0 };
@@ -680,12 +702,11 @@ export default function PixelBattle({ game }) {
         if (hd) {
           let state = 'idle', a = 0;
           if (recovering) { state = 'death'; a = 5 - b.recoverIn; }
-          else if (traveling || m.walking) state = 'walk';
           else if (ms.hurtT > 0) { state = 'hurt'; a = 0.2 - ms.hurtT; }
           else if (ms.throwT != null && ms.throwT < 0.45) { state = 'throw'; a = ms.throwT; }
           else if (ms.attackT < 0.4) { state = 'attack'; a = ms.attackT; }
           if (ms.throwT != null) ms.throwT += dt;
-          hdShadow(ctx, m.x + 1, m.ground, m.fly ? 10 : 16);
+          hdShadow(ctx, m.x + 1, m.ground, m.fly ? 12 : 18, 1, m.fly);
           drawHdFigure(ctx, figFor(m.c), { x: m.x, y: m.y, size: HD_SIZE.crew, state, a, t: vs.t, ph: i * 1.7, white: ms.flash > 0 });
           return;
         }
@@ -710,7 +731,7 @@ export default function PixelBattle({ game }) {
         else if (en.aim && (en.aim.kind === 'charge' || en.aim.kind === 'plating' || en.aim.k > 0.7)) f = frameAt(enemyRig, 'charge', vs.t, en.aim.kind === 'charge' ? 6 + en.aim.k * 14 : 12);
         else f = frameAt(enemyRig, 'idle', vs.t, 4);
         const lx = ex - en.lunge;
-        if (hd) hdShadow(ctx, lx, ey, eSize * 0.5);
+        if (hd) hdShadow(ctx, lx, ey, eSize * 0.5, traveling ? Math.max(0, 1 - b.spawnIn / SPAWN_DELAY) : 1);
         else shadow(ctx, lx, ey, (boss ? 14 : 10) * eScale);
         // Vorwarnung: Aufladen an der Waffe, Zielmarkierung, Warnsymbol bei Ladeangriffen
         if (en.aim && en.aim.k > 0.5 && en.aim.kind !== 'melee' && en.aim.kind !== 'plating') {
@@ -758,11 +779,10 @@ export default function PixelBattle({ game }) {
         }
         if (hd) {
           let state = 'idle', a = 0;
-          if (traveling) state = 'walk';
-          else if (en.hurtT > 0 && !boss) { state = 'hurt'; a = 0.18 - en.hurtT; }
+          if (en.hurtT > 0 && !boss) { state = 'hurt'; a = 0.18 - en.hurtT; }
           else if ((b.enemy.stagger ?? 0) > 0) { state = 'hurt'; a = 0.05 + (Math.sin(vs.t * 8) > 0 ? 0.1 : 0); }
           else if (en.attackT < 0.4) { state = 'attack'; a = en.attackT; }
-          drawHdFigure(ctx, eFig, { x: lx, y: ey, size: eSize, state, a, t: vs.t, ph: 2.3, white: en.flash > 0 });
+          drawHdFigure(ctx, eFig, { x: lx, y: ey, size: eSize, state, a, t: vs.t, ph: 2.3, white: en.flash > 0, alpha: traveling ? Math.max(0, 1 - b.spawnIn / SPAWN_DELAY) ** 2 : 1 });
         } else drawFrame(ctx, f, lx, ey, { flip: true, scale: eScale, white: en.flash > 0 });
         if ((b.enemy.plating ?? 0) > 0) {
           // Panzer-Schimmer
@@ -783,12 +803,7 @@ export default function PixelBattle({ game }) {
       // Klasseneffekte (neue Grafik): Dauereffekte nur im Kampf, Einzeleffekte immer fertig laufen lassen
       if (hd) {
         if (fighting) {
-          const amb = team.map((m) => {
-            const fid = figFor(m.c);
-            const ctr = hdPoint(fid, 'center', m.x, m.y, HD_SIZE.crew);
-            const hnd = hdPoint(fid, 'hand', m.x, m.y, HD_SIZE.crew);
-            return { x: m.x, y: m.y, cls: figClass(fid), cx: ctr.x, cy: ctr.y, hx: hnd.x, hy: hnd.y, size: HD_SIZE.crew };
-          });
+          const amb = ambOf();
           cfxAmbient(ctx, vs.cfx, amb, { x: ex - eW / 2, y: ey - eH / 2 }, vs.t, groundY);
         }
         cfxDraw(ctx, vs.cfx, groundY);
@@ -945,6 +960,20 @@ export default function PixelBattle({ game }) {
       ctx.globalAlpha = 1;
 
       if (vs.trans) drawSnapshotWipe(ctx, canvas, vs.trans);
+      // Schwarzblende beim Zonenwechsel: schnell zu, kurz schwarz, dann wieder auf
+      if (vs.fade) {
+        vs.fade.t += rawDt;
+        const t = vs.fade.t;
+        const k = t < 0.22 ? t / 0.22 : t < 0.34 ? 1 : 1 - (t - 0.34) / 0.3;
+        if (t > 0.64) vs.fade = null;
+        else {
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.globalAlpha = Math.max(0, Math.min(1, k));
+          ctx.fillStyle = '#000';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.globalAlpha = 1;
+        }
+      }
     };
     const stopLoop = startLoop(frame, { onError: () => { last = performance.now(); } });
     return () => {
