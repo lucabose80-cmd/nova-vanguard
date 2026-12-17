@@ -88,7 +88,7 @@ jobs:
           ANDROID_VERSION_NAME: ${{ env.PKG_VERSION }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease --no-daemon --init-script gradle/maven-mirror.init.gradle
 
       - name: Copy signed APK to friendly name
         run: cp android/app/build/outputs/apk/release/app-release.apk NovaVanguard.apk
