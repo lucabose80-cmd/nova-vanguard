@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.157';
+export const APP_VERSION = '0.9.158';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.158',
+    date: '2026-12-17',
+    changes: [
+      'Neue Grafik: Jede Fraktion hat jetzt für alle 12 Klassen eigene handgezeichnete Figuren (Legion, Androiden, Helix, Piraten, Orden, Xeno, Gilde, Miliz, Syndikat). Dein Trupp zeigt die Fraktion der Crew, Bilder laden bei Bedarf.',
+      'Klasseneffekte für alle Klassen, vom Charakter aus: Mündungsfeuer und Hülsen, Granatenwurf mit Druckwelle, Schildpuls, Koloss-Stampfer mit Staub, Heilwellen und Heilstrahl, Laser und Kopftreffer, Zielerfassung, Düsenflammen, Fangdraht, Geschütz-Salve, Blitze des Saboteurs. Zwei Bollwerke oder Kolosse spannen den Schildwall mit Energiebögen. Schwere Treffer frieren kurz ein und wackeln.',
+    ],
+  },
   {
     version: '0.9.157',
     date: '2026-12-17',
