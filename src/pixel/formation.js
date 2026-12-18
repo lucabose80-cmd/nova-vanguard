@@ -16,8 +16,9 @@ export const VEH_SCALE_S = {
   walker: 2.0, striker: 2.0, stomper: 2.0, // Kampfläufer: doppelt so hoch wie ein Soldat
   titan: 1.6, artillery: 1.5, // Vierbeiner
   bunker: 1.5, transport: 1.45, prism: 1.3, miner: 1.35, // Ketten/Räder
-  scout: 1.3, bike: 1.35, // Gleiter/Bike (mit Fahrer): sichtbar größer als ein Soldat
 };
+/** Lange, flache Bodenfahrzeuge (Späh-Gleiter, Jagdbike): Maß ist die LÄNGE in S, sonst würden sie über die halbe Szene reichen. */
+export const VEH_LEN_S = { scout: 3.0, bike: 2.8 };
 export const VEH_FLY_W_S = { gunship: 2.6, medevac: 2.5, carrier: 2.9, dropship: 2.7 };
 export const isFlyingVehicle = (id) => VEH_FLY_W_S[id] != null;
 

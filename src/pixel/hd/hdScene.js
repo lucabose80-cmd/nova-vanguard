@@ -3,7 +3,7 @@
 // bestehende Kampfszene (PixelBattle). Spiellogik, Treffer und Effekte bleiben unverändert.
 // Schalter in den Optionen (localStorage), Standard: an.
 import { buildFig, poseFig, drawFig, pointFig } from './figur.js';
-import { VEH_SCALE_S, VEH_FLY_W_S } from '../formation.js';
+import { VEH_SCALE_S, VEH_FLY_W_S, VEH_LEN_S } from '../formation.js';
 
 const LS_KEY = 'nova-vanguard-hd-art';
 const listeners = new Set();
@@ -201,8 +201,9 @@ export function drawTrap(ctx, kind, x, y, w) {
 
 // ---------- Fahrzeuge (vehikel.json, veh-<id>.webp), laden bei Bedarf ----------
 // Maßstab je Bauart steht im Regelwerk (formation.js VEH_SCALE_S / VEH_FLY_W_S, docs/kampfszene.md).
-// Mündungen, die die Bildanalyse falsch gesetzt hat (Bildpunkte im Fahrzeugbild): Titan-Kanone oben, Bike-MG unten, Kanonenboot-MG unter der Nase.
-const MUZZLE_FIX = { titan: [340, 14], bike: [412, 170], gunship: [412, 160] };
+// Mündungen, die die Bildanalyse falsch gesetzt hat (Bildpunkte im Fahrzeugbild): Titan-Kanone oben, Kanonenboot-MG unter der Nase.
+// (Späh-Gleiter, Truppengleiter und Bunker: Mündung von Hand in vehikel.json, Dachgeschütz bzw. Schiene unter der Nase.)
+const MUZZLE_FIX = { titan: [340, 14], gunship: [412, 160] };
 const V = { meta: null, imgs: {}, state: 'idle' };
 function loadVehicles() {
   if (V.state !== 'idle') return;
@@ -222,7 +223,8 @@ export function hdVehicle(id) {
  * Gibt die Mündung in Szenenkoordinaten zurück.
  */
 export function hdVehicleGeom(id, v, x, y, { hover = false, kick = 0, k = 1, S = HD_SIZE.crew } = {}) {
-  const s = (VEH_FLY_W_S[id] ? (S * VEH_FLY_W_S[id]) / v.m.w : (S * (VEH_SCALE_S[id] ?? 1.4)) / v.m.h) * k;
+  const wS = VEH_FLY_W_S[id] ?? VEH_LEN_S[id];
+  const s = (wS ? (S * wS) / v.m.w : (S * (VEH_SCALE_S[id] ?? 1.4)) / v.m.h) * k;
   const w = v.m.w * s, h = v.m.h * s;
   const bottom = hover ? y + h / 2 : y;
   const cx = x - kick * 2;
@@ -247,4 +249,4 @@ export function drawHdVehicle(ctx, id, v, x, y, { hover = false, kick = 0, tilt 
 export const hdFigureIds = () => Object.keys(S.rigs);
 export const hdLoadFigure = (id) => loadFigure(id);
 export const hdFigureLoaded = (id) => !!S.loaded[id];
-export const hdVehicleIds = () => [...Object.keys(VEH_SCALE_S), ...Object.keys(VEH_FLY_W_S)];
+export const hdVehicleIds = () => [...Object.keys(VEH_SCALE_S), ...Object.keys(VEH_LEN_S), ...Object.keys(VEH_FLY_W_S)];

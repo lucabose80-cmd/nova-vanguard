@@ -17,7 +17,7 @@ Gilt für die neue handgezeichnete Grafik und die alte Pixelgrafik gleich. Code:
 - Front höchstens bis W − 1,7 S. Kuppel-Vorderkante bei Front + 1,05 S, Gegner frühestens bei Front + 1,45 S.
 
 ## 3. Fahrzeuge
-- **Immer größer als ein Soldat.** Höhe in S: Kampfläufer 2,0; Titan 1,6; Artillerie, Bunker 1,5; Transporter 1,45; Bohrer 1,35; Prisma 1,3; Gleiter 1,3; Bike 1,35. Flieger (Kanonenboot, Sanitätsgleiter, Träger, Landungsschiff): Breite 2,5 bis 2,9 S.
+- **Immer größer als ein Soldat.** Höhe in S: Kampfläufer 2,0; Titan 1,6; Artillerie, Bunker 1,5; Transporter 1,45; Bohrer 1,35; Prisma 1,3; Späh-Gleiter und Jagdbike (lang und flach, ohne Fahrer): Länge 3,0 bzw. 2,8 S (`VEH_LEN_S`). Flieger (Kanonenboot, Sanitätsgleiter, Träger, Landungsschiff): Breite 2,5 bis 2,9 S.
 - Bodenfahrzeug: hinten links **auf dem Boden** (3 px hinter der Truppenlinie), Vorderkante bei höchstens 0,42 W; lange Fahrzeuge ragen links aus dem Bild. Die Truppe steht vor seiner hinteren Hälfte.
 - Flieger: 2,5 S über dem Boden über der hinteren Formation, Schatten am Boden.
 - Begleiter der Armee: weiter hinten (höher, 0,72-fach, leicht blass).

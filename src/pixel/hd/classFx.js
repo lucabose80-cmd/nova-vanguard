@@ -255,10 +255,11 @@ const EXCLUSIVE = {
     add(c, { k: 'fire', x: e.tx, y: e.groundY - 1, delay: 0.46, dur: 1.5, r: e.boss ? 20 : 14 });
     add(c, { k: 'blast', x: e.tx, y: e.groundY - 2, delay: 0.46, dur: 0.35, r: 9, shake: 0.12 });
   },
-  // Orden: Glutschnitt, ein leuchtender Halbmond fährt durch den Gegner
+  // Orden: Glutgeschoss aus dem Gewehr, schlägt als leuchtender Halbmond (Glutschnitt) in den Gegner
   'order-vanguard': (c, e, r) => {
-    add(c, { k: 'flash', x: e.hx ?? e.mx, y: e.hy ?? e.my, dur: 0.1, r: 6, color: '#ff8a3d' });
-    add(c, { k: 'slash', x: e.tx, y: e.ty, delay: 0.05, dur: 0.32, r: e.size * 0.5 });
+    add(c, { k: 'flash', x: e.mx, y: e.my, dur: 0.1, r: 6, color: '#ff8a3d' });
+    add(c, { k: 'streak', x0: e.mx, y0: e.my, x1: e.tx, y1: e.ty, dur: 0.1, color: '#ffb46a', wide: true });
+    add(c, { k: 'slash', x: e.tx, y: e.ty, delay: 0.1, dur: 0.32, r: e.size * 0.5 });
     add(c, { k: 'impact', x: e.tx, y: e.ty, delay: 0.12, dur: 0.18, r: 5, color: '#ff8a3d', sparks: 8 });
     r.shake = 0.1;
   },
@@ -1108,12 +1109,9 @@ export function cfxAmbient(ctx, c, team, target, t, groundY, opts = {}) {
   }
   // Getragenes Energieschild: jeder Schildträger hält es dauerhaft vor sich, es leuchtet bei Treffern und beim Vorstoß
   // Nur der vorderste Träger projiziert seine Wand; hintere Träger würden sie durch den Vordermann ziehen (Regelwerk: keine
-  // Überschneidungen). Ihr Generator leuchtet und speist die Kuppel.
+  // Überschneidungen). Hintere Träger speisen die Kuppel (Aufbau-Strahlen) und zeichnen vorne nichts.
   const lead = walls.reduce((b, m) => (!b || (m.sh?.x ?? m.x) > (b.sh?.x ?? b.x) ? m : b), null);
-  for (const m of walls) {
-    if (m === lead) heldShield(ctx, m, t, clamp((c.blk ?? 0) / 0.4));
-    else if (m.sh) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.45 + 0.3 * Math.sin(t * 5 + m.x); ctx.strokeStyle = T('#9ff0ff'); ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(m.sh.x, m.sh.y0); ctx.lineTo(m.sh.x, m.sh.y1); ctx.stroke(); ctx.restore(); }
-  }
+  if (lead) heldShield(ctx, lead, t, clamp((c.blk ?? 0) / 0.4));
   for (const m of team) {
     if (m.cls === 'scout' || m.cls === 'jetpack') {
       // Düsenflammen unter den Füßen und am Rücken
