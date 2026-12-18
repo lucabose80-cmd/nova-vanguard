@@ -1,6 +1,18 @@
-export const APP_VERSION = '0.9.165';
+export const APP_VERSION = '0.9.166';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.166',
+    date: '2026-12-18',
+    changes: [
+      'Alle Figuren neu gezeichnet: strenge Seitenansicht, die Waffe zeigt waagerecht nach vorne. Das Spiel dreht keine Figur mehr, Läufe sehen gerade aus.',
+      'Schildträger und Koloss halten ihren Schildgenerator vor dem Körper. Das Energieschild wird direkt davor projiziert, reicht über den Kopf bis zum Boden und folgt der Figur. Nur der vorderste Träger zeigt seine Wand, damit nichts durch Kameraden schneidet.',
+      'Jetpack-Jäger fliegen wirklich (Beine hängen) und feuern aus einem Raketenwerfer an der Schulter.',
+      'Jedes Fahrzeug greift an: Späh-Gleiter mit Schiene, Truppengleiter mit Zwillings-MG, Bunker mit Kanone, auch die Begleitfahrzeuge der Armee schießen. Prisma-Strahl startet an der Linse.',
+      'Jagdbike ohne Fahrer (Jagddrohne), damit kein übergroßer Fahrer auf dem Fahrzeug sitzt.',
+      'Saubere Effekte: Granaten mit Glutspur gut sichtbar, kurze Raketen-Rauchspur, keine Pixelstriche und Pixelquadrate mehr in der neuen Grafik.',
+    ],
+  },
   {
     version: '0.9.165',
     date: '2026-12-18',

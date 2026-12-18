@@ -147,13 +147,13 @@ function shoot() {
     setTimeout(() => {
       const ha = (w) => hdPoint(m.id, w, m.x, m.y, S, 'attack', 0.1);
       const mz = ha('muzzle'), ct = hp(m, 'center'), gn = ha('gun'), dr = ha('drone');
-      const res = cfxFire(cfx, { cls: m.cls, origin: st.fac, x: m.x, y: m.y, size: S, mx: mz.x, my: mz.y, hx: mz.x, hy: mz.y, cx: ct.x, cy: ct.y, gx: gn.x, gy: gn.y, dx: dr.x, dy: dr.y, fly: m.fly, back: !m.fly && m.rank !== 0, tx: enemyX() - 12, ty: enemy.y - 24, groundY: GY, boss: false, team: fxTeam.map((o) => ({ x: o.x, y: o.y, cx: o.x, cy: o.y - 22 })) });
+      const res = cfxFire(cfx, { cls: m.cls, origin: st.fac, x: m.x, y: m.y, size: S, mx: mz.x, my: mz.y, hx: mz.x, hy: mz.y, cx: ct.x, cy: ct.y, gx: gn.x, gy: gn.y, dx: dr.x, dy: dr.y, sh: m.sh, fly: m.fly, back: !m.fly && m.rank !== 0, tx: enemyX() - 12, ty: enemy.y - 24, groundY: GY, boss: false, team: fxTeam.map((o) => ({ x: o.x, y: o.y, cx: o.x, cy: o.y - 22 })) });
       shake = Math.max(shake, res.shake); if (res.stop) cfx.stop = Math.max(cfx.stop, res.stop);
       if (st.tab === 'fx' && st.cls === 'wall') cfxDomeHit(cfx, ambOf());
     }, i * 90);
   });
 }
-const ambOf = () => fxTeam.map((m) => { const ct = hdPoint(m.id, 'center', m.x, m.y, S), mz = hdPoint(m.id, 'muzzle', m.x, m.y, S); return { x: m.x, y: m.y, ground: m.ground, fly: m.fly, cls: m.cls, cx: ct.x, cy: ct.y, hx: mz.x, hy: mz.y, mx: mz.x, my: mz.y, size: S }; });
+const ambOf = () => fxTeam.map((m) => { const ct = hdPoint(m.id, 'center', m.x, m.y, S), mz = hdPoint(m.id, 'muzzle', m.x, m.y, S); return { x: m.x, y: m.y, ground: m.ground, fly: m.fly, cls: m.cls, cx: ct.x, cy: ct.y, hx: mz.x, hy: mz.y, mx: mz.x, my: mz.y, sh: m.sh, size: S }; });
 stage.onclick = () => shoot();
 
 let last = performance.now();
@@ -203,7 +203,7 @@ function frame(now) {
         const since = (now - (m.atk ?? 0)) / 1000;
         const state = since >= 0 && since < 0.4 ? 'attack' : 'idle';
         hdShadow(sctx, m.x + 1, m.ground, m.fly ? 12 : 18, 1, m.fly);
-        drawHdFigure(sctx, m.id, { x: m.x, y: m.y + (m.fly ? Math.sin(t * 2.2 + i) * 2 : 0), size: S, state, a: since, t, ph: m.ph, ready: true });
+        m.sh = drawHdFigure(sctx, m.id, { x: m.x, y: m.y + (m.fly ? Math.sin(t * 2.2 + i) * 2 : 0), size: S, state, a: since, t, ph: m.ph, ready: true })?.sh ?? null;
       });
       hdShadow(sctx, enemyX(), enemy.y, 20);
       drawHdFigure(sctx, 'scrapbot', { x: enemyX(), y: enemy.y, size: HD_SIZE.enemy, t, ph: 2.3 });

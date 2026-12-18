@@ -128,8 +128,8 @@ function fireClass(c, e, r, stopOnce) {
     case 'shieldbearer':
       // Schildstoß: das getragene Schild leuchtet auf (heldShield), Druckwelle am Boden vor dem Schild
       c.blk = 0.4;
-      add(c, { k: 'ground', x: e.x + e.size * 0.45, y: groundY, dur: 0.4, r: 12, color: T('#7fe8ff') });
-      sparks(c, e.x + e.size * 0.45, groundY - 1, 6, [T('#7fe8ff'), '#ffffff'], 36, 140, 0.35);
+      add(c, { k: 'ground', x: (e.sh?.x ?? e.x + e.size * 0.3) + e.size * 0.2, y: groundY, dur: 0.4, r: 12, color: T('#7fe8ff') });
+      sparks(c, (e.sh?.x ?? e.x + e.size * 0.3) + e.size * 0.2, groundY - 1, 6, [T('#7fe8ff'), '#ffffff'], 36, 140, 0.35);
       break;
     case 'colossus':
       add(c, { k: 'ground', x: e.x + e.size * 0.1, y: groundY, dur: 0.6, r: 26, color: '#e6c590' });
@@ -366,13 +366,18 @@ export function cfxDraw(ctx, c, groundY, layer = 'front') {
       case 'grenade': {
         const x = it.x0 + (it.x1 - it.x0) * k;
         const y = it.y0 + (it.y1 - it.y0) * k - Math.sin(k * Math.PI) * it.arc;
+        // Granate gut lesbar: kurze Glutspur entlang der Flugbahn, runder Körper mit Kontur, blinkender Zünder
+        const kb = Math.max(0, k - 0.08);
+        const xb = it.x0 + (it.x1 - it.x0) * kb, yb = it.y0 + (it.y1 - it.y0) * kb - Math.sin(kb * Math.PI) * it.arc;
+        ctx.beginPath(); ctx.moveTo(xb, yb); ctx.lineTo(x, y);
+        glowLine(ctx, it.color ?? '#ffb43d', 0.9, 0.55);
         ctx.globalAlpha = 1;
-        ctx.fillStyle = it.color ? '#2b3a1a' : '#2b2b30';
-        ctx.beginPath(); ctx.arc(x, y, 1.6, 0, TAU); ctx.fill();
-        if (it.color) flash(ctx, x, y, 3.5, it.color, 0.7);
-        ctx.fillStyle = '#ff4a3a';
-        ctx.fillRect(x - 0.4, y - 1.6, 0.8, 0.8);
-        if (Math.random() < 0.5) c.parts.push({ x, y, vx: 0, vy: -4, life: 0.25, max: 0.25, color: '#c8c0b0', size: 1, g: 0, bounce: 0 });
+        ctx.fillStyle = '#14141a';
+        ctx.beginPath(); ctx.arc(x, y, 2.5, 0, TAU); ctx.fill();
+        ctx.fillStyle = it.color ? '#4a6a2a' : '#4a4a56';
+        ctx.beginPath(); ctx.arc(x - 0.3, y - 0.3, 1.8, 0, TAU); ctx.fill();
+        flash(ctx, x + 0.8, y - 1.6, 2.2, it.color ?? '#ff5a3a', 0.6 + 0.4 * Math.sin(lt * 40));
+        if (Math.random() < 0.3) c.parts.push({ x, y, vx: 0, vy: -4, life: 0.25, max: 0.25, color: '#c8c0b0', size: 1.2, g: 0, bounce: 0, smoke: true });
         break;
       }
       case 'blast': {
@@ -537,7 +542,8 @@ export function cfxDraw(ctx, c, groundY, layer = 'front') {
         const at = (u) => [(1 - u) * (1 - u) * it.x0 + 2 * (1 - u) * u * cx1 + u * u * it.x1, (1 - u) * (1 - u) * it.y0 + 2 * (1 - u) * u * cy1 + u * u * it.y1];
         const [x, y] = at(k), [xb, yb] = at(Math.max(0, k - 0.04));
         const ang = Math.atan2(y - yb, x - xb);
-        for (let q = 0; q < 2; q++) c.parts.push({ x: xb - Math.cos(ang) * q * 2, y: yb - Math.sin(ang) * q * 2, vx: rnd(-3, 3), vy: rnd(-8, -2), life: 0.7, max: 0.7, color: q ? '#e8dcc8' : '#b8aea0', size: rnd(2, 3.2), g: -6, bounce: 0, smoke: true });
+        // Rauch: kurze, sich auflösende Spur (keine lange Perlenkette über das ganze Feld)
+        if (Math.random() < 0.6) c.parts.push({ x: xb, y: yb, vx: rnd(-2, 2), vy: rnd(-5, -1), life: 0.35, max: 0.35, color: '#d8d0c4', size: rnd(1.8, 2.6), g: -4, bounce: 0, smoke: true });
         flash(ctx, xb, yb, 6, it.color, 1);
         flash(ctx, xb, yb, 2.5, '#ffffff', 1);
         ctx.save();
@@ -862,7 +868,24 @@ export function cfxVehicle(c, e) {
     case 'medevac':
       for (const o of e.team ?? []) add(c, { k: 'heal', x: o.x, y: o.y, h: e.size ?? 40, dur: 0.8, delay: Math.abs(o.x - e.x) / 160 });
       break;
-    default: // Läufer, Gleiter, Bunker: Mündungsfeuer + schwere Salve
+    case 'scout': // Späh-Gleiter: leichte Schiene unter der Nase
+      add(c, { k: 'rail', x0: mx, y0: my, x1: tx, y1: ty, dur: 0.2 });
+      add(c, { k: 'impact', x: tx, y: ty, delay: 0.04, dur: 0.14, r: 4, color: '#7fe8ff', sparks: 3 });
+      add(c, { k: 'mark', x: tx, y: ty, dur: 0.45, r: (e.size ?? 40) * 0.28 });
+      break;
+    case 'transport': // Truppengleiter: Zwillings-MG auf dem Dach, kurze Feuerstöße
+      for (let i = 0; i < 4; i++) {
+        add(c, { k: 'flash', x: mx, y: my + (i % 2 ? 1.5 : -1.5), dur: 0.06, r: 4, color: '#ffd24d', delay: i * 0.07 });
+        add(c, { k: 'streak', x0: mx, y0: my + (i % 2 ? 1.5 : -1.5), x1: tx, y1: ty + (i % 2 ? 3 : -3), dur: 0.07, delay: i * 0.07, color: '#ffe9a0' });
+        add(c, { k: 'impact', x: tx, y: ty + (i % 2 ? 3 : -3), delay: 0.07 + i * 0.07, dur: 0.1, r: 3, color: '#ffd24d', sparks: 2 });
+      }
+      break;
+    case 'prism': // nur Begleiter (das aktive Prisma zeichnet seinen Dauerstrahl selbst): kurzer Lichtstoß
+      add(c, { k: 'flash', x: mx, y: my, dur: 0.14, r: 6, color: '#ff4fd8' });
+      add(c, { k: 'streak', x0: mx, y0: my, x1: tx, y1: ty, dur: 0.18, color: '#ff9ff0', wide: true });
+      add(c, { k: 'impact', x: tx, y: ty, delay: 0.1, dur: 0.2, r: 6, color: '#ff4fd8', sparks: 4 });
+      break;
+    default: // Läufer, Bunker: Mündungsfeuer + schwere Salve
       add(c, { k: 'flash', x: mx, y: my, dur: 0.12, r: 8, color: '#ffd24d' });
       dust(c, mx, my + 3, 3, 0, 20);
       for (let i = 0; i < 2; i++) {
@@ -878,37 +901,58 @@ export function cfxVehicle(c, e) {
 export function cfxBlock(c) { c.blk = 0.4; }
 
 /**
- * Getragenes Energieschild (Regelwerk): flache, leicht gewölbte Platte direkt vor dem Körper des Trägers, von Brust bis Knie,
- * in Fraktionsfarbe, Wabenmuster wie die Kuppel. Bleibt stehen (kein Aufflackern), leuchtet bei Treffern und beim Schildstoß.
+ * Getragenes Energieschild (Regelwerk): der Schildträger hält seinen Schildgenerator vor sich, das Spiel projiziert davor
+ * eine leicht gewölbte Energiewand. Sie beginnt direkt an der Vorderkante des Generators (m.sh aus figuren.json, mit der
+ * gezeichneten Pose), reicht etwas über den Kopf bis zum Boden und ist so größer als der Träger. Fraktionsfarbe über T().
+ * Bleibt stehen (kein Aufflackern), leuchtet bei Treffern und beim Schildstoß. Pixelgrafik ohne Anker: feste Lage vor dem Körper.
  */
 function heldShield(ctx, m, t, k) {
   const S = m.size;
   const big = m.cls === 'colossus';
   const g0 = m.ground ?? m.y;
-  const top = g0 - S * (big ? 0.92 : 0.86), bot = g0 - S * 0.1;
-  const x = m.x + S * (big ? 0.34 : 0.3);
-  const bow = S * 0.09;
+  const sh = m.sh;
+  const x = sh ? sh.x + S * 0.07 : m.x + S * (big ? 0.34 : 0.3);
+  const top = sh ? Math.min(sh.y0 - S * 0.12, g0 - S * (big ? 1.12 : 1.08)) : g0 - S * (big ? 0.92 : 0.86);
+  const bot = g0 - S * 0.02;
+  const bow = S * (big ? 0.13 : 0.11);
+  const mid = (top + bot) / 2;
   ctx.save();
+  // Projektion: feine Lichtfäden von der Generatorkante zur Wand (zeigt, woher das Schild kommt)
+  if (sh) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = T('#9ff0ff');
+    ctx.lineWidth = 0.5;
+    for (const f of [0, 0.5, 1]) {
+      const sy = sh.y0 + (sh.y1 - sh.y0) * f;
+      const wy = top + (bot - top) * (0.12 + f * 0.76);
+      ctx.globalAlpha = 0.35 + 0.35 * k + 0.1 * Math.sin(t * 7 + f * 3);
+      ctx.beginPath(); ctx.moveTo(sh.x, sy); ctx.lineTo(x + bow * 0.9 * Math.sin(Math.PI * (0.12 + f * 0.76)), wy); ctx.stroke();
+    }
+    ctx.globalAlpha = 0.5 + 0.4 * k;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(sh.x, sh.y0); ctx.lineTo(sh.x, sh.y1); ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
+  }
   const path = () => {
     ctx.beginPath();
     ctx.moveTo(x, top);
-    ctx.quadraticCurveTo(x + bow * 2, (top + bot) / 2, x, bot);
-    ctx.lineTo(x - bow * 0.6, bot - 1);
-    ctx.quadraticCurveTo(x + bow * 1.2, (top + bot) / 2, x - bow * 0.6, top + 1);
+    ctx.quadraticCurveTo(x + bow * 2, mid, x, bot);
+    ctx.lineTo(x - bow * 0.5, bot);
+    ctx.quadraticCurveTo(x + bow * 1.3, mid, x - bow * 0.5, top + 1);
     ctx.closePath();
   };
   path();
   const g = ctx.createLinearGradient(x - bow, 0, x + bow * 2, 0);
-  g.addColorStop(0, T(`rgba(110,220,255,${0.12 + 0.15 * k})`));
-  g.addColorStop(1, T(`rgba(170,245,255,${0.42 + 0.4 * k})`));
+  g.addColorStop(0, T(`rgba(110,220,255,${0.1 + 0.12 * k})`));
+  g.addColorStop(1, T(`rgba(170,245,255,${0.36 + 0.4 * k})`));
   ctx.fillStyle = g;
   ctx.fill();
   ctx.save();
   ctx.clip();
   ctx.strokeStyle = T('#dffaff');
   ctx.lineWidth = 0.3;
-  ctx.globalAlpha = 0.35 + 0.45 * k;
-  const sz = 3.2;
+  ctx.globalAlpha = 0.3 + 0.45 * k;
+  const sz = 3.4;
   for (let r = 0; r < (bot - top) / (sz * 0.86) + 1; r++) {
     for (let cI = -1; cI < 3; cI++) {
       const cx = x - bow + cI * sz * 1.5 + (r % 2 ? sz * 0.75 : 0), cy = top + r * sz * 0.86;
@@ -925,7 +969,7 @@ function heldShield(ctx, m, t, k) {
   const sy = top + (((t * 0.6 + m.x * 0.01) % 1.3) - 0.15) * (bot - top);
   const lg = ctx.createLinearGradient(0, sy - 3, 0, sy + 3);
   lg.addColorStop(0, 'rgba(255,255,255,0)');
-  lg.addColorStop(0.5, 'rgba(255,255,255,0.55)');
+  lg.addColorStop(0.5, 'rgba(255,255,255,0.5)');
   lg.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.globalAlpha = 1;
   ctx.fillStyle = lg;
@@ -934,7 +978,7 @@ function heldShield(ctx, m, t, k) {
   ctx.globalAlpha = 0.9;
   ctx.beginPath();
   ctx.moveTo(x, top);
-  ctx.quadraticCurveTo(x + bow * 2, (top + bot) / 2, x, bot);
+  ctx.quadraticCurveTo(x + bow * 2, mid, x, bot);
   ctx.strokeStyle = T('#dff9ff');
   ctx.lineWidth = 0.8;
   ctx.stroke();
@@ -944,8 +988,8 @@ function heldShield(ctx, m, t, k) {
   ctx.lineWidth = 2.4;
   ctx.stroke();
   ctx.globalCompositeOperation = 'source-over';
-  if (k > 0) flash(ctx, x + bow, (top + bot) / 2 + Math.sin(m.x) * 4, 7 * k + 2, T('#9ff0ff'), k * 0.8);
-  flash(ctx, x + bow * 0.5, bot + S * 0.08, 4, T('#6fd8ff'), 0.2 + 0.2 * k);
+  if (k > 0) flash(ctx, x + bow, mid + Math.sin(m.x) * 4, 7 * k + 2, T('#9ff0ff'), k * 0.8);
+  flash(ctx, x + bow * 0.4, bot, 4, T('#6fd8ff'), 0.2 + 0.2 * k);
   ctx.restore();
 }
 
@@ -1007,7 +1051,7 @@ export function cfxAmbient(ctx, c, team, target, t, groundY, opts = {}) {
     }
     for (const m of walls) {
       // Strahl startet oben am getragenen Schild (Generator), nicht am Körper
-      const ex = m.x + m.size * (m.cls === 'colossus' ? 0.36 : 0.32), ey = (m.ground ?? m.y) - m.size * (m.cls === 'colossus' ? 0.92 : 0.86);
+      const ex = m.sh ? m.sh.x : m.x + m.size * (m.cls === 'colossus' ? 0.36 : 0.32), ey = m.sh ? m.sh.y0 : (m.ground ?? m.y) - m.size * (m.cls === 'colossus' ? 0.92 : 0.86);
       const tx = clamp(ex, d.mid - d.rx * 0.85, d.mid + d.rx * 0.85);
       const ty = d.gy - d.H * Math.sqrt(Math.max(0.04, 1 - ((tx - d.mid) / d.rx) ** 2));
       const pr = b.build >= 1 ? 1 : clamp(b.age / 0.5);
@@ -1017,9 +1061,11 @@ export function cfxAmbient(ctx, c, team, target, t, groundY, opts = {}) {
       ctx.strokeStyle = T('#7fe8ff');
       ctx.lineWidth = b.build >= 1 ? 0.5 : 1.3;
       ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(px, py); ctx.stroke();
-      const q = (t * 1.4 + ex * 0.07) % 1;
-      flash(ctx, ex + (px - ex) * q, ey + (py - ey) * q, 3.2, T('#ffffff'), 0.9);
-      flash(ctx, ex, ey, b.build >= 1 ? 3 : 6, T('#7fe8ff'), (b.build >= 1 ? 0.35 : 0.7) + 0.2 * Math.sin(t * 6 + ex));
+      if (b.build < 1) {
+        const q = (t * 1.4 + ex * 0.07) % 1;
+        flash(ctx, ex + (px - ex) * q, ey + (py - ey) * q, 3.2, T('#ffffff'), 0.9);
+        flash(ctx, ex, ey, 6, T('#7fe8ff'), 0.7 + 0.2 * Math.sin(t * 6 + ex));
+      }
     }
     ctx.globalAlpha = 1;
     ctx.save();
@@ -1061,7 +1107,13 @@ export function cfxAmbient(ctx, c, team, target, t, groundY, opts = {}) {
     ctx.restore();
   }
   // Getragenes Energieschild: jeder Schildträger hält es dauerhaft vor sich, es leuchtet bei Treffern und beim Vorstoß
-  for (const m of walls) heldShield(ctx, m, t, clamp((c.blk ?? 0) / 0.4));
+  // Nur der vorderste Träger projiziert seine Wand; hintere Träger würden sie durch den Vordermann ziehen (Regelwerk: keine
+  // Überschneidungen). Ihr Generator leuchtet und speist die Kuppel.
+  const lead = walls.reduce((b, m) => (!b || (m.sh?.x ?? m.x) > (b.sh?.x ?? b.x) ? m : b), null);
+  for (const m of walls) {
+    if (m === lead) heldShield(ctx, m, t, clamp((c.blk ?? 0) / 0.4));
+    else if (m.sh) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.45 + 0.3 * Math.sin(t * 5 + m.x); ctx.strokeStyle = T('#9ff0ff'); ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(m.sh.x, m.sh.y0); ctx.lineTo(m.sh.x, m.sh.y1); ctx.stroke(); ctx.restore(); }
+  }
   for (const m of team) {
     if (m.cls === 'scout' || m.cls === 'jetpack') {
       // Düsenflammen unter den Füßen und am Rücken

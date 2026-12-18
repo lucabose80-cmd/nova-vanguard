@@ -21,12 +21,14 @@ Gilt für die neue handgezeichnete Grafik und die alte Pixelgrafik gleich. Code:
 - Bodenfahrzeug: hinten links **auf dem Boden** (3 px hinter der Truppenlinie), Vorderkante bei höchstens 0,42 W; lange Fahrzeuge ragen links aus dem Bild. Die Truppe steht vor seiner hinteren Hälfte.
 - Flieger: 2,5 S über dem Boden über der hinteren Formation, Schatten am Boden.
 - Begleiter der Armee: weiter hinten (höher, 0,72-fach, leicht blass).
+- Jedes Fahrzeug greift sichtbar an (Takt `VEH_PERIOD`), auch Begleiter der Armee (langsamer). Keine Fahrer oder Figuren auf Fahrzeugen: sie wirken neben der Truppe falsch skaliert.
 - Jeder Fahrzeugschuss startet an der Mündung aus `vehikel.json`; falsche Mündungen stehen in `MUZZLE_FIX` (hdScene.js).
 
 ## 4. Ankerpunkte (woher ein Effekt kommt)
 - **Mündung** (`muzzle`, in Angriffshaltung): Schüsse, Raketen (auch Jetpack, aus dem Werfer in der Hand, nie vom Rücken), Granaten, Würfe, Blitze, Netze.
 - **Geschütz** (`gun`): Geschützbauer-Salven. **Drohne** (`drone`): Drohnenarzt-Heilstrahlen. Beide aus `tools/imagegen/anker_extra.py` (schreibt in `figuren.json`), sonst Mündung.
-- **Schild**: vor dem Körper (0,3 S vor dem Fußpunkt, Brust bis Knie).
+- **Schild**: Vorderkante des getragenen Generators (`shield` in `figuren.json`, von `figur_build.py` gemessen, mit der gezeichneten Pose). Die Energiewand steht 0,07 S davor und reicht vom Kopf (mindestens 1,08 S hoch) bis zum Boden.
+- **Keine Drehung**: Figuren werden mit waagerechter Waffe gezeichnet (ab 0.9.166). Das Spiel dreht den Oberkörper nicht zum Zielen. Eine Figur mit schräger Waffe wird neu generiert, nicht gedreht.
 - Der alte Punkt `hand` wird nicht mehr benutzt (lag bei vielen Figuren am Bildrand). Prüftafel: `node tools/hd/anker.mjs <png>`.
 
 ## 5. Ebenen (Zeichenreihenfolge)
@@ -40,7 +42,7 @@ Gilt für die neue handgezeichnete Grafik und die alte Pixelgrafik gleich. Code:
 
 ## 6. Schilde (eine Formensprache)
 - **Kuppel**: großer Viertelkreis vom linken Bildrand bis vor die Front, spannt Truppe, Flieger und Fahrzeug ein. Schildwall (2 Schildträger): mit Aufbau (Bodenring, Strahlen von den Schildoberkanten, Kuppel wächst vom Boden). Barriere (Eigenschaft): dieselbe Kuppel als dünner Film, Stärke = Vorrat. Keine Blasen um einzelne Figuren.
-- **Getragenes Schild**: Wabenplatte direkt vor jedem Schildträger, bleibt stehen, leuchtet bei Treffern und beim Schildstoß. Kein Aufflackern davor.
+- **Getragenes Schild**: der Träger hält den Generator vor sich, das Spiel projiziert davor eine gewölbte Wabenwand (Lichtfäden vom Generator), bleibt stehen, leuchtet bei Treffern und beim Schildstoß. Kein Aufflackern. Bei mehreren Trägern zeigt nur der vorderste die Wand (sonst schneidet sie durch den Vordermann), die anderen leuchten nur am Generator.
 - **Drohnenwand**: Wabenwand 0,85 S vor der Front (vor dem getragenen Schild).
 - Keine Energiebögen zwischen Schildträgern (kreuzten Figuren).
 

@@ -52,8 +52,14 @@ for _o in ORIGINS:
         if os.path.exists(os.path.join(RAW, 'fraktionen', f'{_o}-{_c}-ganz.png')):
             FIGS[f'{_o}-{_c}'] = (f'fraktionen/{_o}-{_c}', 1, _c in ('scout', 'jetpack'))
 
+# Legion ab 0.9.166 (strenge Seitenansicht, Waffe waagerecht): out/raw/fraktionen/terran-<klasse>-ganz.png ersetzt die alten Bilder
+for _c in CLASSES:
+    if os.path.exists(os.path.join(RAW, 'fraktionen', f'terran-{_c}-ganz.png')):
+        FIGS[_c] = (f'fraktionen/terran-{_c}', 1, _c in ('scout', 'jetpack'))
+
 # Mündung von Hand, wo der äußerste Punkt nicht die Waffe ist (Schild ragt weiter vor): Anteil von Breite/Höhe
-MUZZLE = {'shieldbearer': (0.55, 0.33), 'colossus': (0.6, 0.3)}
+MUZZLE = {}
+SHIELD = ('shieldbearer', 'colossus')
 # Kopfoberkante von Hand, wo etwas über den Kopf ragt (Banner): Anteil der Höhe
 TOP = {'varok': 0.16}
 
@@ -147,6 +153,18 @@ def extreme(m, f, y0, y1):
     return best
 
 
+def shield_edge(m, f):
+    h, w = m.shape
+    rows = []
+    for y in range(int(h * 0.1), int(h * 0.9)):
+        xs = np.nonzero(m[y])[0]
+        if len(xs):
+            rows.append((y, xs.max() if f > 0 else xs.min()))
+    far = max(r[1] for r in rows) if f > 0 else min(r[1] for r in rows)
+    near = [y for y, x in rows if abs(x - far) < w * 0.07]
+    return far, min(near), max(near)
+
+
 def figure(fid, src, face, fly, meta):
     rgb, a = keyed(os.path.join(RAW, f'{src}-ganz.png'))
     k = HEIGHT / a.shape[0]
@@ -224,13 +242,22 @@ def figure(fid, src, face, fly, meta):
         out['hip'] = int(h * 0.55)
     mz = extreme(m, face, h * 0.12, out['hip'])
     hd = extreme(m, -face, h * 0.3, out['hip'] + h * 0.1)
-    top = np.nonzero(m[ys.min()])[0]
+    # Kopf und Mitte am Körper (größte Fläche) messen, nicht an Drohne oder Geschütz daneben
+    n_c, lab, st, _ = cv2.connectedComponentsWithStats(m.astype(np.uint8), 8)
+    body = lab == (1 + int(np.argmax(st[1:, cv2.CC_STAT_AREA]))) if n_c > 1 else m
+    bys, bxs = np.nonzero(body)
+    top = np.nonzero(body[bys.min()])[0]
     if fid in MUZZLE:
         mz = (w * MUZZLE[fid][0], h * MUZZLE[fid][1])
+    if fid.split('-')[-1] in SHIELD:
+        # Getragenes Schild: Vorderkante = äußerste Spalte in Blickrichtung; oben/unten = Zeilen, die bis fast dorthin reichen
+        sx, top_y, bot_y = shield_edge(m, face)
+        out['shield'] = [int(sx), int(top_y), int(bot_y)]
+        mz = (sx, (top_y + bot_y) / 2)
     out['muzzle'] = [int(mz[0]), int(mz[1])]
     out['hand'] = [int(hd[0]), int(hd[1])]
-    out['headTop'] = [int(top.mean()), int(h * TOP[fid]) if fid in TOP else int(ys.min())]
-    out['center'] = [w // 2, int(out['hip'] * 0.6)]
+    out['headTop'] = [int(top.mean()), int(h * TOP[fid]) if fid in TOP else int(bys.min())]
+    out['center'] = [int((bxs.min() + bxs.max()) / 2), int(out['hip'] * 0.6)]
     out['pieces'] = list(pieces)
     for n, al in pieces.items():
         Image.fromarray(np.dstack([rgb, al]), 'RGBA').save(os.path.join(DST, f'fig-{fid}-{n}.webp'), 'WEBP', quality=Q)

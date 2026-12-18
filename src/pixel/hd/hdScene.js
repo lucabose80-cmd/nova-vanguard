@@ -160,8 +160,16 @@ export function drawHdFigure(ctx, id, { x, y, size, state = 'idle', a = 0, t = 0
   if (!F) return null;
   const scale = size / F.height;
   const pose = poseFig(F, state, a, t, ph, ready);
-  drawFig(ctx, F, S.imgs[id], pose, x, y + (F.fly ? 0 : 0.8), scale, { white, alpha });
-  return { pose, scale, F };
+  const yy = y + (F.fly ? 0 : 0.8);
+  drawFig(ctx, F, S.imgs[id], pose, x, yy, scale, { white, alpha });
+  // Schildkante mit genau der gezeichneten Pose (das Energieschild sitzt so immer am Generator)
+  let sh = null;
+  if (F.shield) {
+    const [name, px, py, pyb] = F.shield;
+    const p0 = pointFig(F, pose, [name, px, py], x, yy, scale), p1 = pointFig(F, pose, [name, px, pyb], x, yy, scale);
+    sh = { x: Math.max(p0.x, p1.x), y0: p0.y, y1: p1.y };
+  }
+  return { pose, scale, F, sh };
 }
 
 /** Kennpunkt (muzzle, hand, center, headTop) einer Figur (Standard: in Ruhe, mit state 'attack' und a = 0.1 mit angelegter Waffe), in Szenenkoordinaten. */
@@ -169,6 +177,18 @@ export function hdPoint(id, which, x, y, size, state = 'idle', a = 0) {
   const F = S.rigs[id];
   if (!F) return { x, y: y - size / 2 };
   return pointFig(F, poseFig(F, state, a, 0), F[which], x, y, size / F.height);
+}
+
+/** Vorderkante des getragenen Schilds (Schildträger, Koloss) in Szenenkoordinaten: { x, y0, y1 } oder null. */
+export function hdShield(id, x, y, size, state = 'idle', a = 0, t = 0, ph = 0) {
+  const F = S.rigs[id];
+  if (!F?.shield) return null;
+  const [name, px, py, pyb] = F.shield;
+  const pose = poseFig(F, state, a, t, ph);
+  const k = size / F.height;
+  const p0 = pointFig(F, pose, [name, px, py], x, y, k);
+  const p1 = pointFig(F, pose, [name, px, pyb], x, y, k);
+  return { x: Math.max(p0.x, p1.x), y0: p0.y, y1: p1.y };
 }
 
 /** Falle in einem Zustand zeichnen (am Boden). */

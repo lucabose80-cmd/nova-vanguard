@@ -21,22 +21,27 @@ const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ?
 const flag = (n) => process.argv.includes(`--${n}`);
 
 const CHROMA = 'Perfectly flat solid magenta background (#FF00FF) everywhere around the subject, no ground, no cast shadow, no floor, no text, no labels, no frame.';
-const POSE = 'Full body, side view turned three-quarters, standing in a relaxed combat-ready stance, feet apart, arms held slightly away from the body so that the arms, the legs and the weapon overlap the torso as little as possible (the image will be cut apart for 2D cut-out animation). Whole figure visible with margin on all sides. The character faces right.';
+// Haltung ab 0.9.166 (Owner 2026-12-18): strenge Seitenansicht, Waffe waagerecht im Anschlag. Das Spiel dreht keine Figur mehr,
+// damit Läufe gerade aussehen; Schildträger halten ihren Schildgenerator VOR sich (davor projiziert das Spiel das Energieschild).
+const POSE = 'Strict side profile view (exact 90-degree side view as in a 2D side-scrolling game), the character faces right. Firing stance: feet apart, knees slightly bent, both feet flat on the ground. Arms, legs and gear overlap the torso as little as possible (the image is cut at the hip for 2D cut-out animation). Whole figure visible with margin on all sides.';
+const POSE_FLY = 'Strict side profile view (exact 90-degree side view as in a 2D side-scrolling game), the character faces right. Hovering in mid-air: NOT standing, legs dangling loosely below the body, knees slightly bent, toes pointing down, feet not on any ground. Arms, legs and gear overlap the torso as little as possible. Whole figure visible with margin on all sides.';
+const FLY = new Set(['scout', 'jetpack']);
+const AIM = (w) => `${w} is raised and aimed straight ahead: its barrel is perfectly horizontal (parallel to the ground) at chest height and points to the right, the muzzle is the right-most point of the whole figure, the head looks straight right along it. Never pointing down, never diagonal.`;
 
-// Klassen: Ausrüstung neutral beschrieben, der Fraktions-Look kommt dazu. extra = zusätzliches Teil.
+// Klassen: Ausrüstung neutral beschrieben, der Fraktions-Look kommt dazu. aim = Haltung der Hauptwaffe.
 export const CLASSES = {
-  vanguard: { desc: 'Vanguard assault trooper in medium armor, holds a compact assault rifle with both hands at the hip.', weapon: 'the assault rifle' },
-  grenadier: { desc: 'Grenadier with a bandolier of grenades, a stubby drum grenade launcher in the front hand and a round banded grenade in the rear hand.', weapon: 'the grenade launcher', extra: 'granate', extraDesc: 'the single round grenade' },
-  shieldbearer: { desc: 'Bulwark shield bearer: carries a big shield generator (a heavy plate-like device with an emitter) on the front arm like a shield, a short pistol in the other hand, heavy armor.', weapon: 'the pistol', extra: 'schild', extraDesc: 'the big shield generator plate' },
-  colossus: { desc: 'Colossus, a very bulky heavily armored heavy trooper, much wider than the others, a huge tower shield on the front arm and a big short-barreled heavy gun in the other hand.', weapon: 'the heavy gun', extra: 'schild', extraDesc: 'the huge tower shield' },
-  fieldmedic: { desc: 'Field medic with a backpack of medical supplies and a clear medical symbol (a stylized drop, no red cross), a pistol in the front hand and a medical injector kit in the rear hand.', weapon: 'the pistol', extra: 'medkit', extraDesc: 'the medical injector kit' },
-  dronedoc: { desc: 'Drone medic with a control gauntlet on the rear arm and a pistol in the front hand; a small round medical support drone with two little rotors and a green light hovers above the rear shoulder.', weapon: 'the pistol', extra: 'drohne', extraDesc: 'the small hovering medical drone (round body, two small rotors, green light)' },
-  marksman: { desc: 'Marksman in light armor with a long hooded cape, holds a very long precision rifle with a scope across the body.', weapon: 'the long precision rifle' },
-  scout: { desc: 'Hover scout in light armor with small thruster pods on the back and on the boots (floating slightly, toes pointing down), a light carbine in the front hand.', weapon: 'the carbine' },
-  jetpack: { desc: 'Jetpack hunter with a big twin-nozzle jetpack on the back, a short flamer shotgun in the front hand.', weapon: 'the short flamer shotgun' },
-  trapper: { desc: 'Trapper bounty hunter with a rope and net harness, trophy tags and a compact pistol in the front hand and a closed carry-case jaw trap in the rear hand.', weapon: 'the pistol', extra: 'falle', extraDesc: 'the closed folded jaw trap (a flat armored puck with folded steel jaws)' },
-  turret: { desc: 'Combat engineer with a tool harness and welding visor, a heavy wrench in the front hand; a compact deployable auto-turret on a small tripod stands next to him.', weapon: 'the heavy wrench', extra: 'geschuetz', extraDesc: 'the deployable auto-turret on a small tripod' },
-  saboteur: { desc: 'Saboteur in slim dark armor with a long coat, a silenced pistol in the front hand and a small jammer device with an antenna and a blue light in the rear hand.', weapon: 'the silenced pistol', extra: 'sender', extraDesc: 'the jammer device (small box with antenna and blue light)' },
+  vanguard: { desc: 'Vanguard assault trooper in medium armor with a compact assault rifle shouldered with both hands.', aim: AIM('The assault rifle') },
+  grenadier: { desc: 'Grenadier with a bandolier of grenades and a stubby drum grenade launcher held with both hands.', aim: AIM('The grenade launcher') },
+  shieldbearer: { desc: 'Bulwark shield bearer in heavy armor. The front arm is stretched forward and holds a big shield generator (a thick armored vertical plate as tall as the torso, with a glowing emitter strip along its front edge) directly IN FRONT of the body, so the plate is the right-most part of the figure and covers chest to thigh. The rear hand holds a short pistol low at the hip.', aim: 'The shield plate stands upright and faces right; nothing sticks out to the right beyond the plate.' },
+  colossus: { desc: 'Colossus, a very bulky heavily armored heavy trooper, much wider than the others. Holds a huge upright tower shield (with an emitter strip along its front edge) directly IN FRONT of the body with the front arm, covering chest to knees; the shield is the right-most part of the figure. A big short-barreled heavy gun rests on the rear hip, pointing right horizontally behind the shield.', aim: 'The tower shield stands upright and faces right.' },
+  fieldmedic: { desc: 'Field medic with a backpack of medical supplies and a clear medical symbol (a stylized drop, no red cross). The front arm is stretched forward and aims a pistol; a medical injector kit hangs at the belt.', aim: AIM('The pistol') },
+  dronedoc: { desc: 'Drone medic with a control gauntlet; the front arm is stretched forward and aims a pistol; a small round medical support drone with two little rotors and a green light hovers above and behind the rear shoulder, clearly separate from the body.', aim: AIM('The pistol') },
+  marksman: { desc: 'Marksman in light armor with a hooded cape, a very long precision rifle with a scope shouldered with both hands, eye at the scope.', aim: AIM('The long precision rifle') },
+  scout: { desc: 'Hover scout in light armor with small thruster pods on the back and on the boots (floating slightly, toes pointing down, legs relaxed), a light carbine held with both hands.', aim: AIM('The carbine') },
+  jetpack: { desc: 'Jetpack hunter flying, a big twin-nozzle jetpack on the back with nozzles pointing down, legs hanging relaxed. Holds a compact shoulder-fired rocket launcher (short tube with a visible rocket tip at the front) on the front shoulder with both hands.', aim: AIM('The rocket launcher') },
+  trapper: { desc: 'Trapper bounty hunter with a rope and net harness and trophy tags. The front arm is stretched forward and aims a compact pistol; the rear hand holds a closed jaw trap (a flat armored puck with folded steel jaws) low at the hip.', aim: AIM('The pistol') },
+  turret: { desc: 'Combat engineer with a tool harness and welding visor, a heavy wrench in the rear hand. A compact deployable auto-turret on a small tripod stands on the ground IN FRONT of him (to the right), its short barrel pointing horizontally to the right, clearly separate from his body.', aim: 'The turret barrel is horizontal and is the right-most point of the image.' },
+  saboteur: { desc: 'Saboteur in slim dark armor with a long coat. The front arm is stretched forward and aims a silenced pistol; the rear hand holds a small jammer device with an antenna and a blue light at chest height.', aim: AIM('The silenced pistol') },
 };
 
 // Reihenfolge der Teile im Raster (zeilenweise von oben links). Wird in spiel_build.py gleich verwendet.
@@ -52,7 +57,9 @@ const look = (d) => `FACTION LOOK (${d.name}, ${d.archetyp}): ${d.kern} Shapes: 
 export function buildJobs(origin) {
   const d = factions[origin];
   if (!d) throw new Error(`unbekannte Fraktion ${origin}`);
-  const refs = ['@@anker/vanguard'];
+  // Anker: die neue Legion-Figur Frontkämpfer (gibt Stil UND Haltung vor), solange es sie nicht gibt die alte (nur Stil)
+  const v2 = fs.existsSync(path.join(OUT, 'raw', 'fraktionen', 'terran-vanguard-ganz.png'));
+  const refs = [v2 && origin !== 'terran' ? '@fraktionen-anker' : '@@anker/vanguard'];
   // Stilblatt nur, wenn vorhanden (Gilde, Miliz, Syndikat haben noch keins: dann nur Text)
   const sheet = `@@stilblaetter/${d.id}`;
   const hasSheet = fs.existsSync(path.join(OUT, 'raw', `stilblaetter/${d.id}.png`));
@@ -60,7 +67,7 @@ export function buildJobs(origin) {
   const jobs = [];
   for (const [id, c] of Object.entries(CLASSES)) {
     const key = `${origin}-${id}`;
-    jobs.push({ id: `${key}-ganz`, stage: 1, size: '2K', aspect: '1:1', refs, prompt: `${STYLE} The FIRST attached image shows the target art style, line weight, level of detail and scale: match it exactly (same head size and body height) but do NOT copy its design, colors or faction. ${hasSheet ? 'The SECOND attached image is a concept sheet of the faction: take shapes, materials, colors and trademarks from its soldier. ' : ''}Draw ONE character: ${c.desc} ${look(d)} The class must stay clearly readable through its gear, the faction must stay clearly readable through its look. ${POSE} ${CHROMA}` });
+    jobs.push({ id: `${key}-ganz`, stage: 1, size: '2K', aspect: '1:1', refs, prompt: `${STYLE} The FIRST attached image shows the target art style, line weight, level of detail and scale: match it exactly (same head size and body height) but do NOT copy its design, colors or faction${v2 && origin !== 'terran' ? '; copy its strict side view and its level, horizontal weapon pose' : ''}. ${hasSheet ? 'The SECOND attached image is a concept sheet of the faction: take shapes, materials, colors and trademarks from its soldier. ' : ''}Draw ONE character: ${c.desc} ${look(d)} The class must stay clearly readable through its gear, the faction must stay clearly readable through its look. ${FLY.has(id) ? POSE_FLY : POSE} ${c.aim} ${CHROMA}` });
   }
   return jobs;
 }
@@ -84,7 +91,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (!budget.ok) { console.error(`Abbruch: ${budget.reason}`); process.exit(2); }
   const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
   if (!key && !flag('proxy-key')) { console.error('GEMINI_API_KEY fehlt. In der Claude-Umgebung: --proxy-key.'); process.exit(1); }
-  const refPath = (r) => (r.startsWith('@@') ? path.join(OUT, 'raw', `${r.slice(2)}.png`) : path.join(RAW, `${r.slice(1)}.png`));
+  const refPath = (r) => (r === '@fraktionen-anker' ? path.join(RAW, 'terran-vanguard-ganz.png') : r.startsWith('@@') ? path.join(OUT, 'raw', `${r.slice(2)}.png`) : path.join(RAW, `${r.slice(1)}.png`));
   const inline = (f) => ({ inline_data: { mime_type: 'image/png', data: fs.readFileSync(f).toString('base64') } });
   fs.mkdirSync(RAW, { recursive: true });
   const run = async (j) => {

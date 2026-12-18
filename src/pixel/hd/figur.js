@@ -29,18 +29,9 @@ export function buildFig(id, meta) {
     // Zusatzanker (tools/imagegen/anker_extra.py): Drohne des Drohnenarztes, Mündung des Geschützes; sonst Mündung der Waffe
     drone: ['oben', ...rel(m.drone ?? m.muzzle)],
     gun: ['oben', ...rel(m.gun ?? m.muzzle)],
-    // Waffe anlegen: Winkel (Grad), um den der Oberkörper gedreht wird, damit die Mündung waagerecht zeigt.
-    // Nur bei Figuren mit Schusswaffe (Schild, Werkzeug und Fallen bleiben, wie gezeichnet).
-    aim: AIMLESS.has(id.slice(id.lastIndexOf('-') + 1)) ? 0 : aimAngle(m),
+    // Vorderkante des getragenen Schilds (Schildträger, Koloss): [x, oben, unten] im Bild, davor projiziert das Spiel das Energieschild
+    shield: m.shield ? ['oben', ...rel([m.shield[0], m.shield[1]]), m.shield[2] - ay] : null,
   };
-}
-
-const AIMLESS = new Set(['shieldbearer', 'colossus', 'trapper', 'turret']);
-function aimAngle(m) {
-  const cx = m.center[0], cy = m.center[1];
-  const dx = m.muzzle[0] - cx, dy = m.muzzle[1] - cy;
-  const phi = (Math.atan2(dy, Math.abs(dx) < 1 ? 1 : dx * (m.face || 1)) * 180) / Math.PI; // Grad, positiv = nach unten
-  return Math.max(0, Math.min(30, phi)) * 0.9;
 }
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -56,7 +47,7 @@ export function poseFig(F, state, a, t, ph = 0, ready = false) {
   const br = Math.sin(t * 2.2 + ph);
   const p = {
     root: { x: 0, y: 0, r: 0 },
-    oben: { x: 0, y: 0, r: Math.sin(t * 1.1 + ph * 2) * 0.9, sy: 1 + br * 0.016, aim: 0 },
+    oben: { x: 0, y: 0, r: Math.sin(t * 1.1 + ph * 2) * 0.9, sy: 1 + br * 0.016 },
     beinL: { r: 0 },
     beinR: { r: 0 },
   };
@@ -69,10 +60,7 @@ export function poseFig(F, state, a, t, ph = 0, ready = false) {
     p.root.y -= (0.5 + 0.5 * Math.sin(t * 5.2 + ph)) * H * 0.008;
     p.oben.r += Math.sin(t * 2.6 + ph) * 0.7;
   }
-  // Waffe in Anschlag: in Kampfhaltung halb, beim Schuss ganz, danach wieder senken
-  let aimK = ready ? 0.5 : 0;
-  if (state === 'attack') aimK = a < 0.07 ? 0.5 + 0.5 * ease(a / 0.07) : a < 0.3 ? 1 : 1 - 0.5 * ease((a - 0.3) / 0.12);
-  p.oben.aim = -(F.aim ?? 0) * aimK * f;
+  // Keine Drehung zum Zielen: die Figuren sind schon mit waagerechter Waffe gezeichnet (Owner 2026-12-18)
   if (F.fly) {
     p.root.y = -H * 0.05 - Math.abs(Math.sin(t * 2.5 + ph)) * H * 0.02;
     p.beinL.r = 5 * f + Math.sin(t * 3 + ph) * 2;
@@ -140,7 +128,6 @@ export function pieceMatrices(F, pose) {
   const img = (m) => m.translate(-F.ax, -F.ay); // Bild liegt mit dem Fußpunkt im Ursprung
   const o = pose.oben;
   let oben = root.translate(o.x, o.y + F.hip).rotate(o.r).scale(1, o.sy ?? 1).translate(0, -F.hip);
-  if (o.aim) { const c = F.center; oben = oben.translate(c[1], c[2]).rotate(o.aim).translate(-c[1], -c[2]); }
   const mats = { oben: img(oben) };
   for (const n of ['beinL', 'beinR']) {
     const pv = F.legs[n];

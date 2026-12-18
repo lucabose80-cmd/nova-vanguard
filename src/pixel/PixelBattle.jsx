@@ -15,7 +15,9 @@ import { bonusFlags, fxBack, fxFront, fxEnemy, fxSky, stepAirBomb, decorateShot,
 import { drawBase, startRaid, drawRaid } from './baseScene.js';
 import { baseTier, defenders as baseDefenders } from '../game/base.js';
 import { charStats, teamMembers, armyList, SPAWN_DELAY } from '../game/engine.js';
-import { hdArtEnabled, hdRegion, hdReady, figFor, figClass, figOrigin, crewFx, enemyFig, drawHdBg, drawHdFigure, hdPoint, hdShadow, drawTrap, hdVehicle, hdVehicleGeom, drawHdVehicle, HD_SIZE } from './hd/hdScene.js';
+import { hdArtEnabled, hdRegion, hdReady, figFor, figClass, figOrigin, crewFx, enemyFig, drawHdBg, drawHdFigure, hdPoint, hdShield, hdShadow, drawTrap, hdVehicle, hdVehicleGeom, drawHdVehicle, HD_SIZE } from './hd/hdScene.js';
+// Schusstakt je Fahrzeug in Sekunden (rein optisch). Jedes Fahrzeug greift sichtbar an; Prisma-Panzer: Dauerstrahl.
+const VEH_PERIOD = { gunship: 0.35, dropship: 0.5, carrier: 0.6, bike: 0.45, artillery: 2.1, stomper: 2.6, miner: 1.8, striker: 0.9, titan: 2.2, walker: 1.6, medevac: 1.5, scout: 0.8, transport: 1.1, bunker: 1.5, prism: 1.4 };
 import { setTheme } from './hd/theme.js';
 import { formation, isFlyingVehicle } from './formation.js';
 import { createCfx, cfxFire, cfxStep, cfxDraw, cfxAmbient, cfxBack, cfxDomeHit, cfxBlock, cfxVehicle } from './hd/classFx.js';
@@ -193,7 +195,7 @@ export default function PixelBattle({ game }) {
           const ctr = hdPoint(fid, 'center', m.x, m.y, csz, state, a);
           const mzp = hdPoint(fid, 'muzzle', m.x, m.y, csz, state, a);
           // Regelwerk: alles, was die Figur abfeuert oder wirft, startet an der Waffe (Mündung); Drohne und Geschütz haben eigene Anker
-          return { cls: figClass(fid), origin: figOrigin(fid), ctr, hnd: mzp, mz: mzp, gun: hdPoint(fid, 'gun', m.x, m.y, csz, state, a), drone: hdPoint(fid, 'drone', m.x, m.y, csz, state, a) };
+          return { cls: figClass(fid), origin: figOrigin(fid), ctr, hnd: mzp, mz: mzp, gun: hdPoint(fid, 'gun', m.x, m.y, csz, state, a), drone: hdPoint(fid, 'drone', m.x, m.y, csz, state, a), sh: hdShield(fid, m.x, m.y, csz, state, a) };
         }
         const k = crewFx(m.c);
         const mu = m.rig.attack?.[1]?.muzzle ?? [8, -16];
@@ -317,7 +319,7 @@ export default function PixelBattle({ game }) {
         {
           // Klasseneffekt: geht von der Figur aus (Mündung, Hand, Körpermitte), in beiden Grafiken gleich
           const res = cfxFire(vs.cfx, {
-            cls: fi.cls, origin: fi.origin, x: m.x, y: m.y, size: csz, mx: hx, my: hy, hx: fi.hnd.x, hy: fi.hnd.y, cx: fi.ctr.x, cy: fi.ctr.y, gx: fi.gun.x, gy: fi.gun.y, dx: fi.drone.x, dy: fi.drone.y, fly: m.fly, back: !m.fly && m.rank !== 0,
+            cls: fi.cls, origin: fi.origin, x: m.x, y: m.y, size: csz, mx: hx, my: hy, hx: fi.hnd.x, hy: fi.hnd.y, cx: fi.ctr.x, cy: fi.ctr.y, gx: fi.gun.x, gy: fi.gun.y, dx: fi.drone.x, dy: fi.drone.y, sh: vs.members[m.c.id]?.sh ?? fi.sh, fly: m.fly, back: !m.fly && m.rank !== 0,
             tx: ex - eW / 2, ty: ey - eH / 2, groundY, boss, team: team.map((o) => ({ x: o.x, y: o.y, cx: o.x, cy: o.y - csz * 0.55 })),
           });
           vs.shake = Math.max(vs.shake, res.shake);
@@ -346,7 +348,7 @@ export default function PixelBattle({ game }) {
         vPos = vehiclePlace(veh, vid);
         if (fighting) {
           vv.atkT += dt;
-          const period = vid === 'gunship' ? 0.35 : vid === 'dropship' ? 0.5 : vid === 'carrier' ? 0.6 : vid === 'bike' ? 0.45 : vid === 'artillery' ? 2.1 : vid === 'stomper' ? 2.6 : vid === 'miner' ? 1.8 : veh.walker ? (vid === 'striker' ? 0.9 : vid === 'titan' ? 2.2 : 1.6) : vid === 'medevac' ? 1.5 : 0; // Prisma-Panzer: Dauerstrahl statt Schüssen
+          const period = vid === 'prism' ? 0 : VEH_PERIOD[vid] ?? 1.6; // Prisma-Panzer: Dauerstrahl statt Schüssen
           if (period && vv.atkT >= period) {
             vv.atkT = 0;
             vv.attackT = 0;
@@ -687,8 +689,23 @@ export default function PixelBattle({ game }) {
           const dx = baseX + W * 0.17 * (i + 1);
           const y = groundY - 9 - 6 * i;
           const hva = hd ? hdVehicle(aid) : null;
-          if (hva) { drawHdVehicle(ctx, aid, hva, dx, y, { alpha: 0.82, k, S: csz, shadow: true }); return; }
-          const f = vehicleFrame(av, { moving, attackT: fighting ? ((vs.t * 0.7 + i * 0.4) % 1.6) : 9, t: vs.t + i * 0.7 });
+          // Begleiter greifen ebenfalls an (langsamerer Takt als das aktive Fahrzeug, versetzt), Effekte aus ihrer Mündung
+          vs.army ??= {};
+          const ast = (vs.army[aid] ??= { t: 0.5 + i * 0.7, kick: 9 });
+          ast.kick += dt;
+          if (fighting && !recovering && !traveling) {
+            ast.t -= dt;
+            if (ast.t <= 0) {
+              ast.t = (VEH_PERIOD[aid] ?? 1.6) * 1.8;
+              ast.kick = 0;
+              let mx = dx + 10, my = y - 12;
+              if (hva) { const gm = hdVehicleGeom(aid, hva, dx, y, { k, S: csz }); mx = gm.mx; my = gm.my; }
+              else if (av.muzzle) { mx = dx + av.muzzle[0] * av.scale * k; my = y + av.muzzle[1] * av.scale * k; }
+              cfxVehicle(vs.cfx, { id: aid, x: dx, y, mx, my, tx: ex - eW / 2, ty: ey - eH / 2, groundY, boss, size: csz, team: team.map((o) => ({ x: o.x, y: o.y })), escort: true });
+            }
+          }
+          if (hva) { drawHdVehicle(ctx, aid, hva, dx, y, { alpha: 0.82, k, S: csz, shadow: true, kick: Math.exp(-ast.kick * 12) }); return; }
+          const f = vehicleFrame(av, { moving, attackT: fighting ? Math.min(9, ast.kick) : 9, t: vs.t + i * 0.7 });
           shadow(ctx, dx, y, Math.round(f.w * av.scale * k * 0.6));
           drawFrame(ctx, f, dx, y, { scale: av.scale * k, alpha: 0.82 });
         });
@@ -705,10 +722,11 @@ export default function PixelBattle({ game }) {
           drawFrame(ctx, f, vPos.x, vPos.y, { scale: veh.scale });
         }
         // Prisma-Panzer: Dauerstrahl, der sich mit der Zeit auf demselben Gegner bündelt
-        if (vid === 'prism' && fighting && !recovering && !traveling && veh.muzzle) {
+        if (vid === 'prism' && fighting && !recovering && !traveling && (veh.muzzle || hvm)) {
           const k = Math.min(1, (b.enemy?.age ?? 0) / 10);
-          const mx = vPos.x + veh.muzzle[0];
-          const my = vPos.y + veh.muzzle[1];
+          const gm = hvm ? hdVehicleGeom(vid, hvm, vPos.x, vPos.y, { hover: vPos.fly, S: csz }) : null;
+          const mx = gm ? gm.mx : vPos.x + veh.muzzle[0];
+          const my = gm ? gm.my : vPos.y + veh.muzzle[1];
           const tx = ex - (en.lunge ?? 0);
           const ty = ey - eH * 0.5;
           const col = k > 0.6 ? '#ffffff' : '#ff4fd8';
@@ -724,7 +742,7 @@ export default function PixelBattle({ game }) {
 
       const ambOf = () => team.map((m) => {
         const fi = fxInfo(m);
-        return { x: m.x, y: m.y, ground: m.ground, fly: m.fly, cls: fi.cls, cx: fi.ctr.x, cy: fi.ctr.y, hx: fi.hnd.x, hy: fi.hnd.y, mx: fi.mz.x, my: fi.mz.y, size: csz };
+        return { x: m.x, y: m.y, ground: m.ground, fly: m.fly, cls: fi.cls, cx: fi.ctr.x, cy: fi.ctr.y, hx: fi.hnd.x, hy: fi.hnd.y, mx: fi.mz.x, my: fi.mz.y, sh: vs.members[m.c.id]?.sh ?? fi.sh, size: csz };
       });
       // Schutzkuppel (Regelwerk): Viertelkreis vom linken Rand bis vor die Front; so hoch, dass jede Figur, jeder Flieger
       // und das Fahrzeug mit Abstand darunter liegen (Ellipse wird zum Rand hin niedriger, daher je Punkt prüfen)
@@ -758,7 +776,8 @@ export default function PixelBattle({ game }) {
           else if (ms.attackT < 0.4) { state = 'attack'; a = ms.attackT; }
           if (ms.throwT != null) ms.throwT += dt;
           hdShadow(ctx, m.x + 1, m.ground, m.fly ? 12 : 18, 1, m.fly);
-          drawHdFigure(ctx, figFor(m.c), { x: m.x, y: m.y, size: HD_SIZE.crew, state, a, t: vs.t, ph: i * 1.7, white: ms.flash > 0, ready: fighting });
+          const drawn = drawHdFigure(ctx, figFor(m.c), { x: m.x, y: m.y, size: HD_SIZE.crew, state, a, t: vs.t, ph: i * 1.7, white: ms.flash > 0, ready: fighting });
+          if (vs.members[m.c.id]) vs.members[m.c.id].sh = drawn?.sh ?? null;
           return;
         }
         if (recovering) f = frameAt(m.rig, 'death', 5 - b.recoverIn, 8, false);
@@ -919,6 +938,22 @@ export default function PixelBattle({ game }) {
             glowLine(ctx, [[p.x, groundY - 7], [p.x + 2, groundY - 1]], '#ffffff', 0.6, 1, null);
             continue;
           }
+          // Übrige Geschosse (Bonus-Schüsse, Luftschläge) ebenfalls weich, keine Pixelstriche in der neuen Grafik
+          if (p.airBomb) {
+            glow(ctx, p.x, p.y, 3.5, '#ff7a2a', 0.6);
+            ctx.fillStyle = '#2a2d36';
+            ctx.beginPath(); ctx.ellipse(p.x, p.y, 2.2, 1.4, 0.4, 0, Math.PI * 2); ctx.fill();
+            continue;
+          }
+          if (p.beam !== undefined) {
+            const a = Math.min(1, p.beam * 8);
+            glowLine(ctx, [[p.x, p.y], [p.tx, p.y]], p.color, a, 2.6, null);
+            glowLine(ctx, [[p.x, p.y], [p.tx, p.y]], '#ffffff', a, 0.9, null);
+            continue;
+          }
+          glowLine(ctx, [[p.x - (p.big ? 9 : 6), p.y], [p.x, p.y]], p.color, 0.95, p.big ? 2 : 1.3, null);
+          glow(ctx, p.x, p.y, p.big ? 5 : 3, p.color, 0.7);
+          continue;
         }
         if (p.airBomb) {
           ctx.fillStyle = '#2a2d36';
@@ -986,7 +1021,7 @@ export default function PixelBattle({ game }) {
       playEvents(S, b.fx, say);
 
       for (const p of vs.particles) {
-        if (p.soft) {
+        if (p.soft || hd) {
           // Bonus-Partikel: weich und rund statt Pixelquadrate
           const a = Math.min(1, p.life * 3);
           const s = p.size ?? 1;
