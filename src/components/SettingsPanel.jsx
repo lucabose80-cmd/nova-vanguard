@@ -21,6 +21,7 @@ import { unlockedGuides } from '../game/guide.js';
 import { AnnalsSheet } from './Annals.jsx';
 import { cutscenesEnabled, setCutscenesEnabled, onCutsceneSetting } from '../game/cutscenes.js';
 import { hdArtEnabled, setHdArtEnabled, onHdArtSetting } from '../pixel/hd/hdScene.js';
+import { spaceCombatEnabled, setSpaceCombatEnabled, onSpaceCombatSetting } from '../pixel/space/spaceCombatSetting.js';
 
 /** Statistik-Fenster: Gruppen mit Symbolen und Zahlen, Details gibt es nicht. */
 function StatsSheet({ game }) {
@@ -283,6 +284,8 @@ export default function SettingsPanel({ game, actions, cloud, telemetry, online 
   const [a, setA] = useState(getAudio);
   const [notation, setNotationState] = useState(getNotation);
   const [hdArt, setHdArt] = useState(hdArtEnabled);
+  const [spaceCombat, setSpaceCombat] = useState(spaceCombatEnabled);
+  useEffect(() => onSpaceCombatSetting(setSpaceCombat), []);
   useEffect(() => onCutsceneSetting(setCut), []);
   useEffect(() => onHdArtSetting(setHdArt), []);
   useEffect(() => onAudioChange(setA), []);
@@ -306,6 +309,7 @@ export default function SettingsPanel({ game, actions, cloud, telemetry, online 
         <ListRow icon="🔢" title="Zahlen" value={NOTATIONS.find((x) => x.id === notation)?.label} onClick={() => setSheet('notation')} />
         <SwitchRow icon="🎬" title="Zwischensequenzen" checked={cut} onChange={setCutscenesEnabled} />
         <SwitchRow icon="✨" title="Neue Grafik (Test)" sub="Handgezeichnet, zuerst Rostwüste" checked={hdArt} onChange={setHdArtEnabled} />
+        <SwitchRow icon="🚀" title="Raumkampf (Test)" sub="Schiffe im Orbit statt Bodenkampf" checked={spaceCombat} onChange={setSpaceCombatEnabled} />
         {hasGuides && <ListRow icon="🎓" title="Einführungen" value={onOff(guideOn)} onClick={() => setSheet('guide')} />}
         {notifySupported() && (
           <SwitchRow icon="🔔" title="Benachrichtigungen" sub="Mission fertig, Basis überfallen" checked={notify} onChange={(v) => { setNotifyEnabled(v); setNotify(v); }} />

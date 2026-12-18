@@ -11,3 +11,7 @@
 .mode-battle .battle .log { max-height: none; }
 .mode-battle .battle .log li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .action-bar.is-stacked .action-chips .drop-chip { flex-direction: row; gap: 6px; white-space: nowrap; font-size: var(--fs-sm); }
+
+/* Raumkampf-Szene (Test-Schalter in den Optionen) */
+.space-scene canvas { display: block; width: 100%; height: 100%; }
+.space-boss { top: 12%; opacity: 1; transform: translate(-50%, -50%); }

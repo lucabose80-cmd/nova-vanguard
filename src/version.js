@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.166';
+export const APP_VERSION = '0.9.167';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.167',
+    date: '2026-12-18',
+    changes: [
+      'Neu: Raumkampf-Szene (Test). In den Optionen einschaltbar, zeigt den Kampf als Gefecht im Orbit: dein Kreuzer mit zwei kleineren Begleitern gegen das Schiff des Gegners, mit Lasern, Raketen, Schildblase und Explosionen. Gegner, Trefferpunkte und Bossmarkierung kommen aus dem echten Kampf.',
+      'Keine Charaktere im Raumkampf: die Klassen der Truppe lösen unsichtbar Bordsysteme aus (Railgun, Raketensalve, Schildstoß, Jäger, Reparatur).',
+      'Der Bodenkampf bleibt unverändert und ist weiter Standard, solange der Schalter aus ist.',
+    ],
+  },
   {
     version: '0.9.166',
     date: '2026-12-18',

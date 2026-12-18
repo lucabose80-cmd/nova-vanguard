@@ -255,6 +255,12 @@ Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16:
   - Crew-Gruppen (0.9.137): Segment Team/Reserve/Garnison/Alle ab 9 Figuren, gemerkt in localStorage `nova-vanguard-crew-filter`; der zuletzt Angeworbene ist immer sichtbar.
   - Messung 390 px (Spielstand 72 h): Karte 1,8→1,2, Kommando 2,9→1,1, Flotte 2,8→0,5, Hangar 5,1→0,8, Crew 2,8→1,8, Optionen 1,9→1,0 Bildschirme.
 
+### 3.21 Raumkampf-Szene (0.9.167, Etappe 1, Owner-Entscheidung 2026-12-18)
+- Schalter „Raumkampf (Test)“ in den Optionen (`src/pixel/space/spaceCombatSetting.js`, localStorage, Standard aus). `BattlePanel.jsx` zeigt dann `src/pixel/SpaceCombat.jsx` statt `PixelBattle`; Bodenkampf bleibt unverändert umschaltbar.
+- Szene: Kreuzer + zwei kleinere, beschriftete Begleiter gegen Gegnerschiff (Schiffsbilder `public/art/h2/raumschiff-*.webp`). Gegner, Trefferpunkte, Boss kommen aus `game.battle`; Schiffe feuern rein optisch. Rumpf/Schild-Anzeige ist nur Optik.
+- Owner-Vorgaben: Fokus Raumkampf, KEINE Charaktere/Porträts im Raumkampf (Klassen lösen unsichtbar Bordsysteme aus: `spaceCombatFx.js` STATIONS), Bodenkampf später gar nicht mehr zeigen, Bodeninvasionen über Landungsschiffe (Armeen unsichtbar, höchstens Fahrzeuge), nur bestimmte Kreuzertypen mit Enterschiffen/Planeteneinnahme. Konzept: Memory space-combat-concept.md.
+- Offen für Etappe 2+: Schiffe je Fraktion/Klasse (Jäger, Bomber, Zerstörer, Fregatte aus `shipData.js`), Kreuzertyp-Rollen (Entern, Planeten einnehmen), Landungsschiffe, Gegner/Bosse als Schiffe, Szene auch für Galaxiekrieg/Stationsangriffe.
+
 ## 4. Wichtige Dateien
 
 - `src/version.js`: Version und Changelog. Bei jeder Änderung hochzählen.
@@ -382,3 +388,4 @@ Noch offen:
 - 2026-12-18 (0.9.165): Kampfszene nach Regelwerk `docs/kampfszene.md` neu aufgebaut: Formation nach Unterklasse (`src/pixel/formation.js`, Schild vorne, Scharfschützen hinten, Jetpack in der Luft), Fahrzeuge in Figurenhöhen skaliert (immer größer als Soldaten, Boden hinten links, Flieger oben), alle Effekte aus Mündung/Geschütz/Drohne (`anker_extra.py` schreibt `gun`/`drone` in `figuren.json`), Schüsse hinterer Reihen hinter den Figuren (`cfxDraw` Ebene `back`), große Viertelkreis-Kuppel für Schildwall und Barriere (`cfxBarrier`), getragenes Schild als Platte vor dem Körper, Schaukasten mit derselben Aufstellung. Werkzeuge `tools/hd/anker.*`, `tools/hd/galerie-probe.mjs`.
 - 2026-12-18 (0.9.164): Effekte in alter UND neuer Grafik einheitlich: `PixelBattle.jsx` `fxInfo`/`crewFx` (hdScene.js) speisen cfxFire/cfxBack/cfxAmbient/cfxDraw in beiden Szenen; alte Viertelkreis-Kuppel (`drawShield`) und Schild-Flackern entfernt; getragenes Schild `heldShield` + `cfxBlock` in `classFx.js`; `shieldFx.js` nutzt `T()` (Fraktionsfarbe); Fahrzeug-Angriffe `cfxVehicle`, Fahrzeuge niedriger (`HD_LANE_VEH`). Schaukasten: Fahrzeugschuss im Reiter „Mit Truppe“.
 - 2026-12-18 (0.9.166): Figuren neu mit waagerechter Waffe (keine Zieldrehung mehr), Schildwand am Generator (`shield` in `figuren.json`), alle Fahrzeuge und Begleiter greifen an, Bike ohne Fahrer, saubere Granaten/Raketen/Partikel. Siehe 3.20.
+- 2026-12-18 (0.9.167): Raumkampf-Szene hinter Options-Schalter (Etappe 1), siehe 3.21.
