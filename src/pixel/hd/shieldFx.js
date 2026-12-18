@@ -1,8 +1,8 @@
 // Einheitliche Schildsprache der neuen Grafik: Energiefeld mit Wabengitter, hellem Rand, Lichtwelle, Einschlagwellen.
 // Alle Schilde (Kuppel über dem Trupp, persönliches Feld, Barriere-Blasen, Drohnenwand) nutzen dieselben Bausteine
 // und dieselbe Farbfamilie, damit man sie sofort als "Schild" erkennt. Reiner Code, keine Spiellogik.
-// Koordinaten: Szenenpixel. Die Kuppel wird aus den Schilden der Figuren aufgebaut (Strahlen steigen auf, Rand läuft
-// von beiden Seiten zur Spitze, Gitter flammt auf) und bleibt dann mit Fäden zu den Schilden verbunden.
+// Koordinaten: Szenenpixel. Die Teamkuppel samt Aufbau (Bodenring, Strahlen aus den Schilden) steckt in classFx.js
+// (cfxBack/cfxAmbient); hier liegen Blase, Feld-Form und Wand für Barriere und Drohnenschild.
 
 const TAU = Math.PI * 2;
 export const SHIELD_COLOR = '#7fe8ff';
@@ -174,83 +174,4 @@ export function drawShieldPanel(ctx, x0, y0, x1, y1, t, { color = SHIELD_COLOR, 
 /** Stärke eines persönlichen Feldes (Barriere-Blase): fill = Vorrat 0..1, hit = Treffer-Aufleuchten 0..1. */
 export function drawShieldBubble(ctx, cx, cy, rx, ry, t, fill, hit = 0, build = 1) {
   drawShieldShape(ctx, { cx, cy, rx, ry, build, flash: hit, hits: [] }, t, { k: 0.45 + fill * 0.5, full: true });
-}
-
-// ---------- Zustand und Dauereffekt (von classFx.cfxAmbient aufgerufen) ----------
-
-/** Aufbau-Zustand der Kuppel: baut sich neu auf, wenn sich die Schildträger ändern oder sie zwischendurch aus war. */
-export function stepDome(c, key, dt, active) {
-  const d = (c.dome ??= { key: '', age: 0, build: 0, off: 9, hits: [] });
-  if (!active) {
-    d.off += dt;
-    if (d.off > 0.4) { d.build = 0; d.key = ''; d.hits = []; }
-    return d;
-  }
-  d.off = 0;
-  if (d.key !== key) { d.key = key; d.age = 0; d.build = 0; }
-  d.age += dt;
-  d.build = clamp((d.age - 0.35) / 1.0);
-  d.hits = d.hits.map((h) => ({ ...h, p: h.p + dt / 0.55 })).filter((h) => h.p < 1);
-  return d;
-}
-
-/** Einschlag auf der Kuppel (Gegnertreffer): Richtung zum Gegner. */
-export function domeHit(c, fromX, fromY, cx, cy) {
-  const d = c.dome;
-  if (!d || d.build < 1) return;
-  let ang = Math.atan2(fromY - cy, fromX - cx);
-  ang = clamp(ang, -Math.PI + 0.1, -0.1); // nur obere Hälfte
-  d.hits.push({ ang, p: 0 });
-  d.flash = 0.35;
-}
-
-/**
- * Kuppel über dem Trupp oder persönliches Feld um einen einzelnen Schildträger.
- * carriers: [{ex, ey}] Punkte der Schilde (aus dem Bild), team: [{x, size}], opts: { groundY, color }.
- */
-export function drawDome(ctx, c, d, geom, carriers, t, groundY) {
-  const flash = Math.max(0, (d.flash = (d.flash ?? 0) - 0.016));
-  const s = { cx: geom.cx, cy: groundY, rx: geom.rx, ry: geom.ry, build: d.build, hits: d.hits, flash };
-  // Aufbau: von jedem Schild steigt ein Strahl zur Kuppel auf (läuft in den ersten Sekunden), danach ein dünner Faden
-  const buildA = d.age < 0.35 ? d.age / 0.35 : 1;
-  for (const e of carriers) {
-    const tx = clamp(e.ex, geom.cx - geom.rx * 0.85, geom.cx + geom.rx * 0.85);
-    const ty = groundY - geom.ry * Math.sqrt(Math.max(0.04, 1 - ((tx - geom.cx) / geom.rx) ** 2));
-    const prog = d.build >= 1 ? 1 : ease(d.age / 0.5);
-    const px = e.ex + (tx - e.ex) * prog, py = e.ey + (ty - e.ey) * prog;
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = rgba(SHIELD_COLOR, d.build >= 1 ? 0.22 : 0.7);
-    ctx.lineWidth = d.build >= 1 ? 0.5 : 1.3;
-    ctx.beginPath(); ctx.moveTo(e.ex, e.ey); ctx.lineTo(px, py); ctx.stroke();
-    ctx.strokeStyle = rgba('#ffffff', d.build >= 1 ? 0.35 : 0.9);
-    ctx.lineWidth = 0.4;
-    ctx.stroke();
-    // Impulse laufen vom Schild zur Kuppel
-    const q = (t * 1.4 + e.ex * 0.07) % 1;
-    const gx = e.ex + (px - e.ex) * q, gy = e.ey + (py - e.ey) * q;
-    const gl = ctx.createRadialGradient(gx, gy, 0, gx, gy, 3.2);
-    gl.addColorStop(0, rgba('#ffffff', 0.9 * buildA));
-    gl.addColorStop(1, rgba(SHIELD_COLOR, 0));
-    ctx.fillStyle = gl;
-    ctx.fillRect(gx - 3.2, gy - 3.2, 6.4, 6.4);
-    // Quelle am Schild leuchtet
-    const gs = ctx.createRadialGradient(e.ex, e.ey, 0, e.ex, e.ey, 6);
-    gs.addColorStop(0, rgba('#ffffff', 0.55 + 0.3 * Math.sin(t * 6 + e.ex)));
-    gs.addColorStop(1, rgba(SHIELD_COLOR, 0));
-    ctx.fillStyle = gs;
-    ctx.fillRect(e.ex - 6, e.ey - 6, 12, 12);
-    ctx.restore();
-  }
-  // Bodenring während des Aufbaus: das Feld "wird gesetzt"
-  if (d.build < 1) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(geom.cx, groundY + 0.5, geom.rx * ease(d.age / 0.5), 2 + geom.rx * 0.05, 0, 0, TAU);
-    ctx.strokeStyle = rgba(RIM, 0.7 * (1 - d.build));
-    ctx.lineWidth = 0.9;
-    ctx.stroke();
-    ctx.restore();
-  }
-  drawShieldShape(ctx, s, t, { k: geom.k ?? 1 });
 }

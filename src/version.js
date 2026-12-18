@@ -1,14 +1,33 @@
-export const APP_VERSION = '0.9.160';
+export const APP_VERSION = '0.9.162';
 
 export const CHANGELOG = [
   {
-    version: '0.9.160',
+    version: '0.9.162',
     date: '2026-12-18',
     changes: [
       'Neue Grafik: Figuren leben mehr. Im Gefecht stehen sie in Kampfhaltung (wippen, verlagern das Gewicht, atmen sichtbar), beim Schuss legen alle Schützen die Waffe an (Scharfschützen, Jäger, Sanitäter usw. zielen jetzt, statt mit gesenkter Waffe zu schießen), mit Rückstoß, Beinfederung und stärkerem Treffer-Rückschlag. Beim Laufen wippen sie deutlicher.',
-      'Neue einheitliche Schildkuppel: Sie wird sichtbar aus den Schilden der Figuren aufgebaut (Bodenring, Strahlen steigen auf, der Rand läuft zur Spitze, Wabengitter leuchtet auf), umspannt den ganzen Trupp und zeigt Einschläge als Wellen. Ein einzelner Schildträger bekommt ein kleineres Feld, Barriere-Blasen und die Drohnenwand nutzen denselben Look. Die alte Riesenkuppel entfällt in der neuen Grafik.',
+      'Schilde einheitlich: Barriere-Blasen und Drohnenwand zeigen dasselbe Wabengitter wie die Schildkuppel (unter der Kuppel keine zweite Hülle).',
       'Jetpack-Jäger schießen eine Raketensalve mit Rauchspur und Einschlägen. Eigene Effekte je Fraktion: Legion Feuerbefehl, Xeno Kristallsplitter und Sporenblüte, Androiden Railgun und EMP-Welle, Helix Giftgas und Fangnetz, Piraten Brandflasche, Orden Glutschnitt, Gilde Münzsalve, Miliz Schrotsalve, Syndikat Giftpfeil.',
       'Geschosse und Teilchen in der neuen Grafik sind weich und leuchtend statt Pixelquadrate (Gegner-Schüsse, Granaten, Funken).',
+    ],
+  },
+  {
+    version: '0.9.161',
+    date: '2026-12-17',
+    changes: [
+      'Neue Grafik: Schilde, Kuppeln und Barrieren nehmen die Farbe der Fraktion an (Legion rot, Orden gold, Syndikat magenta usw.).',
+      'Fahrzeuge stehen jetzt sichtbar im Hintergrund über dem Team und werden nicht mehr verdeckt; die Begleitfahrzeuge stehen daneben.',
+      'Nur noch Jetpack-Figuren schweben in der Luft; alle anderen stehen am Boden.',
+      'Neuer Schaukasten (galerie.html): alle Fraktionen mit 12 Klassen, 15 Fahrzeuge groß und alle Klasseneffekte einzeln abspielbar.',
+    ],
+  },
+  {
+    version: '0.9.160',
+    date: '2026-12-17',
+    changes: [
+      'Neue Grafik überarbeitet: Figuren stehen mit weichem Schatten fest am Boden, Fahrzeuge sind jetzt handgezeichnet statt gepixelt (15 Typen, Rückstoß beim Schuss).',
+      'Kein Laufen mehr: Zonenwechsel per kurzer Schwarzblende, Gegner blenden ein. Späher und Jetpack schweben höher, bleiben aber innerhalb der Schildkuppel.',
+      'Schildwall mit Tiefe: Kuppel mit Rückwand, Boden-Lichtfleck, Wabengitter, Lichtstreifen und Einschlagwellen; Blitze und Leuchteffekte additiv.',
     ],
   },
   {

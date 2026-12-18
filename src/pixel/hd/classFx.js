@@ -3,12 +3,11 @@
 // cfxStep je Bild und cfxDraw/cfxAmbient beim Zeichnen. Wucht: Hit-Stop, Wackeln, Staub, Funken, Druckwellen.
 // Koordinaten: Szenenpixel (Ursprung oben links), Figuren stehen auf (x, y) = Fußpunkt und schauen nach rechts.
 
-import { stepDome, drawDome, domeHit } from './shieldFx.js';
-
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
+import { T } from './theme.js';
 export const createCfx = () => ({ items: [], parts: [], stop: 0, cool: 0, calm: false });
 
 /** Alle Klassen, für die es einen Effekt gibt (Test prüft, dass jede Unterklasse dabei ist). */
@@ -48,6 +47,7 @@ function bolt(ctx, x0, y0, x1, y1, seg, amp, seed) {
   ctx.lineTo(x1, y1);
 }
 function glowLine(ctx, color, w, alpha) {
+  ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.globalAlpha = alpha * 0.35;
@@ -62,17 +62,20 @@ function glowLine(ctx, color, w, alpha) {
   ctx.lineWidth = w;
   ctx.globalAlpha = alpha * 0.7;
   ctx.stroke();
+  ctx.globalCompositeOperation = 'source-over';
 }
 function flash(ctx, x, y, r, color, alpha = 1) {
   const g = ctx.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, `rgba(255,255,255,${alpha})`);
   g.addColorStop(0.35, color);
   g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.globalCompositeOperation = 'lighter';
   ctx.globalAlpha = alpha;
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, TAU);
   ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
 }
 function ring(ctx, x, y, rx, ry, color, w, alpha) {
   ctx.globalAlpha = alpha;
@@ -357,6 +360,7 @@ export function cfxDraw(ctx, c, groundY) {
         ring(ctx, it.x, it.y + 1, it.r * 1.8 * k, it.r * 0.35 * k, '#ff9a3d', 2.2, (1 - k) * 0.5);
         break;
       }
+      case 'ripple': break; // wird in cfxAmbient auf der Kuppel gezeichnet
       case 'ground': ring(ctx, it.x, it.y, it.r * k, it.r * 0.18 * k + 0.5, it.color, 1.3, (1 - k) * 0.85); break;
       case 'pulse': {
         const R = it.r * (0.4 + 0.8 * k);
@@ -672,6 +676,106 @@ export function cfxDraw(ctx, c, groundY) {
   ctx.restore();
 }
 
+
+/** Kuppel über dem Trupp: Mitte, Radien, Höhe (Flieger zählen mit). */
+function domeOf(team) {
+  const xs = team.map((m) => m.x);
+  const x0 = Math.min(...xs) - 12, x1 = Math.max(...xs) + 14;
+  const gy = Math.max(...team.map((m) => m.ground ?? m.y));
+  const H = Math.max(...team.map((m) => (gy - m.y) + m.size)) * 1.14 + 4;
+  return { x0, x1, mid: (x0 + x1) / 2, rx: (x1 - x0) / 2, H, gy };
+}
+/** Pfad der Kuppel: front = vorderer Rand (Bogen oben), sonst volle Halbellipse. Der Bodenring liegt flach davor. */
+function domePath(ctx, d, front) {
+  ctx.beginPath();
+  ctx.ellipse(d.mid, d.gy, d.rx, d.H, 0, Math.PI, TAU);
+  if (front) ctx.ellipse(d.mid, d.gy, d.rx, d.rx * 0.16, 0, 0, Math.PI);
+}
+/** Wabenmuster auf der Kuppel (perspektivisch gestaucht zum Rand). */
+function hexLattice(ctx, d, t, a) {
+  ctx.globalAlpha = a * (0.7 + 0.3 * Math.sin(t * 2));
+  ctx.strokeStyle = T('#bff6ff');
+  ctx.lineWidth = 0.35;
+  const sz = 7;
+  for (let row = 0; row < d.H / (sz * 0.86) + 1; row++) {
+    for (let col = -1; col < (d.x1 - d.x0) / (sz * 1.5) + 2; col++) {
+      const cx = d.x0 + col * sz * 1.5 + (row % 2 ? sz * 0.75 : 0);
+      const cy = d.gy - row * sz * 0.86;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const an = (i * TAU) / 6;
+        const px = cx + Math.cos(an) * sz * 0.5, py = cy + Math.sin(an) * sz * 0.5;
+        if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+    }
+  }
+}
+
+/** Aufbau der Kuppel (c.bd): läuft ab dem ersten Bild mit Schildwall, bleibt über kurze Pausen stehen, baut sich nach längerer Pause neu auf. */
+function domeBuild(c, t, dt) {
+  const b = (c.bd ??= { age: 0, last: -9, key: '' });
+  if (t - b.last > 2) b.age = 0;
+  if (b.stamp !== t) { b.age += dt; b.stamp = t; }
+  b.last = t;
+  b.build = clamp((b.age - 0.35) / 1.0);
+  return b;
+}
+/** Kuppel nur bis zur aktuellen Aufbauhöhe zeigen (wird vom Boden hochgezogen). */
+function buildClip(ctx, d, b) {
+  if (b.build >= 1) return;
+  const h = d.H * (b.build * b.build * (3 - 2 * b.build)) * 1.05;
+  ctx.beginPath();
+  ctx.rect(d.x0 - 8, d.gy - h, d.x1 - d.x0 + 16, h + 10);
+  ctx.clip();
+}
+
+/** Dauereffekte HINTER den Figuren: Innenwand der Schildwall-Kuppel und Lichtfleck am Boden (gibt Tiefe). */
+export function cfxBack(ctx, c, team, t, dt = 0.016) {
+  const walls = team.filter((m) => m.cls === 'shieldbearer' || m.cls === 'colossus');
+  if (walls.length < 2) { c.bd = null; return; }
+  const d = domeOf(team);
+  const b = domeBuild(c, t, dt);
+  const pulse = 0.5 + 0.5 * Math.sin(t * 3);
+  ctx.save();
+  buildClip(ctx, d, b);
+  // Lichtfleck am Boden
+  ctx.globalCompositeOperation = 'lighter';
+  const gg = ctx.createRadialGradient(d.mid, d.gy, 0, d.mid, d.gy, d.rx);
+  gg.addColorStop(0, T(`rgba(90,200,255,${0.18 + 0.06 * pulse})`));
+  gg.addColorStop(1, T('rgba(90,200,255,0)'));
+  ctx.fillStyle = gg;
+  ctx.beginPath();
+  ctx.ellipse(d.mid, d.gy + 1, d.rx, d.rx * 0.16, 0, 0, TAU);
+  ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+  // Innenwand: Verlauf von transparent (Mitte) zu hell (Rand)
+  const g = ctx.createRadialGradient(d.mid, d.gy, d.rx * 0.15, d.mid, d.gy, d.rx * 1.05);
+  g.addColorStop(0, T('rgba(110,220,255,0)'));
+  g.addColorStop(0.8, T(`rgba(110,220,255,${0.08 + 0.05 * pulse})`));
+  g.addColorStop(1, T('rgba(160,240,255,0.3)'));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(d.mid, d.gy, d.rx, d.H, 0, Math.PI, TAU);
+  ctx.fill();
+  // hinterer Rand (dünn, schwach)
+  ctx.globalAlpha = 0.35;
+  ctx.strokeStyle = T('#8fe8ff');
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.ellipse(d.mid, d.gy, d.rx, d.rx * 0.16, 0, Math.PI, TAU);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Einschlag auf der Kuppel (Gegner trifft den Schildwall): Welle am rechten Rand. */
+export function cfxDomeHit(c, team) {
+  if (team.filter((m) => m.cls === 'shieldbearer' || m.cls === 'colossus').length < 2) return;
+  const d = domeOf(team);
+  add(c, { k: 'ripple', x: d.x1 - 4 - Math.random() * 3, y: d.gy - d.H * (0.25 + Math.random() * 0.4), dur: 0.5 });
+}
+
 /**
  * Dauerhafte Effekte, solange gekämpft wird: Schildwall (2 Bollwerke), Schilde, Düsen, Zielerfassung, Funken.
  * team: [{ x, y, cls, cx, cy, hx, hy, size }], target: { x, y } oder null, t = Zeit.
@@ -679,22 +783,92 @@ export function cfxDraw(ctx, c, groundY) {
 export function cfxAmbient(ctx, c, team, target, t, groundY, opts = {}) {
   const walls = team.filter((m) => m.cls === 'shieldbearer' || m.cls === 'colossus');
   ctx.save();
-  // Schilde: eine einheitliche Sprache (shieldFx.js). Ab 2 Schildträgern (oder mit Schildwall-Bonus) eine Kuppel über
-  // dem ganzen Trupp, aufgebaut aus den Schilden; ein einzelner Schildträger bekommt ein kleineres persönliches Feld.
-  const teamDome = walls.length >= 2 || !!opts.guardian;
-  const solo = !teamDome && walls.length === 1;
-  const key = (teamDome ? 'T' : solo ? 'S' : '') + walls.map((m) => m.cls).join(',') + team.length;
-  const d = stepDome(c, key, opts.dt ?? 0.016, teamDome || solo);
-  if (teamDome || solo) {
-    const src = teamDome ? team : walls;
-    const xs = src.map((m) => m.x);
-    const x0 = Math.min(...xs) - (teamDome ? 12 : 10), x1 = Math.max(...xs) + (teamDome ? 16 : 14);
-    const H = Math.max(...src.map((m) => m.size)) * (teamDome ? 1.34 : 1.12);
-    const geom = { cx: (x0 + x1) / 2, rx: Math.max(14, (x1 - x0) / 2), ry: H, k: teamDome ? 1 : 0.75 };
-    c.domeGeom = geom;
-    drawDome(ctx, c, d, geom, walls.map((m) => ({ ex: m.mx ?? m.cx, ey: m.my ?? m.cy })), t, groundY);
-  } else c.domeGeom = null;
-  for (const m of opts.fighting === false ? [] : team) {
+  if (walls.length >= 2) {
+    const d = domeOf(team);
+    const b = c.bd ?? { age: 9, build: 1 };
+    // Aufbau: Bodenring, von jedem Schild steigt ein Strahl zur Kuppelspitze, danach hält ein dünner Faden die Verbindung
+    if (b.build < 1) {
+      ctx.globalAlpha = 0.8 * (1 - b.build);
+      ctx.strokeStyle = T('#dff9ff');
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.ellipse(d.mid, d.gy + 0.5, d.rx * clamp(b.age / 0.5), 2 + d.rx * 0.05, 0, 0, TAU);
+      ctx.stroke();
+    }
+    for (const m of walls) {
+      const ex = m.mx ?? m.cx, ey = m.my ?? m.cy;
+      const tx = clamp(ex, d.mid - d.rx * 0.85, d.mid + d.rx * 0.85);
+      const ty = d.gy - d.H * Math.sqrt(Math.max(0.04, 1 - ((tx - d.mid) / d.rx) ** 2));
+      const pr = b.build >= 1 ? 1 : clamp(b.age / 0.5);
+      const px = ex + (tx - ex) * pr, py = ey + (ty - ey) * pr;
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = b.build >= 1 ? 0.3 : 0.85;
+      ctx.strokeStyle = T('#7fe8ff');
+      ctx.lineWidth = b.build >= 1 ? 0.5 : 1.3;
+      ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(px, py); ctx.stroke();
+      const q = (t * 1.4 + ex * 0.07) % 1;
+      flash(ctx, ex + (px - ex) * q, ey + (py - ey) * q, 3.2, T('#ffffff'), 0.9);
+      flash(ctx, ex, ey, 6, T('#7fe8ff'), 0.6 + 0.3 * Math.sin(t * 6 + ex));
+    }
+    ctx.globalAlpha = 1;
+    ctx.save();
+    buildClip(ctx, d, b);
+    // Vorderseite: Rand vor den Figuren, Wabenmuster mit wanderndem Lichtstreifen, Spiegelung, Einschlagswellen
+    domePath(ctx, d, true);
+    ctx.save();
+    ctx.clip();
+    hexLattice(ctx, d, t, 0.16);
+    const sweep = ((t * 0.25) % 1.4) - 0.2;
+    const g = ctx.createLinearGradient(d.x0 + (d.x1 - d.x0) * (sweep - 0.12), 0, d.x0 + (d.x1 - d.x0) * (sweep + 0.12), 0);
+    g.addColorStop(0, T('rgba(200,250,255,0)'));
+    g.addColorStop(0.5, T('rgba(200,250,255,0.22)'));
+    g.addColorStop(1, T('rgba(200,250,255,0)'));
+    ctx.fillStyle = g;
+    ctx.fillRect(d.x0, d.gy - d.H, d.x1 - d.x0, d.H);
+    for (const r of c.items) {
+      if (r.k !== 'ripple') continue;
+      const k = clamp(r.t / r.dur);
+      ctx.globalAlpha = (1 - k) * 0.9;
+      ctx.strokeStyle = T('#d8fbff');
+      ctx.lineWidth = 1.2 * (1 - k) + 0.3;
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, 3 + 16 * k, 0, TAU);
+      ctx.stroke();
+      flash(ctx, r.x, r.y, 6 * (1 - k) + 2, T('#9ff0ff'), (1 - k) * 0.8);
+    }
+    ctx.restore();
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = T('#bff6ff');
+    ctx.lineWidth = 1;
+    domePath(ctx, d, true);
+    ctx.stroke();
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = T('#6fd8ff');
+    domePath(ctx, d, true);
+    ctx.stroke();
+    ctx.restore();
+    // Energiebögen zwischen den Schilden (dicker, mit Funkenschlag)
+    const w = [...walls].sort((a, b) => a.x - b.x);
+    for (let i = 0; i < w.length - 1; i++) {
+      const a = w[i], b = w[i + 1];
+      for (let j = 0; j < 3; j++) {
+        bolt(ctx, a.hx ?? a.cx, (a.hy ?? a.cy) - 2, b.cx - b.size * 0.1, b.cy - 2, 8, 3.2, Math.floor(t * 14) + j * 5 + i * 11);
+        glowLine(ctx, T('#7fe8ff'), j ? 0.6 : 1.1, 0.5 + 0.35 * Math.sin(t * 20 + j));
+      }
+      if (Math.random() < 0.08) sparks(c, (a.cx + b.cx) / 2, (a.cy + b.cy) / 2 - 2, 3, [T('#bff6ff'), T('#ffffff')], 24, 80, 0.3);
+    }
+  } else {
+    for (const m of walls) {
+      ctx.globalAlpha = 0.22 + 0.1 * Math.sin(t * 3 + m.x);
+      ctx.strokeStyle = T('#7fe8ff');
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.ellipse(m.x + m.size * 0.1, m.y, m.size * 0.55, m.size * 0.85, 0, Math.PI, TAU);
+      ctx.stroke();
+    }
+  }
+  for (const m of team) {
     if (m.cls === 'scout' || m.cls === 'jetpack') {
       // Düsenflammen unter den Füßen und am Rücken
       const f = 1 + 0.35 * Math.sin(t * 40 + m.x);
@@ -727,9 +901,3 @@ export function cfxAmbient(ctx, c, team, target, t, groundY, opts = {}) {
   ctx.restore();
 }
 
-/** Gegner trifft den Trupp: Einschlagwelle auf der Kuppel (wenn eine steht). */
-export function cfxShieldHit(c, fromX, fromY, groundY) {
-  const g = c.domeGeom;
-  if (!g) return;
-  domeHit(c, fromX, fromY, g.cx, groundY);
-}
