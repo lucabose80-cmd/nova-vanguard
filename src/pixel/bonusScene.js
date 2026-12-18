@@ -7,6 +7,7 @@
 // Gegen Überladung: feste Plätze (Abzeichen-Leiste über dem Kopf, ein Bodenband,
 // Gegner-Markierungen an getrennten Stellen) und eine Dämpfung, je mehr gleichzeitig läuft.
 import { drawShield, drawStar } from './bonusFx.js';
+import { drawShieldBubble, drawShieldPanel } from './hd/shieldFx.js';
 import { glow, softEllipse, glowLine, strokePath, glowArc, roundRect, boltPts, rgba } from './softFx.js';
 
 const CLASS_COLOR = { soldier: '#ff9e3d', guardian: '#6ec8ff', medic: '#5dff8f', sniper: '#ff3d3d', hunter: '#c9a24a', engineer: '#ffd24d' };
@@ -192,7 +193,8 @@ export function fxFront(ctx, S) {
   const bigShield = has(S, 's:guardian') || has(S, 'guardian-any');
 
   // Schildwall / Bollwerk: großer Viertelkreis-Schild
-  if (bigShield) {
+  // (Neue Grafik: die Kuppel zeichnet hd/shieldFx.js aus den Schilden der Figuren)
+  if (bigShield && !S.hd) {
     vs.domeFlash = Math.max(0, (vs.domeFlash ?? 0) - dt);
     const strength = has(S, 's:guardian') ? 1 : 0.45;
     drawShield(ctx, front.x + 22, groundY, t, strength, vs.domeFlash, '#6ec8ff', front.y - 18, c);
@@ -211,6 +213,8 @@ export function fxFront(ctx, S) {
       vs.barrierHit = Math.max(0, (vs.barrierHit ?? 0) - dt);
       const k = Math.min(1.2, (bigShield ? 0.6 : 1) * c + vs.barrierHit * 1.5);
       for (const m of team) {
+        if (S.hd && vs.cfx?.domeGeom) continue; // unter der Kuppel keine zweite Hülle
+        if (S.hd) { drawShieldBubble(ctx, m.x + 1, m.y - 20, 12, 23, t + m.x * 0.1, fill, Math.min(1, vs.barrierHit * 2) * 0.6); continue; }
         const cx = m.x + 1, cy = m.y - 15;
         ctx.save();
         ctx.translate(cx, cy);
@@ -256,6 +260,8 @@ export function fxFront(ctx, S) {
     roundRect(ctx, dx - 3.5, dy - 0.5, 7, 3, 1.2, '#5a6a80');
     glow(ctx, dx, dy + 1, 3, '#3ee0ff', 0.9);
     const flick = 0.8 + Math.sin(t * 20) * 0.1;
+    if (S.hd) drawShieldPanel(ctx, wx - 4, wTop, wx + 4, groundY, t, { k: c });
+    else {
     const g = ctx.createLinearGradient(0, wTop, 0, groundY);
     g.addColorStop(0, rgba('#3ee0ff', 0.15 * c));
     g.addColorStop(0.5, rgba('#3ee0ff', 0.55 * c * flick));
@@ -266,6 +272,7 @@ export function fxFront(ctx, S) {
     if (ctx.roundRect) ctx.roundRect(wx - 1.2, wTop, 2.4, groundY - wTop, 1.2); else ctx.rect(wx - 1.2, wTop, 2.4, groundY - wTop);
     ctx.fill();
     ctx.restore();
+    }
     glow(ctx, wx, wTop + ((t * 30) % (groundY - wTop)), 4, '#e0fbff', 0.8);
   }
 

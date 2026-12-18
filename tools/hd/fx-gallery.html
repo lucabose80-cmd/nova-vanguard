@@ -1,0 +1,36 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#222"><canvas id="c" width="800" height="448"></canvas>
+<script type="module">
+import { hdReady, drawHdBg, drawHdFigure, hdPoint, hdShadow, HD_SIZE } from '/src/pixel/hd/hdScene.js';
+import { createCfx, cfxFire, cfxStep, cfxDraw, cfxAmbient, cfxShieldHit } from '/src/pixel/hd/classFx.js';
+const W = 200, H = 112, groundY = 96, K = 4;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+window.ready = new Promise((res) => { const i = setInterval(() => { if (hdReady()) { clearInterval(i); res(); } }, 50); });
+// Szenario: Team (Liste von {fig}), Gegner scrapbot; Aktionen zu Zeiten
+window.run = (figs, fireAt, frames, step = 0.06, opts = {}) => {
+  const c = createCfx(); const out = [];
+  const team = figs.map((fig, i) => ({ fig, x: 26 + i * 20, y: groundY }));
+  const ex = 160, ey = groundY, eW = 19, eH = 42;
+  const cls = (f) => f.slice(f.lastIndexOf('-') + 1), org = (f) => (f.includes('-') ? f.slice(0, f.indexOf('-')) : 'terran');
+  let t = 0; let attackT = 9;
+  for (let f = 0; f < frames; f++) {
+    const fireNow = fireAt.includes(f);
+    if (fireNow) { attackT = 0; team.forEach((m) => {
+      const fid = m.fig; const mz = hdPoint(fid, 'muzzle', 0, 0, HD_SIZE.crew, 'attack', 0.1);
+      const hnd = hdPoint(fid, 'hand', m.x, m.y, HD_SIZE.crew, 'attack', 0.1), ctr = hdPoint(fid, 'center', m.x, m.y, HD_SIZE.crew);
+      cfxFire(c, { cls: cls(fid), origin: org(fid), x: m.x, y: m.y, size: HD_SIZE.crew, mx: m.x + mz.x, my: m.y + mz.y, hx: hnd.x, hy: hnd.y, cx: ctr.x, cy: ctr.y, tx: ex - eW / 2, ty: ey - eH / 2, groundY, boss: false, team: team.map((o) => ({ x: o.x, y: o.y, cx: o.x, cy: o.y - 22 })) });
+    }); }
+    if (opts.hit && f === opts.hit) cfxShieldHit(c, ex - eW / 2, ey - 20, groundY);
+    cfxStep(c, step, { shake() {}, stop() {} });
+    ctx.setTransform(K, 0, 0, K, 0, 0); ctx.imageSmoothingEnabled = true; ctx.clearRect(0, 0, W, H);
+    drawHdBg(ctx, W, H, groundY, 0);
+    team.forEach((m, i) => { hdShadow(ctx, m.x, m.y, 16); drawHdFigure(ctx, m.fig, { x: m.x, y: m.y, size: HD_SIZE.crew, state: attackT < 0.4 ? 'attack' : 'idle', a: attackT, t, ph: i * 1.7, ready: true }); });
+    hdShadow(ctx, ex, ey, 18); drawHdFigure(ctx, 'scrapbot', { x: ex, y: ey, size: HD_SIZE.enemy, t, ph: 2.3, ready: true });
+    const amb = team.map((m) => { const ctr = hdPoint(m.fig, 'center', m.x, m.y, HD_SIZE.crew), hnd = hdPoint(m.fig, 'hand', m.x, m.y, HD_SIZE.crew), mz = hdPoint(m.fig, 'muzzle', m.x, m.y, HD_SIZE.crew); return { x: m.x, y: m.y, cls: cls(m.fig), cx: ctr.x, cy: ctr.y, hx: hnd.x, hy: hnd.y, mx: mz.x, my: mz.y, size: HD_SIZE.crew }; });
+    cfxAmbient(ctx, c, amb, { x: ex - eW / 2, y: ey - 20 }, t, groundY, { guardian: !!opts.guardian, dt: step, fighting: true });
+    cfxDraw(ctx, c, groundY);
+    out.push(cv.toDataURL('image/jpeg', 0.85));
+    t += step; attackT += step;
+  }
+  return out;
+};
+</script>

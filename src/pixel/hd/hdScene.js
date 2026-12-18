@@ -95,6 +95,8 @@ export function figFor(c) {
 }
 /** Klasse einer Figur-ID ohne Fraktion (z. B. 'xeno-trapper' -> 'trapper'). */
 export const figClass = (id) => id.slice(id.lastIndexOf('-') + 1);
+/** Fraktion einer Figur-ID ('xeno-trapper' -> 'xeno', Legion-Figuren: 'terran'). */
+export const figOrigin = (id) => (id.includes('-') ? id.slice(0, id.indexOf('-')) : 'terran');
 export const enemyFig = (rigName, boss) => (boss ? 'varok' : ENEMY_FIG[rigName] ?? 'scrapbot');
 export const rigOf = (id) => S.rigs[id];
 
@@ -139,20 +141,20 @@ export function hdShadow(ctx, x, y, w) {
 /**
  * Figur zeichnen. state: idle | walk | attack | throw | hurt | death; a = Zeit im Zustand; size = Höhe in Szenenpixeln.
  */
-export function drawHdFigure(ctx, id, { x, y, size, state = 'idle', a = 0, t = 0, ph = 0, white = false, alpha = 1 }) {
+export function drawHdFigure(ctx, id, { x, y, size, state = 'idle', a = 0, t = 0, ph = 0, white = false, alpha = 1, ready = false }) {
   const F = S.rigs[id];
   if (!F) return null;
   const scale = size / F.height;
-  const pose = poseFig(F, state, a, t, ph);
+  const pose = poseFig(F, state, a, t, ph, ready);
   drawFig(ctx, F, S.imgs[id], pose, x, y, scale, { white, alpha });
   return { pose, scale, F };
 }
 
-/** Kennpunkt (muzzle, hand, center, headTop) einer Figur in Ruhe, in Szenenkoordinaten. */
-export function hdPoint(id, which, x, y, size) {
+/** Kennpunkt (muzzle, hand, center, headTop) einer Figur (Standard: in Ruhe, mit state 'attack' und a = 0.1 mit angelegter Waffe), in Szenenkoordinaten. */
+export function hdPoint(id, which, x, y, size, state = 'idle', a = 0) {
   const F = S.rigs[id];
   if (!F) return { x, y: y - size / 2 };
-  return pointFig(F, poseFig(F, 'idle', 0, 0), F[which], x, y, size / F.height);
+  return pointFig(F, poseFig(F, state, a, 0), F[which], x, y, size / F.height);
 }
 
 /** Falle in einem Zustand zeichnen (am Boden). */

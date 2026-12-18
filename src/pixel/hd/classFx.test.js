@@ -28,3 +28,14 @@ describe('Fraktions-Figuren', () => {
     for (const s of Object.keys(SUBCLASSES)) expect(Object.keys(meta), `${o}-${s}`).toContain(`${o}-${s}`);
   });
 });
+
+describe('Fraktions-Effekte', () => {
+  const pairs = [['terran', 'vanguard'], ['xeno', 'marksman'], ['xeno', 'fieldmedic'], ['android', 'marksman'], ['android', 'saboteur'], ['helix', 'grenadier'], ['helix', 'trapper'], ['pirate', 'grenadier'], ['order', 'vanguard'], ['guild', 'turret'], ['militia', 'vanguard'], ['syndicate', 'saboteur'], ['terran', 'jetpack']];
+  it.each(pairs)('%s-%s: erzeugt Effekte und läuft aus', (origin, cls) => {
+    const c = createCfx();
+    cfxFire(c, { ...env(cls), origin });
+    expect(c.items.length).toBeGreaterThan(0);
+    for (let i = 0; i < 80; i++) cfxStep(c, 0.03, { shake() {}, stop() {} });
+    expect(c.items.length).toBe(0);
+  });
+});

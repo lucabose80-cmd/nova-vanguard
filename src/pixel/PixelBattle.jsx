@@ -15,8 +15,8 @@ import { bonusFlags, fxBack, fxFront, fxEnemy, fxSky, stepAirBomb, decorateShot,
 import { drawBase, startRaid, drawRaid } from './baseScene.js';
 import { baseTier, defenders as baseDefenders } from '../game/base.js';
 import { charStats, teamMembers, armyList, SPAWN_DELAY } from '../game/engine.js';
-import { hdArtEnabled, hdRegion, hdReady, figFor, figClass, enemyFig, drawHdBg, drawHdFigure, hdPoint, hdShadow, drawTrap, HD_SIZE } from './hd/hdScene.js';
-import { createCfx, cfxFire, cfxStep, cfxDraw, cfxAmbient } from './hd/classFx.js';
+import { hdArtEnabled, hdRegion, hdReady, figFor, figClass, figOrigin, enemyFig, drawHdBg, drawHdFigure, hdPoint, hdShadow, drawTrap, HD_SIZE } from './hd/hdScene.js';
+import { createCfx, cfxFire, cfxStep, cfxDraw, cfxAmbient, cfxShieldHit } from './hd/classFx.js';
 
 // Logische Höhe der Szene in Pixelart-Pixeln. Die Breite ergibt sich aus dem Platz.
 const LOGICAL_H = 112;
@@ -268,30 +268,32 @@ export default function PixelBattle({ game }) {
         ms.attackT = 0;
         const st = charStats(m.c);
         const dmg = st.atk * a.period;
-        const hm = hd ? hdPoint(figFor(m.c), 'muzzle', 0, 0, HD_SIZE.crew) : null;
+        const hm = hd ? hdPoint(figFor(m.c), 'muzzle', 0, 0, HD_SIZE.crew, 'attack', 0.1) : null;
         const mz = hm ? [hm.x, hm.y] : m.rig.attack[1].muzzle ?? [8, -16];
         const hx = m.x + mz[0];
         const hy = m.y + mz[1];
         if (hd) {
           // Klasseneffekt: geht von der Figur aus (Mündung, Hand, Körpermitte)
           const fid = figFor(m.c);
-          const hnd = hdPoint(fid, 'hand', m.x, m.y, HD_SIZE.crew);
+          const hnd = hdPoint(fid, 'hand', m.x, m.y, HD_SIZE.crew, 'attack', 0.1);
           const ctr = hdPoint(fid, 'center', m.x, m.y, HD_SIZE.crew);
           const res = cfxFire(vs.cfx, {
-            cls: figClass(fid), x: m.x, y: m.y, size: HD_SIZE.crew, mx: hx, my: hy, hx: hnd.x, hy: hnd.y, cx: ctr.x, cy: ctr.y,
+            cls: figClass(fid), origin: figOrigin(fid), x: m.x, y: m.y, size: HD_SIZE.crew, mx: hx, my: hy, hx: hnd.x, hy: hnd.y, cx: ctr.x, cy: ctr.y,
             tx: ex - eW / 2, ty: ey - eH / 2, groundY, boss, team: team.map((o) => ({ x: o.x, y: o.y, cx: o.x, cy: o.y - HD_SIZE.crew * 0.55 })),
           });
           vs.shake = Math.max(vs.shake, res.shake);
           if (res.stop) vs.cfx.stop = Math.max(vs.cfx.stop, res.stop);
         }
+        // Neue Grafik: die Klasseneffekte zeichnen den Schuss, die Geschosse hier rechnen nur den Treffer (unsichtbar)
+        const q = hd ? { quiet: true } : {};
         if (a.kind === 'shot') {
-          for (const pr of decorateShot({ flags, boss }, m, { x: hx, y: hy, delay: 0.1, color: a.color, speed: a.speed, dmg })) vs.projectiles.push(pr);
+          for (const pr of decorateShot({ flags, boss }, m, { x: hx, y: hy, delay: 0.1, color: a.color, speed: a.speed, dmg, ...q })) vs.projectiles.push(pr);
         } else if (a.kind === 'beam') {
-          vs.projectiles.push({ x: hx, y: hy, delay: 0.1, color: a.color, beam: 0.18, dmg, hit: false });
+          vs.projectiles.push({ x: hx, y: hy, delay: 0.1, color: a.color, beam: 0.18, dmg, hit: false, ...q });
         } else if (a.kind === 'melee') {
           vs.projectiles.push({ melee: true, delay: 0.12, dmg, x: ex - eW / 2, y: ey - eH / 2 });
         } else if (a.kind === 'heal') {
-          vs.projectiles.push({ x: hx, y: hy, delay: 0.1, color: '#ffe066', speed: 180, dmg });
+          vs.projectiles.push({ x: hx, y: hy, delay: 0.1, color: '#ffe066', speed: 180, dmg, ...q });
           for (const o of team) vs.particles.push({ x: o.x, y: o.y - 28, vx: (Math.random() - 0.5) * 8, vy: -16, life: 0.7, color: '#5dff8f', g: 0, plus: true });
           if (st.heal > 0) addNumber(m.x, m.y - 34, `+${shortNum(st.heal * a.period)}`, '#5dff8f');
         }
@@ -344,7 +346,7 @@ export default function PixelBattle({ game }) {
       };
       // Mündung des Gegners (Pixel-Figuren sind gespiegelt, die neuen Figuren schauen schon nach links)
       const enemyMuzzle = (lx) => {
-        if (hd) { const p = hdPoint(eFig, 'muzzle', 0, 0, eSize); return { x: lx + p.x, y: ey + p.y }; }
+        if (hd) { const p = hdPoint(eFig, 'muzzle', 0, 0, eSize, 'attack', 0.1); return { x: lx + p.x, y: ey + p.y }; }
         const mz = enemyRig.attack[1].muzzle ?? [8, -16];
         return { x: lx - mz[0] * eScale, y: ey + mz[1] * eScale };
       };
@@ -455,6 +457,7 @@ export default function PixelBattle({ game }) {
           }
           if (boss && (h.kind === 'melee' || h.kind === 'blast')) vs.shake = Math.max(vs.shake, 0.2);
           if (shieldUp && h.kind !== 'blast') vs.domeFlash = 0.35;
+          if (hd && h.kind !== 'blast') cfxShieldHit(vs.cfx, ex - eW / 2, ey - eH * 0.55, groundY);
           if (h.blocked > 0) {
             vs.shield = { m: front.c.id, life: 0.5 };
             if (h.blocked >= 0.3 && (boss || h.blocked >= 0.6) && vs.t - (vs.lastSay ?? -9) > 5) { vs.lastSay = vs.t; say(h.blocked >= 0.6 ? 'Geblockt!' : 'Abgeschwächt', 'good'); }
@@ -668,7 +671,7 @@ export default function PixelBattle({ game }) {
       }
 
       // Bonus-Effekte: Szene-Zustand für alle Ebenen
-      const S = { vs, t: vs.t, dt, team, front, groundY, W, H, ex: ex - (en.lunge ?? 0), ey, eW, eH, boss, fighting, recovering, flags, battle: b };
+      const S = { hd, vs, t: vs.t, dt, team, front, groundY, W, H, ex: ex - (en.lunge ?? 0), ey, eW, eH, boss, fighting, recovering, flags, battle: b };
       vs.S = S;
       fxBack(ctx, S);
 
@@ -686,7 +689,7 @@ export default function PixelBattle({ game }) {
           else if (ms.attackT < 0.4) { state = 'attack'; a = ms.attackT; }
           if (ms.throwT != null) ms.throwT += dt;
           hdShadow(ctx, m.x + 1, m.ground, m.fly ? 10 : 16);
-          drawHdFigure(ctx, figFor(m.c), { x: m.x, y: m.y, size: HD_SIZE.crew, state, a, t: vs.t, ph: i * 1.7, white: ms.flash > 0 });
+          drawHdFigure(ctx, figFor(m.c), { x: m.x, y: m.y, size: HD_SIZE.crew, state, a, t: vs.t, ph: i * 1.7, white: ms.flash > 0, ready: fighting });
           return;
         }
         if (recovering) f = frameAt(m.rig, 'death', 5 - b.recoverIn, 8, false);
@@ -762,7 +765,7 @@ export default function PixelBattle({ game }) {
           else if (en.hurtT > 0 && !boss) { state = 'hurt'; a = 0.18 - en.hurtT; }
           else if ((b.enemy.stagger ?? 0) > 0) { state = 'hurt'; a = 0.05 + (Math.sin(vs.t * 8) > 0 ? 0.1 : 0); }
           else if (en.attackT < 0.4) { state = 'attack'; a = en.attackT; }
-          drawHdFigure(ctx, eFig, { x: lx, y: ey, size: eSize, state, a, t: vs.t, ph: 2.3, white: en.flash > 0 });
+          drawHdFigure(ctx, eFig, { x: lx, y: ey, size: eSize, state, a, t: vs.t, ph: 2.3, white: en.flash > 0, ready: fighting });
         } else drawFrame(ctx, f, lx, ey, { flip: true, scale: eScale, white: en.flash > 0 });
         if ((b.enemy.plating ?? 0) > 0) {
           // Panzer-Schimmer
@@ -782,15 +785,17 @@ export default function PixelBattle({ game }) {
 
       // Klasseneffekte (neue Grafik): Dauereffekte nur im Kampf, Einzeleffekte immer fertig laufen lassen
       if (hd) {
-        if (fighting) {
+        if (!recovering) {
           const amb = team.map((m) => {
             const fid = figFor(m.c);
             const ctr = hdPoint(fid, 'center', m.x, m.y, HD_SIZE.crew);
             const hnd = hdPoint(fid, 'hand', m.x, m.y, HD_SIZE.crew);
-            return { x: m.x, y: m.y, cls: figClass(fid), cx: ctr.x, cy: ctr.y, hx: hnd.x, hy: hnd.y, size: HD_SIZE.crew };
+            const mzp = hdPoint(fid, 'muzzle', m.x, m.y, HD_SIZE.crew);
+            return { x: m.x, y: m.y, cls: figClass(fid), cx: ctr.x, cy: ctr.y, hx: hnd.x, hy: hnd.y, mx: mzp.x, my: mzp.y, size: HD_SIZE.crew };
           });
-          cfxAmbient(ctx, vs.cfx, amb, { x: ex - eW / 2, y: ey - eH / 2 }, vs.t, groundY);
-        }
+          // Schilde stehen auch zwischen den Gegnern; Zielerfassung, Düsen usw. nur im Gefecht
+          cfxAmbient(ctx, vs.cfx, amb, fighting ? { x: ex - eW / 2, y: ey - eH / 2 } : null, vs.t, groundY, { guardian: shieldUp, dt, fighting });
+        } else { vs.cfx.dome = null; vs.cfx.domeGeom = null; }
         cfxDraw(ctx, vs.cfx, groundY);
       }
 
@@ -842,7 +847,35 @@ export default function PixelBattle({ game }) {
 
       // Projektile
       for (const p of vs.projectiles) {
-        if (p.delay > 0 || p.melee) continue;
+        if (p.delay > 0 || p.melee || p.quiet) continue;
+        if (hd) {
+          // Neue Grafik: Gegner-Geschosse als weiche Leuchtspuren statt Pixelquadrate
+          if (p.enemyShot) {
+            const L = p.big ? 16 : 10;
+            glowLine(ctx, [[p.x, p.y], [p.x + L, p.y]], p.color, 0.95, p.big ? 2.6 : 1.6, null);
+            glow(ctx, p.x, p.y, p.big ? 6 : 4, p.color, 0.8);
+            glow(ctx, p.x, p.y, 1.6, '#ffffff', 0.9);
+            continue;
+          }
+          if (p.enemyShell) {
+            glow(ctx, p.x - p.vx * 0.03, p.y - p.vy * 0.03, 4, p.color, 0.5);
+            glow(ctx, p.x, p.y, 5, p.color, 0.8);
+            glow(ctx, p.x, p.y, 1.8, '#ffffff', 0.9);
+            continue;
+          }
+          if (p.enemyBeam !== undefined) {
+            const a = Math.min(1, p.enemyBeam * 6);
+            glowLine(ctx, [[0, p.y], [p.x, p.y]], p.color, a, 6, null);
+            glowLine(ctx, [[0, p.y], [p.x, p.y]], '#ffffff', a, 1.8, null);
+            glow(ctx, p.x, p.y, 9, p.color, a * 0.8);
+            continue;
+          }
+          if (p.shockwave) {
+            glow(ctx, p.x, groundY - 2, 7, p.color, 0.7);
+            glowLine(ctx, [[p.x, groundY - 7], [p.x + 2, groundY - 1]], '#ffffff', 0.6, 1, null);
+            continue;
+          }
+        }
         if (p.airBomb) {
           ctx.fillStyle = '#2a2d36';
           ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 3, 2);
