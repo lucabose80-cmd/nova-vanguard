@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import * as G from '../game/engine.js';
 import PixelBattle from '../pixel/PixelBattle.jsx';
+import SpaceCombat from '../pixel/SpaceCombat.jsx';
+import { spaceCombatEnabled, onSpaceCombatSetting } from '../pixel/space/spaceCombatSetting.js';
 import Bar from './Bar.jsx';
 import BossIntel from './BossIntel.jsx';
 import Sheet from './Sheet.jsx';
@@ -36,6 +38,8 @@ function BattleLog({ log, limit }) {
 export default function BattlePanel({ game, actions }) {
   const wide = useWide();
   const [sheet, setSheet] = useState(null); // 'intel' | null (nur Handy)
+  const [space, setSpace] = useState(spaceCombatEnabled);
+  useEffect(() => onSpaceCombatSetting(setSpace), []);
   const zone = G.currentZone(game);
   const { planet, region } = zone;
   const b = game.battle;
@@ -71,7 +75,7 @@ export default function BattlePanel({ game, actions }) {
       <Bar value={wave} max={zone.waves} kind="wave" />
 
       <div className={`arena ${recovering ? 'recovering' : ''}`}>
-        <PixelBattle game={game} />
+        {space ? <SpaceCombat game={game} /> : <PixelBattle game={game} />}
         <div className="scene-hud">
           <div className="enemy-name">
             {b.enemy.boss && <span className="boss-tag">BOSS</span>} {b.enemy.name}
