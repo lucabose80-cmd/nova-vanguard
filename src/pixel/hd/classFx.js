@@ -96,6 +96,12 @@ export function cfxFire(c, e) {
   const { cls, mx, my, tx, ty, groundY } = e;
   const heavy = c.cool <= 0; // Hit-Stop höchstens alle 0.5 s, sonst ruckelt es
   const stopOnce = (v) => { if (heavy && !c.calm) { r.stop = v; c.cool = 0.5; } };
+  // Eigene Effekte einzelner Fraktions-Einheiten (nur bei dieser Fraktion), sonst der Effekt der Klasse
+  const own = EXCLUSIVE[`${e.origin ?? 'terran'}-${cls}`];
+  if (own) {
+    own(c, e, r, stopOnce);
+    return r;
+  }
   switch (cls) {
     case 'vanguard':
       add(c, { k: 'flash', x: mx, y: my, dur: 0.09, r: 5, color: '#ffd24d' });
@@ -143,8 +149,12 @@ export function cfxFire(c, e) {
       add(c, { k: 'mark', x: tx, y: ty, dur: 0.5, r: e.size * 0.3 });
       break;
     case 'jetpack':
-      add(c, { k: 'flame', x: mx, y: my, x1: Math.min(tx, mx + e.size * 1.1), y1: ty, dur: 0.28 });
-      sparks(c, mx + e.size * 0.5, my, 6, ['#ffb43d', '#ff6a1a', '#ffe9a0'], 38, -20, 0.5);
+      // Raketensalve vom Rücken: steigt im Bogen auf und schlägt ein
+      for (let i = 0; i < 3; i++) {
+        add(c, { k: 'rocket', x0: e.cx + e.size * 0.05, y0: e.cy - e.size * 0.08, x1: tx + (i - 1) * 3, y1: ty + (i - 1) * 4, dur: 0.5 + i * 0.04, delay: i * 0.11, lift: 30 + i * 9, color: '#ff8a3d' });
+        add(c, { k: 'blast', x: tx + (i - 1) * 3, y: ty + (i - 1) * 4 + 3, delay: 0.5 + i * 0.15, dur: 0.38, r: e.boss ? 9 : 7, shake: 0.08 });
+      }
+      sparks(c, e.cx - e.size * 0.1, e.cy + e.size * 0.05, 6, ['#ffb43d', '#ff6a1a', '#ffe9a0'], 38, -20, 0.5);
       break;
     case 'trapper':
       add(c, { k: 'wire', x0: e.hx ?? mx, y0: e.hy ?? my, x1: tx, y1: groundY - 2, dur: 0.38 });
@@ -171,6 +181,99 @@ export function cfxFire(c, e) {
   return r;
 }
 
+
+// ---------- Eigene Effekte der Fraktionen ----------
+const grenadeArc = (c, e, color, dur = 0.5) => add(c, { k: 'grenade', x0: e.mx, y0: e.my, x1: e.tx, y1: e.groundY - 2, dur, arc: 26, color });
+
+const EXCLUSIVE = {
+  // Legion: Feuerbefehl, drei Stöße hintereinander
+  'terran-vanguard': (c, e) => {
+    for (let i = 0; i < 3; i++) {
+      add(c, { k: 'flash', x: e.mx, y: e.my, dur: 0.07, r: 5, color: '#ff6a3d', delay: i * 0.08 });
+      add(c, { k: 'streak', x0: e.mx, y0: e.my, x1: e.tx, y1: e.ty + (i - 1) * 3, dur: 0.08, color: '#ffb08a', delay: i * 0.08 });
+      add(c, { k: 'impact', x: e.tx, y: e.ty + (i - 1) * 3, delay: i * 0.08 + 0.08, dur: 0.1, r: 3.2, color: '#ff6a3d', sparks: 2 });
+      part(c, e.hx ?? e.mx, e.my + 2, -rnd(6, 16), -rnd(26, 46), 0.7, '#e0b040', 1.1, 220, 0.4);
+    }
+  },
+  // Xeno: Kristallsplitter, zerspringt in fallende Facetten
+  'xeno-marksman': (c, e, r) => {
+    add(c, { k: 'flash', x: e.mx, y: e.my, dur: 0.12, r: 6, color: '#6fd8ff' });
+    add(c, { k: 'shard', x0: e.mx, y0: e.my, x1: e.tx, y1: e.ty, dur: 0.2, delay: 0.1 });
+    add(c, { k: 'shatter', x: e.tx, y: e.ty, delay: 0.3, dur: 0.5 });
+    r.shake = 0.1;
+  },
+  // Xeno: Sporenblüte über jedem Verbündeten (Heilung)
+  'xeno-fieldmedic': (c, e) => {
+    add(c, { k: 'ground', x: e.x, y: e.groundY, dur: 0.7, r: 34, color: '#ffd24d' });
+    for (const o of e.team) add(c, { k: 'bloom', x: o.x, y: o.y, h: e.size, dur: 1.0, delay: Math.abs(o.x - e.x) / 140 });
+  },
+  // Androiden: Railgun mit Aufladen, Schockring und Hit-Stop
+  'android-marksman': (c, e, r, stopOnce) => {
+    add(c, { k: 'charge', x: e.mx, y: e.my, dur: 0.2, r: 9 });
+    add(c, { k: 'rail', x0: e.mx, y0: e.my, x1: e.tx + 6, y1: e.ty, dur: 0.26, delay: 0.2 });
+    add(c, { k: 'shock', x: e.tx, y: e.ty, delay: 0.22, dur: 0.4, r: 18, color: '#9fe8ff' });
+    add(c, { k: 'headshot', x: e.tx, y: e.ty - e.size * 0.1, delay: 0.22, dur: 0.3, stop: 0.05, shake: 0.16 });
+    stopOnce(0.0);
+  },
+  // Androiden: EMP-Welle, entlädt sich in Blitzen auf den Gegner
+  'android-saboteur': (c, e, r) => {
+    add(c, { k: 'shock', x: e.cx, y: e.cy, dur: 0.5, r: e.size * 0.9, color: '#6fc8ff' });
+    add(c, { k: 'bolt', x0: e.hx ?? e.mx, y0: e.hy ?? e.my, x1: e.tx, y1: e.ty, dur: 0.34 });
+    add(c, { k: 'static', x: e.tx, y: e.ty, delay: 0.05, dur: 0.6, r: e.size * 0.35 });
+    add(c, { k: 'shock', x: e.tx, y: e.ty, delay: 0.3, dur: 0.45, r: e.size * 0.6, color: '#6fc8ff' });
+    r.shake = 0.1;
+  },
+  // Helix: Giftgasgranate, grüne Wolke bleibt liegen
+  'helix-grenadier': (c, e) => {
+    add(c, { k: 'flash', x: e.mx, y: e.my, dur: 0.1, r: 6, color: '#9dff3d' });
+    grenadeArc(c, e, '#9dff3d');
+    add(c, { k: 'cloud', x: e.tx, y: e.groundY - 2, delay: 0.5, dur: 1.7, r: e.boss ? 20 : 15, color: '#8fe83a' });
+    add(c, { k: 'shock', x: e.tx, y: e.groundY - 1, delay: 0.5, dur: 0.35, r: 14, color: '#c8ff7a' });
+  },
+  // Helix: Fangnetz, wird geworfen, breitet sich aus und fällt über den Gegner
+  'helix-trapper': (c, e) => {
+    add(c, { k: 'netthrow', x0: e.hx ?? e.mx, y0: e.hy ?? e.my, x1: e.tx, y1: e.ty - e.size * 0.1, dur: 0.38 });
+    add(c, { k: 'net', x: e.tx, y: e.ty, delay: 0.38, dur: 1.0, r: e.size * 0.42 });
+  },
+  // Piraten: Brandflasche, Flammen auf dem Boden
+  'pirate-grenadier': (c, e) => {
+    add(c, { k: 'flash', x: e.mx, y: e.my, dur: 0.1, r: 6, color: '#ffb43d' });
+    grenadeArc(c, e, '#ff9a3d', 0.46);
+    add(c, { k: 'fire', x: e.tx, y: e.groundY - 1, delay: 0.46, dur: 1.5, r: e.boss ? 20 : 14 });
+    add(c, { k: 'blast', x: e.tx, y: e.groundY - 2, delay: 0.46, dur: 0.35, r: 9, shake: 0.12 });
+  },
+  // Orden: Glutschnitt, ein leuchtender Halbmond fährt durch den Gegner
+  'order-vanguard': (c, e, r) => {
+    add(c, { k: 'flash', x: e.hx ?? e.mx, y: e.hy ?? e.my, dur: 0.1, r: 6, color: '#ff8a3d' });
+    add(c, { k: 'slash', x: e.tx, y: e.ty, delay: 0.05, dur: 0.32, r: e.size * 0.5 });
+    add(c, { k: 'impact', x: e.tx, y: e.ty, delay: 0.12, dur: 0.18, r: 5, color: '#ff8a3d', sparks: 8 });
+    r.shake = 0.1;
+  },
+  // Handelsgilde: Münzsalve, Münzen prasseln auf den Gegner und kullern zu Boden
+  'guild-turret': (c, e) => {
+    const gx = e.x + e.size * 0.62, gy = e.groundY - e.size * 0.16;
+    for (let i = 0; i < 4; i++) {
+      add(c, { k: 'coin', x0: gx, y0: gy, x1: e.tx, y1: e.ty + (i - 1.5) * 3, dur: 0.14, delay: i * 0.07 });
+      add(c, { k: 'impact', x: e.tx, y: e.ty + (i - 1.5) * 3, delay: i * 0.07 + 0.14, dur: 0.12, r: 3, color: '#ffd24d', cols: ['#ffd24d', '#fff1a8', '#ffffff'], sparks: 3 });
+    }
+  },
+  // Miliz: Schrotsalve, fünf Kugeln im Fächer
+  'militia-vanguard': (c, e) => {
+    add(c, { k: 'flash', x: e.mx, y: e.my, dur: 0.1, r: 7, color: '#ffcf6a' });
+    for (let i = 0; i < 5; i++) {
+      add(c, { k: 'streak', x0: e.mx, y0: e.my, x1: e.tx, y1: e.ty + (i - 2) * 5, dur: 0.09, color: '#ffe0a0' });
+      add(c, { k: 'impact', x: e.tx, y: e.ty + (i - 2) * 5, delay: 0.09, dur: 0.1, r: 2.6, color: '#ffcf6a', sparks: 2 });
+    }
+    dust(c, e.mx, e.groundY, 5, 0, 20);
+  },
+  // Schattensyndikat: Giftpfeil, die Wolke bleibt und tropft
+  'syndicate-saboteur': (c, e) => {
+    add(c, { k: 'flash', x: e.hx ?? e.mx, y: e.hy ?? e.my, dur: 0.08, r: 4, color: '#ff4fd8' });
+    add(c, { k: 'streak', x0: e.hx ?? e.mx, y0: e.hy ?? e.my, x1: e.tx, y1: e.ty, dur: 0.12, color: '#ff8fe8' });
+    add(c, { k: 'cloud', x: e.tx, y: e.ty + e.size * 0.15, delay: 0.12, dur: 1.5, r: 11, color: '#d63fc0' });
+  },
+};
+
 /** Zeit weiterschalten. api = { shake(v), stop(v), burst(x, y, colors, n, speed) }. */
 export function cfxStep(c, dt, api) {
   c.cool = Math.max(0, c.cool - dt);
@@ -191,7 +294,10 @@ export function cfxStep(c, dt, api) {
         api.shake(it.shake ?? 0.1);
         if (it.stop && !c.calm && c.cool <= 0) { api.stop(it.stop); c.cool = 0.5; }
       } else if (it.k === 'impact') {
-        sparks(c, it.x, it.y, it.sparks ?? 3, [it.color, '#ffffff'], 40, 140, 0.3);
+        sparks(c, it.x, it.y, it.sparks ?? 3, it.cols ?? [it.color, '#ffffff'], it.sparks > 5 ? 70 : 40, 140, 0.3);
+      } else if (it.k === 'shatter') {
+        sparks(c, it.x, it.y, 14, ['#6fd8ff', '#ffd24d', '#ffffff'], 60, 150, 0.7);
+        api.shake(0.08);
       } else if (it.k === 'snap') {
         sparks(c, it.x, it.y, 10, ['#ffd24d', '#ffffff', '#c8c8c8'], 50, 150, 0.4);
         api.shake(0.1);
@@ -216,9 +322,11 @@ export function cfxDraw(ctx, c, groundY) {
   for (const p of c.parts) {
     p.floor = groundY;
     const a = clamp(p.life / p.max * 1.6);
-    ctx.globalAlpha = a;
+    ctx.globalAlpha = p.smoke ? a * 0.45 : a;
     ctx.fillStyle = p.color;
-    ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, (p.size / 2) * (p.smoke ? 1 + (1 - p.life / p.max) * 1.6 : 1), 0, TAU);
+    ctx.fill();
   }
   for (const it of c.items) {
     const lt = it.t - (it.delay ?? 0);
@@ -238,8 +346,9 @@ export function cfxDraw(ctx, c, groundY) {
         const x = it.x0 + (it.x1 - it.x0) * k;
         const y = it.y0 + (it.y1 - it.y0) * k - Math.sin(k * Math.PI) * it.arc;
         ctx.globalAlpha = 1;
-        ctx.fillStyle = '#2b2b30';
+        ctx.fillStyle = it.color ? '#2b3a1a' : '#2b2b30';
         ctx.beginPath(); ctx.arc(x, y, 1.6, 0, TAU); ctx.fill();
+        if (it.color) flash(ctx, x, y, 3.5, it.color, 0.7);
         ctx.fillStyle = '#ff4a3a';
         ctx.fillRect(x - 0.4, y - 1.6, 0.8, 0.8);
         if (Math.random() < 0.5) c.parts.push({ x, y, vx: 0, vy: -4, life: 0.25, max: 0.25, color: '#c8c0b0', size: 1, g: 0, bounce: 0 });
@@ -396,6 +505,171 @@ export function cfxDraw(ctx, c, groundY) {
         }
         break;
       }
+
+      case 'rocket': {
+        const cx1 = (it.x0 + it.x1) / 2, cy1 = Math.min(it.y0, it.y1) - it.lift;
+        const at = (u) => [(1 - u) * (1 - u) * it.x0 + 2 * (1 - u) * u * cx1 + u * u * it.x1, (1 - u) * (1 - u) * it.y0 + 2 * (1 - u) * u * cy1 + u * u * it.y1];
+        const [x, y] = at(k), [xb, yb] = at(Math.max(0, k - 0.04));
+        const ang = Math.atan2(y - yb, x - xb);
+        for (let q = 0; q < 2; q++) c.parts.push({ x: xb - Math.cos(ang) * q * 2, y: yb - Math.sin(ang) * q * 2, vx: rnd(-3, 3), vy: rnd(-8, -2), life: 0.7, max: 0.7, color: q ? '#e8dcc8' : '#b8aea0', size: rnd(2, 3.2), g: -6, bounce: 0, smoke: true });
+        flash(ctx, xb, yb, 6, it.color, 1);
+        flash(ctx, xb, yb, 2.5, '#ffffff', 1);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(ang);
+        ctx.fillStyle = '#d8dae4';
+        ctx.fillRect(-3.2, -1, 6.4, 2);
+        ctx.fillStyle = '#e8453a';
+        ctx.fillRect(2, -1, 1.6, 2);
+        ctx.fillStyle = '#7a7e8c';
+        ctx.fillRect(-3.2, -1.6, 1.2, 3.2);
+        ctx.restore();
+        break;
+      }
+      case 'shard': {
+        const x = it.x0 + (it.x1 - it.x0) * k, y = it.y0 + (it.y1 - it.y0) * k;
+        ctx.globalAlpha = 0.5;
+        ctx.strokeStyle = '#6fd8ff';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(it.x0 + (x - it.x0) * 0.4, it.y0 + (y - it.y0) * 0.4); ctx.lineTo(x, y); ctx.stroke();
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(lt * 30);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#bff3ff';
+        ctx.beginPath(); ctx.moveTo(3.2, 0); ctx.lineTo(0, 1.6); ctx.lineTo(-3.2, 0); ctx.lineTo(0, -1.6); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffd24d';
+        ctx.beginPath(); ctx.moveTo(3.2, 0); ctx.lineTo(0, -1.6); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+        ctx.restore();
+        flash(ctx, x, y, 5, '#6fd8ff', 0.8);
+        break;
+      }
+      case 'shatter': {
+        flash(ctx, it.x, it.y, 6 + 8 * k, '#bff3ff', (1 - k) * 0.8);
+        ctx.globalAlpha = (1 - k) * 0.95;
+        for (let i = 0; i < 6; i++) {
+          const a = i * (TAU / 6) + 0.3, d = 3 + k * 12;
+          ctx.save();
+          ctx.translate(it.x + Math.cos(a) * d, it.y + Math.sin(a) * d + k * k * 8);
+          ctx.rotate(a + k * 5);
+          ctx.fillStyle = i % 2 ? '#bff3ff' : '#ffd24d';
+          ctx.beginPath(); ctx.moveTo(2.4, 0); ctx.lineTo(0, 1.1); ctx.lineTo(-2.4, 0); ctx.lineTo(0, -1.1); ctx.closePath(); ctx.fill();
+          ctx.restore();
+        }
+        break;
+      }
+      case 'bloom': {
+        ctx.globalAlpha = Math.sin(k * Math.PI) * 0.95;
+        const by = it.y - it.h * 0.55 - k * 6;
+        for (let i = 0; i < 6; i++) {
+          const a = i * (TAU / 6) + k * 2;
+          ctx.fillStyle = i % 2 ? '#ffd24d' : '#7fe8ff';
+          ctx.beginPath(); ctx.ellipse(it.x + Math.cos(a) * 3.2 * (0.5 + k), by + Math.sin(a) * 3.2 * (0.5 + k) * 0.6, 2, 1, a, 0, TAU); ctx.fill();
+        }
+        flash(ctx, it.x, by, 4, '#fff1a8', 0.7);
+        for (let i = 0; i < 4; i++) {
+          const yy = it.y - ((k * 1.2 + i * 0.25) % 1) * it.h;
+          ctx.globalAlpha = (1 - k) * 0.8;
+          ctx.fillStyle = '#c8ffd8';
+          ctx.fillRect(it.x - 6 + i * 4 + Math.sin(k * 6 + i) * 1.5, yy, 1, 1);
+        }
+        break;
+      }
+      case 'charge': {
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = '#9fe8ff';
+        ctx.lineWidth = 0.8;
+        for (let i = 0; i < 2; i++) {
+          const R = it.r * (1 - ((k + i * 0.5) % 1));
+          ctx.beginPath(); ctx.arc(it.x, it.y, Math.max(0.5, R), 0, TAU); ctx.stroke();
+        }
+        flash(ctx, it.x, it.y, 3 + 4 * k, '#ffffff', 0.4 + 0.6 * k);
+        break;
+      }
+      case 'rail': {
+        const a = 1 - k;
+        ctx.beginPath(); ctx.moveTo(it.x0, it.y0); ctx.lineTo(it.x1, it.y1);
+        glowLine(ctx, '#7fe8ff', 3.4 * a + 0.8, 0.95);
+        for (let i = 1; i < 5; i++) {
+          const u = i / 5 + k * 0.1;
+          ring(ctx, it.x0 + (it.x1 - it.x0) * u, it.y0 + (it.y1 - it.y0) * u, 1.5 + 2 * k, 4 + 3 * k, '#dff9ff', 0.6, a * 0.7);
+        }
+        flash(ctx, it.x0, it.y0, 7, '#ffffff', a);
+        break;
+      }
+      case 'shock': ring(ctx, it.x, it.y, it.r * k, it.r * k * 0.8, it.color, 1.8 * (1 - k) + 0.4, (1 - k) * 0.9); ring(ctx, it.x, it.y, it.r * k * 0.7, it.r * k * 0.56, '#ffffff', 0.7, (1 - k) * 0.7); break;
+      case 'cloud': {
+        for (let i = 0; i < 7; i++) {
+          const a = i * 2.4 + it.x, rr = it.r * (0.35 + 0.65 * clamp(lt * 2.5)) * (0.5 + 0.35 * ((i % 3) / 2));
+          const px = it.x + Math.cos(a) * rr * 0.9, py = it.y - Math.abs(Math.sin(a * 1.7)) * rr * 0.7 - k * 5 + Math.sin(lt * 2 + i) * 1;
+          const al = (k < 0.15 ? k / 0.15 : 1 - (k - 0.15) / 0.85) * 0.42;
+          flash(ctx, px, py, rr * 0.8, it.color, al);
+        }
+        break;
+      }
+      case 'netthrow': {
+        const x = it.x0 + (it.x1 - it.x0) * k, y = it.y0 + (it.y1 - it.y0) * k - Math.sin(k * Math.PI) * 14;
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = '#e6d9a0';
+        ctx.lineWidth = 0.4;
+        const R = 1.5 + 4 * k;
+        ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.moveTo(x - R, y); ctx.lineTo(x + R, y); ctx.moveTo(x, y - R); ctx.lineTo(x, y + R); ctx.stroke();
+        break;
+      }
+      case 'net': {
+        const R = it.r * (0.7 + 0.3 * clamp(k * 3)), cy = it.y + k * k * it.r * 0.5;
+        ctx.globalAlpha = (k < 0.7 ? 1 : (1 - k) / 0.3) * 0.95;
+        ctx.strokeStyle = '#e6d9a0';
+        ctx.lineWidth = 0.55;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) { const a = i * TAU / 8; ctx.moveTo(it.x, cy); ctx.lineTo(it.x + Math.cos(a) * R, cy + Math.sin(a) * R * 0.9); }
+        for (const f of [0.35, 0.65, 1]) { ctx.moveTo(it.x + R * f, cy); ctx.ellipse(it.x, cy, R * f, R * f * 0.9, 0, 0, TAU); }
+        ctx.stroke();
+        ctx.fillStyle = '#9dff3d';
+        for (let i = 0; i < 8; i++) { const a = i * TAU / 8; ctx.fillRect(it.x + Math.cos(a) * R - 0.7, cy + Math.sin(a) * R * 0.9 - 0.7, 1.4, 1.4); }
+        break;
+      }
+      case 'fire': {
+        const fade = k < 0.12 ? k / 0.12 : k > 0.75 ? (1 - k) / 0.25 : 1;
+        for (let i = 0; i < 7; i++) {
+          const fx = it.x + (i - 3) * it.r * 0.22, fh = (4 + (i % 3) * 2.5) * (0.7 + 0.3 * Math.sin(lt * 14 + i * 2)) * fade;
+          for (const [col, s2] of [['rgba(255,90,20,0.7)', 1], ['rgba(255,190,60,0.85)', 0.65], ['rgba(255,245,180,0.95)', 0.3]]) {
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.moveTo(fx - 2 * s2, it.y);
+            ctx.quadraticCurveTo(fx - 1.2 * s2, it.y - fh * 0.6 * s2, fx + Math.sin(lt * 9 + i) * 1, it.y - fh * s2);
+            ctx.quadraticCurveTo(fx + 1.2 * s2, it.y - fh * 0.6 * s2, fx + 2 * s2, it.y);
+            ctx.fill();
+          }
+        }
+        flash(ctx, it.x, it.y - 3, it.r * 0.9, '#ff7a1a', 0.25 * fade);
+        break;
+      }
+      case 'slash': {
+        const R = it.r;
+        const sw = clamp(k * 2.2);
+        ctx.globalAlpha = (1 - clamp((k - 0.4) / 0.6));
+        for (const [col, w] of [['#ff5a1a', 3.4], ['#ffb43d', 1.8], ['#ffffff', 0.7]]) {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = w;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(it.x - R * 0.2, it.y + R * 0.15, R, -2.0, -2.0 + sw * 2.3);
+          ctx.stroke();
+        }
+        break;
+      }
+      case 'coin': {
+        const x = it.x0 + (it.x1 - it.x0) * k, y = it.y0 + (it.y1 - it.y0) * k - Math.sin(k * Math.PI) * 3;
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#ffd24d';
+        ctx.beginPath(); ctx.ellipse(x, y, 1.6, 1.6 * Math.abs(Math.cos(lt * 40)) + 0.3, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#fff1a8';
+        ctx.fillRect(x - 0.4, y - 0.4, 0.8, 0.8);
+        flash(ctx, x, y, 3.5, '#ffd24d', 0.5);
+        break;
+      }
       default: break;
     }
   }
@@ -439,13 +713,33 @@ function hexLattice(ctx, d, t, a) {
   }
 }
 
+/** Aufbau der Kuppel (c.bd): läuft ab dem ersten Bild mit Schildwall, bleibt über kurze Pausen stehen, baut sich nach längerer Pause neu auf. */
+function domeBuild(c, t, dt) {
+  const b = (c.bd ??= { age: 0, last: -9, key: '' });
+  if (t - b.last > 2) b.age = 0;
+  if (b.stamp !== t) { b.age += dt; b.stamp = t; }
+  b.last = t;
+  b.build = clamp((b.age - 0.35) / 1.0);
+  return b;
+}
+/** Kuppel nur bis zur aktuellen Aufbauhöhe zeigen (wird vom Boden hochgezogen). */
+function buildClip(ctx, d, b) {
+  if (b.build >= 1) return;
+  const h = d.H * (b.build * b.build * (3 - 2 * b.build)) * 1.05;
+  ctx.beginPath();
+  ctx.rect(d.x0 - 8, d.gy - h, d.x1 - d.x0 + 16, h + 10);
+  ctx.clip();
+}
+
 /** Dauereffekte HINTER den Figuren: Innenwand der Schildwall-Kuppel und Lichtfleck am Boden (gibt Tiefe). */
-export function cfxBack(ctx, c, team, t) {
+export function cfxBack(ctx, c, team, t, dt = 0.016) {
   const walls = team.filter((m) => m.cls === 'shieldbearer' || m.cls === 'colossus');
-  if (walls.length < 2) return;
+  if (walls.length < 2) { c.bd = null; return; }
   const d = domeOf(team);
+  const b = domeBuild(c, t, dt);
   const pulse = 0.5 + 0.5 * Math.sin(t * 3);
   ctx.save();
+  buildClip(ctx, d, b);
   // Lichtfleck am Boden
   ctx.globalCompositeOperation = 'lighter';
   const gg = ctx.createRadialGradient(d.mid, d.gy, 0, d.mid, d.gy, d.rx);
@@ -486,11 +780,39 @@ export function cfxDomeHit(c, team) {
  * Dauerhafte Effekte, solange gekämpft wird: Schildwall (2 Bollwerke), Schilde, Düsen, Zielerfassung, Funken.
  * team: [{ x, y, cls, cx, cy, hx, hy, size }], target: { x, y } oder null, t = Zeit.
  */
-export function cfxAmbient(ctx, c, team, target, t, groundY) {
+export function cfxAmbient(ctx, c, team, target, t, groundY, opts = {}) {
   const walls = team.filter((m) => m.cls === 'shieldbearer' || m.cls === 'colossus');
   ctx.save();
   if (walls.length >= 2) {
     const d = domeOf(team);
+    const b = c.bd ?? { age: 9, build: 1 };
+    // Aufbau: Bodenring, von jedem Schild steigt ein Strahl zur Kuppelspitze, danach hält ein dünner Faden die Verbindung
+    if (b.build < 1) {
+      ctx.globalAlpha = 0.8 * (1 - b.build);
+      ctx.strokeStyle = T('#dff9ff');
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.ellipse(d.mid, d.gy + 0.5, d.rx * clamp(b.age / 0.5), 2 + d.rx * 0.05, 0, 0, TAU);
+      ctx.stroke();
+    }
+    for (const m of walls) {
+      const ex = m.mx ?? m.cx, ey = m.my ?? m.cy;
+      const tx = clamp(ex, d.mid - d.rx * 0.85, d.mid + d.rx * 0.85);
+      const ty = d.gy - d.H * Math.sqrt(Math.max(0.04, 1 - ((tx - d.mid) / d.rx) ** 2));
+      const pr = b.build >= 1 ? 1 : clamp(b.age / 0.5);
+      const px = ex + (tx - ex) * pr, py = ey + (ty - ey) * pr;
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = b.build >= 1 ? 0.3 : 0.85;
+      ctx.strokeStyle = T('#7fe8ff');
+      ctx.lineWidth = b.build >= 1 ? 0.5 : 1.3;
+      ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(px, py); ctx.stroke();
+      const q = (t * 1.4 + ex * 0.07) % 1;
+      flash(ctx, ex + (px - ex) * q, ey + (py - ey) * q, 3.2, T('#ffffff'), 0.9);
+      flash(ctx, ex, ey, 6, T('#7fe8ff'), 0.6 + 0.3 * Math.sin(t * 6 + ex));
+    }
+    ctx.globalAlpha = 1;
+    ctx.save();
+    buildClip(ctx, d, b);
     // Vorderseite: Rand vor den Figuren, Wabenmuster mit wanderndem Lichtstreifen, Spiegelung, Einschlagswellen
     domePath(ctx, d, true);
     ctx.save();
@@ -525,6 +847,7 @@ export function cfxAmbient(ctx, c, team, target, t, groundY) {
     ctx.strokeStyle = T('#6fd8ff');
     domePath(ctx, d, true);
     ctx.stroke();
+    ctx.restore();
     // Energiebögen zwischen den Schilden (dicker, mit Funkenschlag)
     const w = [...walls].sort((a, b) => a.x - b.x);
     for (let i = 0; i < w.length - 1; i++) {
@@ -577,3 +900,4 @@ export function cfxAmbient(ctx, c, team, target, t, groundY) {
   }
   ctx.restore();
 }
+

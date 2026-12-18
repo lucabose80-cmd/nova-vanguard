@@ -1,6 +1,16 @@
-export const APP_VERSION = '0.9.161';
+export const APP_VERSION = '0.9.162';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.162',
+    date: '2026-12-18',
+    changes: [
+      'Neue Grafik: Figuren leben mehr. Im Gefecht stehen sie in Kampfhaltung (wippen, verlagern das Gewicht, atmen sichtbar), beim Schuss legen alle Schützen die Waffe an (Scharfschützen, Jäger, Sanitäter usw. zielen jetzt, statt mit gesenkter Waffe zu schießen), mit Rückstoß, Beinfederung und stärkerem Treffer-Rückschlag. Beim Laufen wippen sie deutlicher.',
+      'Schilde einheitlich: Barriere-Blasen und Drohnenwand zeigen dasselbe Wabengitter wie die Schildkuppel (unter der Kuppel keine zweite Hülle).',
+      'Jetpack-Jäger schießen eine Raketensalve mit Rauchspur und Einschlägen. Eigene Effekte je Fraktion: Legion Feuerbefehl, Xeno Kristallsplitter und Sporenblüte, Androiden Railgun und EMP-Welle, Helix Giftgas und Fangnetz, Piraten Brandflasche, Orden Glutschnitt, Gilde Münzsalve, Miliz Schrotsalve, Syndikat Giftpfeil.',
+      'Geschosse und Teilchen in der neuen Grafik sind weich und leuchtend statt Pixelquadrate (Gegner-Schüsse, Granaten, Funken).',
+    ],
+  },
   {
     version: '0.9.161',
     date: '2026-12-17',
