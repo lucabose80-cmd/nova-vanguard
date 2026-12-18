@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.167';
+export const APP_VERSION = '0.9.168';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.168',
+    date: '2026-12-18',
+    changes: [
+      'Neue Testseite raumkampf.html: der Raumkampf läuft dort als simulierter Kampf ohne Spielstand und Login, mit Knopf für den Boss-Kampf. Zum schnellen Ausprobieren am Handy.',
+    ],
+  },
   {
     version: '0.9.167',
     date: '2026-12-18',

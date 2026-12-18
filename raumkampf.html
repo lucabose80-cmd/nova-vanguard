@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nova Vanguard · Raumkampf-Test</title>
+    <meta name="claude:search" content="Testseite für den Raumkampf eines Sci-Fi-Idle-Spiels: ein Kreuzer mit zwei Begleitern kämpft im Orbit gegen Gegnerschiffe und Bosse, mit Lasern, Raketen, Schildblase und Explosionen." />
+    <style>
+      html, body { margin: 0; background: #0b0e17; color: #e8ecf4; font-family: system-ui, sans-serif; }
+      main { max-width: 520px; margin: 0 auto; padding: 10px; }
+      h1 { font-size: 1.1rem; margin: 6px 0; }
+      p { font-size: 0.85rem; color: #9aa6bd; margin: 4px 0 10px; }
+      .arena { position: relative; height: 62vh; min-height: 280px; border: 1px solid #263048; border-radius: 12px; overflow: hidden; }
+      .pixel-scene { position: absolute; inset: 0; }
+      .scene-hud { position: absolute; left: 8px; top: 8px; right: 8px; font-size: 0.85rem; z-index: 2; text-shadow: 0 1px 2px #000; }
+      .boss-callout { position: absolute; left: 50%; top: 12%; transform: translate(-50%, -50%); font-weight: 800; color: #ffcf3d; text-shadow: 0 0 6px #ff3d3d, 0 1px 2px #000; }
+      .row { display: flex; gap: 8px; margin-top: 10px; }
+      button { flex: 1; min-height: 44px; border-radius: 22px; border: 1px solid #4a5a80; background: #141a28; color: #e8ecf4; font-size: 15px; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/raumkampf/main.jsx"></script>
+  </body>
+</html>
