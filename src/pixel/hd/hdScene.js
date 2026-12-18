@@ -3,7 +3,7 @@
 // bestehende Kampfszene (PixelBattle). Spiellogik, Treffer und Effekte bleiben unverändert.
 // Schalter in den Optionen (localStorage), Standard: an.
 import { buildFig, poseFig, drawFig, pointFig } from './figur.js';
-import { VEH_SCALE_S, VEH_FLY_W_S } from '../formation.js';
+import { VEH_SCALE_S, VEH_FLY_W_S, VEH_LEN_S } from '../formation.js';
 
 const LS_KEY = 'nova-vanguard-hd-art';
 const listeners = new Set();
@@ -160,8 +160,16 @@ export function drawHdFigure(ctx, id, { x, y, size, state = 'idle', a = 0, t = 0
   if (!F) return null;
   const scale = size / F.height;
   const pose = poseFig(F, state, a, t, ph, ready);
-  drawFig(ctx, F, S.imgs[id], pose, x, y + (F.fly ? 0 : 0.8), scale, { white, alpha });
-  return { pose, scale, F };
+  const yy = y + (F.fly ? 0 : 0.8);
+  drawFig(ctx, F, S.imgs[id], pose, x, yy, scale, { white, alpha });
+  // Schildkante mit genau der gezeichneten Pose (das Energieschild sitzt so immer am Generator)
+  let sh = null;
+  if (F.shield) {
+    const [name, px, py, pyb] = F.shield;
+    const p0 = pointFig(F, pose, [name, px, py], x, yy, scale), p1 = pointFig(F, pose, [name, px, pyb], x, yy, scale);
+    sh = { x: Math.max(p0.x, p1.x), y0: p0.y, y1: p1.y };
+  }
+  return { pose, scale, F, sh };
 }
 
 /** Kennpunkt (muzzle, hand, center, headTop) einer Figur (Standard: in Ruhe, mit state 'attack' und a = 0.1 mit angelegter Waffe), in Szenenkoordinaten. */
@@ -169,6 +177,18 @@ export function hdPoint(id, which, x, y, size, state = 'idle', a = 0) {
   const F = S.rigs[id];
   if (!F) return { x, y: y - size / 2 };
   return pointFig(F, poseFig(F, state, a, 0), F[which], x, y, size / F.height);
+}
+
+/** Vorderkante des getragenen Schilds (Schildträger, Koloss) in Szenenkoordinaten: { x, y0, y1 } oder null. */
+export function hdShield(id, x, y, size, state = 'idle', a = 0, t = 0, ph = 0) {
+  const F = S.rigs[id];
+  if (!F?.shield) return null;
+  const [name, px, py, pyb] = F.shield;
+  const pose = poseFig(F, state, a, t, ph);
+  const k = size / F.height;
+  const p0 = pointFig(F, pose, [name, px, py], x, y, k);
+  const p1 = pointFig(F, pose, [name, px, pyb], x, y, k);
+  return { x: Math.max(p0.x, p1.x), y0: p0.y, y1: p1.y };
 }
 
 /** Falle in einem Zustand zeichnen (am Boden). */
@@ -181,8 +201,9 @@ export function drawTrap(ctx, kind, x, y, w) {
 
 // ---------- Fahrzeuge (vehikel.json, veh-<id>.webp), laden bei Bedarf ----------
 // Maßstab je Bauart steht im Regelwerk (formation.js VEH_SCALE_S / VEH_FLY_W_S, docs/kampfszene.md).
-// Mündungen, die die Bildanalyse falsch gesetzt hat (Bildpunkte im Fahrzeugbild): Titan-Kanone oben, Bike-MG unten, Kanonenboot-MG unter der Nase.
-const MUZZLE_FIX = { titan: [340, 14], bike: [412, 170], gunship: [412, 160] };
+// Mündungen, die die Bildanalyse falsch gesetzt hat (Bildpunkte im Fahrzeugbild): Titan-Kanone oben, Kanonenboot-MG unter der Nase.
+// (Späh-Gleiter, Truppengleiter und Bunker: Mündung von Hand in vehikel.json, Dachgeschütz bzw. Schiene unter der Nase.)
+const MUZZLE_FIX = { titan: [340, 14], gunship: [412, 160] };
 const V = { meta: null, imgs: {}, state: 'idle' };
 function loadVehicles() {
   if (V.state !== 'idle') return;
@@ -202,7 +223,8 @@ export function hdVehicle(id) {
  * Gibt die Mündung in Szenenkoordinaten zurück.
  */
 export function hdVehicleGeom(id, v, x, y, { hover = false, kick = 0, k = 1, S = HD_SIZE.crew } = {}) {
-  const s = (VEH_FLY_W_S[id] ? (S * VEH_FLY_W_S[id]) / v.m.w : (S * (VEH_SCALE_S[id] ?? 1.4)) / v.m.h) * k;
+  const wS = VEH_FLY_W_S[id] ?? VEH_LEN_S[id];
+  const s = (wS ? (S * wS) / v.m.w : (S * (VEH_SCALE_S[id] ?? 1.4)) / v.m.h) * k;
   const w = v.m.w * s, h = v.m.h * s;
   const bottom = hover ? y + h / 2 : y;
   const cx = x - kick * 2;
@@ -227,4 +249,4 @@ export function drawHdVehicle(ctx, id, v, x, y, { hover = false, kick = 0, tilt 
 export const hdFigureIds = () => Object.keys(S.rigs);
 export const hdLoadFigure = (id) => loadFigure(id);
 export const hdFigureLoaded = (id) => !!S.loaded[id];
-export const hdVehicleIds = () => [...Object.keys(VEH_SCALE_S), ...Object.keys(VEH_FLY_W_S)];
+export const hdVehicleIds = () => [...Object.keys(VEH_SCALE_S), ...Object.keys(VEH_LEN_S), ...Object.keys(VEH_FLY_W_S)];

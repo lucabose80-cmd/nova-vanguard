@@ -17,13 +17,13 @@ const CHROMA = 'Perfectly flat solid magenta background (#FF00FF) everywhere aro
 const LEGION = 'Legion look: black lacquered armor plates, dark gunmetal, thin red light strips, a small trident-in-circle emblem.';
 
 export const VEHICLES = {
-  transport: 'a hovering troop transporter, boxy armored hull with a sliding side hatch, two small thruster pods underneath, no wheels',
+  transport: 'a hovering troop transporter, boxy armored hull with a sliding side hatch, two small thruster pods underneath, no wheels, a small remote twin-gun turret on the front of the roof with its barrels pointing horizontally to the right (no crew visible, nobody sitting on it)',
   walker: 'a bipedal combat walker mech, two sturdy legs, armored cockpit torso, an arm-mounted autocannon',
-  scout: 'a small fast hover scout skimmer, low wedge-shaped hull, a single pilot canopy, small thrusters',
-  bunker: 'a heavy armored bunker transport on six big wheels, slab-sided hull with firing slits and a roof hatch',
+  scout: 'a small fast hover scout skimmer, low wedge-shaped hull with a closed dark armored canopy (no pilot visible), small thrusters, a long light rail gun mounted under the nose pointing horizontally to the right',
+  bunker: 'a heavy armored bunker transport on six big wheels, slab-sided hull with firing slits, a squat heavy autocannon turret on the roof with its barrel pointing horizontally to the right (no crew visible, nobody sitting on it)',
   striker: 'a light fast assault walker on two digitigrade legs, forward-leaning, twin guns under the chin',
   titan: 'a gigantic four-legged siege walker like a mobile fortress, a huge cannon on the back, heavy armor plates',
-  bike: 'a military hunter hover bike with one rider hunched forward, long front fairing and a mounted gun',
+  bike: 'an UNMANNED robotic hunter hover bike drone, NO rider, NO person, NO pilot, nobody sitting on it: a closed armored body where the seat would be, a sensor eye at the front, long front fairing, twin guns under the fairing pointing horizontally to the right, low and long like a predator',
   artillery: 'a hovering self-propelled artillery piece, long barrel pointing up-forward at 30 degrees, stabilizer legs, heavy hull',
   stomper: 'a squat heavy stomper machine with massive piston legs and a huge crushing foot, short stubby cannon',
   prism: 'a tracked tank with a big prism crystal-lens cannon on the turret (cannon idle, NOT firing, no beam, no light rays, no glow beam), caterpillar tracks',

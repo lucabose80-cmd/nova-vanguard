@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formation, RANK, VEH_SCALE_S, VEH_FLY_W_S } from './formation.js';
+import { formation, RANK, VEH_SCALE_S, VEH_FLY_W_S, VEH_LEN_S } from './formation.js';
 import { SUBCLASSES } from '../game/data.js';
 
 const S = 40;
@@ -35,5 +35,6 @@ describe('Aufstellung (Regelwerk Kampfszene)', () => {
     expect(f.vehX).toBeLessThan(f.slots[2].x);
     for (const [id, k] of Object.entries(VEH_SCALE_S)) expect(k, id).toBeGreaterThanOrEqual(1.3);
     for (const [id, k] of Object.entries(VEH_FLY_W_S)) expect(k, id).toBeGreaterThanOrEqual(2.4);
+    for (const [id, k] of Object.entries(VEH_LEN_S)) expect(k, id).toBeGreaterThanOrEqual(2.4); // lange Fahrzeuge: deutlich länger als ein Soldat hoch
   });
 });
