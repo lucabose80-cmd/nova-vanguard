@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.162';
+export const APP_VERSION = '0.9.163';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.163',
+    date: '2026-12-18',
+    changes: [
+      'Schaukasten (galerie.html): neuer Reiter „Mit Truppe“ zeigt jedes Fahrzeug im Kampf hinter dem Trupp der gewählten Fraktion, mit Gegner und Schussauslöser.',
+    ],
+  },
   {
     version: '0.9.162',
     date: '2026-12-18',

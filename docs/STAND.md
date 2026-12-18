@@ -365,3 +365,4 @@ Noch offen:
 - 2026-12-17 (0.9.160): Etappe 2 Nachbesserung: Bodenschatten, handgezeichnete Fahrzeuge, Schwarzblende statt Laufen, Schildwall mit Tiefe. Siehe 3.18b.
 - 2026-12-17 (0.9.161): Schaukasten (galerie.html), Fraktionsfarben für Schilde/Barrieren, Fahrzeuge sichtbar im Hintergrund, nur Jetpack schwebt. Siehe 3.18c.
 - 2026-12-18 (0.9.162): Kampf lebendiger: Waffe anlegen beim Schuss (`poseFig` aim/ready in `figur.js`, `hdPoint` mit Zustand), Kampfhaltung/Rückstoß, einheitliche Schildkuppel mit Aufbau (`src/pixel/hd/shieldFx.js`, Aufruf aus `cfxAmbient`), Barriere-Blasen/Drohnenwand im selben Look (`bonusScene.js`), Jetpack-Raketen und Fraktions-Effekte (`EXCLUSIVE` in `classFx.js`), weiche Geschosse in der neuen Grafik, Effekt-Galerie `tools/hd/fx-gallery.*`.
+- 2026-12-18 (0.9.163): Schaukasten-Reiter „Mit Truppe“ (Fahrzeug hinter dem Trupp, `src/galerie/main.js`).
