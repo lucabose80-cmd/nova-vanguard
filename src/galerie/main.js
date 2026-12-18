@@ -2,13 +2,14 @@
 import { ORIGINS, SUBCLASSES } from '../game/data.js';
 import { hdReady, hdFigureLoaded, hdLoadFigure, hdFigureIds, hdVehicle, hdVehicleIds, drawHdFigure, drawHdBg, drawHdVehicle, hdVehicleGeom, hdPoint, hdShadow, HD_SIZE } from '../pixel/hd/hdScene.js';
 import { setTheme, FACTION_HUE, T } from '../pixel/hd/theme.js';
-import { createCfx, cfxFire, cfxStep, cfxDraw, cfxAmbient, cfxBack, cfxDomeHit, cfxVehicle } from '../pixel/hd/classFx.js';
+import { createCfx, cfxFire, cfxStep, cfxDraw, cfxAmbient, cfxBack, cfxDomeHit, cfxVehicle, cfxBarrier } from '../pixel/hd/classFx.js';
+import { formation, isFlyingVehicle } from '../pixel/formation.js';
 
 const $ = (id) => document.getElementById(id);
 const ORIG = Object.keys(ORIGINS);
 const CLS = Object.keys(SUBCLASSES);
 const VEHN = { transport: 'Transporter', walker: 'Läufer', scout: 'Späher-Gleiter', bunker: 'Bunker-Panzer', striker: 'Sturm-Läufer', titan: 'Titan', bike: 'Bike', artillery: 'Artillerie', stomper: 'Stampfer', prism: 'Prisma-Panzer', miner: 'Bohrer', medevac: 'Sanitäts-Gleiter', gunship: 'Kampfhubschrauber', carrier: 'Träger', dropship: 'Truppenschiff' };
-const HOVER = new Set(['scout', 'medevac', 'gunship', 'carrier', 'dropship']);
+const HOVER = new Set(['medevac', 'gunship', 'carrier', 'dropship']); // Flieger (Regelwerk: hoch über der Formation)
 const st = { tab: 'fig', fac: 'terran', cls: 'shieldbearer', auto: true, veh: 'walker' };
 const idOf = (o, c) => (o === 'terran' ? c : `${o}-${c}`);
 
@@ -78,38 +79,62 @@ function build() {
   }
 }
 
-// ---- Effekte-Bühne ----
+// ---- Effekte-Bühne: gleiche Aufstellung wie im Kampf (formation.js, docs/kampfszene.md) ----
 let fxTeam = [];
 let nextShot = 0;
-const enemy = { x: 272, y: GY - 6 };
-const enemyX = () => (st.tab === 'combo' ? 236 : enemy.x);
+let vPlace = null; // Fahrzeug: { x, y, fly }
+let form = null;
+const S = HD_SIZE.crew;
+// sichtbarer Ausschnitt der Bühne (Szenenpixel): Mit Truppe Faktor 3, Effekte Faktor 2,4
+const view = () => (st.tab === 'combo' ? { k: 3, W: 248, top: 108 } : { k: 2.4, W: 310, top: 62 });
+const enemy = { x: 272, y: GY };
+const enemyX = () => Math.max(form ? form.enemyX + 10 : 0, view().W - 26);
+function place(ids, vehId) {
+  const v = vehId ? hdVehicle(vehId) : null;
+  const fly = vehId ? isFlyingVehicle(vehId) : false;
+  const vw = v && !fly ? hdVehicleGeom(vehId, v, 0, 0, { S }).w : 0;
+  form = formation(ids.map((c) => ({ cls: c })), { W: view().W, groundY: GY, S, veh: vw ? { w: vw } : null });
+  fxTeam = form.order.map((idx, i) => {
+    const sl = form.slots[idx];
+    const c = ids[idx];
+    return { cls: c, id: idOf(st.fac, c), x: sl.x, y: sl.y, ground: sl.fly ? GY : sl.y, fly: sl.fly, rank: sl.rank, ph: i * 1.7 };
+  });
+  vPlace = vehId ? (fly ? { x: form.flyVeh.x, y: form.flyVeh.y, fly } : { x: form.vehX, y: GY - 3, fly }) : null;
+  // Kuppel über allem (wie im Kampf)
+  const rx = form.domeX1;
+  const pts = fxTeam.map((m) => [m.x + S * 0.3, m.y - S * 1.05]);
+  if (vPlace && v) { const gm = hdVehicleGeom(vehId, v, vPlace.x, vPlace.y, { hover: fly, S }); pts.push([vPlace.x + gm.w * 0.4, gm.bottom - gm.h], [vPlace.x, gm.bottom - gm.h]); }
+  let need = 0;
+  for (const [x, y] of pts) need = Math.max(need, (GY - y) / Math.sqrt(1 - Math.min(0.92, Math.max(0, x) / rx) ** 2));
+  cfx.dome = { x1: rx, top: Math.max(view().top + 4, GY - need - S * 0.2), gy: GY };
+}
 async function fxSetup() {
   setTheme(st.fac);
-  const ids = st.cls === 'all' ? CLS : st.cls === 'wall' ? ['shieldbearer', 'colossus', 'marksman', 'fieldmedic'] : st.cls === 'barrier' ? ['vanguard', 'marksman', 'shieldbearer'] : [st.cls];
+  const ids = st.cls === 'all' ? CLS : st.cls === 'wall' ? ['shieldbearer', 'colossus', 'vanguard', 'marksman', 'fieldmedic'] : st.cls === 'barrier' ? ['shieldbearer', 'vanguard', 'marksman'] : [st.cls];
   await need(ids.map((c) => idOf(st.fac, c)));
-  const n = ids.length;
-    fxTeam = ids.map((c, i) => ({ cls: c, id: idOf(st.fac, c), x: 50 + (n === 1 ? 60 : i * 44), y: GY - (i % 2 ? 0 : 3) - (c === 'jetpack' ? 22 : 0), ground: GY - (i % 2 ? 0 : 3), fly: c === 'jetpack' ? 22 : 0, ph: i * 1.7 }));
-  if (st.cls === 'all') { // zwei Reihen, damit 12 Figuren Platz haben
-    fxTeam.forEach((m, i) => { const row = i % 2; m.x = 22 + Math.floor(i / 2) * 36; m.ground = GY - row * 9; m.y = m.ground - (m.cls === 'jetpack' ? 22 : 0); });
+  place(ids, null);
+  if (st.cls === 'all') { // zwei Reihen, damit 12 Figuren Platz haben (nur Übersicht)
+    fxTeam.forEach((m, i) => { const row = i % 2; m.x = 22 + Math.floor(i / 2) * 40; m.ground = GY - row * 9; m.y = m.ground - (m.fly ? 22 : 0); m.rank = row ? 1 : 0; });
+    form.enemyX = 250;
   }
+  if (ids.length === 1) { fxTeam[0].x = 110; form.enemyX = 200; }
   nextShot = 0;
 }
-// ---- Fahrzeug mit Truppe (wie im Kampf: Fahrzeug hinter dem Trupp) ----
+// ---- Fahrzeug mit Truppe (wie im Kampf: Fahrzeug hinter der Formation, Flieger darüber) ----
 async function comboSetup() {
   setTheme(st.fac);
-  const ids = ['shieldbearer', 'vanguard', 'marksman', 'fieldmedic', 'jetpack'];
+  const ids = ['shieldbearer', 'colossus', 'vanguard', 'marksman', 'fieldmedic', 'jetpack'];
   await need(ids.map((c) => idOf(st.fac, c)));
-  hdVehicle(st.veh);
-  fxTeam = ids.map((c, i) => ({ cls: c, id: idOf(st.fac, c), x: 100 + i * 25, y: GY - (c === 'jetpack' ? 20 : 0), ground: GY, fly: c === 'jetpack' ? 20 : 0, ph: i * 1.7 }));
+  for (let i = 0; i < 40 && !hdVehicle(st.veh); i++) await new Promise((r) => setTimeout(r, 50));
+  place(ids, st.veh);
   nextShot = 0;
 }
 function shootVehicle() {
   const v = hdVehicle(st.veh);
   if (!v) return;
-  const hover = HOVER.has(st.veh);
-  const vy = hover ? GY - 7 - 26 : GY - 7;
-  const gm = hdVehicleGeom(st.veh, v, 46, vy, { hover });
-  const res = cfxVehicle(cfx, { id: st.veh, x: 46, y: vy, mx: gm.mx, my: gm.my, tx: enemyX() - 12, ty: enemy.y - 24, groundY: GY, boss: false, size: HD_SIZE.crew, team: fxTeam.map((o) => ({ x: o.x, y: o.y })) });
+  if (!vPlace) return;
+  const gm = hdVehicleGeom(st.veh, v, vPlace.x, vPlace.y, { hover: vPlace.fly, S });
+  const res = cfxVehicle(cfx, { id: st.veh, x: vPlace.x, y: vPlace.y, mx: gm.mx, my: gm.my, tx: enemyX() - 12, ty: enemy.y - 24, groundY: GY, boss: false, size: HD_SIZE.crew, team: fxTeam.map((o) => ({ x: o.x, y: o.y })) });
   shake = Math.max(shake, res.shake);
   vAtk = performance.now();
 }
@@ -120,28 +145,16 @@ function shoot() {
   fxTeam.forEach((m, i) => {
     m.atk = performance.now() + i * 90;
     setTimeout(() => {
-      const mz = hp(m, 'muzzle'), hn = hp(m, 'hand'), ct = hp(m, 'center');
-      const res = cfxFire(cfx, { cls: m.cls, x: m.x, y: m.y, size: HD_SIZE.crew, mx: mz.x, my: mz.y, hx: hn.x, hy: hn.y, cx: ct.x, cy: ct.y, tx: enemyX() - 12, ty: enemy.y - 24, groundY: GY, boss: false, team: fxTeam.map((o) => ({ x: o.x, y: o.y, cx: o.x, cy: o.y - 22 })) });
+      const ha = (w) => hdPoint(m.id, w, m.x, m.y, S, 'attack', 0.1);
+      const mz = ha('muzzle'), ct = hp(m, 'center'), gn = ha('gun'), dr = ha('drone');
+      const res = cfxFire(cfx, { cls: m.cls, origin: st.fac, x: m.x, y: m.y, size: S, mx: mz.x, my: mz.y, hx: mz.x, hy: mz.y, cx: ct.x, cy: ct.y, gx: gn.x, gy: gn.y, dx: dr.x, dy: dr.y, fly: m.fly, back: !m.fly && m.rank !== 0, tx: enemyX() - 12, ty: enemy.y - 24, groundY: GY, boss: false, team: fxTeam.map((o) => ({ x: o.x, y: o.y, cx: o.x, cy: o.y - 22 })) });
       shake = Math.max(shake, res.shake); if (res.stop) cfx.stop = Math.max(cfx.stop, res.stop);
       if (st.tab === 'fx' && st.cls === 'wall') cfxDomeHit(cfx, ambOf());
     }, i * 90);
   });
 }
-const ambOf = () => fxTeam.map((m) => { const ct = hdPoint(m.id, 'center', m.x, m.y, HD_SIZE.crew), hn = hdPoint(m.id, 'hand', m.x, m.y, HD_SIZE.crew); return { x: m.x, y: m.y, ground: m.ground, fly: m.fly, cls: m.cls, cx: ct.x, cy: ct.y, hx: hn.x, hy: hn.y, size: HD_SIZE.crew }; });
+const ambOf = () => fxTeam.map((m) => { const ct = hdPoint(m.id, 'center', m.x, m.y, S), mz = hdPoint(m.id, 'muzzle', m.x, m.y, S); return { x: m.x, y: m.y, ground: m.ground, fly: m.fly, cls: m.cls, cx: ct.x, cy: ct.y, hx: mz.x, hy: mz.y, mx: mz.x, my: mz.y, size: S }; });
 stage.onclick = () => shoot();
-
-function barrier(ctx, t) {
-  for (const m of fxTeam) {
-    const cx = m.x + 1, cy = m.y - 16;
-    ctx.save(); ctx.translate(cx, cy); ctx.scale(11, 20);
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.7, T('rgba(159,224,255,0.1)')); g.addColorStop(1, T('rgba(159,224,255,0.38)'));
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 1, 0, 7); ctx.fill(); ctx.restore();
-    ctx.save(); ctx.strokeStyle = T('#bfeaff'); ctx.lineWidth = 0.7; ctx.globalAlpha = 0.7;
-    ctx.beginPath(); ctx.ellipse(cx, cy, 11, 20, 0, 0, 7); ctx.stroke();
-    const a = t * 2.4 + m.x; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(cx, cy, 11, 20, 0, a, a + 0.6); ctx.stroke(); ctx.restore();
-  }
-}
 
 let last = performance.now();
 function frame(now) {
@@ -175,29 +188,27 @@ function frame(now) {
       const rt = shake > 0 ? 1 : 0; shake = Math.max(0, shake - dt * 2);
       const stopped = cfx.stop > 0; cfx.stop = Math.max(0, cfx.stop - dt);
       const d = stopped ? 0 : dt;
-      sctx.save(); sctx.clearRect(0, 0, 744, 744); if (st.tab === 'combo') { sctx.scale(3, 3); sctx.translate(0, -108); } else { sctx.scale(2.4, 2.4); sctx.translate(0, -62); }
+      const vw = view();
+      sctx.save(); sctx.clearRect(0, 0, 744, 744); sctx.scale(vw.k, vw.k); sctx.translate(0, -vw.top);
       if (rt) sctx.translate((Math.random() - 0.5) * shake * 6, (Math.random() - 0.5) * shake * 6);
       drawHdBg(sctx, W, H, GY, 0);
-      if (st.tab === 'combo') {
+      if (st.tab === 'combo' && vPlace) {
         const v = hdVehicle(st.veh);
-        if (v) {
-          const hover = HOVER.has(st.veh);
-          const lane = GY - 7;
-          const vy = hover ? lane - 26 + Math.sin(t * 2) * 2 : lane;
-          drawHdVehicle(sctx, st.veh, v, 46, vy, { hover, kick: Math.exp(-Math.max(0, (now - vAtk) / 1000) * 12), tilt: hover ? Math.sin(t * 2) * 1.2 : 0 });
-        }
+        if (v) drawHdVehicle(sctx, st.veh, v, vPlace.x, vPlace.y + (vPlace.fly ? Math.sin(t * 2) * 1.5 : 0), { S, groundY: GY, hover: vPlace.fly, kick: Math.exp(-Math.max(0, (now - vAtk) / 1000) * 12), tilt: vPlace.fly ? Math.sin(t * 2) * 1.2 : 0 });
       }
-      if (st.tab === 'fx' && (st.cls === 'wall' || st.cls === 'all')) cfxBack(sctx, cfx, ambOf(), t);
+      const walls = fxTeam.filter((m) => m.cls === 'shieldbearer' || m.cls === 'colossus').length;
+      if (walls >= 2 && st.cls !== 'all') cfxBack(sctx, cfx, ambOf(), t, dt); else { cfx.domeGeom = null; cfx.bd = null; }
+      cfxDraw(sctx, cfx, GY, 'back');
       fxTeam.forEach((m, i) => {
         const since = (now - (m.atk ?? 0)) / 1000;
         const state = since >= 0 && since < 0.4 ? 'attack' : 'idle';
         hdShadow(sctx, m.x + 1, m.ground, m.fly ? 12 : 18, 1, m.fly);
-        drawHdFigure(sctx, m.id, { x: m.x, y: m.y, size: HD_SIZE.crew, state, a: since, t, ph: m.ph });
+        drawHdFigure(sctx, m.id, { x: m.x, y: m.y + (m.fly ? Math.sin(t * 2.2 + i) * 2 : 0), size: S, state, a: since, t, ph: m.ph, ready: true });
       });
       hdShadow(sctx, enemyX(), enemy.y, 20);
       drawHdFigure(sctx, 'scrapbot', { x: enemyX(), y: enemy.y, size: HD_SIZE.enemy, t, ph: 2.3 });
-      if (st.tab === 'fx' && st.cls === 'barrier') barrier(sctx, t);
-      cfxAmbient(sctx, cfx, ambOf(), { x: enemyX(), y: enemy.y - 20 }, t, GY);
+      if (st.tab === 'fx' && st.cls === 'barrier') cfxBarrier(sctx, cfx, ambOf(), t, 0.5 + 0.5 * Math.sin(t * 0.7), 0);
+      cfxAmbient(sctx, cfx, ambOf(), { x: enemyX(), y: enemy.y - 20 }, t, GY, { dt, fighting: true });
       cfxDraw(sctx, cfx, GY);
       sctx.restore();
       cfxStep(cfx, d, { shake: (v) => { shake = Math.max(shake, v); }, stop: (v) => { cfx.stop = Math.max(cfx.stop, v); } });

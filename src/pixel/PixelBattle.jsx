@@ -8,7 +8,7 @@ import './rig/devourer.js';
 import { attackInfo, LEAD } from './enemyAttacks.js';
 import { sceneFor, drawBiome, enemyRigId, spawnWeather, stepWeather } from './biomes.js';
 import { getVehicle } from './rig/vehicles.js';
-import { TRANS, vehicleSpot, vehicleFrame, memberTransition, dustPuff, snapshotCanvas, drawSnapshotWipe } from './vehicleScene.js';
+import { TRANS, vehicleFrame, memberTransition, dustPuff, snapshotCanvas, drawSnapshotWipe } from './vehicleScene.js';
 import { collectBonuses } from './bonusFx.js';
 import { glow, glowLine } from './softFx.js';
 import { bonusFlags, fxBack, fxFront, fxEnemy, fxSky, stepAirBomb, decorateShot, onKill, playEvents } from './bonusScene.js';
@@ -17,6 +17,7 @@ import { baseTier, defenders as baseDefenders } from '../game/base.js';
 import { charStats, teamMembers, armyList, SPAWN_DELAY } from '../game/engine.js';
 import { hdArtEnabled, hdRegion, hdReady, figFor, figClass, figOrigin, crewFx, enemyFig, drawHdBg, drawHdFigure, hdPoint, hdShadow, drawTrap, hdVehicle, hdVehicleGeom, drawHdVehicle, HD_SIZE } from './hd/hdScene.js';
 import { setTheme } from './hd/theme.js';
+import { formation, isFlyingVehicle } from './formation.js';
 import { createCfx, cfxFire, cfxStep, cfxDraw, cfxAmbient, cfxBack, cfxDomeHit, cfxBlock, cfxVehicle } from './hd/classFx.js';
 
 // Logische Höhe der Szene in Pixelart-Pixeln. Die Breite ergibt sich aus dem Platz.
@@ -31,7 +32,6 @@ const ATTACK = {
   guardian: { period: 1.0, kind: 'melee' },
   medic: { period: 1.3, kind: 'heal' },
 };
-const FRONT_ORDER = { guardian: 0, soldier: 1, hunter: 2, engineer: 3, sniper: 4, medic: 5 };
 
 function shadow(ctx, cx, y, w) {
   ctx.fillStyle = '#00000044';
@@ -177,8 +177,6 @@ export default function PixelBattle({ game }) {
       const fighting = !recovering && !traveling && b.enemy.hp > 0;
       const boss = b.enemy.boss;
 
-      const HD_LANE = 50;
-      const HD_LANE_VEH = 24; // Fahrzeuge stehen nur knapp hinter der Truppenlinie, nicht darüber schwebend
       const hd = hdArtEnabled() && hdRegion(g.location) && hdReady();
       vs.hd = hd;
       {
@@ -193,13 +191,14 @@ export default function PixelBattle({ game }) {
         if (hd) {
           const fid = figFor(m.c);
           const ctr = hdPoint(fid, 'center', m.x, m.y, csz, state, a);
-          const hnd = hdPoint(fid, 'hand', m.x, m.y, csz, state, a);
           const mzp = hdPoint(fid, 'muzzle', m.x, m.y, csz, state, a);
-          return { cls: figClass(fid), origin: figOrigin(fid), ctr, hnd, mz: mzp };
+          // Regelwerk: alles, was die Figur abfeuert oder wirft, startet an der Waffe (Mündung); Drohne und Geschütz haben eigene Anker
+          return { cls: figClass(fid), origin: figOrigin(fid), ctr, hnd: mzp, mz: mzp, gun: hdPoint(fid, 'gun', m.x, m.y, csz, state, a), drone: hdPoint(fid, 'drone', m.x, m.y, csz, state, a) };
         }
         const k = crewFx(m.c);
         const mu = m.rig.attack?.[1]?.muzzle ?? [8, -16];
-        return { cls: k.cls, origin: k.origin, ctr: { x: m.x + 1, y: m.y - csz * 0.5 }, hnd: { x: m.x + 5, y: m.y - csz * 0.45 }, mz: { x: m.x + mu[0], y: m.y + mu[1] } };
+        const mzp = { x: m.x + mu[0], y: m.y + mu[1] };
+        return { cls: k.cls, origin: k.origin, ctr: { x: m.x + 1, y: m.y - csz * 0.5 }, hnd: mzp, mz: mzp, gun: { x: m.x + csz * 0.5, y: m.ground - csz * 0.16 }, drone: { x: m.x - csz * 0.3, y: m.y - csz * 0.95 } };
       };
       // Neue Grafik: Zonen- und Gebietswechsel per kurzer Schwarzblende statt Laufen und Fahrzeug-Einfahrt
       const zoneKey = `${g.location.planet}/${g.location.region}/${g.location.zone}`;
@@ -247,22 +246,37 @@ export default function PixelBattle({ game }) {
 
       if (traveling && !hd) vs.scroll += 40 * dt;
 
-      // Team-Positionen (Wächter vorne)
-      const members = [...teamMembers(g)].sort((a, c) => FRONT_ORDER[c.classId] - FRONT_ORDER[a.classId]);
-      const activeVeh = g.vehicles?.active ?? null;
-      const reserve = 0; // Fahrzeuge stehen jetzt im Hintergrund, das Team hat die volle Breite
-      // HD-Figuren sind breiter: etwas mehr Abstand und nicht am Rand kleben
-      const spacing = hd
-        ? Math.min(32, Math.max(18, (W * 0.5) / Math.max(1, members.length)))
-        : Math.min(28, Math.max(17, (W * 0.55 - reserve * 0.6) / Math.max(1, members.length)));
-      const baseX = hd ? Math.max(20, W * 0.08) : Math.max(9, W * 0.06);
-      const startX = baseX + reserve;
-      const team = members.map((c, i) => {
+      // Aufstellung nach Regelwerk (formation.js, docs/kampfszene.md): Schildträger vorne, Schützen dahinter,
+      // Scharfschützen hinten, Jetpacks darüber, Fahrzeug hinter der letzten Reihe (groß, ragt links aus dem Bild).
+      const members = teamMembers(g);
+      const armyIds = armyList(g).slice(0, 3);
+      const vid = g.vehicles?.active ?? null;
+      const veh = vid ? getVehicle(vid, vehicleSkin(g)) : null;
+      const flyVeh = vid ? isFlyingVehicle(vid) : false;
+      const hvMain = hd && vid ? hdVehicle(vid) : null;
+      const vehWidth = (id, v, hv) => {
+        if (hv) return hdVehicleGeom(id, hv, 0, 0, { S: csz }).w;
+        const f = v?.idle?.[0];
+        return f ? f.w * (v.scale ?? 1) : 0;
+      };
+      const groundVehW = veh && !flyVeh ? vehWidth(vid, veh, hvMain) : 0;
+      const form = formation(members.map((c) => ({ cls: crewFx(c).cls })), { W, groundY, S: csz, veh: groundVehW ? { w: groundVehW } : null });
+      const team = form.order.map((idx, i) => {
+        const c = members[idx];
+        const sl = form.slots[idx];
         const rig = rigFor(c);
-        const fly = (hd ? figClass(figFor(c)) === 'jetpack' : rig.flying) && !recovering ? (hd ? 22 + Math.sin(vs.t * 2.2 + i) * 2 : 14 + Math.round(Math.sin(vs.t * 2.5 + i) * 1.5)) : 0;
-        return { c, x: startX + i * spacing, y: groundY - (i % 2 ? 0 : 2) - fly, ground: groundY - (i % 2 ? 0 : 2), rig, fly };
+        const fly = sl.fly && !recovering ? sl.fly + Math.sin(vs.t * 2.2 + i) * (hd ? 2 : 1.5) : 0;
+        return { c, x: sl.x, y: (fly ? groundY : sl.y) - fly, ground: fly ? groundY : sl.y, rig, fly, rank: sl.rank };
       });
-      const front = team[team.length - 1];
+      // Fahrzeug-Platz (Regelwerk): Bodenfahrzeug hinten links am Boden, Flieger hoch über der hinteren Formation
+      const vehiclePlace = (v, id) => {
+        const fly = isFlyingVehicle(id);
+        let x = fly ? form.flyVeh.x : form.vehX;
+        if (vs.trans && vs.trans.t < TRANS.drive) { const k = vs.trans.t / TRANS.drive; x = -80 + (x + 80) * (1 - (1 - k) * (1 - k)); }
+        if (fly) return { x, y: form.flyVeh.y + Math.sin(vs.t * 2) * 1.5 + (hd ? 0 : csz * 0.4), groundY, fly };
+        return { x, y: groundY - 3 + (v.float ? Math.sin(vs.t * 2.6) * 0.8 - 2 : 0), groundY: groundY - 3, fly };
+      };
+      const front = [...team].reverse().find((m) => !m.fly) ?? team[team.length - 1];
       // Aktive Boni (alle 0,5 s neu berechnen)
       if (!vs.bonus || vs.t - vs.bonusT > 0.5) {
         vs.bonus = collectBonuses(g, members);
@@ -277,7 +291,7 @@ export default function PixelBattle({ game }) {
       // Gegner-Position
       const eW = hd ? eSize * 0.45 : 14 * eScale;
       const eH = hd ? eSize : 30 * eScale;
-      const spot = Math.max(front ? front.x + 28 + eW / 2 : 60, W - eW - 8);
+      const spot = Math.max(front ? form.enemyX + eW / 2 : 60, W - eW - 8);
       const enter = traveling && !hd ? b.spawnIn / SPAWN_DELAY : 0;
       const ex = spot + enter * (W + 20 - spot);
       const ey = groundY;
@@ -303,7 +317,7 @@ export default function PixelBattle({ game }) {
         {
           // Klasseneffekt: geht von der Figur aus (Mündung, Hand, Körpermitte), in beiden Grafiken gleich
           const res = cfxFire(vs.cfx, {
-            cls: fi.cls, origin: fi.origin, x: m.x, y: m.y, size: csz, mx: hx, my: hy, hx: fi.hnd.x, hy: fi.hnd.y, cx: fi.ctr.x, cy: fi.ctr.y,
+            cls: fi.cls, origin: fi.origin, x: m.x, y: m.y, size: csz, mx: hx, my: hy, hx: fi.hnd.x, hy: fi.hnd.y, cx: fi.ctr.x, cy: fi.ctr.y, gx: fi.gun.x, gy: fi.gun.y, dx: fi.drone.x, dy: fi.drone.y, fly: m.fly, back: !m.fly && m.rank !== 0,
             tx: ex - eW / 2, ty: ey - eH / 2, groundY, boss, team: team.map((o) => ({ x: o.x, y: o.y, cx: o.x, cy: o.y - csz * 0.55 })),
           });
           vs.shake = Math.max(vs.shake, res.shake);
@@ -325,15 +339,11 @@ export default function PixelBattle({ game }) {
       }
 
       // Fahrzeug: Position und Aktionen (rein optisch, die Werte rechnet die Spiellogik)
-      const armyIds = armyList(g).slice(0, 3);
-      const vid = g.vehicles?.active ?? null;
-      const veh = vid ? getVehicle(vid, vehicleSkin(g)) : null;
       let vPos = null;
       if (veh) {
         const vv = vs.veh;
         vv.attackT += dt;
-        vPos = vehicleSpot(veh, vid, { W, groundY, t: vs.t, traveling, trans: vs.trans });
-        if (hd) vPos = { ...vPos, x: Math.max(70, W * 0.22), y: groundY - HD_LANE_VEH - (veh.hover ? 26 : 0), groundY: groundY - HD_LANE_VEH };
+        vPos = vehiclePlace(veh, vid);
         if (fighting) {
           vv.atkT += dt;
           const period = vid === 'gunship' ? 0.35 : vid === 'dropship' ? 0.5 : vid === 'carrier' ? 0.6 : vid === 'bike' ? 0.45 : vid === 'artillery' ? 2.1 : vid === 'stomper' ? 2.6 : vid === 'miner' ? 1.8 : veh.walker ? (vid === 'striker' ? 0.9 : vid === 'titan' ? 2.2 : 1.6) : vid === 'medevac' ? 1.5 : 0; // Prisma-Panzer: Dauerstrahl statt Schüssen
@@ -347,7 +357,7 @@ export default function PixelBattle({ game }) {
               const mz0 = veh.muzzle ?? [14, -30];
               let mz = [mz0[0] * veh.scale, mz0[1] * veh.scale];
               const hv = hd ? hdVehicle(vid) : null;
-              if (hv) { const gm = hdVehicleGeom(vid, hv, vPos.x, vPos.y, { hover: !!veh.hover }); mz = [gm.mx - vPos.x, gm.my - vPos.y]; }
+              if (hv) { const gm = hdVehicleGeom(vid, hv, vPos.x, vPos.y, { hover: vPos.fly, S: csz }); mz = [gm.mx - vPos.x, gm.my - vPos.y]; }
               const vr = cfxVehicle(vs.cfx, { id: vid, x: vPos.x, y: vPos.y, mx: vPos.x + mz[0], my: vPos.y + mz[1], tx: ex - eW / 2, ty: ey - eH / 2, groundY, boss, size: csz, team: team.map((o) => ({ x: o.x, y: o.y })) });
               vs.shake = Math.max(vs.shake, vr.shake);
               vs.projectiles.push({ quiet: true, x: vPos.x + mz[0], y: vPos.y + mz[1], delay: 0, color: vid === 'gunship' ? '#ff5c3d' : vid === 'dropship' ? '#ff9a3d' : vid === 'carrier' ? '#3dd6e8' : vid === 'bike' ? '#3dffb0' : vid === 'artillery' ? '#ffcf3d' : vid === 'miner' ? '#ff7a1a' : '#ffd24d', speed: vid === 'miner' ? 220 : 300, big: vid === 'stomper' || vid === 'miner' || vid === 'artillery', dmg: null, vy: (vid === 'gunship' || vid === 'dropship' || vid === 'carrier') ? (ey - 14 - (vPos.y + mz[1])) / Math.max(20, ex - vPos.x) * 300 : 0 });
@@ -666,21 +676,21 @@ export default function PixelBattle({ game }) {
         drawFrame(ctx, f, c.x, c.y, { flip: true, scale: c.scale, alpha: Math.min(1, (1.1 - c.t) * 3) });
       }
 
-      // Fahrzeug-Armee: Begleiter stehen kleiner und leicht höher (Tiefe) hinter dem Hauptfahrzeug, dieselbe Fahrt wie dieses
+      // Fahrzeug-Armee: Begleiter stehen weiter hinten (höher im Bild, kleiner, leicht im Dunst) hinter der Truppe
       if (armyIds.length) {
         const moving = traveling || (vs.trans && vs.trans.t < TRANS.drive);
+        const baseX = form.vehX ?? W * 0.2;
         armyIds.forEach((aid, i) => {
           const av = getVehicle(aid, vehicleSkin(g));
           if (!av) return;
-          const k = 0.82 - i * 0.05;
-          const sp = vehicleSpot(av, aid, { W, groundY, t: vs.t + i * 1.3, traveling, trans: vs.trans });
-          const dx = hd ? (vPos ? vPos.x : Math.max(70, W * 0.22)) + 72 * (i + 1) : Math.max(-60, (vPos ? vPos.x : sp.x) - 34 * (i + 1) - 6);
-          const y = hd ? groundY - HD_LANE_VEH - 2 * (i + 1) : sp.groundY - 3 * (i + 1);
-          const f = vehicleFrame(av, { moving, attackT: fighting ? ((vs.t * 0.7 + i * 0.4) % 1.6) : 9, t: vs.t + i * 0.7 });
+          const k = 0.72 - i * 0.06;
+          const dx = baseX + W * 0.17 * (i + 1);
+          const y = groundY - 9 - 6 * i;
           const hva = hd ? hdVehicle(aid) : null;
-          if (hva) { drawHdVehicle(ctx, aid, hva, dx, av.hover ? y - 26 : y, { hover: !!av.hover, alpha: 0.95, k, tilt: av.hover ? Math.sin(vs.t * 2 + i) * 1.2 : 0 }); return; }
+          if (hva) { drawHdVehicle(ctx, aid, hva, dx, y, { alpha: 0.82, k, S: csz, shadow: true }); return; }
+          const f = vehicleFrame(av, { moving, attackT: fighting ? ((vs.t * 0.7 + i * 0.4) % 1.6) : 9, t: vs.t + i * 0.7 });
           shadow(ctx, dx, y, Math.round(f.w * av.scale * k * 0.6));
-          drawFrame(ctx, f, dx, y, { scale: av.scale * k, alpha: 0.92 });
+          drawFrame(ctx, f, dx, y, { scale: av.scale * k, alpha: 0.82 });
         });
       }
 
@@ -689,7 +699,7 @@ export default function PixelBattle({ game }) {
         const moving = traveling || (vs.trans && vs.trans.t < TRANS.drive);
         const f = vehicleFrame(veh, { moving, attackT: vs.veh.attackT, t: vs.t });
         const hvm = hd ? hdVehicle(vid) : null;
-        if (hvm) drawHdVehicle(ctx, vid, hvm, vPos.x, vPos.y, { hover: !!veh.hover, kick: Math.exp(-vs.veh.attackT * 12), tilt: (veh.hover ? Math.sin(vs.t * 2) * 1.2 : 0) + (moving ? 1.5 : 0) });
+        if (hvm) drawHdVehicle(ctx, vid, hvm, vPos.x, vPos.y, { S: csz, groundY, hover: vPos.fly, kick: Math.exp(-vs.veh.attackT * 12), tilt: (veh.hover ? Math.sin(vs.t * 2) * 1.2 : 0) + (moving ? 1.5 : 0) });
         else {
           shadow(ctx, vPos.x, vPos.groundY, veh.hover ? 30 : Math.round(f.w * veh.scale * 0.6));
           drawFrame(ctx, f, vPos.x, vPos.y, { scale: veh.scale });
@@ -708,7 +718,7 @@ export default function PixelBattle({ game }) {
       }
 
       // Bonus-Effekte: Szene-Zustand für alle Ebenen
-      const S = { hd, vs, t: vs.t, dt, team, front, groundY, W, H, ex: ex - (en.lunge ?? 0), ey, eW, eH, boss, fighting, recovering, flags, battle: b };
+      const S = { hd, S: csz, vs, t: vs.t, dt, team, front, groundY, W, H, ex: ex - (en.lunge ?? 0), ey, eW, eH, boss, fighting, recovering, flags, battle: b };
       vs.S = S;
       fxBack(ctx, S);
 
@@ -716,7 +726,24 @@ export default function PixelBattle({ game }) {
         const fi = fxInfo(m);
         return { x: m.x, y: m.y, ground: m.ground, fly: m.fly, cls: fi.cls, cx: fi.ctr.x, cy: fi.ctr.y, hx: fi.hnd.x, hy: fi.hnd.y, mx: fi.mz.x, my: fi.mz.y, size: csz };
       });
+      // Schutzkuppel (Regelwerk): Viertelkreis vom linken Rand bis vor die Front; so hoch, dass jede Figur, jeder Flieger
+      // und das Fahrzeug mit Abstand darunter liegen (Ellipse wird zum Rand hin niedriger, daher je Punkt prüfen)
+      {
+        const rx = form.domeX1;
+        const pts = team.map((m) => [m.x + csz * 0.3, m.y - csz * 1.05]);
+        if (vPos && veh) {
+          const hv = hd ? hdVehicle(vid) : null;
+          const gm = hv ? hdVehicleGeom(vid, hv, vPos.x, vPos.y, { hover: vPos.fly, S: csz }) : null;
+          const w = gm ? gm.w : (veh.idle?.[0]?.w ?? 40) * (veh.scale ?? 1);
+          const top = gm ? gm.bottom - gm.h : vPos.y - (veh.idle?.[0]?.h ?? 30) * (veh.scale ?? 1);
+          pts.push([vPos.x + w * 0.4, top], [vPos.x, top]);
+        }
+        let need = 0;
+        for (const [x, y] of pts) need = Math.max(need, (groundY - y) / Math.sqrt(1 - Math.min(0.92, Math.max(0, x) / rx) ** 2));
+        vs.cfx.dome = { x1: rx, top: Math.max(4, groundY - need - csz * 0.2), gy: groundY };
+      }
       if (!recovering) cfxBack(ctx, vs.cfx, ambOf(), vs.t, dt);
+      cfxDraw(ctx, vs.cfx, groundY, 'back'); // Schüsse hinterer Reihen laufen hinter den Kameraden vorne
 
       // Team
       team.forEach((m, i) => {

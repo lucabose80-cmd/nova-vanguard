@@ -3,6 +3,7 @@
 // bestehende Kampfszene (PixelBattle). Spiellogik, Treffer und Effekte bleiben unverändert.
 // Schalter in den Optionen (localStorage), Standard: an.
 import { buildFig, poseFig, drawFig, pointFig } from './figur.js';
+import { VEH_SCALE_S, VEH_FLY_W_S } from '../formation.js';
 
 const LS_KEY = 'nova-vanguard-hd-art';
 const listeners = new Set();
@@ -179,11 +180,9 @@ export function drawTrap(ctx, kind, x, y, w) {
 }
 
 // ---------- Fahrzeuge (vehikel.json, veh-<id>.webp), laden bei Bedarf ----------
-/** Größe in Szenenpixeln: Breite w oder (bei hohen Läufern) Höhe h. */
-const VEH_SIZE = {
-  transport: { w: 54 }, walker: { h: 40 }, scout: { w: 44 }, bunker: { w: 60 }, striker: { h: 38 }, titan: { w: 62 }, bike: { w: 40 },
-  artillery: { w: 56 }, stomper: { h: 40 }, prism: { w: 58 }, miner: { w: 58 }, medevac: { w: 52 }, gunship: { w: 58 }, carrier: { w: 60 }, dropship: { w: 56 },
-};
+// Maßstab je Bauart steht im Regelwerk (formation.js VEH_SCALE_S / VEH_FLY_W_S, docs/kampfszene.md).
+// Mündungen, die die Bildanalyse falsch gesetzt hat (Bildpunkte im Fahrzeugbild): Titan-Kanone oben, Bike-MG unten, Kanonenboot-MG unter der Nase.
+const MUZZLE_FIX = { titan: [340, 14], bike: [412, 170], gunship: [412, 160] };
 const V = { meta: null, imgs: {}, state: 'idle' };
 function loadVehicles() {
   if (V.state !== 'idle') return;
@@ -202,17 +201,17 @@ export function hdVehicle(id) {
  * Fahrzeug zeichnen. x = Mitte, y = Boden (bei Schwebern Mitte), hover = schwebt, kick = Rückstoß 0..1, tilt = Neigung in Grad.
  * Gibt die Mündung in Szenenkoordinaten zurück.
  */
-export function hdVehicleGeom(id, v, x, y, { hover = false, kick = 0, k = 1 } = {}) {
-  const spec = VEH_SIZE[id] ?? { w: 50 };
-  const s = ((spec.h ? spec.h / v.m.h : spec.w / v.m.w)) * k * 1.2;
+export function hdVehicleGeom(id, v, x, y, { hover = false, kick = 0, k = 1, S = HD_SIZE.crew } = {}) {
+  const s = (VEH_FLY_W_S[id] ? (S * VEH_FLY_W_S[id]) / v.m.w : (S * (VEH_SCALE_S[id] ?? 1.4)) / v.m.h) * k;
   const w = v.m.w * s, h = v.m.h * s;
   const bottom = hover ? y + h / 2 : y;
   const cx = x - kick * 2;
-  return { s, w, h, bottom, cx, mx: cx + (v.m.muzzle[0] - v.m.w / 2) * s, my: bottom - (v.m.h - v.m.muzzle[1]) * s };
+  const mz = MUZZLE_FIX[id] ?? v.m.muzzle;
+  return { s, w, h, bottom, cx, mx: cx + (mz[0] - v.m.w / 2) * s, my: bottom - (v.m.h - mz[1]) * s };
 }
-export function drawHdVehicle(ctx, id, v, x, y, { hover = false, kick = 0, tilt = 0, alpha = 1, k = 1, shadow = true } = {}) {
-  const { w, h, bottom, cx, mx, my } = hdVehicleGeom(id, v, x, y, { hover, kick, k });
-  if (shadow) hdShadow(ctx, x, hover ? y + 30 : y + 0.5, w * 0.8, alpha, hover ? 26 : 0);
+export function drawHdVehicle(ctx, id, v, x, y, { hover = false, kick = 0, tilt = 0, alpha = 1, k = 1, shadow = true, S = HD_SIZE.crew, groundY = null } = {}) {
+  const { w, h, bottom, cx, mx, my } = hdVehicleGeom(id, v, x, y, { hover, kick, k, S });
+  if (shadow) hdShadow(ctx, x, hover ? (groundY ?? y + 30) : y + 0.5, w * 0.8, alpha, hover ? 40 : 0);
   ctx.save();
   ctx.globalAlpha *= alpha;
   ctx.imageSmoothingEnabled = true;
@@ -228,4 +227,4 @@ export function drawHdVehicle(ctx, id, v, x, y, { hover = false, kick = 0, tilt 
 export const hdFigureIds = () => Object.keys(S.rigs);
 export const hdLoadFigure = (id) => loadFigure(id);
 export const hdFigureLoaded = (id) => !!S.loaded[id];
-export const hdVehicleIds = () => Object.keys(VEH_SIZE);
+export const hdVehicleIds = () => [...Object.keys(VEH_SCALE_S), ...Object.keys(VEH_FLY_W_S)];
