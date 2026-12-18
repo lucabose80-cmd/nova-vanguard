@@ -2,7 +2,7 @@
 import { ORIGINS, SUBCLASSES } from '../game/data.js';
 import { hdReady, hdFigureLoaded, hdLoadFigure, hdFigureIds, hdVehicle, hdVehicleIds, drawHdFigure, drawHdBg, drawHdVehicle, hdVehicleGeom, hdPoint, hdShadow, HD_SIZE } from '../pixel/hd/hdScene.js';
 import { setTheme, FACTION_HUE, T } from '../pixel/hd/theme.js';
-import { createCfx, cfxFire, cfxStep, cfxDraw, cfxAmbient, cfxBack, cfxDomeHit } from '../pixel/hd/classFx.js';
+import { createCfx, cfxFire, cfxStep, cfxDraw, cfxAmbient, cfxBack, cfxDomeHit, cfxVehicle } from '../pixel/hd/classFx.js';
 
 const $ = (id) => document.getElementById(id);
 const ORIG = Object.keys(ORIGINS);
@@ -103,7 +103,19 @@ async function comboSetup() {
   fxTeam = ids.map((c, i) => ({ cls: c, id: idOf(st.fac, c), x: 100 + i * 25, y: GY - (c === 'jetpack' ? 20 : 0), ground: GY, fly: c === 'jetpack' ? 20 : 0, ph: i * 1.7 }));
   nextShot = 0;
 }
+function shootVehicle() {
+  const v = hdVehicle(st.veh);
+  if (!v) return;
+  const hover = HOVER.has(st.veh);
+  const vy = hover ? GY - 7 - 26 : GY - 7;
+  const gm = hdVehicleGeom(st.veh, v, 46, vy, { hover });
+  const res = cfxVehicle(cfx, { id: st.veh, x: 46, y: vy, mx: gm.mx, my: gm.my, tx: enemyX() - 12, ty: enemy.y - 24, groundY: GY, boss: false, size: HD_SIZE.crew, team: fxTeam.map((o) => ({ x: o.x, y: o.y })) });
+  shake = Math.max(shake, res.shake);
+  vAtk = performance.now();
+}
+let vAtk = -9e9;
 function shoot() {
+  if (st.tab === 'combo') setTimeout(shootVehicle, 250);
   const hp = (m, w) => hdPoint(m.id, w, m.x, m.y, HD_SIZE.crew);
   fxTeam.forEach((m, i) => {
     m.atk = performance.now() + i * 90;
@@ -171,8 +183,8 @@ function frame(now) {
         if (v) {
           const hover = HOVER.has(st.veh);
           const lane = GY - 7;
-          const vy = hover ? lane - 56 + Math.sin(t * 2) * 2 : lane;
-          drawHdVehicle(sctx, st.veh, v, 46, vy, { hover, kick: Math.exp(-Math.max(0, (now - (fxTeam[0]?.atk ?? -9e9)) / 1000) * 12), tilt: hover ? Math.sin(t * 2) * 1.2 : 0 });
+          const vy = hover ? lane - 26 + Math.sin(t * 2) * 2 : lane;
+          drawHdVehicle(sctx, st.veh, v, 46, vy, { hover, kick: Math.exp(-Math.max(0, (now - vAtk) / 1000) * 12), tilt: hover ? Math.sin(t * 2) * 1.2 : 0 });
         }
       }
       if (st.tab === 'fx' && (st.cls === 'wall' || st.cls === 'all')) cfxBack(sctx, cfx, ambOf(), t);

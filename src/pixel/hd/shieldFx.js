@@ -4,13 +4,15 @@
 // Koordinaten: Szenenpixel. Die Teamkuppel samt Aufbau (Bodenring, Strahlen aus den Schilden) steckt in classFx.js
 // (cfxBack/cfxAmbient); hier liegen Blase, Feld-Form und Wand für Barriere und Drohnenschild.
 
+import { T } from './theme.js';
+
 const TAU = Math.PI * 2;
 export const SHIELD_COLOR = '#7fe8ff';
 const RIM = '#dff9ff';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
 const rgba = (hex, a) => {
-  const n = parseInt(hex.slice(1), 16);
+  const n = parseInt(T(hex).slice(1), 16); // Fraktionsfarbe (Blau -> Hue der Crew)
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${clamp(a)})`;
 };
 

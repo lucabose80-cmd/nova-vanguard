@@ -1,7 +1,7 @@
 // Klasseneffekte: jede Unterklasse hat einen Effekt, der von der Figur ausgeht, und jede Fraktion hat Figuren für alle Klassen.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { createCfx, cfxFire, cfxStep, CFX_CLASSES } from './classFx.js';
+import { createCfx, cfxFire, cfxStep, cfxVehicle, CFX_CLASSES } from './classFx.js';
 import { SUBCLASSES, ORIGINS } from '../../game/data.js';
 
 const env = (cls) => ({ cls, x: 40, y: 90, size: 40, mx: 60, my: 70, hx: 52, hy: 74, cx: 42, cy: 68, tx: 140, ty: 70, groundY: 96, boss: false, team: [{ x: 40, y: 90, cx: 40, cy: 68 }, { x: 55, y: 90, cx: 55, cy: 68 }] });
@@ -37,5 +37,16 @@ describe('Fraktions-Effekte', () => {
     expect(c.items.length).toBeGreaterThan(0);
     for (let i = 0; i < 80; i++) cfxStep(c, 0.03, { shake() {}, stop() {} });
     expect(c.items.length).toBe(0);
+  });
+});
+
+describe('Fahrzeug-Angriffe', () => {
+  const ids = ['transport', 'walker', 'scout', 'bunker', 'striker', 'titan', 'bike', 'artillery', 'stomper', 'miner', 'medevac', 'gunship', 'carrier', 'dropship'];
+  it.each(ids)('%s: eigener Angriffseffekt, läuft aus', (id) => {
+    const c = createCfx();
+    cfxVehicle(c, { id, x: 60, y: 80, mx: 80, my: 60, tx: 190, ty: 70, groundY: 96, boss: false, size: 40, team: [{ x: 30, y: 90 }] });
+    expect(c.items.length, id).toBeGreaterThan(0);
+    for (let i = 0; i < 80; i++) cfxStep(c, 0.03, { shake() {}, stop() {} });
+    expect(c.items.length, 'Effekte enden').toBe(0);
   });
 });
