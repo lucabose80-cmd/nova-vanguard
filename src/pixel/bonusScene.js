@@ -8,7 +8,8 @@
 // Gegner-Markierungen an getrennten Stellen) und eine Dämpfung, je mehr gleichzeitig läuft.
 import { T } from './hd/theme.js';
 import { drawStar } from './bonusFx.js';
-import { drawShieldBubble, drawShieldPanel } from './hd/shieldFx.js';
+import { drawShieldPanel } from './hd/shieldFx.js';
+import { cfxBarrier } from './hd/classFx.js';
 import { glow, softEllipse, glowLine, strokePath, glowArc, roundRect, boltPts, rgba } from './softFx.js';
 
 const CLASS_COLOR = { soldier: '#ff9e3d', guardian: T('#6ec8ff'), medic: '#5dff8f', sniper: '#ff3d3d', hunter: '#c9a24a', engineer: '#ffd24d' };
@@ -207,24 +208,9 @@ export function fxFront(ctx, S) {
     if (fill > 0.02) {
       vs.barrierHit = Math.max(0, (vs.barrierHit ?? 0) - dt);
       const k = Math.min(1.2, (bigShield ? 0.6 : 1) * c + vs.barrierHit * 1.5);
-      for (const m of team) {
-        if (vs.cfx?.domeGeom) continue; // unter der Kuppel keine zweite Hülle
-        if (S.hd) { drawShieldBubble(ctx, m.x + 1, m.y - 20, 12, 23, t + m.x * 0.1, fill, Math.min(1, vs.barrierHit * 2) * 0.6); continue; }
-        const cx = m.x + 1, cy = m.y - 15;
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.scale(9, 17);
-        const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-        g.addColorStop(0, rgba(T('#9fe0ff'), 0));
-        g.addColorStop(0.7, rgba(T('#9fe0ff'), (0.03 + fill * 0.07) * k));
-        g.addColorStop(1, rgba(T('#9fe0ff'), (0.12 + fill * 0.22) * k));
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(0, 0, 1, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
-        glowArc(ctx, cx, cy, 9, 17, 0, Math.PI * 2, T('#bfeaff'), (0.25 + fill * 0.4) * k, 0.45);
-        const a = t * 2.4 + m.x;
-        glowArc(ctx, cx, cy, 9, 17, a, a + 0.5, '#ffffff', (0.5 + fill * 0.4) * k, 0.8);
-      }
+      // Regelwerk: keine Blasen um einzelne Figuren mehr. Die Barriere ist dieselbe große Kuppel wie der Schildwall,
+      // nur als dünner Film (mit Schildwall zeigt die Kuppel sie mit).
+      if (vs.cfx) cfxBarrier(ctx, vs.cfx, team, t, fill, Math.min(1, vs.barrierHit * 2));
     }
   }
 
@@ -248,8 +234,10 @@ export function fxFront(ctx, S) {
 
   // Schilddrohne: Drohne projiziert eine Energiewand vor die vorderste Figur
   if (has(S, 't:shieldDrone')) {
-    const dx = front.x + 10, dy = front.y - 38 + Math.sin(t * 3) * 1.5;
-    const wx = front.x + 15, wTop = front.y - 32;
+    // Regelwerk: die Wand steht vor dem getragenen Schild der Front (0,85 Figurenhöhen), die Drohne schwebt darüber
+    const sz = S.S ?? 40;
+    const wx = front.x + sz * 0.85, wTop = front.ground - sz * 0.85;
+    const dx = wx - 3, dy = wTop - 6 + Math.sin(t * 3) * 1.5;
     strokePath(ctx, [[dx, dy + 2], [wx, wTop]], T('#3ee0ff'), 0.3 * c, 0.4);
     strokePath(ctx, [[dx, dy + 2], [wx, groundY]], T('#3ee0ff'), 0.3 * c, 0.4);
     roundRect(ctx, dx - 3.5, dy - 0.5, 7, 3, 1.2, '#5a6a80');
@@ -545,7 +533,7 @@ export function playEvents(S, list, say) {
     if (seen.size > 200) seen.clear();
     if (e.type === 'intercept' || e.type === 'intercepted') {
       // Schilddrohne fängt Geschosse ab
-      for (let i = 0; i < 8; i++) vs.particles.push({ x: front.x + 15, y: front.y - 30 + Math.random() * 28, vx: 20 + Math.random() * 30, vy: (Math.random() - 0.5) * 40, life: 0.3, color: i % 2 ? T('#3ee0ff') : '#ffffff', g: 0, soft: true });
+      for (let i = 0; i < 8; i++) vs.particles.push({ x: front.x + (S.S ?? 40) * 0.85, y: front.y - 30 + Math.random() * 28, vx: 20 + Math.random() * 30, vy: (Math.random() - 0.5) * 40, life: 0.3, color: i % 2 ? T('#3ee0ff') : '#ffffff', g: 0, soft: true });
     } else if (e.type === 'barrier') {
       // Barriere schluckt einen Treffer: Blasen leuchten kurz auf
       vs.barrierHit = 0.3;

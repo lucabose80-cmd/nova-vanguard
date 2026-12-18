@@ -26,6 +26,9 @@ export function buildFig(id, meta) {
     hand: ['oben', ...rel(m.hand)],
     headTop: ['oben', ...rel(m.headTop)],
     center: ['oben', ...rel(m.center)],
+    // Zusatzanker (tools/imagegen/anker_extra.py): Drohne des Drohnenarztes, Mündung des Geschützes; sonst Mündung der Waffe
+    drone: ['oben', ...rel(m.drone ?? m.muzzle)],
+    gun: ['oben', ...rel(m.gun ?? m.muzzle)],
     // Waffe anlegen: Winkel (Grad), um den der Oberkörper gedreht wird, damit die Mündung waagerecht zeigt.
     // Nur bei Figuren mit Schusswaffe (Schild, Werkzeug und Fallen bleiben, wie gezeichnet).
     aim: AIMLESS.has(id.slice(id.lastIndexOf('-') + 1)) ? 0 : aimAngle(m),

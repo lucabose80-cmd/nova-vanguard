@@ -1,6 +1,17 @@
-export const APP_VERSION = '0.9.164';
+export const APP_VERSION = '0.9.165';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.165',
+    date: '2026-12-18',
+    changes: [
+      'Kampfszene neu aufgestellt: Schildträger stehen immer ganz vorne, dahinter Sturmtruppen, dann Unterstützung, Scharfschützen hinten, Jetpack-Jäger fliegen über der Mitte.',
+      'Fahrzeuge im richtigen Maßstab: Kampfläufer doppelt so hoch wie ein Soldat, Panzer und Transporter deutlich größer, alle stehen hinten auf dem Boden. Flieger schweben groß über der Truppe.',
+      'Alle Schüsse und Raketen kommen aus der Waffe: Jetpack-Raketen aus dem Werfer, Geschütze aus dem Geschütz, Heilstrahlen aus der Drohne, Fahrzeugschüsse aus dem Rohr. Schüsse hinterer Reihen laufen hinter den Kameraden vorne.',
+      'Schilde einheitlich in Fraktionsfarbe: große Kuppel als Viertelkreis vom linken Rand über Truppe und Fahrzeug, getragenes Energieschild vor jedem Schildträger, Barriere als dünne Kuppel statt Blasen um jede Figur.',
+      'Schaukasten zeigt dieselbe Aufstellung wie der Kampf.',
+    ],
+  },
   {
     version: '0.9.164',
     date: '2026-12-18',
