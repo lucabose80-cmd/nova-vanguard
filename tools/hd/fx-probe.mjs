@@ -10,12 +10,14 @@ import { SUBCLASSES } from '../../src/game/data.js';
 const [origin = 'xeno', subs = 'shieldbearer,colossus,marksman,jetpack,saboteur', out = '/tmp/fx.png', n = '8', url = 'http://localhost:5199/'] = process.argv.slice(2);
 const state = newGame();
 const chars = subs.split(',').map((s, i) => makeCharacter(SUBCLASSES[s].classId, 'rare', `T${i}`, { origin, subclassId: s }));
+chars.forEach((c) => { c.level = Number(process.env.LEVEL ?? 1); });
 state.roster = [state.roster[0], ...chars];
 state.team = chars.map((c) => c.id);
 if (process.env.VEH) { // z. B. VEH=stomper,transport,walker,scout (erstes = aktiv, Rest = Armee)
   const ids = process.env.VEH.split(',');
   state.vehicles = { owned: Object.fromEntries(ids.map((i) => [i, true])), count: Object.fromEntries(ids.map((i) => [i, 1])), active: ids[0], army: ids.slice(1) };
 }
+if (process.env.LOC) { const [planet, region] = process.env.LOC.split(':'); state.location = { planet, region, zone: 'z1', zoneIndex: 1 }; } // z. B. LOC=p1:r2 (alte Pixelgrafik)
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
 page.on('console', (m) => m.type() === 'error' && console.log('Konsole', m.text().slice(0, 300)));

@@ -116,7 +116,8 @@ export function cfxFire(c, e) {
       add(c, { k: 'blast', x: tx, y: groundY - 2, delay: 0.5, dur: 0.5, r: e.boss ? 20 : 14, stop: 0.05, shake: 0.3 });
       break;
     case 'shieldbearer':
-      add(c, { k: 'pulse', x: e.cx, y: e.cy, dur: 0.55, r: e.size * 0.9, color: '#7fe8ff' });
+      c.blk = 0.4;
+      add(c, { k: 'pulse', x: e.x + e.size * 0.55, y: e.cy, dur: 0.45, r: e.size * 0.5, color: '#7fe8ff' });
       add(c, { k: 'ground', x: e.x + e.size * 0.2, y: groundY, dur: 0.4, r: 12, color: '#7fe8ff' });
       sparks(c, e.x + e.size * 0.25, groundY - 1, 8, ['#7fe8ff', '#ffffff'], 40, 140, 0.35);
       break;
@@ -277,6 +278,7 @@ const EXCLUSIVE = {
 /** Zeit weiterschalten. api = { shake(v), stop(v), burst(x, y, colors, n, speed) }. */
 export function cfxStep(c, dt, api) {
   c.cool = Math.max(0, c.cool - dt);
+  c.blk = Math.max(0, (c.blk ?? 0) - dt);
   for (const it of c.items) {
     const was = it.t;
     it.t += dt;
@@ -734,8 +736,9 @@ function buildClip(ctx, d, b) {
 /** Dauereffekte HINTER den Figuren: Innenwand der Schildwall-Kuppel und Lichtfleck am Boden (gibt Tiefe). */
 export function cfxBack(ctx, c, team, t, dt = 0.016) {
   const walls = team.filter((m) => m.cls === 'shieldbearer' || m.cls === 'colossus');
-  if (walls.length < 2) { c.bd = null; return; }
+  if (walls.length < 2) { c.bd = null; c.domeGeom = null; return; }
   const d = domeOf(team);
+  c.domeGeom = d;
   const b = domeBuild(c, t, dt);
   const pulse = 0.5 + 0.5 * Math.sin(t * 3);
   ctx.save();
@@ -769,8 +772,152 @@ export function cfxBack(ctx, c, team, t, dt = 0.016) {
   ctx.restore();
 }
 
+/**
+ * Angriffseffekt eines Fahrzeugs (Mündung mx/my, Ziel tx/ty): jede Bauart hat ihre eigene Optik und ihren Rückstoß-Effekt.
+ * e: { id, x, y, mx, my, tx, ty, groundY, boss, size, team }
+ */
+export function cfxVehicle(c, e) {
+  const r = { shake: 0 };
+  const { id, mx, my, tx, ty, groundY } = e;
+  switch (id) {
+    case 'titan':
+      add(c, { k: 'flash', x: mx, y: my, dur: 0.14, r: 11, color: '#ffb43d' });
+      dust(c, mx, my + 4, 6, 0, 30);
+      add(c, { k: 'streak', x0: mx, y0: my, x1: tx, y1: ty, dur: 0.12, color: '#ffd9a0', wide: true });
+      add(c, { k: 'blast', x: tx, y: ty + 4, delay: 0.12, dur: 0.45, r: e.boss ? 20 : 15, shake: 0.18, stop: 0.04 });
+      r.shake = 0.12;
+      break;
+    case 'stomper':
+      // Stampfen: Staubring läuft über den Boden zum Gegner
+      for (let i = 0; i < 4; i++) add(c, { k: 'ground', x: e.x + 18 + (tx - e.x - 18) * (i / 3), y: groundY, delay: i * 0.1, dur: 0.45, r: 12 + i * 2, color: '#e6c590' });
+      dust(c, e.x + 6, groundY, 12, 0, 40);
+      add(c, { k: 'blast', x: tx, y: groundY - 2, delay: 0.38, dur: 0.45, r: e.boss ? 18 : 13, shake: 0.2 });
+      r.shake = 0.25;
+      break;
+    case 'artillery':
+      add(c, { k: 'flash', x: mx, y: my, dur: 0.12, r: 9, color: '#ffcf3d' });
+      sparks(c, mx, my, 8, ['#ffcf3d', '#ffffff'], 40, 100, 0.4);
+      add(c, { k: 'grenade', x0: mx, y0: my, x1: tx, y1: groundY - 2, dur: 0.7, arc: 54 });
+      add(c, { k: 'blast', x: tx, y: groundY - 2, delay: 0.7, dur: 0.55, r: e.boss ? 24 : 18, stop: 0.05, shake: 0.28 });
+      break;
+    case 'miner':
+      add(c, { k: 'flash', x: mx, y: my, dur: 0.1, r: 6, color: '#ff7a1a' });
+      add(c, { k: 'grenade', x0: mx, y0: my, x1: tx, y1: groundY - 2, dur: 0.55, arc: 18 });
+      add(c, { k: 'blast', x: tx, y: groundY - 2, delay: 0.55, dur: 0.5, r: e.boss ? 20 : 15, shake: 0.2 });
+      break;
+    case 'gunship':
+    case 'dropship':
+      for (let i = 0; i < 3; i++) {
+        add(c, { k: 'rocket', x0: mx, y0: my, x1: tx + (i - 1) * 4, y1: ty + (i - 1) * 5, dur: 0.42 + i * 0.03, delay: i * 0.09, lift: 8 + i * 5, color: id === 'gunship' ? '#ff5c3d' : '#ff9a3d' });
+        add(c, { k: 'blast', x: tx + (i - 1) * 4, y: ty + (i - 1) * 5 + 3, delay: 0.42 + i * 0.12, dur: 0.35, r: e.boss ? 9 : 7, shake: 0.06 });
+      }
+      add(c, { k: 'flash', x: mx, y: my, dur: 0.1, r: 6, color: '#ffb43d' });
+      break;
+    case 'carrier':
+      for (let i = 0; i < 3; i++) {
+        add(c, { k: 'streak', x0: mx, y0: my + i * 2, x1: tx, y1: ty + (i - 1) * 6, dur: 0.1, delay: i * 0.08, color: '#7fe8ff', wide: true });
+        add(c, { k: 'impact', x: tx, y: ty + (i - 1) * 6, delay: 0.1 + i * 0.08, dur: 0.14, r: 4, color: '#3dd6e8', sparks: 3 });
+      }
+      add(c, { k: 'flash', x: mx, y: my, dur: 0.1, r: 6, color: '#3dd6e8' });
+      break;
+    case 'bike':
+      for (let i = 0; i < 4; i++) {
+        add(c, { k: 'streak', x0: mx, y0: my, x1: tx, y1: ty + (i % 2 ? 3 : -3), dur: 0.07, delay: i * 0.06, color: '#7fffc8' });
+        add(c, { k: 'impact', x: tx, y: ty + (i % 2 ? 3 : -3), delay: 0.07 + i * 0.06, dur: 0.1, r: 3, color: '#3dffb0', sparks: 2 });
+      }
+      add(c, { k: 'flash', x: mx, y: my, dur: 0.08, r: 4, color: '#3dffb0' });
+      break;
+    case 'medevac':
+      for (const o of e.team ?? []) add(c, { k: 'heal', x: o.x, y: o.y, h: e.size ?? 40, dur: 0.8, delay: Math.abs(o.x - e.x) / 160 });
+      break;
+    default: // Läufer, Gleiter, Bunker: Mündungsfeuer + schwere Salve
+      add(c, { k: 'flash', x: mx, y: my, dur: 0.12, r: 8, color: '#ffd24d' });
+      dust(c, mx, my + 3, 3, 0, 20);
+      for (let i = 0; i < 2; i++) {
+        add(c, { k: 'streak', x0: mx, y0: my, x1: tx, y1: ty + (i ? 4 : -2), dur: 0.1, delay: i * 0.12, color: '#ffe9a0', wide: true });
+        add(c, { k: 'impact', x: tx, y: ty + (i ? 4 : -2), delay: 0.1 + i * 0.12, dur: 0.15, r: 5, color: '#ffd24d', sparks: 4 });
+      }
+      r.shake = 0.05;
+  }
+  return r;
+}
+
+/** Gegner trifft den Schild: getragene Schilde leuchten kurz auf. */
+export function cfxBlock(c) { c.blk = 0.4; }
+
+/** Energieschild vor dem Träger: gewölbte Platte mit Wabenmuster, Rand, Bodenglanz; k = Trefferleuchten 0..1. */
+function heldShield(ctx, m, t, k) {
+  const big = m.cls === 'colossus';
+  const h = m.size * (big ? 0.62 : 0.56);
+  const bow = m.size * (big ? 0.2 : 0.16);
+  const x = m.x + m.size * (big ? 0.5 : 0.44), y = m.cy + (m.size * 0.04);
+  const top = y - h, bot = Math.min(y + h, m.ground ?? m.y);
+  ctx.save();
+  const path = () => {
+    ctx.beginPath();
+    ctx.moveTo(x - 2, top);
+    ctx.quadraticCurveTo(x + bow * 1.6, y - h * 0.2, x + bow * 0.8, y + h * 0.1);
+    ctx.quadraticCurveTo(x + bow * 1.2, bot - h * 0.2, x - 2, bot);
+    ctx.closePath();
+  };
+  // Füllung
+  path();
+  const g = ctx.createLinearGradient(x - 2, 0, x + bow * 1.6, 0);
+  g.addColorStop(0, T(`rgba(110,220,255,${0.1 + 0.15 * k})`));
+  g.addColorStop(1, T(`rgba(170,245,255,${0.38 + 0.4 * k})`));
+  ctx.fillStyle = g;
+  ctx.fill();
+  // Wabenmuster
+  ctx.save();
+  ctx.clip();
+  ctx.strokeStyle = T('#dffaff');
+  ctx.lineWidth = 0.35;
+  ctx.globalAlpha = 0.4 + 0.4 * k;
+  const sz = 5;
+  for (let r = 0; r < (bot - top) / (sz * 0.86) + 1; r++) {
+    for (let cI = 0; cI < 4; cI++) {
+      const cx = x - 2 + cI * sz * 1.5 + (r % 2 ? sz * 0.75 : 0), cy = top + r * sz * 0.86;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const an = (i * TAU) / 6;
+        const px = cx + Math.cos(an) * sz * 0.5, py = cy + Math.sin(an) * sz * 0.5;
+        if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+    }
+  }
+  // wandernder Lichtstreifen
+  const sy = top + (((t * 0.7 + m.x * 0.01) % 1.3) - 0.15) * (bot - top);
+  const lg = ctx.createLinearGradient(0, sy - 4, 0, sy + 4);
+  lg.addColorStop(0, 'rgba(255,255,255,0)');
+  lg.addColorStop(0.5, 'rgba(255,255,255,0.5)');
+  lg.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = lg;
+  ctx.fillRect(x - 2, sy - 4, bow * 2 + 4, 8);
+  ctx.restore();
+  // Rand mit Leuchten
+  ctx.globalAlpha = 1;
+  path();
+  ctx.strokeStyle = T('#bff6ff');
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 0.25 + 0.5 * k;
+  ctx.strokeStyle = T('#6fd8ff');
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.globalCompositeOperation = 'source-over';
+  if (k > 0) flash(ctx, x + bow * 1.1, y - h * 0.15 + Math.sin(m.x) * h * 0.2, 9 * k + 3, T('#9ff0ff'), k * 0.9);
+  // Bodenlicht
+  flash(ctx, x + bow * 0.6, m.ground ?? m.y, 6, T('#6fd8ff'), 0.25 + 0.2 * k);
+  ctx.restore();
+}
+
 /** Einschlag auf der Kuppel (Gegner trifft den Schildwall): Welle am rechten Rand. */
 export function cfxDomeHit(c, team) {
+  c.blk = 0.4;
   if (team.filter((m) => m.cls === 'shieldbearer' || m.cls === 'colossus').length < 2) return;
   const d = domeOf(team);
   add(c, { k: 'ripple', x: d.x1 - 4 - Math.random() * 3, y: d.gy - d.H * (0.25 + Math.random() * 0.4), dur: 0.5 });
@@ -858,16 +1005,9 @@ export function cfxAmbient(ctx, c, team, target, t, groundY, opts = {}) {
       }
       if (Math.random() < 0.08) sparks(c, (a.cx + b.cx) / 2, (a.cy + b.cy) / 2 - 2, 3, [T('#bff6ff'), T('#ffffff')], 24, 80, 0.3);
     }
-  } else {
-    for (const m of walls) {
-      ctx.globalAlpha = 0.22 + 0.1 * Math.sin(t * 3 + m.x);
-      ctx.strokeStyle = T('#7fe8ff');
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.ellipse(m.x + m.size * 0.1, m.y, m.size * 0.55, m.size * 0.85, 0, Math.PI, TAU);
-      ctx.stroke();
-    }
   }
+  // Getragenes Energieschild: jeder Schildträger hält es dauerhaft vor sich, es leuchtet bei Treffern und beim Vorstoß
+  for (const m of walls) heldShield(ctx, m, t, clamp((c.blk ?? 0) / 0.4));
   for (const m of team) {
     if (m.cls === 'scout' || m.cls === 'jetpack') {
       // Düsenflammen unter den Füßen und am Rücken

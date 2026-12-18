@@ -1,6 +1,16 @@
-export const APP_VERSION = '0.9.163';
+export const APP_VERSION = '0.9.164';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.164',
+    date: '2026-12-18',
+    changes: [
+      'Effekte jetzt in allen Gebieten gleich: Klasseneffekte, Fraktions-Effekte, Kuppel und Schilde laufen auch in der alten Pixelszene. Der Viertelkreis am linken Rand und das blaue Aufflackern sind weg.',
+      'Schildträger tragen ein dauerhaftes Energieschild vor sich (Wabenmuster, leuchtet bei Treffern), die Schildkuppel umspannt den ganzen Trupp. Alle Schilde und Barrieren nehmen die Fraktionsfarbe (Legion rot).',
+      'Fahrzeuge stehen direkt hinter der Truppenlinie statt hoch zu schweben und haben je Bauart einen eigenen Angriff (Kanone, Artillerie-Granate, Stampf-Welle, Raketensalve, Strahl, Salve, Heilimpuls).',
+      'Schaukasten: Fahrzeuge schießen im Reiter „Mit Truppe“, Schildwall zeigt getragene Schilde.',
+    ],
+  },
   {
     version: '0.9.163',
     date: '2026-12-18',

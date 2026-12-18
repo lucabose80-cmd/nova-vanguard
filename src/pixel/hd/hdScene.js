@@ -94,6 +94,12 @@ export function figFor(c) {
   return base;
 }
 /** Klasse einer Figur-ID ohne Fraktion (z. B. 'xeno-trapper' -> 'trapper'). */
+/** Klasse + Fraktion eines Charakters für die Klasseneffekte, ohne Bilder zu laden (alte Pixelgrafik). */
+export function crewFx(c) {
+  const sc = c?.subclassId;
+  return { cls: sc && !sc.includes('-') && CFX_IDS.has(sc) ? sc : CLASS_FIG[c?.classId] ?? 'vanguard', origin: c?.origin === 'colonist' ? 'pirate' : c?.origin ?? 'terran' };
+}
+const CFX_IDS = new Set(['vanguard', 'grenadier', 'shieldbearer', 'colossus', 'fieldmedic', 'dronedoc', 'marksman', 'scout', 'jetpack', 'trapper', 'turret', 'saboteur']);
 export const figClass = (id) => id.slice(id.lastIndexOf('-') + 1);
 /** Fraktion einer Figur-ID ('xeno-trapper' -> 'xeno', Legion-Figuren: 'terran'). */
 export const figOrigin = (id) => (id.includes('-') ? id.slice(0, id.indexOf('-')) : 'terran');
