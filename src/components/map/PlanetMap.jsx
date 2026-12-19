@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { garrison as LGarrison } from '../../game/landing.js';
+import CompanyGarrison from '../CompanyGarrison.jsx';
 import * as G from '../../game/engine.js';
 import { ENEMY_TYPES, WORLD, ZONES_PER_REGION } from '../../game/data.js';
 import { getBiome } from '../../pixel/biomes.js';
@@ -204,7 +206,7 @@ function OccThreat({ game, pid, actions }) {
 function Occupation({ game, planet, actions }) {
   const [confirm, setConfirm] = useState(false);
   const pid = planet.id;
-  const garrison = W.garrisonOf(game, pid);
+  const garrison = game.flagship ? LGarrison(game, pid) : W.garrisonOf(game, pid);
   const bonus = O.OCC_BONUS[pid] ?? {};
   const f = O.occFactor(game, pid);
   const pts = O.sacrificePoints(game, pid);
@@ -222,7 +224,7 @@ function Occupation({ game, planet, actions }) {
         {held > 0 ? ` · gehalten ${fmtDuration(held)}` : ''}
       </p>
       <div className="garrison-chips">
-        {game.roster.filter((c) => !game.team.includes(c.id)).map((c) => {
+        {game.flagship ? <CompanyGarrison game={game} pid={pid} actions={actions} /> : <>{game.roster.filter((c) => !game.team.includes(c.id)).map((c) => {
           const here = garrison.includes(c.id);
           const elsewhere = !here && W.isGarrisoned(game, c.id);
           return (
@@ -231,7 +233,7 @@ function Occupation({ game, planet, actions }) {
             </button>
           );
         })}
-        {game.roster.length === game.team.length && <span className="muted">Alle Kader sind im Einsatzteam.</span>}
+        {game.roster.length === game.team.length && <span className="muted">Alle Kader sind im Einsatzteam.</span>}</>}
       </div>
       {O.canSacrifice(game, pid) ? (
         <div className="abandon">

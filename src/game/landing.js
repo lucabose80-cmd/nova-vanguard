@@ -77,6 +77,7 @@ export function garrisonBlock(state, id, pid) {
   if (!c) return 'Unbekannte Kompanie';
   if (!B.isReady(state, c)) return 'Noch in Ausbildung';
   if (c.loaded === garrisonKey(pid)) return 'Schon dort';
+  if (B.onMission(state, id)) return 'Auf Mission';
   if (c.loaded) {
     const k = F.getFleet(state).cruisers.find((x) => x.id === c.loaded);
     if (k?.op) return 'Träger ist unterwegs';

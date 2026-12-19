@@ -210,7 +210,7 @@ export default function FlagshipPanel({ game, actions }) {
       {panel === 'more' && (
         <Sheet title="Kreuzer" onClose={close}>
           <List>
-            <ListRow icon="👥" title="Bodentrupp" sub="Für Landungen und Garnisonen im Galaxiekrieg und Missionen im Lager" value={`${game.roster.length}`} onClick={() => setPanel('crew')} />
+            {game.roster.length > 1 && <ListRow icon="👥" title="Alte Soldaten" sub="Nur noch für Bodeneinsätze alter Spielstände, Basis und Missionen laufen über Kompanien" value={`${game.roster.length}`} onClick={() => setPanel('crew')} />}
             <ListRow icon="📅" title="Aufträge & Erfolge" value={dailyReady > 0 ? `${dailyReady} bereit` : ''} tone={dailyReady > 0 ? 'alert' : undefined} onClick={() => setPanel('daily')} />
             <ListRow icon="🔬" title="Forschung & Relikte" onClick={() => { setPanel('archive'); actions.seeRelics(); }} />
           </List>

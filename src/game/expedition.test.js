@@ -4,7 +4,7 @@ import { sendExpedition, claimExpedition, expStatus, canSendExpedition, expRewar
 
 const T0 = Date.UTC(2026, 11, 10, 12);
 function withBench() {
-  let s = G.newGame(T0);
+  let s = G.newCrewGame(T0);
   const c = { ...s.roster[0], id: 'bank1', name: 'Bank', level: 5 };
   const d = { ...s.roster[0], id: 'bank2', name: 'Bank2', level: 1 };
   const e = { ...s.roster[0], id: 'bank3', name: 'Bank3', level: 1 };
@@ -43,7 +43,7 @@ describe('Expeditionen', () => {
 
 describe('Geräteuhr', () => {
   it('Uhr zurückgestellt: Fortschritt nie negativ, Restzeit höchstens die Dauer', () => {
-    let s = G.newGame(0);
+    let s = G.newCrewGame(0);
     const bench = G.makeCharacter('soldier', 'common', 'B');
     s = { ...s, roster: [...s.roster, bench] };
     const now = 1e9;
