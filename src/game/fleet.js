@@ -14,6 +14,7 @@ import { zoneInfo, frontierReward, hasShip, spaceUnlocked, isAway, upgradeCost a
 import { WORLD } from './data.js';
 import { SECTOR, SYSTEMS, HOME_SYSTEM, JUMPS } from './warData.js';
 import * as W from './war.js';
+import * as L from './landing.js';
 import { spaceAssault, cruiserReady, defenseFleet, cruiserPost, cruiserType, escortsOf, escortSlots } from './flotilla.js';
 import { FLEET as FLEET_SHIPS, CRUISER_TYPES, STATION_FOCI, focusDef } from './shipData.js';
 
@@ -339,7 +340,9 @@ const targetBusy = (state, pid, idx) => {
 /** Darf der Kreuzer dieses Gebiet angreifen? */
 export function canCruiserAttack(state, cid, pid, idx) {
   const k = getFleet(state).cruisers.find((c) => c.id === cid);
-  if (!k || k.op || cruiserPost(state, k) || !k.crew.length || !stationSystem(state) || !cruiserReady(state, k)) return false;
+  // Nur der Landungsträger nimmt im Flottenmodus Planeten ein (Kompanien an Bord), alte Kreuzer brauchen Crew
+  const lander = L.isLander(k);
+  if (!k || k.op || cruiserPost(state, k) || (lander ? L.landingBlock(state, cid) : !k.crew.length) || !stationSystem(state) || !cruiserReady(state, k)) return false;
   if (!stationRange(state).includes(W.systemOf(pid))) return false;
   if (targetBusy(state, pid, idx)) return false;
   return W.canAttack({ ...state, war: { ...W.getWar(state), op: null } }, pid, idx);
@@ -352,16 +355,18 @@ export function startCruiserOp(state, cid, pid, idx) {
   const k = f.cruisers.find((c) => c.id === cid);
   const { toll } = W.routeTo(state, pid);
   const fee = toll ? W.tollCost(pid, state) : 0;
-  const total = W.opDuration(state, pid);
+  const lander = L.isLander(k);
+  const crew = lander ? L.aboard(state, cid).filter((c) => !String(c.loaded).startsWith('g:')) : [];
+  const total = Math.max(1, Math.round(W.opDuration(state, pid) * (lander ? L.timeFactor(state, crew) : 1)));
   const p = W.planetDef(pid);
   const name = cruiserName(f.cruisers.indexOf(k));
   // Zuerst die Raumschlacht gegen die Orbitalwache (flotilla.js). Verloren: Landung trotzdem, aber ohne Orbit-Vorteil
   // (Bodenkraft x0,85, Schiffe in Reparatur). Scheitert dann auch die Bodenschlacht, zieht sich der Kreuzer mit Verlusten zurück (war.js).
   const sa = spaceAssault(state, cid, pid);
   const contested = !sa.won;
-  if (contested) sa.support = FLEET_SHIPS.contested;
+  if (contested) sa.support = lander ? 1 - (1 - FLEET_SHIPS.contested) * (1 - Math.min(0.9, L.effects(state, cid).sabotage ?? 0)) : FLEET_SHIPS.contested; // Saboteure mildern den verlorenen Orbit
   const after = getFleet(sa.state);
-  const op = { planet: pid, idx, left: total, total, travel: W.opTravel(state, pid), power: W.groupPower(state, k.crew), team: [...k.crew], toll, support: sa.support, contested, from: stationSystem(state) };
+  const op = { planet: pid, idx, left: total, total, travel: W.opTravel(state, pid), power: lander ? L.landingForce(state, crew).power : W.groupPower(state, k.crew), team: [...k.crew], toll, support: sa.support, contested, from: stationSystem(state), ...(lander ? { landing: crew.map((c) => c.id), carrier: cid } : {}) };
   const war = { ...sa.state.war };
   const orbit = contested ? ` ⚠️ Raumschlacht verloren: Landung ohne Orbit-Vorteil (${Math.round((sa.support - 1) * 100)} %), bei Niederlage Rückzug mit Verlusten.` : sa.support > 1 ? ` Orbit gesichert, Landung +${Math.round((sa.support - 1) * 100)} %.` : '';
   war.log = [`🚀 ${name}: Operation gegen ${idx === W.HQ ? 'das Hauptquartier' : p.regions[idx]} (${p.name}).${orbit}`, ...(war.log ?? [])].slice(0, 12);

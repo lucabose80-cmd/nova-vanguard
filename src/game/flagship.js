@@ -300,6 +300,7 @@ export const typeCost = (state) => priceOf(state, TYPE_PRICE.kills, TYPE_PRICE.m
 export function typeBlock(state, type) {
   if (!CRUISER_TYPES[type]) return 'Unbekannt';
   if (flagshipType(state) === type) return 'Schon dieser Typ';
+  if (CRUISER_TYPES[type].landing) return 'Landungsträger baust du an der Station';
   if (regionsCleared(state) < TYPE_PRICE.regions) return `Erst ${TYPE_PRICE.regions} Gebiete erobern`;
   const f = getFlagship(state);
   const h = systemValue(state, 'hangar');

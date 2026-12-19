@@ -21,6 +21,8 @@ import { CATCHUP, mentorFloor } from './catchup.js';
 import { metaCombat } from './meta.js';
 import { lanes, typeFx, attackDefMult, holdDefMult, normalizeSector, isMoon } from './world.js';
 import { occBonus, campaignCleared, syncOccupation } from './occupation.js';
+import { landingChance, garrisonPower as landGarrisonPower, garrison as landGarrison, referencePower, companiesOf, casualties, applyCasualties, leaveGarrison, releaseLost } from './landing.js';
+import { companyName } from './barracks.js';
 import { PLAYER, FACTIONS, SECTOR, WAR, COMMAND_TREE, PLANET_BONUS, JUMPS, SYSTEMS, HOME_SYSTEM, SYSTEM_BONUS_PVP_KEYS } from './warData.js';
 
 export const PLAYER_ID = PLAYER;
@@ -396,7 +398,8 @@ export function groupPower(state, ids) {
   return powerOfStats(teamStats({ ...state, team: ids }, { ground: true }));
 }
 
-export const teamPower = (state) => groupPower(state, state.team);
+// Flottenmodus ohne Bodentrupp: die Kompanien (landing.js) sind die Bezugsgröße für KI-Stärke und Beute
+export const teamPower = (state) => (state.flagship && !state.team.length ? referencePower(state) : groupPower(state, state.team));
 
 /** Bezugsgröße: Kampfkraft des letzten Gebietsbosses von Kepler-7 (folgt jedem Balancing von SCALE). */
 export function anchorPower() {
@@ -420,7 +423,7 @@ export function isGarrisoned(state, charId) {
 export function playerGarrisonPower(state, pid) {
   const over = overextension(state);
   const ext = Math.max(WAR.overextendFloor, 1 - WAR.overextendPenalty * over);
-  return groupPower(state, garrisonOf(state, pid)) * (1 + skillValue(state, 'fortify')) * ext;
+  return (groupPower(state, garrisonOf(state, pid)) + landGarrisonPower(state, pid)) * (1 + skillValue(state, 'fortify')) * ext;
 }
 
 /** Gestalt der KI-Wachen: wie der Endboss von Kepler-7 (Leben/Angriff-Verhältnis). */
@@ -467,7 +470,9 @@ export function jumpChance(state, jid, seize = false, teamIds = state.team) {
 /** Gefecht einer KI-Fraktion (Kampfkraft atk) gegen deine Garnison auf pid. */
 export function defendClash(state, pid, atk, faction, { hq = false, buff = 1 } = {}) {
   const ids = garrisonOf(state, pid);
-  const def = squadSide(state, ids);
+  // Kompanien-Garnison (landing.js): unsichtbar, nur als Kampfkraft
+  const co = landGarrisonPower(state, pid);
+  const def = co > 0 ? aiSide(groupPower(state, ids) + co, null, anchorBoss()) : squadSide(state, ids);
   const edge = edgeVs(membersOf(state, ids), faction);
   const terrain = holdDefMult(getWar(state), pid) * stationDefMult(state, pid); // Station im System: Versorgung aus dem Orbit
   return clash(aiSide(atk, faction, anchorBoss()), def, { defMult: garrisonMult(state) * (hq ? WAR.hqMult : 1) * buff * edge * terrain });
@@ -631,9 +636,12 @@ export function canAttack(state, pid, idx) {
   return !route.toll || state.credits >= tollCost(pid, state);
 }
 
+/** Flottenmodus ohne Bodentrupp: Planeten nimmt nur der Landungsträger ein (landing.js). */
+export const noGroundTeam = (state) => !!state.flagship && !state.team.length;
+
 /** Startet eine Operation mit der Stärke des aktuellen Einsatzteams. */
 export function startOperation(state, pid, idx) {
-  if (!canAttack(state, pid, idx)) return state;
+  if (!canAttack(state, pid, idx) || noGroundTeam(state)) return state;
   const war = getWar(state);
   const total = opDuration(state, pid);
   const p = planetDef(pid);
@@ -809,7 +817,7 @@ function incomingValid(state, war, inc) {
   return total > 1;
 }
 
-const garrisonNames = (state, pid) => membersOf(state, pid ? garrisonOf(state, pid) : []).slice(0, 5).map((c) => c.name);
+const garrisonNames = (state, pid) => [...membersOf(state, pid ? garrisonOf(state, pid) : []).map((c) => c.name), ...(pid ? landGarrison(state, pid).map(companyName) : [])].slice(0, 5);
 
 /** Ein angekommener KI-Angriff wird ausgetragen (Alarm gibt den Verteidigern einen Bonus). */
 function resolveIncoming(state, war, t, rng, events) {
@@ -877,12 +885,14 @@ function resolveIncoming(state, war, t, rng, events) {
 }
 
 /** Eine angekommene Operation gegen ein Gebiet/HQ austragen (Flaggschiff oder Kreuzer). Gibt die Beute zurück. */
-function resolvePlanetOp(state, war, op, rng, events, by = null) {
+function resolvePlanetOp(state, war, op, rng, events, by = null, post = null) {
   const p = planetDef(op.planet);
   const s2 = { ...state, war };
   const def = defensePower(s2, op.planet, op.idx);
   const team = (op.team ?? state.team).filter((id) => state.roster.some((c) => c.id === id));
-  const ch = attackChance(s2, op.planet, op.idx, team, op.support ?? 1);
+  // Landungsträger: Ergebnis allein aus den Kompanie-Effekten (landing.js), Verluste und Garnison danach auf den Spielstand
+  const crew = op.landing ? companiesOf(state, op.landing) : null;
+  const ch = crew ? landingChance(s2, crew, op.planet, op.idx, op.support ?? 1) : attackChance(s2, op.planet, op.idx, team, op.support ?? 1);
   const label = (op.idx === HQ ? `Hauptquartier` : p.regions[op.idx]) + (by ? ` [${by}]` : '');
   let loot = 0;
   if (ownerAt(war.sector[op.planet], op.idx) === PLAYER) {
@@ -896,6 +906,7 @@ function resolvePlanetOp(state, war, op, rng, events, by = null) {
     war.sector[op.planet] = { ...war.sector[op.planet], shield: WAR.captureShield, lastAi: isFaction(prev) ? prev : war.sector[op.planet].lastAi };
     loot = Math.round(captureLoot(op.planet, s2) * lootFactor(op.power, def));
     events.captured = { planet: op.planet, idx: op.idx };
+    if (crew) post?.push((st) => leaveGarrison(applyCasualties(st, casualties(st, op.landing, true, rng)), op.carrier, op.planet));
     addWarLog(war, `✅ ${label} (${p.name}) erobert! +${loot} Credits`);
     record(war, { kind: 'captured', pid: op.planet, idx: op.idx, faction: isFaction(prev) ? prev : undefined });
     if (op.idx === HQ) {
@@ -904,6 +915,7 @@ function resolvePlanetOp(state, war, op, rng, events, by = null) {
     }
   } else {
     events.failed = { planet: op.planet, idx: op.idx };
+    if (crew) post?.push((st) => applyCasualties(st, casualties(st, op.landing, false, rng)));
     addWarLog(war, `❌ Angriff auf ${label} (${p.name}) abgewehrt (Siegchance war ${Math.round(ch * 100)} %).`);
     record(war, { kind: 'op-failed', pid: op.planet, idx: op.idx });
   }
@@ -972,6 +984,7 @@ export function advanceWar(state, dt, rng = Math.random) {
   // Kreuzer-Operationen (Raumstation, fleet.js): gleiche Auflösung wie beim Flaggschiff.
   // Dazu koordinierte Angriffe auf Rivalen-Stationen (siege.js) und der Rückzug nach verlorenen Schlachten.
   let siege = state.siege;
+  const post = [];
   if (state.fleet?.cruisers?.some((k) => k.op) || state.fleet?.flag?.op) {
     const groups = new Set();
     // Flaggschiff-Einsatz (nur Raum: Stationsangriff/Rückzug) läuft wie bei den Kreuzern
@@ -999,7 +1012,7 @@ export function advanceWar(state, dt, rng = Math.random) {
         groups.add(op.group);
         return { ...k, op };
       }
-      credits += resolvePlanetOp(state, war, op, rng, events, cruiserName(i));
+      credits += resolvePlanetOp(state, war, op, rng, events, cruiserName(i), post);
       if (ownerAt(war.sector[op.planet], op.idx) === PLAYER) return { ...k, op: null };
       // Landung gescheitert: Rückflug zur Station, nach verlorener Raumschlacht zusätzlich mit Verlusten
       const back = retreatCruiser(k, war.time, { pid: op.planet, extra: op.travel ?? 0, losses: !!op.contested, rng });
@@ -1067,7 +1080,9 @@ export function advanceWar(state, dt, rng = Math.random) {
     }
   }
 
-  const next0 = { ...state, war, credits, ...(fleet ? { fleet } : {}), ...(siege !== state.siege ? { siege } : {}) };
+  let next0 = { ...state, war, credits, ...(fleet ? { fleet } : {}), ...(siege !== state.siege ? { siege } : {}) };
+  for (const fn of post) next0 = fn(next0);
+  if (events.lost) next0 = releaseLost(next0);
   // Angriffe auf die eigene Station (stationRaid.js)
   const next = advanceRaids(next0, dt, rng, events);
   return { state: state.fleet?.station?.moving ? advanceFleet(next, dt) : next, events };
