@@ -16,6 +16,7 @@
 // noch für Bodeneinsätze im Galaxiekrieg und für Lager/Missionen, nicht mehr im Orbitkampf.
 import { levelMult, frontierReward, regionCleared } from './engine.js';
 import { WORLD } from './data.js';
+import { CRUISER_TYPES, cruiserTypeDef, typeMods } from './shipData.js';
 
 export const FLAGSHIP_NAME = 'Outlander';
 
@@ -81,14 +82,15 @@ export const ESCORTS = {
   },
 };
 export const ESCORT_IDS = Object.keys(ESCORTS);
-export const ESCORT_PRICE = { kills: [20, 40, 80], min: [300, 5000, 80000], level: 45, growth: 1.095, refit: 0.3, startShare: 0.5 };
+export const MAX_ESCORTS = 5; // 3 Hangardeck-Stufen + 2 Träger-Plätze
+export const ESCORT_PRICE = { kills: [20, 40, 80, 160, 320], min: [300, 5000, 80000, 600000, 4000000], level: 45, growth: 1.095, refit: 0.3, startShare: 0.5 };
 
 const pct = (v, d = 0) => `${(v * 100).toFixed(d).replace('.', ',')} %`;
 
 // ---------- Zustand ----------
 
 export function newFlagship() {
-  return { guns: 1, hull: 1, sys: Object.fromEntries(SYSTEM_IDS.map((k) => [k, 0])), escorts: [] };
+  return { guns: 1, hull: 1, type: 'line', sys: Object.fromEntries(SYSTEM_IDS.map((k) => [k, 0])), escorts: [] };
 }
 
 /** Spielt dieser Spielstand mit Kreuzer (neuer Kern) statt mit dem Trupp? */
@@ -96,7 +98,7 @@ export const isFleetMode = (state) => !!state?.flagship;
 
 export function getFlagship(state) {
   const f = state.flagship ?? newFlagship();
-  return { ...f, sys: { ...newFlagship().sys, ...(f.sys ?? {}) }, escorts: f.escorts ?? [] };
+  return { ...f, type: CRUISER_TYPES[f.type] ? f.type : 'line', sys: { ...newFlagship().sys, ...(f.sys ?? {}) }, escorts: f.escorts ?? [] };
 }
 
 const put = (state, f) => ({ ...state, flagship: f });
@@ -121,7 +123,8 @@ export const systemValue = (state, id) => {
 export function flagshipParts(state) {
   const f = getFlagship(state);
   const escorts = f.escorts.filter((e) => ESCORTS[e.type]);
-  let atk = gunsAtk(f.guns), hp = hullHp(f.hull), burst = 0, interrupt = 0, intercept = 0, pierce = 0;
+  const tm = typeMods(f.type);
+  let atk = gunsAtk(f.guns) * tm.dps, hp = hullHp(f.hull) * tm.hp, burst = 0, interrupt = 0, intercept = 0, pierce = 0;
   const src = { charge: [], plating: [], volley: [], melee: [], toxic: [], blast: [] };
   for (const e of escorts) {
     const d = ESCORTS[e.type];
@@ -237,19 +240,24 @@ export function repairProgress(state) {
 
 // ---------- Begleitschiffe ----------
 
-export const escortSlots = (state) => systemValue(state, 'hangar');
+export const flagshipType = (state) => getFlagship(state).type;
+/** Begleitplätze: Hangardeck plus Kreuzertyp (Träger +2, Schlachtkreuzer -1). Ohne Hangardeck keine. */
+export const escortSlots = (state) => {
+  const h = systemValue(state, 'hangar');
+  return h > 0 ? Math.max(1, h + cruiserTypeDef(flagshipType(state)).slots) : 0;
+};
 export const hasEscort = (state) => getFlagship(state).escorts.length > 0;
 
 export function escortCost(state) {
   const n = getFlagship(state).escorts.length;
-  if (n >= ESCORT_PRICE.kills.length) return null;
+  if (n >= MAX_ESCORTS) return null;
   return priceOf(state, ESCORT_PRICE.kills[n], ESCORT_PRICE.min[n]);
 }
 
 export function escortLock(state) {
   const f = getFlagship(state);
   if (escortSlots(state) <= 0) return 'Hangardeck reparieren';
-  if (f.escorts.length >= escortSlots(state)) return f.escorts.length >= MAX_STAGE ? 'Alle Plätze belegt' : 'Hangardeck ausbauen';
+  if (f.escorts.length >= escortSlots(state)) return systemStage(state, 'hangar') >= MAX_STAGE ? 'Alle Plätze belegt (Träger bringt mehr)' : 'Hangardeck ausbauen';
   return null;
 }
 
@@ -283,6 +291,28 @@ export function refitEscort(state, id, type) {
   return { ...put(state, { ...f, escorts: f.escorts.map((x) => (x.id === id ? { ...x, type } : x)) }), credits: state.credits - cost };
 }
 
+// ---------- Werft: Kreuzertyp des Outlander ----------
+
+export const TYPE_PRICE = { kills: 50, min: 8000, regions: 2 };
+export const typeCost = (state) => priceOf(state, TYPE_PRICE.kills, TYPE_PRICE.min);
+
+/** Warum der Outlander nicht auf diesen Typ umgebaut werden kann (null = geht). */
+export function typeBlock(state, type) {
+  if (!CRUISER_TYPES[type]) return 'Unbekannt';
+  if (flagshipType(state) === type) return 'Schon dieser Typ';
+  if (regionsCleared(state) < TYPE_PRICE.regions) return `Erst ${TYPE_PRICE.regions} Gebiete erobern`;
+  const f = getFlagship(state);
+  const h = systemValue(state, 'hangar');
+  const slots = h > 0 ? Math.max(1, h + CRUISER_TYPES[type].slots) : 0;
+  if (f.escorts.length > slots) return `Zu viele Begleitschiffe (${slots} Plätze)`;
+  return null;
+}
+export const canRetypeFlagship = (state, type) => !typeBlock(state, type) && state.credits >= typeCost(state);
+export function retypeFlagship(state, type) {
+  if (!canRetypeFlagship(state, type)) return state;
+  return { ...put(state, { ...getFlagship(state), type }), credits: state.credits - typeCost(state) };
+}
+
 // ---------- Auto-Upgrade ----------
 
 /** Günstigste nächste Stufe (Geschütze, Rumpf oder Begleiter) als { kind, cost }. */
@@ -313,6 +343,7 @@ export function flagshipView(state) {
   const f = getFlagship(state);
   return {
     name: FLAGSHIP_NAME,
+    type: getFlagship(state).type,
     escorts: f.escorts.map((e) => ({ id: e.id, type: e.type, level: e.level })),
     shields: systemStage(state, 'shields') > 0,
     repair: repairProgress(state),

@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.173';
+export const APP_VERSION = '0.9.174';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.174',
+    date: '2026-12-19',
+    changes: [
+      'Der Markt wird zur Werft: Statt zufälliger Kandidaten wählst du gezielt. Drei Kacheln: Outlander umbauen, Begleitschiffe kaufen, Stationskreuzer bauen.',
+      'Der Outlander kann auf einen Kreuzertyp umgebaut werden (Träger +2 Begleitplätze, Schlachtkreuzer +40 % Feuer, Belagerung, Wache). Die Szene zeigt den gewählten Typ.',
+      'Bis zu 5 Begleitschiffe (Hangardeck plus Träger). Stationskreuzer lassen sich mit Typwahl direkt in der Werft bauen.',
+    ],
+  },
   {
     version: '0.9.173',
     date: '2026-12-19',

@@ -275,6 +275,12 @@ Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16:
 - Balancing (Bot `balance.js`, `fleetShop`): Kepler-7 Gebiete 20 min / 30 min / 1,2 h / 1,8 h / 7,2 h, gesamt ~11 h (Trupp vorher ~9-10 h). Bot-Playtest `--quick` alle Archetypen 0 Befunde, Hyperion erreicht.
 - Noch Trupp-basiert (Etappen 2-8): Markt/Anwerbung, Lager, Missionen, Fahrzeuge, Galaxiekrieg-Landungen, Garnisonen. Offen: Werft, Kaserne/Kompanien, Landungsträger, Gegnerschiffe je Fraktion, Soldaten/Klassen/Synergien entfernen.
 
+### 3.23 Werft statt Markt (0.9.174, Etappe 2 Kern-Umbau)
+- Im Flottenmodus heißt der Markt-Tab **Werft** (`src/components/WerftPanel.jsx`, Trupp-Spielstände behalten den Markt). Alles wird gezielt gekauft, keine Lootboxen, keine Rotation. Drei Kacheln mit Sheets: Outlander umbauen, Begleitschiffe kaufen, Stationskreuzer bauen (Typwahl mit `TypeTiles`).
+- `flagship.js`: `flagship.type` (Standard `line`, Typen aus `shipData.js` `CRUISER_TYPES`). `typeMods` wirkt auf Geschütze und Rumpf des Outlander (nicht auf Begleiter), `escortSlots` = Hangardeck + `slots` des Typs (Träger +2, Schlachtkreuzer −1, mindestens 1 sobald Hangardeck repariert). `MAX_ESCORTS` 5. Umbau `retypeFlagship` (Preis `typeCost`, braucht 2 eroberte Gebiete, blockiert bei zu vielen Begleitern). Aktion `retypeFlagship` in `App.jsx`, Tests in `flagship.test.js`.
+- Stationskreuzer: Kauf mit Typ über `fleet.buildCruiser(type)` (Station nötig), Umrüsten/Einsatz weiter in der Flottenansicht der Karte. Szene (`fleetView.js`) zeigt den Typ des Outlander. Bot (`balance.js` `fleetShop`) baut den Outlander zum Träger um, sobald das Hangardeck voll ist.
+- Offen: Kreuzertypen mit eigenen Bildern je Fraktion, Landungsträger als Kompanien-Transport (Kaserne-Thread), Bezeichnung „Team“ im Kampf-HUD.
+
 ## 4. Wichtige Dateien
 
 - `src/version.js`: Version und Changelog. Bei jeder Änderung hochzählen.
@@ -409,3 +415,4 @@ Noch offen:
 - 2026-12-19 (0.9.171): Raumkampf-Testseite Zoom-Fehler am Handy behoben, siehe 3.21.
 - 2026-12-19 (0.9.172): Raumkampf mit Kreuzertypen, passenden Begleitern (Start/Rückkehr), bis 6 Kreuzer, siehe 3.21.
 - 2026-12-19 (0.9.173): Flottenkern: Start als Outlander-Kreuzer, Bordsysteme, Begleiter als Gebietsschlüssel, Spielstand v6, siehe 3.22.
+- 2026-12-19 (0.9.174): Werft statt Markt (Outlander-Typ, Begleiter bis 5, Stationskreuzer mit Typwahl), siehe 3.23.
