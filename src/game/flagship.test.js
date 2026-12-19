@@ -1,4 +1,4 @@
-// Flottenkern (0.9.172): Kreuzer und Begleiter statt Trupp im Zonenkampf.
+// Flottenkern (0.9.173): Kreuzer und Begleiter statt Trupp im Zonenkampf.
 import { describe, it, expect } from 'vitest';
 import * as G from './engine.js';
 import * as F from './flagship.js';
@@ -180,5 +180,14 @@ describe('Flottenkern: Auto-Upgrade, Invasion, Spielstand', () => {
     let s = G.newGame(1);
     for (let i = 0; i < 600 && !G.zoneProgress(s, G.zoneKey('p1', 'r1', 1)).cleared; i++) s = G.tick(s, 0.5, () => 0.5).state;
     expect(G.zoneProgress(s, G.zoneKey('p1', 'r1', 1)).cleared).toBe(true);
+  });
+});
+
+describe('Szene: Outlander-Verband', () => {
+  it('fleetFromGame zeigt den Outlander mit seinen echten Begleitern zuerst', async () => {
+    const { fleetFromGame } = await import('../pixel/space/fleetView.js');
+    const s = G.newGame(0);
+    s.flagship.escorts = [{ id: 'e1', type: 'frigate', level: 1 }];
+    expect(fleetFromGame(s)[0]).toEqual({ type: 'line', escorts: ['frigate'] });
   });
 });
