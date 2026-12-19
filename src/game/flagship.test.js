@@ -191,3 +191,35 @@ describe('Szene: Outlander-Verband', () => {
     expect(fleetFromGame(s)[0]).toEqual({ type: 'line', escorts: ['frigate'] });
   });
 });
+
+describe('Werft: Kreuzertyp und mehr Begleitplätze', () => {
+  const ready = () => {
+    let s = rich(cleared(G.newGame(1), 3));
+    s = { ...s, flagship: { ...s.flagship, sys: { ...s.flagship.sys, hangar: 3 } } };
+    return s;
+  };
+  it('Typ-Umbau braucht Gebiete und kostet Credits', () => {
+    expect(F.typeBlock(G.newGame(1), 'carrier')).toMatch(/Gebiete/);
+    const s = F.retypeFlagship(ready(), 'carrier');
+    expect(s.flagship.type).toBe('carrier');
+    expect(s.credits).toBeLessThan(ready().credits);
+    expect(F.typeBlock(s, 'carrier')).toBe('Schon dieser Typ');
+  });
+  it('Träger bringt 2 Plätze mehr, Schlachtkreuzer 1 weniger, Werte ändern sich', () => {
+    const base = ready();
+    expect(F.escortSlots(base)).toBe(3);
+    const car = F.retypeFlagship(base, 'carrier');
+    expect(F.escortSlots(car)).toBe(5);
+    expect(G.teamStats(car).atk).toBeLessThan(G.teamStats(base).atk);
+    const bat = F.retypeFlagship(base, 'battle');
+    expect(F.escortSlots(bat)).toBe(2);
+    expect(G.teamStats(bat).atk).toBeGreaterThan(G.teamStats(base).atk);
+  });
+  it('fünf Begleiter nur mit Träger, Umbau blockiert bei zu vielen Schiffen', () => {
+    let s = F.retypeFlagship(ready(), 'carrier');
+    for (let i = 0; i < 5; i++) s = F.buyEscort(s, 'fighter');
+    expect(s.flagship.escorts.length).toBe(5);
+    expect(F.escortLock(s)).toMatch(/Plätze belegt/);
+    expect(F.typeBlock(s, 'line')).toMatch(/Zu viele/);
+  });
+});
