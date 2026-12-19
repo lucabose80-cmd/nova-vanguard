@@ -9,6 +9,7 @@ import { useWide } from './components/useWide.js';
 import FlagshipPanel from './components/FlagshipPanel.jsx';
 import CrewPanel from './components/CrewPanel.jsx';
 import MarketPanel from './components/MarketPanel.jsx';
+import WerftPanel from './components/WerftPanel.jsx';
 import MapPanel from './components/MapPanel.jsx';
 import SettingsPanel from './components/SettingsPanel.jsx';
 import OfflineModal from './components/OfflineModal.jsx';
@@ -101,6 +102,7 @@ function initDev() {
 const MCrew = memo(CrewPanel);
 const MFlagship = memo(FlagshipPanel);
 const MMarket = memo(MarketPanel);
+const MWerft = memo(WerftPanel);
 const MMap = memo(MapPanel);
 const MCamp = memo(CampPanel);
 
@@ -326,6 +328,7 @@ export default function App() {
     rushCompany: act(BK.rushCompany),
     levelCompany: act(BK.levelCompany, 'upgrade'),
     dismissCompany: act(BK.dismissCompany),
+    retypeFlagship: act(FS.retypeFlagship, 'upgrade'),
     buildStation: act(F.buildStation),
     upgradeStation: act(F.upgradeStation),
     postCruiser: act(FL.postCruiser),
@@ -410,7 +413,7 @@ export default function App() {
         </section>
         <section className="side-col">
           <nav className="tabs">
-            {TABS.filter((t) => !(wide && t.phoneOnly)).map((t) => (t.id === 'crew' && game.flagship ? { ...t, label: 'Kreuzer', icon: '🚀' } : t)).map((t) => (
+            {TABS.filter((t) => !(wide && t.phoneOnly)).map((t) => (game.flagship && t.id === 'crew' ? { ...t, label: 'Kreuzer', icon: '🚀' } : game.flagship && t.id === 'market' ? { ...t, label: 'Werft', icon: '🛠️' } : t)).map((t) => (
               <button key={t.id} data-guide={`tab-${t.id}`} className={tab === t.id ? 'tab active' : 'tab'} onClick={() => setTab(t.id)}>
                 <span className="tab-icon">{t.icon}</span>
                 <span>{t.label}</span>
@@ -424,7 +427,7 @@ export default function App() {
               <SafeBoundary name={`tab:${tab}`} resetKey={tab}>
               {tab === 'crew' && (slowGame.flagship ? <MFlagship game={slowGame} actions={actions} /> : <MCrew game={slowGame} actions={actions} />)}
               {tab === 'camp' && <MCamp game={slowGame} actions={actions} />}
-              {tab === 'market' && <MMarket game={slowGame} actions={actions} />}
+              {tab === 'market' && (slowGame.flagship ? <MWerft game={slowGame} actions={actions} /> : <MMarket game={slowGame} actions={actions} />)}
               {tab === 'map' && <MMap game={slowGame} actions={actions} />}
               {tab === 'settings' && <SettingsPanel game={slowGame} actions={actions} cloud={cloud} telemetry={telemetry} online={online} />}
               </SafeBoundary>

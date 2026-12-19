@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import * as G from '../game/engine.js';
 import * as F from '../game/flagship.js';
+import { cruiserTypeDef } from '../game/shipData.js';
 import { shipCost, canBuildShip } from '../game/fleet.js';
 import { fmt } from './format.js';
 import ShipBanner from './ShipBanner.jsx';
@@ -66,7 +67,7 @@ export default function FlagshipPanel({ game, actions }) {
     <div className="crew kreuzer">
       <div className="kz-banner">
         <ShipBanner escorts={f.escorts.map((e) => ({ cls: e.type, level: e.level }))} />
-        <span className="kz-name">{F.FLAGSHIP_NAME}</span>
+        <span className="kz-name">{F.FLAGSHIP_NAME} · {cruiserTypeDef(f.type).name}</span>
       </div>
 
       <PillRow className="crew-pills">
@@ -105,7 +106,7 @@ export default function FlagshipPanel({ game, actions }) {
             </li>
           );
         })}
-        {f.escorts.length < F.MAX_STAGE && (
+        {f.escorts.length < F.MAX_ESCORTS && (
           <li className={`tile kz-part kz-slot ${needEscort && !escLock ? 'is-alert' : ''}`}>
             <button className="kz-main" data-guide="escort-slot" onClick={() => setPanel(escLock ? 'sys:hangar' : 'newEscort')}>
               <span className="kz-icon">{escLock ? '🔒' : '➕'}</span>
@@ -175,7 +176,7 @@ export default function FlagshipPanel({ game, actions }) {
               );
             })}
           </List>
-          <p className="kz-text">Startet auf Stufe {F.escortStartLevel(game)}. Plätze: {f.escorts.length}/{slots} (Hangardeck).</p>
+          <p className="kz-text">Startet auf Stufe {F.escortStartLevel(game)}. Plätze: {f.escorts.length}/{slots}. Mehr Plätze: Hangardeck oder Kreuzertyp „Träger“ in der Werft.</p>
         </Sheet>
       )}
 

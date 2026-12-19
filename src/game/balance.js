@@ -99,6 +99,8 @@ function fleetShop(s) {
   const plan = [];
   if (!F.repairLock(s, 'hangar')) plan.push({ cost: F.repairCost(s, 'hangar'), buy: (x) => F.repairSystem(x, 'hangar') });
   if (!F.escortLock(s)) plan.push({ cost: F.escortCost(s), buy: (x) => F.buyEscort(x, wantedEscort(x)) });
+  // Werft: Träger-Umbau, sobald das Hangardeck voll ist (zwei Plätze mehr)
+  if (F.flagshipType(s) === 'line' && F.systemStage(s, 'hangar') >= F.MAX_STAGE && F.getFlagship(s).escorts.length >= F.escortSlots(s) && s.credits >= F.typeCost(s) * 3) s = F.retypeFlagship(s, 'carrier'); // nur aus Überschuss, ohne zu sparen
   for (const id of wantedSystems(s)) if (!F.repairLock(s, id)) plan.push({ cost: F.repairCost(s, id), buy: (x) => F.repairSystem(x, id) });
   plan.sort((x, y) => x.cost - y.cost);
   let reserve = 0;
