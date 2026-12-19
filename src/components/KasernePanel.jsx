@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import * as B from '../game/barracks.js';
+import * as L from '../game/landing.js';
 import { ORIGINS } from '../game/data.js';
 import { fmt, fmtDuration } from './format.js';
 import Sheet from './Sheet.jsx';
@@ -76,7 +77,8 @@ export default function KasernePanel({ game, actions }) {
           {upLock ?? `Kaserne ausbauen (Stufe ${lvl + 1}): 💰 ${fmt(upCost)}`}
         </button>
       )}
-      <p className="kz-text">Ab Kaserne Stufe 2 gibt es Fraktions-Kompanien. In Landungsträger geladen wirken die Effekte bei Landungen im Galaxiekrieg.</p>
+      <Carriers game={game} />
+      <p className="kz-text">Ab Kaserne Stufe 2 gibt es Fraktions-Kompanien. Nur der Landungsträger (Werft, Station) nimmt Planeten ein: Lade Kompanien in ihn, ihre Effekte entscheiden die Landung.</p>
 
       {panel === 'new' && <NewCompany game={game} actions={actions} onClose={close} />}
 
@@ -101,10 +103,52 @@ export default function KasernePanel({ game, actions }) {
                 {lock ?? `Stufe ${co.level + 1}: 💰 ${fmt(B.levelCost(game, co))}`}
               </button>
             )}
+            {ready && <Deploy game={game} actions={actions} co={co} />}
             <button className="btn btn-ghost kz-act" onClick={() => { actions.dismissCompany(co.id); close(); }}>Entlassen</button>
           </Sheet>
         );
       })()}
+    </div>
+  );
+}
+
+/** Träger-Übersicht: wie voll ist welcher Landungsträger. */
+function Carriers({ game }) {
+  const ls = L.landers(game);
+  if (!ls.length) return <p className="kz-text">Noch kein Landungsträger: In der Werft einen Stationskreuzer vom Typ „Landungsträger“ bauen.</p>;
+  return (
+    <PillRow>
+      {ls.map((k, i) => <Pill key={k.id} icon="🛬">{`Träger ${i + 1}: ${L.aboard(game, k.id).length}/${L.capacity(game)}`}</Pill>)}
+    </PillRow>
+  );
+}
+
+/** Einsatz einer fertigen Kompanie: in einen Träger laden, als Garnison stationieren oder heimholen. */
+function Deploy({ game, actions, co }) {
+  const at = L.whereIs(game, co);
+  const ls = L.landers(game);
+  const targets = L.garrisonTargets(game);
+  const back = at.kind !== 'home' && !L.unloadBlock(game, co.id);
+  return (
+    <div className="kk-deploy">
+      <p className="kz-text">📍 {at.label}</p>
+      {ls.length > 0 && (
+        <div className="kk-origins" role="group" aria-label="In Träger laden">
+          {ls.map((k, i) => {
+            const lock = L.loadBlock(game, k.id, co.id);
+            return <button key={k.id} className="chip" disabled={!!lock} title={lock ?? ''} onClick={() => actions.loadCompany(k.id, co.id)}>🛬 Träger {i + 1} ({L.aboard(game, k.id).length}/{L.capacity(game)})</button>;
+          })}
+        </div>
+      )}
+      {targets.length > 0 && (
+        <div className="kk-origins" role="group" aria-label="Garnison">
+          {targets.map((t) => {
+            const lock = L.garrisonBlock(game, co.id, t.pid);
+            return <button key={t.pid} className="chip" disabled={!!lock} title={lock ?? ''} onClick={() => actions.garrisonCompany(co.id, t.pid)}>🪖 {t.name}</button>;
+          })}
+        </div>
+      )}
+      {at.kind !== 'home' && <button className="btn kz-act" disabled={!back} onClick={() => actions.unloadCompany(co.id)}>Zurück in die Kaserne</button>}
     </div>
   );
 }

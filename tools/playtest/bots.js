@@ -10,6 +10,7 @@ import { expStatus, claimExpedition, sendExpedition, canSendExpedition } from '.
 import { RESEARCH, startResearch, syncResearch, dataFree, nodeInfo } from '../../src/game/meta.js';
 import * as F from '../../src/game/fleet.js';
 import * as K from '../../src/game/flagship.js';
+import * as LD from '../../src/game/landing.js';
 import * as BK from '../../src/game/barracks.js';
 import * as FL from '../../src/game/flotilla.js';
 import * as SGM from '../../src/game/siege.js';
@@ -253,18 +254,39 @@ function escortStep(s, ctx, cid) {
   return s;
 }
 
+/** Landungsträger (0.9.176): Kompanien laden, bestes sicheres Ziel (Siegchance >= 60 %) einnehmen. */
+function landerStep(s, ctx, cid) {
+  const W = ctx.W;
+  for (const c of BK.unloaded(s)) if (LD.canLoad(s, cid, c.id)) s = ctx.act('loadCompany', LD.load, s, cid, c.id);
+  const crew = LD.aboard(s, cid);
+  if (!crew.length) return s;
+  let best = null;
+  for (const p of ctx.SECTOR.planets) {
+    for (const idx of [W.HQ, ...p.regions.map((_, i) => i)]) {
+      if (!F.canCruiserAttack(s, cid, p.id, idx)) continue;
+      if (FL.assaultChance(s, cid, p.id) < 0.6) continue;
+      const ch = LD.landingChance(s, crew, p.id, idx);
+      if (ch >= 0.6 && (!best || ch > best.ch)) best = { pid: p.id, idx, ch };
+    }
+  }
+  if (best) s = ctx.act('startCruiserOp', F.startCruiserOp, s, cid, best.pid, best.idx);
+  return s;
+}
+
 /** Flotte (ab 0.9.75): Station, Kreuzer, Crew, Kreuzer-Angriffe. */
 function fleetStep(s, ctx) {
   const W = ctx.W;
   if (F.canBuildStation(s)) s = ctx.act('buildStation', F.buildStation, s);
   // Typen reihum: Schlacht, Belagerung, Wache, Träger (testet alle Kreuzertypen im Lauf)
-  if (F.canBuildCruiser(s)) s = ctx.act('buildCruiser', F.buildCruiser, s, ['battle', 'siege', 'guard', 'carrier'][F.getFleet(s).cruisers.length % 4]);
+  // Der erste Kreuzer ist der Landungsträger (nur er nimmt Planeten ein)
+  if (F.canBuildCruiser(s)) s = ctx.act('buildCruiser', F.buildCruiser, s, ['lander', 'battle', 'siege', 'guard', 'carrier'][F.getFleet(s).cruisers.length % 5]);
   if (F.stationActive(s) && F.stationFocusId(s) === 'standard' && F.canRefocus(s, 'fort') && F.refocusCost(s) < s.credits * 0.2) s = ctx.act('refocusStation', F.refocusStation, s, 'fort');
   if (F.canUpgradeStation(s) && F.getFleet(s).cruisers.length >= F.cruiserSlots(s) ) s = ctx.act('upgradeStation', F.upgradeStation, s);
   let idle = false;
   for (let k of F.getFleet(s).cruisers) {
     if (k.op) continue;
     const posted = !!FL.cruiserPost(s, k);
+    if (LD.isLander(k)) { s = landerStep(s, ctx, k.id); continue; }
     for (const c of F.crewCandidates(s)) {
       if (F.getFleet(s).cruisers.find((x) => x.id === k.id).crew.length >= F.FLEET.crew) break;
       s = ctx.act('toggleCrew', F.toggleCrew, s, k.id, c.id);

@@ -20,6 +20,7 @@ export const ESCORTS_BY_TYPE = {
   battle: ['destroyer', 'destroyer'],
   siege: ['bomber', 'bomber', 'destroyer'],
   guard: ['frigate', 'frigate', 'fighter'],
+  lander: ['frigate', 'fighter'], // Geleitschutz für den Anflug, die Kompanien selbst bleiben unsichtbar
 };
 // Breite der Begleiter in logischen Einheiten (bei k = 1)
 const ESC_W = { fighter: 50, bomber: 56, destroyer: 70, frigate: 66 };
@@ -29,6 +30,7 @@ const GUNS = {
   'kreuzer-carrier': [[0.1, -0.25], [0.4, -0.2]],
   'kreuzer-battle': [[0.0, -0.32], [0.18, -0.3], [0.36, -0.28]],
   'kreuzer-siege': [[0.5, -0.05], [0.3, -0.25]],
+  'kreuzer-lander': [[0.2, -0.25], [0.45, -0.1]],
   'kreuzer-guard': [[-0.2, -0.3], [0.1, -0.25], [0.3, -0.2]],
   'schiff-fighter': [[0.45, 0.05]],
   'schiff-bomber': [[0.15, -0.3]],

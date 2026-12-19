@@ -1,6 +1,16 @@
-export const APP_VERSION = '0.9.175';
+export const APP_VERSION = '0.9.176';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.176',
+    date: '2026-12-19',
+    changes: [
+      'Neuer Kreuzertyp Landungsträger (Werft, an der Station bauen): Nur er nimmt im Galaxiekrieg Planeten ein. Er lädt 2 plus Kasernenstufe Kompanien, die Landung selbst bleibt unsichtbar, das Ergebnis kommt allein aus den Kompanie-Effekten.',
+      'Alle acht Kompanie-Effekte wirken jetzt: Sturm (Kraft), Aufklärer (genaue Siegchance und erster Schlag, sonst nur grobe Schätzung), Panzer (Befestigung wird ignoriert), Luftlande (kürzere Landung), Saboteure (mildern einen verlorenen Orbit), Schild und Sanität (weniger Verluste, Gefallene kehren zurück), Pioniere (stärkere Garnison).',
+      'Nach einer Eroberung bleibt eine Kompanie als Garnison zurück (Pioniere zuerst). Garnisonen aus Kompanien zählen bei Angriffen auf deine Planeten und bei der Besatzung von Kepler-7 und Hyperion. Im Kompanie-Sheet der Kaserne lädst du, stationierst oder holst zurück.',
+      'Ohne Bodentrupp gibt es im Flottenmodus keinen Bodenangriff mehr. Neues Schiffsbild für den Landungsträger in der Raumkampf-Szene.',
+    ],
+  },
   {
     version: '0.9.175',
     date: '2026-12-19',

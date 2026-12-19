@@ -85,6 +85,10 @@ export const CRUISER_TYPES = {
     name: 'Belagerungskreuzer', icon: '🎯', short: 'Belagerung', slots: 0, base: { hp: 1, dps: 0.9 }, ctx: { assault: { hp: 1.1, dps: 1.7 }, defend: { dps: 0.8 } },
     pro: 'Stark gegen Orbitalwachen und Stationen (+70 % Feuer)', con: 'Schwächer in der Verteidigung und im freien Kampf',
   },
+  lander: {
+    name: 'Landungsträger', icon: '🛬', short: 'Landung', slots: 0, landing: true, base: { hp: 1, dps: 0.7 }, ctx: {},
+    pro: 'Nur er nimmt Planeten ein: lädt 2 + Kasernenstufe Kompanien', con: 'Schwaches Bordfeuer (-30 %), ohne Kompanien nutzlos',
+  },
   guard: {
     name: 'Wachkreuzer', icon: '🛡️', short: 'Wache', slots: 0, base: { hp: 1.1, dps: 0.9 }, ctx: { defend: { hp: 1.35, dps: 1.25 }, assault: { dps: 0.85 } },
     pro: 'Stark in der Verteidigung (+35 % Rumpf, +25 % Feuer)', con: 'Schwach im Angriff',

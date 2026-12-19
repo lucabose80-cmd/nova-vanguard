@@ -1,3 +1,4 @@
+import * as LD from '../game/landing.js';
 import Sheet from './Sheet.jsx';
 import { HubGrid, HubTile, Pill, PillRow, Segment, List, ListRow } from './ui.jsx';
 import PlanetGlobe from './map/PlanetGlobe.jsx';
@@ -184,11 +185,13 @@ function OpStatus({ war, onCancel }) {
 function CruiserButton({ game, actions, pid, idx }) {
   const k = F.cruiserFor(game, pid, idx);
   if (!k) return null;
-  const ch = W.attackChance(game, pid, idx, k.crew);
+  const lander = LD.isLander(k);
+  const pv = lander ? LD.previewChance(game, LD.aboard(game, k.id), pid, idx) : null;
+  const ch = lander ? pv.chance : W.attackChance(game, pid, idx, k.crew);
   const orbit = FL.guardFleet(game, pid) ? FL.assaultChance(game, k.id, pid) : null;
   return (
-    <button className="btn btn-small" title={orbit === null ? 'Kreuzer schicken' : 'Kreuzer schicken: erst Raumschlacht um den Orbit, dann Landung'} onClick={() => actions.startCruiserOp(k.id, pid, idx)}>
-      🛰️ <small>{orbit !== null && <>🌌{pct(orbit)} · </>}{pct(ch)}</small>
+    <button className="btn btn-small" title={lander ? `Landungsträger schicken${pv.exact ? '' : ' (grobe Schätzung, Aufklärer zeigen genau)'}` : orbit === null ? 'Kreuzer schicken' : 'Kreuzer schicken: erst Raumschlacht um den Orbit, dann Landung'} onClick={() => actions.startCruiserOp(k.id, pid, idx)}>
+      {lander ? '🛬' : '🛰️'} <small>{!lander || pv.exact ? '' : '~'}{orbit !== null && <>🌌{pct(orbit)} · </>}{pct(ch)}</small>
     </button>
   );
 }
@@ -321,7 +324,7 @@ export function PlanetCard({ game, pid, actions, power }) {
             {hqO !== PLAYER && !majority && <div className="muted">🔒 Erst die Mehrheit der Gebiete erobern ({Math.floor(p.regions.length / 2) + 1} von {p.regions.length}).</div>}
             {hqO === PLAYER && <div className="muted">👑 Planet gehört dir. Verlierst du die Mehrheit, kann das HQ angegriffen werden.</div>}
           </div>
-          {hqO !== PLAYER && (
+          {hqO !== PLAYER && !W.noGroundTeam(game) && (
             <button className="btn btn-small btn-primary" disabled={!W.canAttack(game, pid, W.HQ)} onClick={() => actions.startOperation(pid, W.HQ)}>
               Angreifen <small>{pct(W.attackChance(game, pid, W.HQ))}</small>
             </button>
@@ -339,7 +342,7 @@ export function PlanetCard({ game, pid, actions, power }) {
                 <b>{name}</b>
                 <div className="muted">{ownerName(owner)} · {owner === PLAYER && def <= 0 ? '⚠️ ohne Garnison' : `Abwehr ${fmt(def)}`}</div>
               </div>
-              {owner !== PLAYER && (
+              {owner !== PLAYER && !W.noGroundTeam(game) && (
                 <button className="btn btn-small btn-primary" disabled={!W.canAttack(game, pid, idx)} onClick={() => actions.startOperation(pid, idx)}>
                   Angreifen <small>{pct(chance)}</small>
                 </button>
