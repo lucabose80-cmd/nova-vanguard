@@ -1,4 +1,6 @@
 import * as LD from '../game/landing.js';
+import { garrison as LGarrison } from '../game/landing.js';
+import CompanyGarrison from './CompanyGarrison.jsx';
 import Sheet from './Sheet.jsx';
 import { HubGrid, HubTile, Pill, PillRow, Segment, List, ListRow } from './ui.jsx';
 import PlanetGlobe from './map/PlanetGlobe.jsx';
@@ -255,7 +257,7 @@ export function PlanetCard({ game, pid, actions, power }) {
   const p = W.planetDef(pid);
   const sp = war.sector[pid];
   const mine = W.playerRegions(war, pid);
-  const garrison = W.garrisonOf(game, pid);
+  const garrison = game.flagship ? LGarrison(game, pid) : W.garrisonOf(game, pid);
   const pts = W.abandonPoints(game, pid);
   const hqO = W.hqOwner(sp);
   const hqDef = W.defensePower(game, pid, W.HQ);
@@ -359,7 +361,7 @@ export function PlanetCard({ game, pid, actions, power }) {
           <h4>🏰 Garnison <span className="muted">{garrison.length}/{WAR.garrisonSize} · Stärke {fmt(W.playerGarrisonPower(game, pid))}</span></h4>
           <p className="muted">Wer hier steht, kämpft nicht im Einsatzteam. Ohne Garnison holen sich die Fraktionen deine Gebiete zurück.</p>
           <div className="garrison-chips">
-            {game.roster.filter((c) => !game.team.includes(c.id)).map((c) => {
+            {game.flagship ? <CompanyGarrison game={game} pid={pid} actions={actions} /> : <>{game.roster.filter((c) => !game.team.includes(c.id)).map((c) => {
               const here = garrison.includes(c.id);
               const elsewhere = !here && W.isGarrisoned(game, c.id);
               return (
@@ -368,7 +370,7 @@ export function PlanetCard({ game, pid, actions, power }) {
                 </button>
               );
             })}
-            {game.roster.length === game.team.length && <span className="muted">Alle Kader sind im Einsatzteam. Wirb mehr an oder nimm jemanden aus dem Team.</span>}
+            {game.roster.length === game.team.length && <span className="muted">Alle Kader sind im Einsatzteam. Wirb mehr an oder nimm jemanden aus dem Team.</span>}</>}
           </div>
         </div>
       )}

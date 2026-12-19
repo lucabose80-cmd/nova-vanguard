@@ -39,8 +39,8 @@ export const GUIDES = [
     id: 'camp', icon: '🏕️', title: 'Dein Lager',
     when: (s) => (s.stats?.kills ?? 0) >= 15,
     steps: [
-      { text: 'Im Lager-Tab liegt alles rund um die Basis als Kacheln: Kommando, Wache, Hangar, Labor, Aufträge.', tab: 'camp', target: 'camp-tiles' },
-      { text: 'Kommando: Figuren auf Mission schicken. Wache: Wer frei ist, verteidigt die Basis bei Überfällen.', tab: 'camp', target: 'camp-tiles' },
+      { text: 'Im Lager-Tab liegt alles rund um die Basis als Kacheln: Kommando, Wache, Hangar (mit Kreuzer: Kaserne), Labor, Aufträge.', tab: 'camp', target: 'camp-tiles' },
+      { text: 'Kommando: Figuren (mit Kreuzer: Kompanien mit einem Begleitschiff) auf Mission schicken. Wache: Wer frei ist, verteidigt die Basis bei Überfällen.', tab: 'camp', target: 'camp-tiles' },
     ],
   },
   {
