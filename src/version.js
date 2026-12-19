@@ -1,6 +1,16 @@
-export const APP_VERSION = '0.9.174';
+export const APP_VERSION = '0.9.175';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.175',
+    date: '2026-12-19',
+    changes: [
+      'Neue Kaserne im Kreuzer-Tab (Pille „Kaserne“): Nach dem ersten eroberten Gebiet baust du sie, danach bildest du gezielt Kompanien aus statt einzelne Soldaten anzuwerben. Ausbau auf Stufe 3 gibt mehr Plätze, mehr gleichzeitige Ausbildungen und weitere Kompanien.',
+      'Acht Kompanien mit je einem eigenen Landungseffekt: Sturm (Angriffskraft), Schild (weniger Verluste), Sanität (Gefallene kehren zurück), Panzer (ignoriert Befestigung), Aufklärer (Garnison sichtbar, erster Schlag), Pioniere (stärkere Garnison), Saboteure (schwächere Orbitalwachen) und Luftlande (schnellere Landung). Neu gezeichnete Bilder.',
+      'Ab Kaserne Stufe 2 gibt es Fraktions-Kompanien mit zusätzlichem Bonus gegen die Fraktion, die im Konterring unterlegen ist. Ausbildung dauert eine Weile (auch offline), gegen Credits sofort fertig. Kompanien lassen sich aufstufen. Die Invasion halbiert die Stufen.',
+      'Vorbereitet für Landungsträger: Kompanien können in einen Träger geladen werden (Kapazität folgt mit dem Träger). Bisherige Soldaten werden nicht umgewandelt.',
+    ],
+  },
   {
     version: '0.9.174',
     date: '2026-12-19',

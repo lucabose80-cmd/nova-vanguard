@@ -273,7 +273,16 @@ Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16:
 - Gebietsschlüssel: `regionLock`/`nextRegionStep` verlangen ein Begleitschiff (Schritt `escort`), der Sprungantrieb (= bisheriges Raumschiff `fleet.buildShip`) öffnet nach dem ersten ganzen Planeten die Galaxie. Invasion (`season.js`): `purgeFlagship` deckelt Stufen, Systeme auf Stufe 1, ein Begleiter bleibt.
 - UI: Tab „Kreuzer“ (`src/components/FlagshipPanel.jsx`, `src/ui-kreuzer.css`) statt Trupp-Tab, Bodentrupp/Aufträge/Forschung über „⋯“. Kampf zeigt im Flottenmodus immer die Raumkampf-Szene; `fleetView.js` stellt den Outlander mit echten Begleitern als ersten Verband vor die Kreuzer. Einführungen `outlander` und `escort` (`guide.js`), Hinweise `hints.js`, Boss-Konter-Texte `ATTACK_KINDS[*].fleetCounter`.
 - Balancing (Bot `balance.js`, `fleetShop`): Kepler-7 Gebiete 20 min / 30 min / 1,2 h / 1,8 h / 7,2 h, gesamt ~11 h (Trupp vorher ~9-10 h). Bot-Playtest `--quick` alle Archetypen 0 Befunde, Hyperion erreicht.
-- Noch Trupp-basiert (Etappen 2-8): Markt/Anwerbung, Lager, Missionen, Fahrzeuge, Galaxiekrieg-Landungen, Garnisonen. Offen: Werft, Kaserne/Kompanien, Landungsträger, Gegnerschiffe je Fraktion, Soldaten/Klassen/Synergien entfernen.
+- Noch Trupp-basiert (Etappen 2-8): Markt/Anwerbung, Lager, Missionen, Fahrzeuge, Galaxiekrieg-Landungen, Garnisonen. Offen: Werft, Landungsträger (Kaserne/Kompanien siehe 3.24), Gegnerschiffe je Fraktion, Soldaten/Klassen/Synergien entfernen.
+
+### 3.24 Kaserne und Kompanien (0.9.175, Etappe 3 Kern-Umbau, Owner-Entscheidung 2026-12-19)
+- Owner: Armeen werden als Kompanien gezielt ausgebildet (statt Soldaten anzuwerben), später in Landungsträger geladen, jede mit eigenem Effekt, unsichtbar im Kampf. Bisherige Soldaten (`state.roster`) werden NICHT umgewandelt.
+- Logik `src/game/barracks.js` (Test `barracks.test.js`), Zustand `state.barracks = { level 0-3, companies: [{ id, type, origin|null, level, readyAt, loaded }] }` (ohne neue Save-Version, `getBarracks` füllt Standard). Kaserne bauen nach dem ersten eroberten Gebiet, Stufe 2 bei 3, Stufe 3 bei 5 Gebieten (`regionsCleared`). Stufen geben Plätze 3/5/8 und 1/2/3 gleichzeitige Ausbildungen. Ausbildung 10 min (Fraktion 20 min), läuft über `readyAt` gegen `lastTick`, also auch offline; „Sofort fertig“ kostet Credits je Restminute. Preis wächst mit der Zahl der Kompanien (`TRAIN.growth`).
+- 8 Kompanien, je eigener Effektschlüssel (`COMPANIES[*].key`): Sturm `assault` (Angriffskraft), Schild `cover` (weniger Verluste), Sanität `recover` (Gefallene kehren zurück), Panzer `breach` (ignoriert Befestigung), Aufklärer `recon` (Garnison sichtbar + erster Schlag), Pioniere `garrison` (Garnison stärker), Saboteure `sabotage` (Orbitalwachen/Stationsschilde schwächer), Luftlande `airdrop` (Landung schneller). Freischaltung: Sturm/Schild/Sanität Kaserne 1, Panzer/Aufklärer/Pioniere 2, Saboteure/Luftlande 3. Kompanie-Stufen 1-10 (+12 % der Grundwirkung je Stufe).
+- Fraktions-Kompanien (ab Kaserne 2, `FACTION`): zusätzlich Konterbonus gegen die im Ring (`matchup.js ORIGIN_RING`) unterlegene Fraktion, 1,6-facher Preis. `landingEffects(state, list)` summiert Effekte der übergebenen fertigen Kompanien (Träger-Einbindung folgt).
+- Träger-Anbindung (Etappe 4): `loadCompany/unloadCompany/loadedIn(carrier)` mit Kapazitätsprüfung (`loadLock`); Effekte wirken noch nirgends im Kampf (erst mit Landungsträger und Landungsablauf). Invasion: `purgeBarracks` (Kaserne max. Stufe 1, Kompanien halbe Stufe, ausgeladen).
+- UI: Pille „Kaserne“ im Kreuzer-Tab (`FlagshipPanel.jsx`) öffnet Sheet `KasernePanel.jsx` (`ui-kaserne.css`): Kacheln je Kompanie, „Ausbilden“-Kachel, Fraktionswahl als Chips, Details-Sheet (Stufe, Sofort fertig, Entlassen). Bilder: `public/art/h2/kompanie-<typ>.webp`, handgezeichnet, Pipeline `tools/imagegen/kompanien.mjs` + `kompanien_build.py` (Rohbilder `out/`, ca. 0,29 $).
+- Bot (`tools/playtest/bots.js` `barracksStep`) baut/bildet aus, wenn es höchstens ein Zehntel der Credits kostet.
 
 ### 3.23 Werft statt Markt (0.9.174, Etappe 2 Kern-Umbau)
 - Im Flottenmodus heißt der Markt-Tab **Werft** (`src/components/WerftPanel.jsx`, Trupp-Spielstände behalten den Markt). Alles wird gezielt gekauft, keine Lootboxen, keine Rotation. Drei Kacheln mit Sheets: Outlander umbauen, Begleitschiffe kaufen, Stationskreuzer bauen (Typwahl mit `TypeTiles`).
@@ -289,7 +298,7 @@ Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16:
 - `src/game/save.js`: Spielstand (localStorage). `SAVE_VERSION = 6` (seit 0.9.173 Flottenkern, v5 -> v6 = neuer Spielstand mit `MIGRATE_KEEP`) steht in `src/game/engine.js`; Zusatzfelder wie `season`, `account`, `war`, `fleet`, `base` werden ohne neue Save-Version ergänzt.
 - `src/game/war.js`, `warData.js`, `warCombat.js`: Galaxiekrieg.
 - `src/game/season.js`, `purgeKinds.js`, `story.js`, `chronicleData.js`: Saisons und Story.
-- `src/game/base.js`, `camp.js`, `fleet.js`, `flotilla.js`, `siege.js`, `spaceBattle.js`, `stationRaid.js`, `shipData.js`: Basis, Raumfahrt, Belagerung, Raumschlachten.
+- `src/game/barracks.js`: Kaserne und Kompanien. `src/game/base.js`, `camp.js`, `fleet.js`, `flotilla.js`, `siege.js`, `spaceBattle.js`, `stationRaid.js`, `shipData.js`: Basis, Raumfahrt, Belagerung, Raumschlachten.
 - `src/game/online.js`, `src/online/*`: Online.
 - `src/App.jsx`: Hauptschleife, Tabs, Aktionen (`act(fn, sound)`).
 - `src/components/primaryAction.js`, `nextRegionAction.js`: Haupt-Knopf am Handy.
@@ -416,3 +425,4 @@ Noch offen:
 - 2026-12-19 (0.9.172): Raumkampf mit Kreuzertypen, passenden Begleitern (Start/Rückkehr), bis 6 Kreuzer, siehe 3.21.
 - 2026-12-19 (0.9.173): Flottenkern: Start als Outlander-Kreuzer, Bordsysteme, Begleiter als Gebietsschlüssel, Spielstand v6, siehe 3.22.
 - 2026-12-19 (0.9.174): Werft statt Markt (Outlander-Typ, Begleiter bis 5, Stationskreuzer mit Typwahl), siehe 3.23.
+- 2026-12-19 (0.9.175): Kaserne mit 8 Kompanien (eigene Effekte, Fraktions-Kompanien, Laden in Träger vorbereitet), siehe 3.24.

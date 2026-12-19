@@ -1,0 +1,13 @@
+/* Kaserne (Kompanien): Kacheln wie im Kreuzer-Tab, Tippflächen mindestens 52 px */
+.kaserne .tiles.kk-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; list-style: none; margin: 8px 0; padding: 0; }
+.kk-tile { border-radius: 12px; border-width: 2px; padding: 4px; min-width: 0; }
+.kk-tile .kk-main { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 84px; width: 100%; cursor: pointer; text-align: center; }
+.kk-tile .kk-main:focus-visible { outline: 2px solid var(--accent, #4fd8ff); border-radius: 8px; }
+.kk-tile b { font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.kk-tile small { font-size: 0.8rem; color: var(--muted); }
+.kk-img { width: 56px; height: 56px; object-fit: contain; }
+.kk-icon { font-size: 1.8rem; line-height: 56px; }
+.kk-new { border-style: dashed; }
+.kk-origins { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; }
+.kk-origins .chip { min-height: 40px; white-space: nowrap; flex: none; }
+@media (min-width: 860px) and (orientation: landscape) { .kaserne .tiles.kk-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); } }

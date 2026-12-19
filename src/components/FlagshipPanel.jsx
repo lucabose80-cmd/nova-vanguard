@@ -9,6 +9,8 @@ import Sheet from './Sheet.jsx';
 import DailyCard from './DailyCard.jsx';
 import ArchivePanel from './ArchivePanel.jsx';
 import CrewPanel from './CrewPanel.jsx';
+import KasernePanel from './KasernePanel.jsx';
+import * as BK from '../game/barracks.js';
 import { HubGrid, HubTile, List, ListRow, Pill, PillRow, Segment } from './ui.jsx';
 import { dailyList } from '../game/daily.js';
 import '../ui-crew.css';
@@ -70,6 +72,7 @@ export default function FlagshipPanel({ game, actions }) {
 
       <PillRow className="crew-pills">
         <Pill icon="🔧" onClick={() => setPanel('repair')} title="Instandsetzung">{repairPct} %</Pill>
+        <Pill icon="🎖️" onClick={() => setPanel('kaserne')} title="Kaserne" tone={BK.hasBarracks(game) || BK.canUpgradeKaserne(game) ? undefined : 'off'}>{BK.hasBarracks(game) ? BK.readyCompanies(game).length : 'Kaserne'}</Pill>
         <Pill icon="💥">{fmt(ts.atk)}/s</Pill>
         <Pill icon="❤️">{fmt(ts.hp)}</Pill>
         {G.autoUpgradeUnlocked(game) && (
@@ -211,6 +214,11 @@ export default function FlagshipPanel({ game, actions }) {
             <ListRow icon="📅" title="Aufträge & Erfolge" value={dailyReady > 0 ? `${dailyReady} bereit` : ''} tone={dailyReady > 0 ? 'alert' : undefined} onClick={() => setPanel('daily')} />
             <ListRow icon="🔬" title="Forschung & Relikte" onClick={() => { setPanel('archive'); actions.seeRelics(); }} />
           </List>
+        </Sheet>
+      )}
+      {panel === 'kaserne' && (
+        <Sheet title="🎖️ Kaserne" onClose={close}>
+          <KasernePanel game={game} actions={actions} />
         </Sheet>
       )}
       {panel === 'crew' && (

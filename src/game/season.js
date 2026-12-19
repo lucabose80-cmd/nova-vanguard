@@ -21,6 +21,7 @@ import { applyWorld, collapsePreview, normalizeSector, collapseChain, setGalaxyP
 import { getPlayerCount, nextGalaxy } from './galaxySize.js';
 import { purgeFleet } from './fleet.js';
 import { purgeFlagship } from './flagship.js';
+import { purgeBarracks } from './barracks.js';
 
 const DAY = 24 * 3600 * 1000;
 
@@ -673,6 +674,7 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
     war: newSeasonWar(),
     // Flottenkern: Der Outlander-Kreuzer entkommt beschädigt (Stufen-Deckel, Systeme auf Stufe 1, ein Begleiter, flagship.js)
     ...(state.flagship ? { flagship: purgeFlagship(state, C.levelCap) } : {}),
+    ...(state.barracks ? { barracks: purgeBarracks(state) } : {}),
     // Flotte: Schiffe zerstört (Baupläne bleiben), Station beschädigt im Heimatsystem (fleet.js)
     ...(state.fleet || state.war?.joined ? { fleet: purgeFleet(state) } : {}),
     // Rivalen-Stationen (siege.js): Belagerungsstand gehört zur Saison
