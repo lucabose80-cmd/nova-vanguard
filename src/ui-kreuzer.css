@@ -1,0 +1,23 @@
+/* Kreuzer-Tab (Flottenkern, 0.9.172): Schiff oben, Kampfwerte als 3er-Kacheln, Bordsysteme als kleine Kacheln */
+.kreuzer .kz-banner { position: relative; border-radius: 12px; overflow: hidden; }
+.kreuzer .kz-banner canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.kreuzer .kz-name { position: absolute; left: 8px; bottom: 6px; font-weight: 800; font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; color: #dfe8ff; text-shadow: 0 1px 2px #000; }
+.tiles.kz-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; list-style: none; margin: 0; padding: 0; }
+.kz-grid .tile { border-radius: 12px; border-width: 2px; display: flex; flex-direction: column; gap: 4px; padding: 4px; min-width: 0; }
+.kz-grid .tile.is-alert { border-color: var(--danger, #ff5a5a); box-shadow: 0 0 8px #ff5a5a44; }
+.kz-grid .kz-main { all: unset; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 1px; min-height: 52px; padding: 2px; cursor: pointer; text-align: center; width: 100%; }
+.kz-grid div.kz-main { cursor: default; }
+.kz-grid .kz-main:focus-visible { outline: 2px solid var(--accent, #4fd8ff); border-radius: 8px; }
+.kz-grid .kz-icon { font-size: 1.3rem; line-height: 1.2; }
+.kz-grid .kz-main b { font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.kz-grid .kz-main small { font-size: 0.8rem; color: var(--muted); line-height: 1.15; }
+.kz-grid .btn.tile-up { min-height: 40px; padding: 4px 2px; gap: 2px; font-size: 0.8rem; white-space: nowrap; }
+.kz-grid .btn.tile-up small { color: var(--gold, #ffcf5c); }
+.kz-grid .kz-slot { border-style: dashed; justify-content: center; }
+.kreuzer .kz-title { margin: 6px 0 0; font-size: var(--fs-sm, 0.8rem); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.kz-sys .hub-tile { min-height: 64px; }
+.kz-text { margin: 4px 0 8px; color: var(--muted); font-size: 0.9rem; }
+.btn.kz-act { width: 100%; min-height: 48px; margin-top: 8px; font-size: 1rem; }
+@media (min-width: 860px) and (orientation: landscape) {
+  .tiles.kz-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+}

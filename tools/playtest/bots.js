@@ -9,6 +9,7 @@ import { syncDaily, dailyList, claimDaily } from '../../src/game/daily.js';
 import { expStatus, claimExpedition, sendExpedition, canSendExpedition } from '../../src/game/expedition.js';
 import { RESEARCH, startResearch, syncResearch, dataFree, nodeInfo } from '../../src/game/meta.js';
 import * as F from '../../src/game/fleet.js';
+import * as K from '../../src/game/flagship.js';
 import * as FL from '../../src/game/flotilla.js';
 import * as SGM from '../../src/game/siege.js';
 import { SHIP_CLASSES } from '../../src/game/shipData.js';
@@ -157,7 +158,28 @@ export function applyTeam(state, ctx, team) {
 }
 
 /** Günstigstes Upgrade im Team kaufen, solange das Budget reicht. */
+/**
+ * Flottenkern (0.9.172): Kreuzer statt Trupp. Erst Pflichtkäufe (Hangardeck, Begleiter), dann Systeme gegen den
+ * nächsten Boss, dann die günstigsten Stufen (Geschütze, Rumpf, Begleiter) bis zum Budget.
+ */
+function spendOnFlagship(state, ctx, budget) {
+  let s = state;
+  const start = s.credits;
+  if (K.systemStage(s, 'hangar') === 0 && K.canRepair(s, 'hangar')) s = ctx.act('repairSystem', K.repairSystem, s, 'hangar');
+  if (!K.escortLock(s) && K.canBuyEscort(s, B.wantedEscort(s))) s = ctx.act('buyEscort', K.buyEscort, s, B.wantedEscort(s));
+  for (const id of ['hangar', ...B.wantedSystems(s)]) {
+    if (!K.repairLock(s, id) && K.repairCost(s, id) <= s.credits * 0.6) s = ctx.act('repairSystem', K.repairSystem, s, id);
+  }
+  for (let guard = 0; guard < 500; guard++) {
+    const best = K.cheapestUpgrade(s);
+    if (!best || start - s.credits + best.cost > budget || s.credits < best.cost) break;
+    s = ctx.act('upgradeFlagship', G.upgradeFlagship, s, best.kind, 1);
+  }
+  return s;
+}
+
 function spendOnUpgrades(state, ctx, budget, ids = state.team) {
+  if (state.flagship && ids === state.team) return spendOnFlagship(state, ctx, budget);
   let s = state;
   let spent = 0;
   for (let guard = 0; guard < 500; guard++) {
@@ -176,6 +198,12 @@ function spendOnUpgrades(state, ctx, budget, ids = state.team) {
 function advance(s, ctx) {
   let step = G.nextRegionStep(s);
   if (step?.kind === 'ship' && F.canBuildShip(s)) { s = ctx.act('buildShip', F.buildShip, s); step = G.nextRegionStep(s); }
+  // Flottenkern: Hangardeck reparieren und passenden Begleiter holen (Konter zum nächsten Boss)
+  if (step?.kind === 'escort') {
+    if (K.systemStage(s, 'hangar') === 0 && K.canRepair(s, 'hangar')) s = ctx.act('repairSystem', K.repairSystem, s, 'hangar');
+    if (K.canBuyEscort(s, B.wantedEscort(s))) s = ctx.act('buyEscort', K.buyEscort, s, B.wantedEscort(s));
+    step = G.nextRegionStep(s);
+  }
   if (step && (step.kind === 'buy' || step.kind === 'travel')) s = ctx.act('advanceRegion', G.advanceRegion, s);
   return s;
 }
@@ -429,7 +457,10 @@ function makeOptimizer({ id, label, tactics, schedule, auto, season, warmup, sea
     // Boss nur angreifen, wenn der Probekampf gewinnt (oder alle 5 Min., Zermürbung macht ihn schwächer)
     if (G.canChallengeBoss(s) && !G.zoneProgress(s).cleared) {
       // Taktiker: vorher fehlende Konter aus Kader oder Markt einsetzen (wie die Balancing-Simulation)
-      if (tactics && B.adaptForBoss) {
+      if (tactics && s.flagship) {
+        const t = B.fleetAdaptForBoss(s);
+        if (t !== s) { ctx.act('refitEscort', () => t, s); s = t; }
+      } else if (tactics && B.adaptForBoss) {
         const before = s;
         let t = B.adaptForBoss(s);
         if (!B.bossLooksWinnable(t) && G.rerollsLeft(t) > 0 && G.rerollCost(t) < t.credits * 0.5) t = B.adaptForBoss(G.rerollMarket(t, ctx.rng));
@@ -581,6 +612,16 @@ export const chaos = {
         s = ctx.act('claimExpedition', claimExpedition, s, Math.floor(r() * 3) - (st.length ? 0 : 0), ctx.now());
       } else if (roll < 0.897) s = ctx.act('sendExpedition', sendExpedition, s, char.id, any([1, 4, 8, 3, 100]), ctx.now());
       else if (roll < 0.9) s = ctx.act('sendMission', sendMission, s, any([...Object.keys(MISSIONS), 'nope']), [char.id, char.id, ...s.team].slice(0, Math.floor(r() * 4)), any([1, 3, 4, 6, 8, -1]), ctx.now());
+      else if (roll < 0.905 && s.flagship) {
+        // Flottenkern: zufällige, auch unsinnige Kreuzer-Aktionen
+        const q = r();
+        const esc = s.flagship.escorts ?? [];
+        const kinds = ['guns', 'hull', ...esc.map((e) => e.id), 'nope'];
+        if (q < 0.35) s = ctx.act('upgradeFlagship', G.upgradeFlagship, s, any(kinds), any([1, 10, 100, 0, -2]));
+        else if (q < 0.6) s = ctx.act('repairSystem', K.repairSystem, s, any([...K.SYSTEM_IDS, 'warp']));
+        else if (q < 0.8) s = ctx.act('buyEscort', K.buyEscort, s, any([...K.ESCORT_IDS, 'tank']));
+        else s = ctx.act('refitEscort', K.refitEscort, s, any([...esc.map((e) => e.id), 'x']), any([...K.ESCORT_IDS, 'tank']));
+      }
       else if (roll < 0.91) s = ctx.reload(s);
       else if (roll < 0.92) s = ctx.offline(s, Math.floor(r() * 4 * 3600));
       else if (roll < 0.95 && ctx.SE) {

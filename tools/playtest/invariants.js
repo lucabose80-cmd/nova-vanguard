@@ -1,6 +1,7 @@
 // Prüfungen, die in jedem Spielzustand gelten müssen. Jede Verletzung wird mit
 // Bot, Seed, Spielzeit und letzter Aktion gemeldet (siehe run.js).
 import * as G from '../../src/game/engine.js';
+import * as K from '../../src/game/flagship.js';
 import { MARKET_HIRES, MARKET_SIZE, WORLD } from '../../src/game/data.js';
 import { missionSlots } from '../../src/game/base.js';
 
@@ -39,6 +40,17 @@ export function checkState(s) {
     const cs = G.charStats(c);
     if (!finite(cs.atk) || !finite(cs.hp) || !finite(cs.heal)) bad('char-nan', `Werte von ${c.name} (${c.classId}) nicht endlich`);
     if (!Number.isInteger(c.level) || c.level < 1) bad('char-level', `${c.name}: Level ${c.level}`);
+  }
+
+  // Flottenkern (0.9.172): Kreuzer-Stufen, Reparaturstufen, Begleiter im Rahmen
+  if (s.flagship) {
+    const f = s.flagship;
+    for (const k of ['guns', 'hull']) if (!Number.isInteger(f[k]) || f[k] < 1) bad('flagship-level', `Kreuzer ${k} = ${f[k]}`);
+    for (const id of K.SYSTEM_IDS) { const v = f.sys?.[id] ?? 0; if (!Number.isInteger(v) || v < 0 || v > K.MAX_STAGE) bad('flagship-sys', `System ${id} = ${v}`); }
+    const esc = f.escorts ?? [];
+    if (esc.length > Math.max(K.escortSlots(s), 1)) bad('escort-over', `Begleiter ${esc.length} > Plätze ${K.escortSlots(s)}`);
+    for (const e of esc) if (!K.ESCORTS[e.type] || !Number.isInteger(e.level) || e.level < 1) bad('escort-bad', `Begleiter ${JSON.stringify(e)}`);
+    if (new Set(esc.map((e) => e.id)).size !== esc.length) bad('escort-dup', 'Doppelte Begleiter-IDs');
   }
 
   const ts = G.teamStats(s);

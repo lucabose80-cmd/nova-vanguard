@@ -17,7 +17,7 @@ const emptyTs = () => ({ hp: 0, armor: 0, heal: 0, barrier: 0, stim: 0, reflect:
 export function squadSide(state, ids, opts = {}) {
   const members = ids.map((id) => state.roster.find((c) => c.id === id)).filter(Boolean);
   if (!members.length) return { kind: 'squad', empty: true, dps: 0, hp: 0, pattern: ['claw'], atkValue: 0, ts: emptyTs(), size: 0 };
-  const ts = teamStats({ ...state, team: members.map((c) => c.id) }, opts);
+  const ts = teamStats({ ...state, team: members.map((c) => c.id) }, { ...opts, ground: true });
   // Angriffsmuster aus den Klassen: jede Klasse steuert ihre typische Angriffsart bei
   const pattern = [...new Set(members.map((c) => CLASS_ATTACK[c.classId] ?? 'burst'))];
   // Grundwert so wählen, dass das Muster ohne Konter genau bossAtk Schaden/s macht

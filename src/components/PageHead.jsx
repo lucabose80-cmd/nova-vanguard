@@ -1,14 +1,15 @@
 /** Einheitlicher Kopf für jeden Tab: Symbol, Titel, eine Zeile Erklärung. Teil des Designsystems (docs/STAND.md, Abschnitt Design). */
 export const PAGE_INFO = {
   crew: { icon: '👥', title: 'Crew', sub: 'Deine Kämpfer verbessern und ins Team setzen' },
+  kreuzer: { icon: '🚀', title: 'Kreuzer', sub: 'Geschütze, Rumpf und Begleiter aufrüsten, Bordsysteme reparieren' },
   camp: { icon: '🏕️', title: 'Lager', sub: 'Basis, Fahrzeuge, Forschung und Aufträge' },
   market: { icon: '🏪', title: 'Markt', sub: 'Neue Kämpfer gezielt anwerben' },
   map: { icon: '🗺️', title: 'Karte', sub: 'Gebiete erobern, Krieg und Flotten' },
   settings: { icon: '⚙️', title: 'Optionen', sub: 'Konto, Ton, Hilfe und Version' },
 };
 
-export default function PageHead({ tab }) {
-  const p = PAGE_INFO[tab];
+export default function PageHead({ tab, fleet = false }) {
+  const p = PAGE_INFO[fleet && tab === 'crew' ? 'kreuzer' : tab];
   if (!p) return null;
   return (
     <header className="page-head">

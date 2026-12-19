@@ -9,20 +9,20 @@ const run = (s, seconds, dt = 0.1) => {
 
 describe('engine', () => {
   it('startet mit einem Soldaten im Team', () => {
-    const s = G.newGame();
+    const s = G.newCrewGame();
     expect(s.roster).toHaveLength(1);
     expect(s.team).toEqual([s.roster[0].id]);
     expect(s.credits).toBe(0);
   });
 
   it('besiegt Gegner und verdient Credits', () => {
-    const s = run(G.newGame(), 30);
+    const s = run(G.newCrewGame(), 30);
     expect(s.stats.kills).toBeGreaterThan(0);
     expect(s.credits).toBeGreaterThan(0);
   });
 
   it('kauft gezielt aus dem Markt, nur mit genug Credits', () => {
-    let s = G.newGame();
+    let s = G.newCrewGame();
     expect(s.market.offers).toHaveLength(MARKET_SIZE);
     expect(G.buyOffer(s, 0)).toBe(s);
     s = { ...s, credits: 1000 };
@@ -37,7 +37,7 @@ describe('engine', () => {
   });
 
   it('Seltenheit bestimmt Preis und Anzahl der Eigenschaften', () => {
-    const s = G.newGame();
+    const s = G.newCrewGame();
     const c = G.generateCandidate(Math.random, { rarity: 'common' });
     const e = G.generateCandidate(Math.random, { rarity: 'epic' });
     const own = (x) => x.traits.filter((t) => t !== SUBCLASSES[x.subclassId].perk);
@@ -48,7 +48,7 @@ describe('engine', () => {
   });
 
   it('erster Marktplatz passt zur Herkunft des Teams', () => {
-    let s = G.newGame();
+    let s = G.newCrewGame();
     for (let i = 0; i < 20; i++) {
       s = { ...s, credits: 1e6 };
       s = G.rerollMarket(s);
@@ -57,7 +57,7 @@ describe('engine', () => {
   });
 
   it('Markt erneuert sich nach Ablauf der Zeit, Neu würfeln kostet', () => {
-    let s = G.newGame();
+    let s = G.newCrewGame();
     const before = s.market.offers.map((o) => o.id);
     const r = G.tick(s, MARKET_REFRESH + 1);
     expect(r.events.marketRefreshed).toBe(true);
@@ -68,7 +68,7 @@ describe('engine', () => {
   });
 
   it('entlässt nur Crew außerhalb des Teams', () => {
-    let s = { ...G.newGame(), credits: 1e6 };
+    let s = { ...G.newCrewGame(), credits: 1e6 };
     s = G.buyOffer(s, 0);
     const id = s.roster[1].id;
     expect(G.dismiss(s, id)).toBe(s);
@@ -78,7 +78,7 @@ describe('engine', () => {
   });
 
   it('upgradet Charaktere', () => {
-    let s = { ...G.newGame(), credits: 100 };
+    let s = { ...G.newCrewGame(), credits: 100 };
     const id = s.roster[0].id;
     s = G.upgrade(s, id);
     expect(s.roster[0].level).toBe(2);
@@ -86,22 +86,22 @@ describe('engine', () => {
   });
 
   it('alte Spielstände (v1) werden übernommen', () => {
-    const s = G.newGame();
+    const s = G.newCrewGame();
     const old = { ...s, version: 1, market: undefined, roster: s.roster.map(({ origin, traits, ...c }) => c) };
-    const loaded = G.deserialize(JSON.stringify(old));
-    expect(loaded.version).toBe(G.SAVE_VERSION);
+    const loaded = G.migrate(JSON.parse(JSON.stringify(old)), 5);
+    expect(loaded.version).toBe(5);
     expect(loaded.roster[0].origin).toBeDefined();
     expect(loaded.roster[0].traits).toEqual(['overcharge']);
     expect(loaded.market.offers).toHaveLength(MARKET_SIZE);
   });
 
   it('lässt das letzte Teammitglied nicht entfernen', () => {
-    const s = G.newGame();
+    const s = G.newCrewGame();
     expect(G.toggleTeam(s, s.roster[0].id)).toBe(s);
   });
 
   it('Zone wird nach allen Wellen erobert, es geht automatisch weiter', () => {
-    let s = G.newGame();
+    let s = G.newCrewGame();
     s = { ...s, zones: { 'p1-r1-z1': { kills: 14, cleared: false } } };
     s = { ...s, battle: { ...s.battle, enemy: { ...s.battle.enemy, hp: 0.01 } } };
     const r = G.tick(s, 0.1);
@@ -111,7 +111,7 @@ describe('engine', () => {
   });
 
   it('Gebietsboss nur in Zone 20 nach allen Wellen', () => {
-    let s = G.newGame();
+    let s = G.newCrewGame();
     expect(G.canChallengeBoss(s)).toBe(false);
     const zones = Object.fromEntries(Array.from({ length: 19 }, (_, i) => [G.zoneKey('p1', 'r1', i + 1), { kills: 10, cleared: true }]));
     s = G.travel({ ...s, zones }, 'p1', 'r1', 20);
@@ -127,14 +127,14 @@ describe('engine', () => {
   });
 
   it('Offline-Fortschritt ist begrenzt und bringt Credits', () => {
-    const s = G.newGame();
+    const s = G.newCrewGame();
     const { summary } = G.simulateOffline(s, 100 * 3600);
     expect(summary.seconds).toBe(G.OFFLINE_CAP);
     expect(summary.credits).toBeGreaterThan(0);
   }, 60000);
 
   it('Speichern und Laden ergibt denselben Zustand', () => {
-    const s = run(G.newGame(), 5);
+    const s = run(G.newCrewGame(), 5);
     expect(G.deserialize(G.serialize(s))).toEqual(s);
     expect(G.deserialize('kaputt')).toBeNull();
   });
@@ -142,7 +142,7 @@ describe('engine', () => {
 
 const char = (classId, origin, traits, level = 1) => ({ ...G.makeCharacter(classId, 'common', 'Test', { origin, traits }), level });
 const withTeam = (members) => {
-  const s = G.newGame(Date.UTC(2026, 11, 7)); // Saisonbeginn: keine Frontzulage, kein Sockel (catchup.js)
+  const s = G.newCrewGame(Date.UTC(2026, 11, 7)); // Saisonbeginn: keine Frontzulage, kein Sockel (catchup.js)
   return { ...s, roster: members, team: members.map((c) => c.id) };
 };
 
@@ -278,15 +278,15 @@ describe('Klassen, Unterklassen und Einsatzplätze', () => {
   });
 
   it('Spielstand v2 wird auf Unterklassen und Fraktionen gehoben', () => {
-    const s = G.newGame();
+    const s = G.newCrewGame();
     const old = {
       ...s,
       version: 2,
       roster: [{ id: 'x', name: 'A', classId: 'medic', rarity: 'common', level: 2, origin: 'colonist', traits: ['nanoHeal'] }],
       team: ['x'],
     };
-    const loaded = G.deserialize(JSON.stringify(old));
-    expect(loaded.version).toBe(G.SAVE_VERSION);
+    const loaded = G.migrate(JSON.parse(JSON.stringify(old)), 5);
+    expect(loaded.version).toBe(5);
     expect(loaded.roster[0]).toMatchObject({ origin: 'pirate', subclassId: 'fieldmedic', traits: ['healDrone'] });
   });
 });
@@ -299,7 +299,7 @@ describe('Fahrzeuge', () => {
   });
 
   it('Hangar erst nach dem ersten Boss', () => {
-    const s = { ...G.newGame(), credits: 1e6 };
+    const s = { ...G.newCrewGame(), credits: 1e6 };
     expect(G.hangarUnlocked(s)).toBe(false);
     expect(G.buyVehicle(s, 'transport')).toBe(s);
     expect(G.hangarUnlocked(won(s, ['r1']))).toBe(true);
@@ -308,7 +308,7 @@ describe('Fahrzeuge', () => {
   });
 
   it('Kauf zieht Credits ab und setzt das erste Fahrzeug ein', () => {
-    const s = G.buyVehicle(won(G.newGame()), 'walker');
+    const s = G.buyVehicle(won(G.newCrewGame()), 'walker');
     expect(s.credits).toBe(1e8 - VEHICLES.walker.cost);
     expect(G.activeVehicle(s)).toEqual({ id: 'walker', level: 1 });
     expect(G.buyVehicle(s, 'walker')).toBe(s); // schon im Besitz
@@ -350,7 +350,7 @@ describe('Fahrzeuge', () => {
   });
 
   it('alte Spielstände ohne Fahrzeuge funktionieren', () => {
-    const { vehicles, ...old } = G.newGame();
+    const { vehicles, ...old } = G.newCrewGame();
     expect(G.activeVehicle(old)).toBeNull();
     expect(G.teamSlots(old)).toEqual(TEAM_SLOTS);
   });
@@ -374,7 +374,7 @@ describe('Welt', () => {
   });
 
   it('nächstes Gebiet braucht Gebietsboss und ein Bodenfahrzeug', () => {
-    let s = G.newGame();
+    let s = G.newCrewGame();
     expect(G.regionLock(s, 'p1', 'r2')).toMatch(/Gebietsboss/);
     s = { ...s, zones: { [G.zoneKey('p1', 'r1', 20)]: { kills: 10, cleared: true } }, credits: 1e6 };
     expect(G.regionLock(s, 'p1', 'r2')).toMatch(/Bodenfahrzeug/);
@@ -387,7 +387,7 @@ describe('Welt', () => {
   });
 
   it('weitere Planeten erst nach dem ganzen Planeten (Raumschiffe)', () => {
-    const s = G.newGame();
+    const s = G.newCrewGame();
     expect(G.spaceUnlocked(s)).toBe(false);
     expect(G.regionLock(s, 'p2', 'r1')).toMatch(/Kepler-7/);
     const all = Object.fromEntries(WORLD[0].regions.map((r) => [G.zoneKey('p1', r.id, 20), { kills: 10, cleared: true }]));
@@ -395,10 +395,10 @@ describe('Welt', () => {
   });
 
   it('Spielstand v3 (alte Zone z1) wird übernommen', () => {
-    const s = G.newGame();
+    const s = G.newCrewGame();
     const old = { ...s, version: 3, location: { planet: 'p1', region: 'r1', zone: 'z1' }, zones: { z1: { kills: 15, cleared: true } } };
     delete old.autoAdvance;
-    const loaded = G.deserialize(JSON.stringify(old));
+    const loaded = G.migrate(JSON.parse(JSON.stringify(old)), 5);
     expect(loaded.location.zoneIndex).toBe(1);
     expect(loaded.zones['p1-r1-z1'].cleared).toBe(true);
     expect(loaded.autoAdvance).toBe(true);
@@ -407,7 +407,7 @@ describe('Welt', () => {
 
 describe('Upgrades in Mengen, Kaderlimit, Entlassen', () => {
   it('+10 kostet die Summe der 10 Stufen, Max kauft so viel wie bezahlbar', () => {
-    let s = { ...G.newGame(), credits: 1e5 };
+    let s = { ...G.newCrewGame(), credits: 1e5 };
     const c = s.roster[0];
     const cost10 = G.upgradeCost(c, 10);
     expect(cost10).toBe(Array.from({ length: 10 }, (_, i) => G.upgradeCost({ ...c, level: c.level + i })).reduce((a, b) => a + b));
@@ -421,26 +421,26 @@ describe('Upgrades in Mengen, Kaderlimit, Entlassen', () => {
   });
 
   it('feste Menge nur, wenn alles bezahlbar ist', () => {
-    const s = { ...G.newGame(), credits: 50 };
+    const s = { ...G.newCrewGame(), credits: 50 };
     expect(G.upgrade(s, s.roster[0].id, 100)).toBe(s);
   });
 
   it('Kaderplätze: Start 8, +2 pro erobertem Gebiet', () => {
-    let s = G.newGame();
+    let s = G.newCrewGame();
     expect(G.rosterCapacity(s)).toBe(ROSTER.base);
     s = { ...s, zones: { [G.zoneKey('p1', 'r1', 20)]: { kills: 15, cleared: true } } };
     expect(G.rosterCapacity(s)).toBe(ROSTER.base + ROSTER.perRegion);
   });
 
   it('Kader voll: kein Kauf möglich', () => {
-    const s0 = G.newGame();
+    const s0 = G.newCrewGame();
     const extra = Array.from({ length: ROSTER.base - 1 }, () => G.makeCharacter('soldier'));
     const s = { ...s0, credits: 1e6, roster: [...s0.roster, ...extra] };
     expect(G.canBuy(s, 0)).toBe(false);
   });
 
   it('Anwerbe-Kontingent pro Runde, neue Runde setzt es zurück', () => {
-    let s = { ...G.newGame(), credits: 1e7 };
+    let s = { ...G.newCrewGame(), credits: 1e7 };
     for (let i = 0; i < MARKET_HIRES; i++) s = G.buyOffer(s, i);
     expect(G.hiresLeft(s)).toBe(0);
     expect(G.canBuy(s, MARKET_HIRES)).toBe(false);
@@ -451,14 +451,14 @@ describe('Upgrades in Mengen, Kaderlimit, Entlassen', () => {
   });
 
   it('Neu auswählen ist pro Runde begrenzt', () => {
-    let s = { ...G.newGame(), credits: 1e7 };
+    let s = { ...G.newCrewGame(), credits: 1e7 };
     for (let i = 0; i < MARKET_REROLLS; i++) s = G.rerollMarket(s);
     expect(G.rerollsLeft(s)).toBe(0);
     expect(G.rerollMarket(s)).toBe(s);
   });
 
   it('Entlassen bringt einen Teil der Upgrade-Kosten zurück', () => {
-    let s = { ...G.newGame(), credits: 1e6 };
+    let s = { ...G.newCrewGame(), credits: 1e6 };
     s = G.buyOffer(s, 0);
     const id = s.roster[1].id;
     s = G.upgrade(s, id, 10);
@@ -478,7 +478,7 @@ describe('Gegnerangriffe und Konter', () => {
   const plain = [sub('soldier', 'vanguard', [])];
 
   it('Schaden kommt nur beim sichtbaren Treffer, nicht kontinuierlich', () => {
-    let s = G.newGame();
+    let s = G.newCrewGame();
     const e = s.battle.enemy;
     expect(e.cast.id).toBe('claw');
     const full = s.battle.teamHp;
@@ -564,13 +564,13 @@ describe('Gegnerangriffe und Konter', () => {
 
 describe('Übergang ins nächste Gebiet', () => {
   const conquered = (credits) => {
-    let s = G.newGame();
+    let s = G.newCrewGame();
     const zones = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [G.zoneKey('p1', 'r1', i + 1), { kills: 15, cleared: true }]));
     return G.travel({ ...s, credits, zones }, 'p1', 'r1', 20);
   };
 
   it('ohne Fahrzeug: Kauf anbieten oder Credits fehlen', () => {
-    expect(G.nextRegionStep(G.newGame())).toBe(null);
+    expect(G.nextRegionStep(G.newCrewGame())).toBe(null);
     expect(G.nextRegionStep(conquered(0))).toMatchObject({ kind: 'poor', vehicle: 'transport' });
     const step = G.nextRegionStep(conquered(10000));
     expect(step).toMatchObject({ kind: 'buy', vehicle: 'transport', cost: 400 });
@@ -599,7 +599,7 @@ describe('Übergang ins nächste Gebiet', () => {
 
 describe('Rekrutieren nach dem Entlassen', () => {
   it('voller Kader mit aufgebrauchtem Kontingent: nach dem Entlassen geht wieder eine Anwerbung', () => {
-    let s = { ...G.newGame(), credits: 1e9 };
+    let s = { ...G.newCrewGame(), credits: 1e9 };
     // Kader bis zur Kapazität füllen, Kontingent der Runde ist dabei aufgebraucht
     while (s.roster.length < G.rosterCapacity(s)) s.roster = [...s.roster, G.makeCharacter('soldier', 'common', 'R' + s.roster.length)];
     s = { ...s, market: { ...G.rollMarket(s), hires: 3 } };
@@ -615,7 +615,7 @@ describe('Rekrutieren nach dem Entlassen', () => {
   });
 
   it('buyBlock nennt den Grund', () => {
-    const s = G.newGame();
+    const s = G.newCrewGame();
     expect(G.buyBlock({ ...s, credits: 0 }, 0)).toBe('Zu wenig Credits');
     expect(G.buyBlock({ ...s, credits: 1e9, market: { ...s.market, hires: 3 } }, 0)).toBe('Kontingent leer');
     expect(G.buyBlock({ ...s, market: { ...s.market, offers: [null] } }, 0)).toBe('Schon rekrutiert');
@@ -625,7 +625,7 @@ describe('Rekrutieren nach dem Entlassen', () => {
 describe('Softlock-Schutz: Rückzug bei Auto-Weiter', () => {
   // Starter-Team (Level 1) in Zone 19 von Gebiet 1: chancenlos, verdient dort nichts
   function stuckState() {
-    let s = G.newGame(0);
+    let s = G.newCrewGame(0);
     const zones = { ...s.zones };
     for (let i = 1; i <= 18; i++) zones[G.zoneKey('p1', 'r1', i)] = { kills: 15, cleared: true };
     s = { ...s, zones, location: { planet: 'p1', region: 'r1', zone: 'z19', zoneIndex: 19 } };
@@ -664,7 +664,7 @@ describe('Softlock-Schutz: Rückzug bei Auto-Weiter', () => {
   });
 
   it('Boss-Niederlagen lösen keinen Rückzug aus', () => {
-    let s = G.newGame(0);
+    let s = G.newCrewGame(0);
     const zones = { ...s.zones };
     for (let i = 1; i <= 19; i++) zones[G.zoneKey('p1', 'r1', i)] = { kills: 15, cleared: true };
     zones[G.zoneKey('p1', 'r1', 20)] = { kills: 15, cleared: false };
@@ -895,7 +895,7 @@ describe('Level-Meilensteine', () => {
 
 describe('Versorgungsabwurf', () => {
   it('erscheint nach DROP.every Sekunden, ist abholbar und läuft ab', () => {
-    let s = G.newGame(1);
+    let s = G.newCrewGame(1);
     expect(G.dropAvailable(s)).toBe(false);
     for (let t = 0; t < G.DROP.every + 1; t++) s = G.tick(s, 1, () => 0.5).state;
     expect(G.dropAvailable(s)).toBe(true);
@@ -908,7 +908,7 @@ describe('Versorgungsabwurf', () => {
     expect(G.dropAvailable(e)).toBe(false);
   });
   it('Offline entstehen keine Abwürfe', () => {
-    const { state } = G.simulateOffline(G.newGame(1), 3600);
+    const { state } = G.simulateOffline(G.newCrewGame(1), 3600);
     expect(G.dropAvailable(state)).toBe(false);
   });
 });
@@ -917,34 +917,34 @@ describe('Auto-Upgrade (Kommando-Skill)', () => {
   const withSkill = (s, on = true) => ({ ...s, command: { ...s.command, points: 10, skills: { autopilot: 1 } }, autoUpgrade: on, credits: 100000 });
 
   it('ist ohne Skill und ohne Schalter aus', () => {
-    const s = { ...G.newGame(), credits: 100000 };
+    const s = { ...G.newCrewGame(), credits: 100000 };
     expect(G.autoUpgrade({ ...s, autoUpgrade: true }).roster[0].level).toBe(1);
     expect(G.autoUpgrade(withSkill(s, false)).roster[0].level).toBe(1);
   });
 
   it('gibt Credits ins Teammitglied aus und lässt die Rücklage stehen', () => {
-    const s = withSkill(G.newGame());
+    const s = withSkill(G.newCrewGame());
     const next = G.autoUpgrade(s);
     expect(next.roster[0].level).toBeGreaterThan(1);
     expect(next.credits).toBeGreaterThanOrEqual(s.credits * G.AUTO_UPGRADE.reserve);
   });
 
   it('läuft über tick mit und lässt Credits unter der Rücklage', () => {
-    const s = withSkill(G.newGame());
+    const s = withSkill(G.newCrewGame());
     const after = G.tick(s, 0.1).state;
     expect(after.roster[0].level).toBeGreaterThan(1);
     expect(after.credits).toBeGreaterThanOrEqual(s.credits * G.AUTO_UPGRADE.reserve - 1);
   });
 
   it('setAutoUpgrade schaltet um', () => {
-    expect(G.setAutoUpgrade(G.newGame(), true).autoUpgrade).toBe(true);
+    expect(G.setAutoUpgrade(G.newCrewGame(), true).autoUpgrade).toBe(true);
   });
 });
 
 describe('Schrittweite (tickSteps)', () => {
   // Zone 15, starkes Team: pro Stunde viele Abschüsse, so fällt die Quantelung durch lange Ticks auf
   function farmState() {
-    let s = G.newGame(0);
+    let s = G.newCrewGame(0);
     s = { ...s, roster: s.roster.map((c) => ({ ...c, level: 60 })), autoAdvance: false, location: { planet: 'p1', region: 'r1', zone: 'z3', zoneIndex: 3 } };
     s.market = { ...s.market, refreshIn: 1e9 };
     return G.resetBattle(s);
@@ -987,7 +987,7 @@ describe('Schrittweite (tickSteps)', () => {
 
 describe('Offline-Limit', () => {
   it('meldet capped, wenn länger als das Limit weg', () => {
-    const s = G.newGame(1);
+    const s = G.newCrewGame(1);
     expect(G.simulateOffline(s, 60).summary.capped).toBe(false);
     const r = G.simulateOffline(s, G.OFFLINE_CAP + 600);
     expect(r.summary.capped).toBe(true);
@@ -997,7 +997,7 @@ describe('Offline-Limit', () => {
 
 describe('Auto-Upgrade nur per Kommando-Skill', () => {
   it('auch nach vielen Gebietsbossen nicht ohne Skill', () => {
-    const s = G.newGame(1);
+    const s = G.newCrewGame(1);
     expect(G.autoUpgradeUnlocked(s)).toBe(false);
     expect(G.autoUpgradeUnlocked({ ...s, stats: { ...s.stats, bossKills: 5 } })).toBe(false);
   });

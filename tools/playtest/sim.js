@@ -1,5 +1,6 @@
 // Ein einzelner Bot-Lauf über die Engine (ohne Browser). Von run.js und dem Test genutzt.
 import * as G from '../../src/game/engine.js';
+import * as K from '../../src/game/flagship.js';
 import { WORLD, ZONES_PER_REGION } from '../../src/game/data.js';
 import { install, restore } from './rng.js';
 import { checkState, checkRoundtrip, frontier } from './invariants.js';
@@ -178,10 +179,12 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
         if (!run.regionClears[key]) run.regionClears[key] = t;
         // Softlock-Prüfung nach dem Gebietsboss
         const next = G.nextRegionOf(prevLoc.planet, prevLoc.region);
-        if (next && s.autoAdvance !== false && G.ownsGroundVehicle(s) && s.location.region === prevLoc.region) {
+        // Flottenkern (0.9.172): Begleitschiff statt Bodenfahrzeug
+        const ride = s.flagship ? K.hasEscort(s) : G.ownsGroundVehicle(s);
+        if (next && s.autoAdvance !== false && ride && s.location.region === prevLoc.region) {
           find('boss-no-advance', 'hart', 'Nach dem Gebietsboss mit Fahrzeug und Auto-Weiter bleibt das Team im alten Gebiet');
         }
-        if (next && !G.ownsGroundVehicle(s) && !G.nextRegionStep(s)) {
+        if (next && !ride && !G.nextRegionStep(s)) {
           find('boss-no-next-step', 'hart', 'Nach dem Gebietsboss ohne Fahrzeug gibt es keinen Weiter-Schritt (kein Knopf)');
         }
       }
@@ -224,7 +227,7 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
             since: lastProgressT, frontier: zoneLabel(lastFrontier), at: `${s.location.planet}-${s.location.region}-z${s.location.zoneIndex}`,
             incomePerH: Math.round(inc), credits: Math.round(s.credits), autoAdvance: s.autoAdvance,
             bossScout: bossScout && { win: bossScout.win, left: +bossScout.left.toFixed(2) }, nextStep: st?.kind ?? null,
-            team: s.team.length, maxLevel: Math.max(...s.roster.map((c) => c.level)),
+            team: s.team.length, maxLevel: s.flagship ? s.flagship.guns : Math.max(...s.roster.map((c) => c.level)),
           };
           run.stalls.push(stall);
           if (st?.kind === 'space') { run.contentEnd = run.contentEnd ?? lastProgressT; continue; }
@@ -258,7 +261,7 @@ export function snapshot(s, t) {
   const f = frontier(s);
   return {
     t, frontier: f, frontierLabel: zoneLabel(f), credits: Math.round(s.credits), roster: s.roster.length, team: s.team.length,
-    maxLevel: Math.max(...s.roster.map((c) => c.level)), avgTeamLevel: Math.round(G.teamMembers(s).reduce((a, c) => a + c.level, 0) / Math.max(1, s.team.length)),
+    maxLevel: s.flagship ? s.flagship.guns : Math.max(...s.roster.map((c) => c.level)), avgTeamLevel: Math.round(G.teamMembers(s).reduce((a, c) => a + c.level, 0) / Math.max(1, s.team.length)),
     vehicles: Object.keys(G.garage(s).owned), kills: s.stats.kills, bossKills: s.stats.bossKills,
     power: W ? Math.round(W.teamPower(s)) : null,
     war: W && s.war?.joined ? warSnapshot(s) : null,

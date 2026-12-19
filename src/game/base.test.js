@@ -13,7 +13,7 @@ function clearRegions(s, n) {
   return { ...s, zones };
 }
 function setup({ regions = 1, bench = 4, vehicles = {} } = {}) {
-  let s = clearRegions(G.newGame(T0), regions);
+  let s = clearRegions(G.newCrewGame(T0), regions);
   const extra = Array.from({ length: bench }, (_, i) => ({ ...s.roster[0], id: `b${i}`, name: `B${i}`, commander: false, level: 10 + i }));
   s = { ...s, roster: [...s.roster, ...extra], vehicles: { owned: vehicles, active: null }, lastTick: T0 };
   return s;

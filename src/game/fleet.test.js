@@ -29,7 +29,7 @@ describe('Raumschiff', () => {
   it('erst nach ganz Kepler-7, ohne Schiff kein Hyperion und kein Krieg', () => {
     expect(F.canBuildShip({ ...G.newGame(), credits: 1e15 })).toBe(false);
     const s = kepler();
-    expect(G.regionLock(s, 'p2', 'r1')).toMatch(/Raumschiff/);
+    expect(G.regionLock(s, 'p2', 'r1')).toMatch(/Raumschiff|Sprungantrieb/);
     expect(W.joinWar(s).war?.joined).toBeFalsy();
     const t = F.buildShip(s);
     expect(t.credits).toBe(s.credits - F.shipCost(s));

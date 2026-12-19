@@ -6,7 +6,7 @@ import { PLAYER, SECTOR, WAR, JUMPS } from './warData.js';
 
 /** Spielstand mit ganz Kepler-7 erobert und starkem Team. */
 function veteranGame(level = 200) {
-  let s = G.newGame();
+  let s = G.newCrewGame();
   const zones = {};
   for (const r of WORLD[0].regions) for (let i = 1; i <= 20; i++) zones[G.zoneKey('p1', r.id, i)] = { kills: 15, cleared: true };
   const roster = [0, 1, 2, 3, 4, 5].map((i) => ({ ...G.makeCharacter(['soldier', 'guardian', 'medic', 'sniper', 'soldier', 'guardian'][i], 'rare'), level }));
@@ -43,8 +43,8 @@ function conquer(s, pid) {
 
 describe('Galaxiekrieg', () => {
   it('erst nach ganz Kepler-7 freigeschaltet', () => {
-    expect(W.warUnlocked(G.newGame())).toBe(false);
-    expect(W.joinWar(G.newGame()).war.joined).toBeFalsy();
+    expect(W.warUnlocked(G.newCrewGame())).toBe(false);
+    expect(W.joinWar(G.newCrewGame()).war.joined).toBeFalsy();
     const s = joinOpen();
     expect(s.war.joined).toBe(true);
   });
@@ -327,7 +327,7 @@ describe('Prestige', () => {
   });
 
   it('Kommando-Baum kauft Stufen mit Punkten', () => {
-    let s = { ...G.newGame(), command: { ...W.newCommand(), points: 5 } };
+    let s = { ...G.newCrewGame(), command: { ...W.newCommand(), points: 5 } };
     const atk = G.teamStats(s).atk;
     s = W.buySkill(s, 'firepower');
     expect(W.skillLevel(s, 'firepower')).toBe(1);
@@ -338,7 +338,7 @@ describe('Prestige', () => {
   });
 
   it('Rabatt und Offline-Zeit wirken', () => {
-    let s = G.newGame();
+    let s = G.newCrewGame();
     const offer = s.market.offers[0];
     const price = G.offerPrice(s, offer);
     s = { ...s, command: { ...W.newCommand(), skills: { recruiting: 2 } } };
@@ -347,7 +347,7 @@ describe('Prestige', () => {
   });
 
   it('alte Spielstände ohne Krieg laufen weiter', () => {
-    const { war, command, ...old } = G.newGame();
+    const { war, command, ...old } = G.newCrewGame();
     const s = G.tick(old, 1).state;
     expect(s.credits).toBeGreaterThanOrEqual(0);
     expect(W.heldPlanets(old)).toEqual([]);
@@ -434,7 +434,7 @@ describe('Tor-Kontrolle', () => {
 
 describe('Kriegskampf (Kurzsimulation)', () => {
   function squad(classes, level = 160) {
-    let s = G.newGame();
+    let s = G.newCrewGame();
     const zones = {};
     for (const r of WORLD[0].regions) for (let i = 1; i <= 20; i++) zones[G.zoneKey('p1', r.id, i)] = { kills: 15, cleared: true };
     const roster = classes.map((c) => ({ ...G.makeCharacter(c, 'rare'), level }));
@@ -471,10 +471,10 @@ describe('Kriegskampf (Kurzsimulation)', () => {
 });
 
 describe('Zeitdehnung (Kommando-Upgrade)', () => {
-  const withWarp = (lvl, f) => ({ ...G.newGame(), command: { ...W.newCommand(), skills: { timewarp: lvl } }, warp: f });
+  const withWarp = (lvl, f) => ({ ...G.newCrewGame(), command: { ...W.newCommand(), skills: { timewarp: lvl } }, warp: f });
 
   it('ohne Upgrade bleibt x1, Stufen begrenzen den Faktor', () => {
-    expect(W.warpFactor({ ...G.newGame(), warp: 4 })).toBe(1);
+    expect(W.warpFactor({ ...G.newCrewGame(), warp: 4 })).toBe(1);
     expect(W.warpFactor(withWarp(1, 4))).toBe(2);
     expect(W.warpFactor(withWarp(2, 4))).toBe(4);
     expect(W.warpFactor({ ...withWarp(2, 4), offline: true })).toBe(1);
@@ -483,7 +483,7 @@ describe('Zeitdehnung (Kommando-Upgrade)', () => {
 
   it('Kampf läuft x4 schneller, Sturmbefehl, Abwürfe und Krieg in echter Zeit', () => {
     const run = (s, sec) => { for (let i = 0; i < sec; i++) s = G.tick(s, 1, () => 0.5).state; return s; };
-    const base = run({ ...G.newGame(), command: undefined }, 60);
+    const base = run({ ...G.newCrewGame(), command: undefined }, 60);
     const fast = run(withWarp(2, 4), 60);
     expect(fast.stats.kills).toBeGreaterThan(base.stats.kills * 3);
     let r = G.startRally(withWarp(2, 4));
@@ -548,7 +548,7 @@ describe('Besatzung der Kampagnenplaneten', () => {
   };
   it('erobert ohne Garnison: kein Bonus; mit Garnison Bonus und Haltezeit', async () => {
     const O = await import('./occupation.js');
-    let s = clearPlanet(G.newGame(), 'p1');
+    let s = clearPlanet(G.newCrewGame(), 'p1');
     expect(O.isUnmanned(s, 'p1')).toBe(true);
     expect(O.occBonus(s)).toEqual({});
     const free = s.roster.find((c) => !s.team.includes(c.id)) ?? null;
@@ -563,7 +563,7 @@ describe('Besatzung der Kampagnenplaneten', () => {
   });
   it('Opfern: Hyperion gibt Punkte und setzt Zonen zurück, Kepler-7 nicht', async () => {
     const O = await import('./occupation.js');
-    let s = clearPlanet(clearPlanet(G.newGame(), 'p1'), 'p2');
+    let s = clearPlanet(clearPlanet(G.newCrewGame(), 'p1'), 'p2');
     s = { ...s, roster: [...s.roster, { ...s.roster[0], id: 'x1' }] };
     s = W.toggleGarrison(s, 'p2', 'x1');
     const later = Date.now() + 30 * 3600 * 1000;

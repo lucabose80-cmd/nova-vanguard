@@ -6,6 +6,7 @@ import { loadGame, saveGame, deleteSave, exportCode, importCode } from './game/s
 import BattlePanel from './components/BattlePanel.jsx';
 import BattleStrip from './components/BattleStrip.jsx';
 import { useWide } from './components/useWide.js';
+import FlagshipPanel from './components/FlagshipPanel.jsx';
 import CrewPanel from './components/CrewPanel.jsx';
 import MarketPanel from './components/MarketPanel.jsx';
 import MapPanel from './components/MapPanel.jsx';
@@ -26,6 +27,7 @@ import * as W from './game/war.js';
 import * as O from './game/occupation.js';
 import * as OR from './game/occupationRaid.js';
 import * as F from './game/fleet.js';
+import * as FS from './game/flagship.js';
 import * as FL from './game/flotilla.js';
 import * as SG from './game/siege.js';
 import * as RD from './game/stationRaid.js';
@@ -96,6 +98,7 @@ function initDev() {
 }
 
 const MCrew = memo(CrewPanel);
+const MFlagship = memo(FlagshipPanel);
 const MMarket = memo(MarketPanel);
 const MMap = memo(MapPanel);
 const MCamp = memo(CampPanel);
@@ -266,6 +269,7 @@ export default function App() {
     addToArmy: act(G.addToArmy),
     removeFromArmy: act(G.removeFromArmy),
     openMarket: () => setTab('market'),
+    openFlagship: () => setTab('crew'),
     upgrade: act(G.upgrade, 'upgrade'),
     toggleTeam: act(G.toggleTeam),
     challengeBoss: act(G.challengeBoss, 'boss'),
@@ -312,6 +316,10 @@ export default function App() {
     startBreach: act(W.startBreach),
     startSeize: act(W.startSeize),
     buildShip: act(F.buildShip),
+    upgradeFlagship: act(G.upgradeFlagship, 'upgrade'),
+    repairSystem: act(FS.repairSystem, 'upgrade'),
+    buyEscort: act(FS.buyEscort, 'hire'),
+    refitEscort: act(FS.refitEscort),
     buildStation: act(F.buildStation),
     upgradeStation: act(F.upgradeStation),
     postCruiser: act(FL.postCruiser),
@@ -396,7 +404,7 @@ export default function App() {
         </section>
         <section className="side-col">
           <nav className="tabs">
-            {TABS.filter((t) => !(wide && t.phoneOnly)).map((t) => (
+            {TABS.filter((t) => !(wide && t.phoneOnly)).map((t) => (t.id === 'crew' && game.flagship ? { ...t, label: 'Kreuzer', icon: '🚀' } : t)).map((t) => (
               <button key={t.id} data-guide={`tab-${t.id}`} className={tab === t.id ? 'tab active' : 'tab'} onClick={() => setTab(t.id)}>
                 <span className="tab-icon">{t.icon}</span>
                 <span>{t.label}</span>
@@ -406,9 +414,9 @@ export default function App() {
           </nav>
           {!battleMode && (
             <div className="panel-scroll">
-              <PageHead tab={tab} />
+              <PageHead tab={tab} fleet={!!game.flagship} />
               <SafeBoundary name={`tab:${tab}`} resetKey={tab}>
-              {tab === 'crew' && <MCrew game={slowGame} actions={actions} />}
+              {tab === 'crew' && (slowGame.flagship ? <MFlagship game={slowGame} actions={actions} /> : <MCrew game={slowGame} actions={actions} />)}
               {tab === 'camp' && <MCamp game={slowGame} actions={actions} />}
               {tab === 'market' && <MMarket game={slowGame} actions={actions} />}
               {tab === 'map' && <MMap game={slowGame} actions={actions} />}

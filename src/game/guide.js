@@ -7,8 +7,26 @@ import { hasStation } from './fleet.js';
 
 export const GUIDES = [
   {
+    // Flottenkern (0.9.172): Start als Outlander mit kaputtem Kreuzer
+    id: 'outlander', icon: '🚀', title: 'Gestrandet im Orbit',
+    when: (s) => !!s.flagship && (s.stats?.zones ?? 0) < 4,
+    steps: [
+      { text: 'Du bist Outlander, gestrandet mit einem kaputten Kreuzer über deiner Heimatwelt. Er kämpft von allein, jeder Abschuss bringt Credits 💰.', tab: 'battle' },
+      { text: 'Kreuzer: Mit ⬆ rüstest du Geschütze und Rumpf auf. Unten reparierst du die Bordsysteme Stück für Stück.', tab: 'crew', target: 'tab-crew' },
+      { text: 'Nach dem ersten Boss: Hangardeck reparieren, Begleitschiff holen, sonst geht es nicht weiter. Diese Hilfe steht auch in den Optionen.', tab: 'crew', target: 'tab-crew' },
+    ],
+  },
+  {
+    id: 'escort', icon: '🛩️', title: 'Begleitschiffe',
+    when: (s) => !!s.flagship && hangarUnlocked(s),
+    steps: [
+      { text: 'Jede Klasse kontert etwas: Jäger stoppen Ladeangriffe, Bomber knacken Panzerung, Fregatten holen Salven runter, Zerstörer feuern Breitseiten.', tab: 'crew', target: 'escort-slot' },
+      { text: 'Die Boss-Aufklärung zeigt, was fehlt. Begleiter lassen sich jederzeit umrüsten, ihre Stufe bleibt.', tab: 'crew', target: 'escort-slot' },
+    ],
+  },
+  {
     id: 'start', icon: '🚀', title: 'Erste Schritte',
-    when: (s) => (s.stats?.kills ?? 0) < 60 && (s.stats?.zones ?? 0) < 2 && (s.roster?.length ?? 0) <= 2,
+    when: (s) => !s.flagship && (s.stats?.kills ?? 0) < 60 && (s.stats?.zones ?? 0) < 2 && (s.roster?.length ?? 0) <= 2,
     steps: [
       { text: 'Dein Trupp kämpft von allein. Jeder Abschuss bringt Credits 💰.', tab: 'battle' },
       { text: 'Crew: Mit ⬆ verstärkst du Figuren. Tippe eine Figur an für Steckbrief und Eigenschaften.', tab: 'crew', target: 'tab-crew' },
@@ -34,7 +52,7 @@ export const GUIDES = [
   },
   {
     id: 'garage', icon: '🚚', title: 'Fahrzeuge',
-    when: (s) => hangarUnlocked(s),
+    when: (s) => !s.flagship && hangarUnlocked(s),
     steps: [
       { text: 'Im Hangar kaufst du Fahrzeuge. Das eingesetzte gibt dem Trupp Boni. Ohne eins kommst du nicht weiter.', tab: 'crew', target: 'hangar-chip' },
       { text: 'Fahrzeuge fahren auch Basis-Missionen, dann sind sie nicht im Kampf.', tab: 'camp', target: 'camp-tiles' },

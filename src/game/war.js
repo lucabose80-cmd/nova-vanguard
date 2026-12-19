@@ -393,7 +393,7 @@ export function powerOfStats(ts) {
 
 export function groupPower(state, ids) {
   if (!ids.length) return 0;
-  return powerOfStats(teamStats({ ...state, team: ids }));
+  return powerOfStats(teamStats({ ...state, team: ids }, { ground: true }));
 }
 
 export const teamPower = (state) => groupPower(state, state.team);

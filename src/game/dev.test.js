@@ -24,7 +24,7 @@ describe('Test-Modus', () => {
     expect(G.regionCleared(s, 'p1', 'r2')).toBe(true);
     expect(G.zoneProgress(s, G.zoneKey('p1', 'r3', 6)).cleared).toBe(true);
     expect(G.zoneProgress(s, G.zoneKey('p1', 'r3', 7)).cleared).toBe(false);
-    expect(G.ownsGroundVehicle(s)).toBe(true);
+    expect(G.regionLock(s, 'p1', 'r3')).toBeNull(); // Flottenkern: Begleitschiff statt Bodenfahrzeug
     expect(G.zoneUnlocked(s, 'p1', 'r3', 7)).toBe(true);
     s = G.tick(s, 1).state;
     expect(s.location.region).toBe('r3');

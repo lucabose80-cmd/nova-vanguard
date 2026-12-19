@@ -75,7 +75,7 @@ export default function BattlePanel({ game, actions }) {
       <Bar value={wave} max={zone.waves} kind="wave" />
 
       <div className={`arena ${recovering ? 'recovering' : ''}`}>
-        {space ? <SpaceCombat game={game} /> : <PixelBattle game={game} />}
+        {space || game.flagship ? <SpaceCombat game={game} /> : <PixelBattle game={game} />}
         <div className="scene-hud">
           <div className="enemy-name">
             {b.enemy.boss && <span className="boss-tag">BOSS</span>} {b.enemy.name}
@@ -101,7 +101,7 @@ export default function BattlePanel({ game, actions }) {
         <div className="team-stats">
           <span>⚔️ {fmt(ts.atk)}/s</span>
           {ts.heal > 0 && <span>💉 {fmt(ts.heal)}/s</span>}
-          <span className="muted">👥 {members.length}</span>
+          <span className="muted">{game.flagship ? `🛩️ ${game.flagship.escorts?.length ?? 0}` : `👥 ${members.length}`}</span>
         </div>
       </div>
 
