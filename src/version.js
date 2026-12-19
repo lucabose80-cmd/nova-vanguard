@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.168';
+export const APP_VERSION = '0.9.169';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.169',
+    date: '2026-12-19',
+    changes: [
+      'Raumkampf: Kamera zeigt am Handy (hochkant) jetzt den ganzen Kampf mit Kreuzer, beiden Begleitern und Gegner, statt weit hineinzuzoomen.',
+    ],
+  },
   {
     version: '0.9.168',
     date: '2026-12-18',

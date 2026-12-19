@@ -6,7 +6,8 @@ import { bez, stationFor } from './space/spaceCombatFx.js';
 // Raumkampf-Szene (Etappe 1): zeigt den laufenden Kampf als Schiffsgefecht im Orbit. Die Spiellogik bleibt unverändert,
 // Gegner und Trefferpunkte kommen aus game.battle. Keine Charaktere im Bild (Owner-Vorgabe): die Klassen der Truppe
 // lösen unsichtbar Bordsysteme (Railgun, Salve, Schildstoß ...) aus.
-const H = 320; // logische Höhe
+const H = 320; // logische Höhe der Kampfzone
+const MIN_W = 360; // logische Mindestbreite: darauf passt Kreuzer + beide Begleiter + Gegner, auch hochkant am Handy
 const BASE = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/');
 const IMG = { bg: 'raumschiff-bg', kreuzer: 'raumschiff-kreuzer', eskorte: 'raumschiff-eskorte', raider: 'raumschiff-raider' };
 const TEAM = '#ff3b4a';
@@ -34,6 +35,8 @@ export default function SpaceCombat({ game }) {
     const ok = (k) => IM[k] && IM[k].complete && IM[k].naturalWidth > 0;
     let W = 390;
     let scale = 1;
+    let VH = H; // sichtbare logische Höhe (hochkant größer als H, die Zone wird mittig gesetzt)
+    let oy = 0;
     const resize = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const rect = wrap.getBoundingClientRect();
@@ -41,8 +44,10 @@ export default function SpaceCombat({ game }) {
       const dh = Math.max(1, Math.round(rect.height * dpr));
       canvas.width = dw;
       canvas.height = dh;
-      scale = dh / H;
+      scale = Math.min(dh / H, dw / MIN_W);
       W = dw / scale;
+      VH = dh / scale;
+      oy = Math.max(0, (VH - H) / 2);
       for (const s of me) { s.x = s.fx * Math.min(W, 420); }
     };
 
@@ -171,12 +176,12 @@ export default function SpaceCombat({ game }) {
     };
 
     const draw = () => {
-      cx.setTransform(scale, 0, 0, scale, 0, 0);
-      cx.fillStyle = '#0a0d18'; cx.fillRect(0, 0, W, H);
-      if (ok('bg')) { const bg = IM.bg; const bw = (H * bg.naturalWidth) / bg.naturalHeight; const off = (t * 6) % bw; for (let x = -off; x < W; x += bw) cx.drawImage(bg, x, 0, bw, H); }
+      cx.setTransform(scale, 0, 0, scale, 0, oy * scale);
+      cx.fillStyle = '#0a0d18'; cx.fillRect(0, -oy, W, VH + 1);
+      if (ok('bg')) { const bg = IM.bg; const bh = Math.max(H, VH); const bw = (bh * bg.naturalWidth) / bg.naturalHeight; const off = (t * 6) % bw; for (let x = -off; x < W; x += bw) cx.drawImage(bg, x, -oy, bw, bh); }
       cx.fillStyle = '#fff';
       for (const s of stars) { const x = (s[0] - t * s[2] * 14 + 6000) % W; cx.globalAlpha = 0.35 + s[2] * 0.4; cx.fillRect(x, s[1], s[2], s[2]); }
-      cx.globalAlpha = 1; cx.fillStyle = 'rgba(5,8,18,.25)'; cx.fillRect(0, 0, W, H);
+      cx.globalAlpha = 1; cx.fillStyle = 'rgba(5,8,18,.25)'; cx.fillRect(0, -oy, W, VH + 1);
       if (foe && !foe.dead) {
         drawShip({ img: 'raider', x: foe.x, y: foe.y, w: foe.w, ph: foe.ph }, 0, foe.flash, Math.sin(t * 0.8 + foe.ph) * 0.03, true);
         const bw2 = 70; const bx = foe.x - bw2 / 2; const by = foe.y - h(foe) / 2 - 12;
