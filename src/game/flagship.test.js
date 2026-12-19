@@ -188,7 +188,7 @@ describe('Szene: Outlander-Verband', () => {
     const { fleetFromGame } = await import('../pixel/space/fleetView.js');
     const s = G.newGame(0);
     s.flagship.escorts = [{ id: 'e1', type: 'frigate', level: 1 }];
-    expect(fleetFromGame(s)[0]).toEqual({ type: 'line', escorts: ['frigate'] });
+    expect(fleetFromGame(s)[0]).toEqual({ look: 'terran', type: 'line', escorts: ['frigate'] });
   });
 });
 
@@ -221,5 +221,18 @@ describe('Werft: Kreuzertyp und mehr Begleitplätze', () => {
     expect(s.flagship.escorts.length).toBe(5);
     expect(F.escortLock(s)).toMatch(/Plätze belegt/);
     expect(F.typeBlock(s, 'line')).toMatch(/Zu viele/);
+  });
+});
+
+describe('Flottenlook', () => {
+  it('ist gratis, kosmetisch und fällt auf Legion zurück', () => {
+    let s = G.newGame(1);
+    expect(F.flagshipLook(s)).toBe('terran');
+    const before = G.teamStats(s);
+    for (const look of F.FLEET_LOOKS) { s = F.setFlagshipLook(s, look); expect(F.flagshipLook(s)).toBe(look); }
+    expect(s.credits).toBe(G.newGame(1).credits);
+    expect(G.teamStats(s).dps).toBe(before.dps);
+    expect(F.setFlagshipLook(s, 'gibtsnicht')).toBe(s);
+    expect(F.flagshipLook({ flagship: { look: 'quatsch' } })).toBe('terran');
   });
 });

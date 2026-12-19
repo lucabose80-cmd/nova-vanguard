@@ -333,6 +333,7 @@ export default function App() {
     levelCompany: act(BK.levelCompany, 'upgrade'),
     dismissCompany: act(BK.dismissCompany),
     retypeFlagship: act(FS.retypeFlagship, 'upgrade'),
+    setFlagshipLook: act(FS.setFlagshipLook, 'upgrade'),
     buildStation: act(F.buildStation),
     upgradeStation: act(F.upgradeStation),
     postCruiser: act(FL.postCruiser),

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import * as G from '../game/engine.js';
 import * as F from '../game/flagship.js';
-import { cruiserTypeDef } from '../game/shipData.js';
+import { cruiserTypeDef, FLEET_LOOKS } from '../game/shipData.js';
 import { shipCost, canBuildShip } from '../game/fleet.js';
 import { fmt } from './format.js';
 import ShipBanner from './ShipBanner.jsx';
@@ -12,6 +12,7 @@ import CrewPanel from './CrewPanel.jsx';
 import KasernePanel from './KasernePanel.jsx';
 import * as BK from '../game/barracks.js';
 import { HubGrid, HubTile, List, ListRow, Pill, PillRow, Segment } from './ui.jsx';
+import { ORIGINS } from '../game/data.js';
 import { dailyList } from '../game/daily.js';
 import '../ui-crew.css';
 import '../ui-kreuzer.css';
@@ -211,8 +212,19 @@ export default function FlagshipPanel({ game, actions }) {
         <Sheet title="Kreuzer" onClose={close}>
           <List>
             <ListRow icon="👥" title="Bodentrupp" sub="Für Landungen und Garnisonen im Galaxiekrieg und Missionen im Lager" value={`${game.roster.length}`} onClick={() => setPanel('crew')} />
+            {FLEET_LOOKS.length > 1 && <ListRow icon="🎨" title="Flottenlook" sub="Aussehen deiner Schiffe, rein optisch und gratis" value={F.flagshipLook(game) === 'terran' ? 'Legion' : ORIGINS[F.flagshipLook(game)].short} onClick={() => setPanel('look')} />}
             <ListRow icon="📅" title="Aufträge & Erfolge" value={dailyReady > 0 ? `${dailyReady} bereit` : ''} tone={dailyReady > 0 ? 'alert' : undefined} onClick={() => setPanel('daily')} />
             <ListRow icon="🔬" title="Forschung & Relikte" onClick={() => { setPanel('archive'); actions.seeRelics(); }} />
+          </List>
+        </Sheet>
+      )}
+      {panel === 'look' && (
+        <Sheet title="🎨 Flottenlook" onClose={close}>
+          <p className="kz-text">Wähle, im Stil welcher Fraktion deine Kreuzer und Begleitschiffe im Raumkampf aussehen. Die Werte ändern sich nicht.</p>
+          <List>
+            {FLEET_LOOKS.map((id) => (
+              <ListRow key={id} icon={ORIGINS[id === 'terran' ? 'terran' : id].icon} title={ORIGINS[id].short} sub={ORIGINS[id].desc} value={F.flagshipLook(game) === id ? '✓' : ''} onClick={() => { actions.setFlagshipLook(id); close(); }} />
+            ))}
           </List>
         </Sheet>
       )}

@@ -16,7 +16,8 @@
 // noch für Bodeneinsätze im Galaxiekrieg und für Lager/Missionen, nicht mehr im Orbitkampf.
 import { levelMult, frontierReward, regionCleared } from './engine.js';
 import { WORLD } from './data.js';
-import { CRUISER_TYPES, cruiserTypeDef, typeMods } from './shipData.js';
+import { CRUISER_TYPES, cruiserTypeDef, typeMods, FLEET_LOOKS } from './shipData.js';
+export { FLEET_LOOKS };
 
 export const FLAGSHIP_NAME = 'Outlander';
 
@@ -99,6 +100,13 @@ export const isFleetMode = (state) => !!state?.flagship;
 export function getFlagship(state) {
   const f = state.flagship ?? newFlagship();
   return { ...f, type: CRUISER_TYPES[f.type] ? f.type : 'line', sys: { ...newFlagship().sys, ...(f.sys ?? {}) }, escorts: f.escorts ?? [] };
+}
+
+// Flottenlook (rein optisch, gratis): Schiffsbilder der Fraktion, die Werte ändert er nicht.
+export const flagshipLook = (state) => (FLEET_LOOKS.includes(state?.flagship?.look) ? state.flagship.look : 'terran');
+export function setFlagshipLook(state, look) {
+  if (!state.flagship || !FLEET_LOOKS.includes(look) || flagshipLook(state) === look) return state;
+  return { ...state, flagship: { ...state.flagship, look } };
 }
 
 const put = (state, f) => ({ ...state, flagship: f });

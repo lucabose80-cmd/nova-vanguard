@@ -1,6 +1,14 @@
-export const APP_VERSION = '0.9.176';
+export const APP_VERSION = '0.9.177';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.177',
+    date: '2026-12-19',
+    changes: [
+      'Raumkampf: Die Gegner fliegen jetzt als eigene Schiffe, im selben handgezeichneten Stil wie deine Flotte. Jedes Gebiet hat seine Familie: Plünderer (rostige Flickschiffe), Kristall (blau-goldene Splitterschiffe), Brut (grüne Bioschiffe), Asche (glühende Tempelschiffe) und Fabrik (graue Maschinenschiffe), je klein, groß und als Boss-Flaggschiff. Am schmalen Handy ragt der Boss nicht mehr in deinen Verband.',
+      'Flottenlook vorbereitet: Kreuzer und Begleiter lassen sich später im Stil einer Fraktion zeigen (Pille Kreuzer, Weiteres, Flottenlook, gratis, nur optisch).',
+    ],
+  },
   {
     version: '0.9.176',
     date: '2026-12-19',
