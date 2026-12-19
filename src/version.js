@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.169';
+export const APP_VERSION = '0.9.170';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.170',
+    date: '2026-12-19',
+    changes: [
+      'Raumkampf: Aufstellung neu berechnet, das Hauptschiff bleibt immer im Bild. Die Szene kann mehrere Verbände (Hauptschiff mit je eigenen Begleitern, z. B. bei Angriffen) und eine kurze Variante für normale Quests zeigen. Die Testseite hat Knöpfe dafür und zeigt ihre Versionsnummer.',
+    ],
+  },
   {
     version: '0.9.169',
     date: '2026-12-19',

@@ -261,6 +261,7 @@ Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16:
 - Owner-Vorgaben: Fokus Raumkampf, KEINE Charaktere/Porträts im Raumkampf (Klassen lösen unsichtbar Bordsysteme aus: `spaceCombatFx.js` STATIONS), Bodenkampf später gar nicht mehr zeigen, Bodeninvasionen über Landungsschiffe (Armeen unsichtbar, höchstens Fahrzeuge), nur bestimmte Kreuzertypen mit Enterschiffen/Planeteneinnahme. Konzept: Memory space-combat-concept.md.
 - Testseite `raumkampf.html` (+ `src/raumkampf/main.jsx`, 0.9.168): SpaceCombat mit simuliertem Kampf ohne Spielstand; wird mit gebaut und als eigenes Artifact (Bilder als einzelne Dateien) zum Testen am Handy veröffentlicht.
 - Kamera (0.9.169): Maßstab = min(Höhe/320, Breite/360), Kampfzone hochkant mittig; MIN_W 360 in `SpaceCombat.jsx` muss Kreuzer + Begleiter + Gegner fassen.
+- Aufstellung (0.9.170): `src/pixel/space/spaceLayout.js` (getestet) – `SpaceCombat` nimmt `fleets` (1-3 Hauptschiffe, je mit zwei Begleitern, gestaffelt) und `short` (kurze Quest-Variante, nur Hauptschiff). Im Spiel noch fest 1 Verband; Anbindung an Flotten-/Angriffsdaten und Quests ist offen (Owner-Wunsch: mehrere Hauptschiffe bei Angriffen).
 - Offen für Etappe 2+: Schiffe je Fraktion/Klasse (Jäger, Bomber, Zerstörer, Fregatte aus `shipData.js`), Kreuzertyp-Rollen (Entern, Planeten einnehmen), Landungsschiffe, Gegner/Bosse als Schiffe, Szene auch für Galaxiekrieg/Stationsangriffe.
 
 ## 4. Wichtige Dateien
@@ -393,3 +394,4 @@ Noch offen:
 - 2026-12-18 (0.9.167): Raumkampf-Szene hinter Options-Schalter (Etappe 1), siehe 3.21.
 - 2026-12-18 (0.9.168): Raumkampf-Testseite `raumkampf.html`, siehe 3.21.
 - 2026-12-19 (0.9.169): Raumkampf-Kamera passt am Handy auf die ganze Szene, siehe 3.21.
+- 2026-12-19 (0.9.170): Raumkampf-Aufstellung (mehrere Verbände, kurze Variante), siehe 3.21.
