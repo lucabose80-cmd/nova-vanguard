@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import * as G from '../game/engine.js';
 import PixelBattle from '../pixel/PixelBattle.jsx';
 import SpaceCombat from '../pixel/SpaceCombat.jsx';
+import { fleetFromGame } from '../pixel/space/fleetView.js';
 import { spaceCombatEnabled, onSpaceCombatSetting } from '../pixel/space/spaceCombatSetting.js';
 import Bar from './Bar.jsx';
 import BossIntel from './BossIntel.jsx';
@@ -75,7 +76,7 @@ export default function BattlePanel({ game, actions }) {
       <Bar value={wave} max={zone.waves} kind="wave" />
 
       <div className={`arena ${recovering ? 'recovering' : ''}`}>
-        {space ? <SpaceCombat game={game} /> : <PixelBattle game={game} />}
+        {space ? <SpaceCombat game={game} fleet={fleetFromGame(game)} /> : <PixelBattle game={game} />}
         <div className="scene-hud">
           <div className="enemy-name">
             {b.enemy.boss && <span className="boss-tag">BOSS</span>} {b.enemy.name}

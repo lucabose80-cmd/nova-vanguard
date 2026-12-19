@@ -2,22 +2,23 @@ import { useEffect, useRef } from 'react';
 import { startLoop } from './sceneLoop.js';
 import { teamMembers } from '../game/engine.js';
 import { bez, stationFor } from './space/spaceCombatFx.js';
-import { layoutFleets, ZONE_H, MIN_W } from './space/spaceLayout.js';
+import { layoutFleets, ZONE_H, MIN_W, SHIP_IMAGES } from './space/spaceLayout.js';
 
-// Raumkampf-Szene (Etappe 1): zeigt den laufenden Kampf als Schiffsgefecht im Orbit. Die Spiellogik bleibt unverändert,
+// Raumkampf-Szene: zeigt den laufenden Kampf als Schiffsgefecht im Orbit. Die Spiellogik bleibt unverändert,
 // Gegner und Trefferpunkte kommen aus game.battle. Keine Charaktere im Bild (Owner-Vorgabe): die Klassen der Truppe
 // lösen unsichtbar Bordsysteme (Railgun, Salve, Schildstoß ...) aus.
+// Eigene Verbände: je Hauptschiff (Kreuzertyp) passende Begleitschiffe, die aus dem Hauptschiff starten und zurückkehren.
 const H = ZONE_H; // logische Höhe der Kampfzone (MIN_W: darauf passt Verband + Gegner, auch hochkant am Handy)
 const BASE = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/');
-const IMG = { bg: 'raumschiff-bg', kreuzer: 'raumschiff-kreuzer', eskorte: 'raumschiff-eskorte', raider: 'raumschiff-raider' };
 const TEAM = '#ff3b4a';
 const SH = '#4fd8ff';
 const EN = '#ffae3a';
 const R = (a, b) => a + Math.random() * (b - a);
 const MAX_CREW = 6; // höchstens so viele Bordsysteme gleichzeitig
+const DEFAULT_FLEET = [{ type: 'line' }];
 
-/** fleets: Zahl der Hauptschiffe (je mit eigenen Begleitern, 1-3), short: kurze Variante für normale Quests (nur Hauptschiff). */
-export default function SpaceCombat({ game, fleets = 1, short = false }) {
+export default function SpaceCombat({ game, fleet = DEFAULT_FLEET, short = false }) {
+  const fleetKey = JSON.stringify(fleet);
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
   const gameRef = useRef(game);
@@ -28,9 +29,9 @@ export default function SpaceCombat({ game, fleets = 1, short = false }) {
     const cx = canvas.getContext('2d');
     const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const IM = {};
-    for (const [k, f] of Object.entries(IMG)) {
+    for (const k of SHIP_IMAGES) {
       const i = new Image();
-      i.src = `${BASE}art/h2/${f}.webp`;
+      i.src = `${BASE}art/h2/raumschiff-${k}.webp`;
       IM[k] = i;
     }
     const ok = (k) => IM[k] && IM[k].complete && IM[k].naturalWidth > 0;
@@ -49,13 +50,18 @@ export default function SpaceCombat({ game, fleets = 1, short = false }) {
       W = dw / scale;
       VH = dh / scale;
       oy = Math.max(0, (VH - H) / 2);
-      const l = layoutFleets(W, { fleets, short });
-      me.forEach((s, i) => { s.x = l[i].x; s.y = l[i].y; s.w = l[i].w; });
+      const l = layoutFleets(W, fleet, { short });
+      me.forEach((s, i) => { const o = l[i]; s.w = o.w; if (s.role === 'flag') { s.x = o.x; s.y = o.y; } else { s.sx = o.sx; s.sy = o.sy; } });
     };
 
-    const me = layoutFleets(W, { fleets, short });
-    const flags = () => me.filter((x) => x.img === 'kreuzer');
-    const escs = () => { const e = me.filter((x) => x.img === 'eskorte'); return e.length ? e : me; };
+    const me = layoutFleets(W, fleet, { short });
+    // Begleiter starten aus dem Hauptschiff: erst angedockt, dann im Wechsel Einsatz - Rückkehr - Start
+    me.forEach((s, i) => { if (s.role === 'esc') { s.state = 'docked'; s.tm = 0.3 + i * 0.45; s.sc = 0.3; s.al = 0; const f = me.find((x) => x.role === 'flag' && x.fleet === s.fleet); s.x = f.x; s.y = f.y; } else { s.sc = 1; s.al = 1; } });
+    const flagOf = (s) => me.find((x) => x.role === 'flag' && x.fleet === s.fleet);
+    const seen = (s) => s.role === 'flag' || (s.state === 'out' && s.sc > 0.7);
+    const visible = () => me.filter(seen);
+    const flags = () => me.filter((x) => x.role === 'flag');
+    const escs = () => { const e = me.filter((x) => x.role === 'esc' && x.msl && seen(x)); return e.length ? e : visible(); };
     const pick = (a) => a[Math.floor(Math.random() * a.length)];
     let foe = null;
     let fx = [];
@@ -69,8 +75,9 @@ export default function SpaceCombat({ game, fleets = 1, short = false }) {
     const stars = Array.from({ length: 60 }, () => [R(0, 600), R(0, H), R(0.3, 1.2)]);
     const crewTimers = {};
 
-    const h = (s) => (ok(s.img) ? (s.w * IM[s.img].naturalHeight) / IM[s.img].naturalWidth : s.w * 0.5);
-    const shipPt = (s, u, v) => [s.x + u * s.w, s.y + v * h(s) + Math.sin(t * 1.3 + s.ph) * 3];
+    const h = (s) => (ok(s.img) ? (s.w * IM[s.img].naturalHeight) / IM[s.img].naturalWidth : s.w * 0.4);
+    const shipPt = (s, u, v) => [s.x + u * s.w * (s.sc ?? 1), s.y + v * h(s) * (s.sc ?? 1) + Math.sin(t * 1.3 + s.ph) * 3];
+    const hangarPt = (f) => [f.x + f.hangar[0] * f.w, f.y + f.hangar[1] * h(f)];
     const hitPt = () => [foe.x + R(-0.3, 0.3) * foe.w, foe.y + R(-0.2, 0.2) * h(foe) + Math.sin(t * 1.1 + foe.ph) * 3];
     const spark = (x, y, c, n = 8) => { for (let i = 0; i < (reduce ? 3 : n); i++) { const a = R(0, 6.28); const v = R(40, 120); fx.push({ k: 'deb', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: R(0.2, 0.45), c, r: R(0.8, 1.8) }); } };
     const boom = (x, y, s) => {
@@ -79,15 +86,15 @@ export default function SpaceCombat({ game, fleets = 1, short = false }) {
     };
     const laser = (s, g, c, wd) => { if (!foe || foe.dead || foe.x > W) return; const a = shipPt(s, g[0], g[1]); const b = hitPt(); fx.push({ k: 'beam', a, b, c, wd, l: 0.24, L: 0.24 }); spark(b[0], b[1], c); };
     const missile = (s, n = 1) => { for (let i = 0; i < n; i++) fx.push({ k: 'msl', a: shipPt(s, 0.35, 0), delay: i * 0.12, p: 0, sp: R(1.1, 1.5), tr: [], off: [R(40, 90), R(-70, 70)] }); };
-    const foeShot = () => { const s = pick(me); fx.push({ k: 'bolt', a: [foe.x - foe.w * 0.42, foe.y], b: shipPt(s, R(-0.1, 0.35), R(-0.2, 0.2)), p: 0, s }); };
+    const foeShot = () => { const s = pick(visible()); fx.push({ k: 'bolt', a: [foe.x - foe.w * 0.42, foe.y], b: shipPt(s, R(-0.1, 0.35), R(-0.2, 0.2)), p: 0, s }); };
 
     const stationFx = {
-      pulse: () => { shield = 1; for (const s of me) fx.push({ k: 'pulse', s, l: 0.7 }); },
+      pulse: () => { shield = 1; for (const s of flags()) fx.push({ k: 'pulse', s, l: 0.7 }); },
       rail: () => { if (!foe || foe.dead) return; const a = shipPt(pick(flags()), 0.55, -0.05); const b = hitPt(); fx.push({ k: 'beam', a, b, c: '#fff', wd: 6, l: 0.45, L: 0.45 }); boom(b[0], b[1], 0.4); },
       salvo: () => { for (const e of escs()) missile(e, 4); },
-      burst: () => { const f = pick(flags()); for (let i = 0; i < 5; i++) setTimeout(() => laser(f, f.guns[i % 3], '#ffd27a', 3), i * 90); },
+      burst: () => { const f = pick(flags()); for (let i = 0; i < 5; i++) setTimeout(() => laser(f, f.guns[i % f.guns.length], '#ffd27a', 3), i * 90); },
       fighters: () => { if (!foe || foe.dead) return; for (let i = 0; i < 3; i++) fx.push({ k: 'jet', a: shipPt(pick(flags()), 0.4, 0), p: -i * 0.15, sp: 0.8, y: R(-50, 50), l: 9 }); },
-      repair: () => { hull = Math.min(1, hull + 0.3); for (const s of me) spark(...shipPt(s, R(-0.2, 0.3), 0), '#7ee08a', 6); },
+      repair: () => { hull = Math.min(1, hull + 0.3); for (const s of visible()) spark(...shipPt(s, R(-0.2, 0.3), 0), '#7ee08a', 6); },
     };
 
     const spawnFoe = (e) => {
@@ -126,7 +133,7 @@ export default function SpaceCombat({ game, fleets = 1, short = false }) {
       if (foe) { foe.x += (foe.tx - foe.x) * Math.min(1, dt * 1.6); foe.flash = Math.max(0, foe.flash - dt); }
       // Eigene Schiffe feuern. Der Gegner verliert dabei nur sichtbar Treffer, die echten Zahlen kommen aus dem Spiel.
       gunT -= dt;
-      if (gunT <= 0) { gunT = 0.32; const s = pick(me); laser(s, s.guns[Math.floor(R(0, s.guns.length))], TEAM, 2); }
+      if (gunT <= 0) { gunT = 0.32; const s = pick(visible()); laser(s, s.guns[Math.floor(R(0, s.guns.length))], TEAM, 2); }
       mslT -= dt;
       if (mslT <= 0 && foe && !foe.dead) { mslT = R(1.4, 2.6); missile(pick(escs())); }
       if (foe && !foe.dead && foe.x < W + 10) { foe.cd -= dt; if (foe.cd <= 0) { foe.cd = foe.big ? 0.45 : 0.7; foeShot(); } }
@@ -151,26 +158,48 @@ export default function SpaceCombat({ game, fleets = 1, short = false }) {
           f.x = q[0]; f.y = q[1]; f.tr.push([q[0], q[1], 0.5]);
           if (f.p >= 1) { f.l = 0; boom(f.b[0], f.b[1], 0.35); if (foe) foe.flash = 0.12; }
         }
-        if (f.k === 'bolt') { f.p += dt * 1.6; if (f.p >= 1) { f.l = 0; if (shield > 0.05) { shield = Math.max(0, shield - 0.06); fx.push({ k: 'ripple', s: f.s, x: f.b[0], y: f.b[1], l: 0.5 }); } else { hull = Math.max(0.1, hull - 0.04); spark(f.b[0], f.b[1], EN); f.s.flash = 0.12; } } }
+        if (f.k === 'bolt') { f.p += dt * 1.6; if (f.p >= 1) { f.l = 0; if (f.s.role === 'flag' && shield > 0.05) { shield = Math.max(0, shield - 0.06); fx.push({ k: 'ripple', s: f.s, x: f.b[0], y: f.b[1], l: 0.5 }); } else { hull = Math.max(0.1, hull - 0.04); spark(f.b[0], f.b[1], EN); f.s.flash = 0.12; } } }
         if (f.k === 'jet') { f.p += dt * f.sp; if (foe && !foe.dead && f.p > 0) { const q = bez(f.a, [(f.a[0] + foe.x) / 2, f.a[1] + f.y], [foe.x, foe.y], Math.min(1, f.p)); f.x = q[0]; f.y = q[1]; if (f.p >= 1) { f.l = 0; boom(foe.x, foe.y, 0.3); } } else if (f.p > 0) f.l = 0; }
         if (f.tr) for (const p of f.tr) p[2] -= dt;
       }
       fx = fx.filter((f) => f.l == null || f.l > 0);
-      for (const s of me) s.flash = Math.max(0, (s.flash || 0) - dt);
+      for (const s of me) {
+        s.flash = Math.max(0, (s.flash || 0) - dt);
+        if (s.role !== 'esc') continue;
+        const f = flagOf(s);
+        const hp = hangarPt(f);
+        let tx = f.x + s.sx + Math.sin(t * 0.7 + s.ph) * 4;
+        let ty = f.y + s.sy + Math.cos(t * 0.9 + s.ph) * 3;
+        s.tm -= dt;
+        if (s.state === 'docked') {
+          s.x = hp[0]; s.y = hp[1]; s.sc = 0.3; s.al = 0;
+          if (s.tm <= 0) { s.state = 'out'; s.tm = R(7, 11); fx.push({ k: 'deb', x: hp[0], y: hp[1], vx: 0, vy: 0, l: 0.5, c: '#ffd27a', r: 7 }); }
+        } else if (s.state === 'out') {
+          s.sc += (1 - s.sc) * Math.min(1, dt * 2.2); s.al = Math.min(1, s.al + dt * 3);
+          if (s.tm <= 0) { s.state = 'return'; s.tm = 4; }
+        } else {
+          tx = hp[0]; ty = hp[1]; s.sc += (0.3 - s.sc) * Math.min(1, dt * 1.6);
+          if (Math.hypot(s.x - hp[0], s.y - hp[1]) < 9 || s.tm <= 0) { s.state = 'docked'; s.tm = R(1, 2); fx.push({ k: 'deb', x: hp[0], y: hp[1], vx: 0, vy: 0, l: 0.4, c: '#ffd27a', r: 6 }); }
+        }
+        if (s.state !== 'docked') { const e = Math.min(1, dt * (s.state === 'return' ? 1.8 : 2.4)); s.x += (tx - s.x) * e; s.y += (ty - s.y) * e; if (s.state === 'return') s.al = Math.max(0.25, s.al - dt * 0.5); }
+      }
     };
 
     const drawShip = (s, flip, flash, tilt, back) => {
-      const hh = h(s);
+      const sc = s.sc ?? 1;
+      if (s.role === 'esc' && s.state === 'docked') return [s.y, h(s) * sc];
+      const ww = s.w * sc;
+      const hh = h(s) * sc;
       const y = s.y + Math.sin(t * 1.3 + (s.ph || 0)) * 3;
-      cx.save(); cx.translate(s.x, y); cx.rotate(tilt ?? Math.sin(t * 0.9 + (s.ph || 0)) * 0.025); if (flip) cx.scale(-1, 1);
+      cx.save(); cx.globalAlpha = s.al ?? 1; cx.translate(s.x, y); cx.rotate(tilt ?? Math.sin(t * 0.9 + (s.ph || 0)) * 0.025); if (flip) cx.scale(-1, 1);
       cx.globalCompositeOperation = 'lighter';
-      const ex = back ? s.w * 0.47 : -s.w * 0.5; const len = 12 + Math.sin(t * 30 + (s.ph || 0)) * 3;
+      const ex = back ? ww * 0.47 : -ww * 0.5; const len = (10 + Math.sin(t * 30 + (s.ph || 0)) * 3) * Math.min(1, 0.5 + ww / 120);
       const gr = cx.createLinearGradient(ex, 0, back ? ex + len * 2 : ex - len * 2, 0); gr.addColorStop(0, back ? '#ffb060' : '#ff6070'); gr.addColorStop(1, 'transparent');
       cx.fillStyle = gr; cx.beginPath(); cx.ellipse(back ? ex + len * 0.6 : ex - len * 0.6, hh * 0.05, len, hh * 0.09, 0, 0, 6.28); cx.fill();
       cx.globalCompositeOperation = 'source-over';
       if (ok(s.img)) {
-        cx.drawImage(IM[s.img], -s.w / 2, -hh / 2, s.w, hh);
-        if (flash > 0) { cx.globalAlpha = flash * 5; cx.globalCompositeOperation = 'lighter'; cx.drawImage(IM[s.img], -s.w / 2, -hh / 2, s.w, hh); cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1; }
+        cx.drawImage(IM[s.img], -ww / 2, -hh / 2, ww, hh);
+        if (flash > 0) { cx.globalAlpha = flash * 5; cx.globalCompositeOperation = 'lighter'; cx.drawImage(IM[s.img], -ww / 2, -hh / 2, ww, hh); cx.globalCompositeOperation = 'source-over'; }
       }
       cx.restore();
       return [y, hh];
@@ -190,8 +219,7 @@ export default function SpaceCombat({ game, fleets = 1, short = false }) {
       }
       for (const s of me) {
         const [y, hh] = drawShip(s, 0, s.flash || 0);
-        if (s.img === 'eskorte') { cx.font = '600 9px sans-serif'; cx.textAlign = 'center'; cx.fillStyle = '#9fd0ff'; cx.fillText('Begleiter', s.x, y + hh / 2 + 10); }
-        if (shield > 0.02) {
+        if (s.role === 'flag' && shield > 0.02) {
           cx.save(); cx.globalCompositeOperation = 'lighter';
           const rx = s.w * 0.62; const ry = hh * 0.95;
           const g = cx.createRadialGradient(s.x, y, ry * 0.3, s.x, y, rx); g.addColorStop(0, 'transparent'); g.addColorStop(0.85, `rgba(79,216,255,${0.05 * shield})`); g.addColorStop(1, `rgba(79,216,255,${0.22 * shield})`);
@@ -219,7 +247,7 @@ export default function SpaceCombat({ game, fleets = 1, short = false }) {
     let prev = 0;
     const stop = startLoop((now) => { const dt = Math.min(0.05, prev ? (now - prev) / 1000 : 0.016); prev = now; step(dt); draw(); });
     return () => { stop(); ro.disconnect(); };
-  }, [fleets, short]);
+  }, [fleetKey, short]);
 
   const b = game.battle;
   return (

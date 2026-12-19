@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.171';
+export const APP_VERSION = '0.9.172';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.172',
+    date: '2026-12-19',
+    changes: [
+      'Raumkampf: Jeder Kreuzertyp sieht anders aus (Linienkreuzer, Träger mit Flugdeck, Schlachtkreuzer mit schweren Türmen, Belagerungskreuzer mit Langstreckenkanone, Wachkreuzer mit Schildkuppeln). Neue handgezeichnete Bilder.',
+      'Begleitschiffe passen zum Kreuzer: Träger fliegt mit Jägern und Bomber, Schlachtkreuzer mit Zerstörern, Belagerung mit Bombern, Wache mit Fregatten. Sie starten aus dem Hauptschiff, kämpfen und kehren zum Auftanken zurück.',
+      'Kämpfe mit bis zu sechs Kreuzern gleichzeitig möglich. Im Spiel zeigt die Szene deine echten Kreuzer mit Typ und Begleitschiffen. Die Testseite hat Knöpfe für Typ und Anzahl.',
+    ],
+  },
   {
     version: '0.9.171',
     date: '2026-12-19',

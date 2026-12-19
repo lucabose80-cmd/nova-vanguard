@@ -1,28 +1,77 @@
 // Aufstellung der eigenen Schiffe in der Raumkampf-Szene (reine Geometrie, getestet).
-// Ein Verband = ein Hauptschiff mit eigenen Begleitern. Mehrere Verbände (Angriff mit mehreren Hauptschiffen)
-// werden untereinander gestaffelt und verkleinert; die kurze Variante (normale Quest) zeigt nur das Hauptschiff.
+// Ein Verband = ein Hauptschiff (Kreuzertyp aus shipData CRUISER_TYPES) mit passenden Begleitschiffen, die aus dem
+// Hauptschiff starten und zurückkehren. Mehrere Verbände (Angriffe) stehen gestaffelt, bis zu sechs in zwei Spalten.
+// Die kurze Variante (normale Quest) zeigt nur ein Hauptschiff ohne Begleiter.
+import { CRUISER_TYPE_IDS } from '../../game/shipData.js';
+
 export const ZONE_H = 320; // logische Höhe der Kampfzone
 export const MIN_W = 360; // logische Mindestbreite der Szene
-const SCALE = { 1: 1, 2: 0.72, 3: 0.56 };
-const GUNS = [[0.12, -0.33], [0.42, -0.22], [0.55, -0.05]];
+export const MAX_FLEETS = 6;
 
-/** @param {number} W sichtbare logische Breite (>= MIN_W) @param {{fleets?:number, escorts?:number, short?:boolean}} o */
-export function layoutFleets(W, { fleets = 1, escorts = 2, short = false } = {}) {
-  const n = Math.max(1, Math.min(3, Math.round(fleets)));
-  const k = SCALE[n];
-  const usable = ZONE_H - 20; // unten etwas Luft
+/** bildschlüssel -> Datei raumschiff-<schlüssel>.webp (Linienkreuzer = vorhandener Kreuzer) */
+export const cruiserImg = (type) => (type && type !== 'line' ? `kreuzer-${type}` : 'kreuzer');
+export const escortImg = (cls) => `schiff-${cls}`;
+export const SHIP_IMAGES = ['bg', 'raider', 'kreuzer', ...CRUISER_TYPE_IDS.filter((t) => t !== 'line').map((t) => `kreuzer-${t}`), ...['fighter', 'bomber', 'destroyer', 'frigate'].map(escortImg)];
+
+/** Begleitschiffe je Kreuzertyp (Träger: viele Jäger, Schlacht: Zerstörer, Belagerung: Bomber, Wache: Fregatten). */
+export const ESCORTS_BY_TYPE = {
+  line: ['fighter', 'frigate'],
+  carrier: ['fighter', 'fighter', 'bomber', 'fighter'],
+  battle: ['destroyer', 'destroyer'],
+  siege: ['bomber', 'bomber', 'destroyer'],
+  guard: ['frigate', 'frigate', 'fighter'],
+};
+// Breite der Begleiter in logischen Einheiten (bei k = 1)
+const ESC_W = { fighter: 50, bomber: 56, destroyer: 70, frigate: 66 };
+// Mündungs-/Geschützpunkte (u, v) relativ zur Bildbreite/-höhe, von der Mitte aus
+const GUNS = {
+  kreuzer: [[0.12, -0.33], [0.42, -0.22], [0.55, -0.05]],
+  'kreuzer-carrier': [[0.1, -0.25], [0.4, -0.2]],
+  'kreuzer-battle': [[0.0, -0.32], [0.18, -0.3], [0.36, -0.28]],
+  'kreuzer-siege': [[0.5, -0.05], [0.3, -0.25]],
+  'kreuzer-guard': [[-0.2, -0.3], [0.1, -0.25], [0.3, -0.2]],
+  'schiff-fighter': [[0.45, 0.05]],
+  'schiff-bomber': [[0.15, -0.3]],
+  'schiff-destroyer': [[0.25, -0.35], [-0.3, -0.3]],
+  'schiff-frigate': [[0.1, -0.35], [0.3, -0.3]],
+};
+export const gunsOf = (img) => GUNS[img] ?? GUNS.kreuzer;
+// Plätze der Begleiter relativ zum Hauptschiff (bei k = 1): vorn/hinten, oben/unten
+const SLOTS = [[-26, -88], [-26, 76], [56, -96], [66, 84]];
+const HANGAR = [0.1, 0.1]; // Startluke (u, v) am Hauptschiff
+
+/** Verbandsliste aus Zahl (Testseite): Typen reihum ab `type`. */
+export function makeFleet(n, type = 'line') {
+  const start = Math.max(0, CRUISER_TYPE_IDS.indexOf(type));
+  return Array.from({ length: Math.max(1, Math.min(MAX_FLEETS, n)) }, (_, i) => ({ type: CRUISER_TYPE_IDS[(start + i) % CRUISER_TYPE_IDS.length] }));
+}
+
+/** @param {number} W sichtbare logische Breite (>= MIN_W) @param {{type?:string, escorts?:string[]}[]} fleet @param {{short?:boolean}} o */
+export function layoutFleets(W, fleet = [{ type: 'line' }], { short = false } = {}) {
+  const list = (fleet.length ? fleet : [{ type: 'line' }]).slice(0, MAX_FLEETS);
+  const n = short ? 1 : list.length;
+  const cols = n > 3 ? 2 : 1;
+  const rows = Math.ceil(n / cols);
+  const k = n === 1 ? 1 : rows === 2 ? 0.72 : 0.56 - (cols === 2 ? 0.06 : 0);
+  const usable = ZONE_H - 20;
   const ships = [];
   for (let i = 0; i < n; i++) {
-    const yc = short ? ZONE_H * 0.5 : (usable * (i + 0.5)) / n + 6;
+    const col = cols === 1 ? 0 : i % 2;
+    const row = cols === 1 ? i : Math.floor(i / 2);
+    const yc = short ? ZONE_H * 0.5 : (usable * (row + 0.5)) / rows + 6 + (cols === 2 && col === 1 ? 16 : 0);
     const w = 170 * k;
-    const xF = Math.max(0.28 * Math.min(W, 420), 14 + w / 2); // Hauptschiff nie über den linken Rand
-    ships.push({ img: 'kreuzer', fleet: i, x: xF, y: yc, w, ph: i * 2.3, guns: GUNS });
+    const x0 = Math.max(0.28 * Math.min(W, 420), 14 + w / 2);
+    const xF = cols === 1 ? x0 : 14 + w / 2 + 10 + col * 96;
+    const spec = list[i];
+    const img = cruiserImg(spec.type);
+    ships.push({ role: 'flag', img, fleet: i, x: xF, y: yc, w, ph: i * 2.3, guns: gunsOf(img), hangar: HANGAR });
     if (short) continue;
-    const ne = Math.min(2, escorts);
-    for (let j = 0; j < ne; j++) {
-      const up = j === 0;
-      ships.push({ img: 'eskorte', fleet: i, x: xF - 22 * k, y: yc + (n === 1 ? (up ? -92 : 78) : (up ? -66 : 62)) * k, w: (up ? 74 : 66) * k, ph: 1.7 + j * 1.4 + i, guns: [[0.3, -0.05]], msl: 1 });
-    }
+    const esc = (spec.escorts ?? ESCORTS_BY_TYPE[spec.type ?? 'line'] ?? ESCORTS_BY_TYPE.line).slice(0, n > 3 ? 2 : 4);
+    esc.forEach((cls, j) => {
+      const [dx, dy] = SLOTS[j];
+      const eimg = escortImg(cls);
+      ships.push({ role: 'esc', cls, img: eimg, fleet: i, x: xF + dx * k, y: yc + dy * k, w: ESC_W[cls] * k, sx: dx * k, sy: dy * k, ph: 1.7 + j * 1.4 + i, guns: gunsOf(eimg), hangar: HANGAR, msl: cls === 'bomber' || cls === 'destroyer' });
+    });
   }
   return ships;
 }

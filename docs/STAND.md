@@ -263,6 +263,7 @@ Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16:
 - Kamera (0.9.169): Maßstab = min(Höhe/320, Breite/360), Kampfzone hochkant mittig; MIN_W 360 in `SpaceCombat.jsx` muss Kreuzer + Begleiter + Gegner fassen.
 - Aufstellung (0.9.170): `src/pixel/space/spaceLayout.js` (getestet) – `SpaceCombat` nimmt `fleets` (1-3 Hauptschiffe, je mit zwei Begleitern, gestaffelt) und `short` (kurze Quest-Variante, nur Hauptschiff). Im Spiel noch fest 1 Verband; Anbindung an Flotten-/Angriffsdaten und Quests ist offen (Owner-Wunsch: mehrere Hauptschiffe bei Angriffen).
 - Lehre (0.9.171): Die Zeichenfläche von `SpaceCombat` setzt ihre CSS-Größe selbst (inline 100 %). Ohne `ui-kampf.css` (Testseite) wurde sie mit Pixelgröße angezeigt und am Handy (dpr 2-3) stark gezoomt. Handy-Prüfung immer mit `deviceScaleFactor` 3 und `isMobile`.
+- Kreuzertypen und Begleiter (0.9.172): 8 neue Schiffsbilder (`tools/imagegen/schiffe.mjs` + `schiffe_build.py` -> `public/art/h2/raumschiff-<kreuzer-typ|schiff-klasse>.webp`, `raumschiff.json`; ~0,35 $, Anker = Pilot-Kreuzer, Bug nach rechts). `spaceLayout.js`: `ESCORTS_BY_TYPE`, Verbände bis 6 (zwei Spalten ab 4), `fleetView.js` liest echte Kreuzer (`fleet.cruisers`, Typ + `escortsOf`). `SpaceCombat` (Prop `fleet`): Begleiter wechseln angedockt/Start/Einsatz/Rückkehr am Hauptschiff (Träger-Prinzip), Schilde nur an Hauptschiffen. Gegnerschiffe noch ein Bild (Raider).
 - Offen für Etappe 2+: Schiffe je Fraktion/Klasse (Jäger, Bomber, Zerstörer, Fregatte aus `shipData.js`), Kreuzertyp-Rollen (Entern, Planeten einnehmen), Landungsschiffe, Gegner/Bosse als Schiffe, Szene auch für Galaxiekrieg/Stationsangriffe.
 
 ## 4. Wichtige Dateien
@@ -397,3 +398,4 @@ Noch offen:
 - 2026-12-19 (0.9.169): Raumkampf-Kamera passt am Handy auf die ganze Szene, siehe 3.21.
 - 2026-12-19 (0.9.170): Raumkampf-Aufstellung (mehrere Verbände, kurze Variante), siehe 3.21.
 - 2026-12-19 (0.9.171): Raumkampf-Testseite Zoom-Fehler am Handy behoben, siehe 3.21.
+- 2026-12-19 (0.9.172): Raumkampf mit Kreuzertypen, passenden Begleitern (Start/Rückkehr), bis 6 Kreuzer, siehe 3.21.
