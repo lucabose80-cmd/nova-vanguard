@@ -12,9 +12,12 @@
 //
 // Gespeichert in state.expeditions (laufende Missionen, Feldname aus Kompatibilität) und state.base.
 import { frontierReward, isAway, generateCandidate, canJoinTeam, garage, setVehicle, vehicleCount, vehiclesOnMission, armyList, rosterCapacity, regionCleared, charStats } from './engine.js';
-import { isGarrisoned, anchorBoss } from './war.js';
+import { isGarrisoned, anchorBoss, winChance } from './war.js';
 import { squadSide, aiSide, clash, sidePower } from './warCombat.js';
 import { WORLD, VEHICLES } from './data.js';
+import { isFleetMode, getFlagship, ESCORTS } from './flagship.js';
+import * as BK from './barracks.js';
+import * as LD from './landing.js';
 
 const H = 3600;
 
@@ -58,14 +61,31 @@ export function nextTierHint(state) {
 }
 
 /** Frei in der Basis: nicht im Trupp, nicht in einer Kriegsgarnison, nicht auf Mission. */
-export const atBase = (state, charId) => !state.team.includes(charId) && !isGarrisoned(state, charId) && !isAway(state, charId);
+export const atBase = (state, charId) => (isFleetMode(state) ? freeCompanies(state).some((c) => c.id === charId) : !state.team.includes(charId) && !isGarrisoned(state, charId) && !isAway(state, charId));
+
+// ---------- Flottenmodus: Kompanien statt Figuren ----------
+// Im Flottenmodus (state.flagship) sind die Einheiten der Basis die Kompanien der Kaserne (barracks.js). Wache,
+// Verteidigung und Missionen laufen über sie; Missionsschiffe sind die Begleitschiffe des Outlander statt Fahrzeugen.
+// Soldaten (state.roster) zählen dort nicht mehr. Der alte Trupp-Pfad bleibt für Trupp-Spielstände.
+
+/** Kompanien, die gerade auf einer Mission sind. */
+export const missionIds = (state) => new Set((state.expeditions ?? []).flatMap((e) => e.crew ?? [e.charId]));
+/** Frei in der Basis: fertig ausgebildet, nicht im Träger, nicht in einer Garnison, nicht auf Mission. */
+export const freeCompanies = (state) => BK.readyCompanies(state).filter((c) => !c.loaded && !missionIds(state).has(c.id));
+/** Alle Kompanien, die die Basis im Ernstfall aufbieten könnte (auch auf Mission oder im Träger, nicht in Garnisonen). */
+const raidPool = (state) => BK.readyCompanies(state).filter((c) => !String(c.loaded ?? '').startsWith('g:'));
+const byLevel = (a, b) => (b.level ?? 1) - (a.level ?? 1);
+/** Einheiten der Basis: im Flottenmodus Kompanien, sonst Figuren. */
+export const baseUnits = (state) => (isFleetMode(state) ? BK.companies(state) : state.roster);
+/** Szene: Armeen sind unsichtbar, im Flottenmodus stehen keine Figuren auf Wache. */
+export const sceneGuards = (state) => (isFleetMode(state) ? [] : defenders(state));
 
 const power = (c) => charStats(c).atk * charStats(c).hp;
 /** Kreuzer-Besatzung ist dauerhaft abkommandiert: sie verteidigt die Basis nicht und bestimmt auch die Stärke der Angreifer nicht. */
 export const onCruiser = (state, charId) => (state.fleet?.cruisers ?? []).some((k) => k.crew?.includes(charId));
 
 /** Fest eingeteilte Wachen (nur freie Figuren zählen). */
-export const guardIds = (state) => (getBase(state).guards ?? []).filter((id) => state.roster.some((c) => c.id === id) && atBase(state, id));
+export const guardIds = (state) => (getBase(state).guards ?? []).filter((id) => baseUnits(state).some((c) => c.id === id) && atBase(state, id));
 export const isGuard = (state, charId) => guardIds(state).includes(charId);
 
 /**
@@ -74,6 +94,11 @@ export const isGuard = (state, charId) => guardIds(state).includes(charId);
  */
 export function defenders(state) {
   const n = baseTier(state).defenders;
+  if (isFleetMode(state)) {
+    const pinned = guardIds(state).map((id) => freeCompanies(state).find((c) => c.id === id)).filter(Boolean).slice(0, n);
+    const rest = freeCompanies(state).filter((c) => !pinned.includes(c)).sort(byLevel);
+    return [...pinned, ...rest].slice(0, n);
+  }
   const pinned = guardIds(state).map((id) => state.roster.find((c) => c.id === id)).slice(0, n);
   const rest = state.roster.filter((c) => atBase(state, c.id) && !pinned.includes(c)).sort((a, b) => power(b) - power(a));
   return [...pinned, ...rest].slice(0, n);
@@ -109,6 +134,24 @@ export const MISSIONS = {
   strike: { name: 'Luftschlag', icon: '🎯', vehicle: 'gunship', crew: [1, 2], hours: [3], desc: 'Kanonenboot bombardiert Gegnerlager: 12 Std. keine Überfälle auf die Basis.' },
 };
 export const MISSION_IDS = Object.keys(MISSIONS);
+
+/**
+ * Missionen im Flottenmodus: Kompanien fliegen mit einem Begleitschiff (ship = Klasse aus flagship.js ESCORTS, null = zu Fuß).
+ * Jede Klasse hat genau eine Mission. Das Schiff bleibt im Verband (kämpft weiter), ist aber für eine zweite Mission belegt.
+ * Der Schiffs-Level kürzt die Dauer wie früher der Fahrzeug-Level.
+ */
+export const FLEET_MISSIONS = {
+  recon: { name: 'Spähtrupp', icon: '🧭', ship: null, crew: [1, 1], hours: [1, 4, 8], desc: 'Eine Kompanie klärt zu Fuß auf: Credits.' },
+  supply: { name: 'Nachschubflug', icon: '📦', ship: 'frigate', crew: [1, 3], hours: [1, 4, 8], desc: 'Fregatte fliegt bis zu 3 Kompanien: Credits für alle, +10 % Ladung.' },
+  assault: { name: 'Vorstoß', icon: '💣', ship: 'bomber', crew: [2, 3], hours: [4], desc: 'Bomber setzt Sprengtrupps ab: der nächste Gebietsboss startet mit weniger Leben.' },
+  rescue: { name: 'Bergung', icon: '🆘', ship: 'fighter', crew: [1, 2], hours: [6], desc: 'Jäger birgt Versprengte: eine neue Kompanie schließt sich an (kostenlos, wenn die Kaserne Platz hat).' },
+  strike: { name: 'Luftschlag', icon: '🎯', ship: 'destroyer', crew: [1, 2], hours: [3], desc: 'Zerstörer bombardiert Gegnerlager: 12 Std. keine Überfälle auf die Basis.' },
+  calibrate: { name: 'Drill', icon: '🔆', ship: null, crew: [1, 3], hours: [3], desc: 'Gemeinsame Übung: jede teilnehmende Kompanie steigt eine Stufe auf (kostenlos).' },
+};
+export const FLEET_MISSION_IDS = Object.keys(FLEET_MISSIONS);
+/** Missionsarten des Spielstands (Flotte oder Trupp). */
+export const missionTable = (state) => (isFleetMode(state) ? FLEET_MISSIONS : MISSIONS);
+export const missionIdsOf = (state) => Object.keys(missionTable(state));
 const CREDITS_TYPES = ['recon', 'supply'];
 
 // Alte Expeditionswerte (Aufklärung). Playtest Runde 5: höchstens ~1/3 des Offline-Kampfeinkommens.
@@ -145,10 +188,12 @@ export const vehiclesAway = (state) => expList(state).map((e) => e.vehicle).filt
 
 /** Credits einer Figur auf einer Credit-Mission (Aufklärung-Formel). */
 export function expReward(state, charId, hours) {
-  const c = state.roster.find((x) => x.id === charId);
+  // Flottenmodus: Kompanie-Stufe 1-10 entspricht dem Figuren-Level 10-100
+  const c = isFleetMode(state) ? BK.companies(state).find((x) => x.id === charId) : state.roster.find((x) => x.id === charId);
   const opt = EXP_OPTIONS.find((o) => o.hours === hours);
   if (!c || !opt) return 0;
-  const formula = BASE_PER_HOUR * hours * opt.mult * (1 + Math.min(c.level, EXP_LEVEL_CAP) / 100) * frontierReward(state);
+  const lvl = isFleetMode(state) ? (c.level ?? 1) * 10 : c.level;
+  const formula = BASE_PER_HOUR * hours * opt.mult * (1 + Math.min(lvl, EXP_LEVEL_CAP) / 100) * frontierReward(state);
   // Deckel: höchstens ein Anteil des tatsächlichen Kampfeinkommens (gleitender Mittelwert). Die Formel allein
   // hing nur an der vordersten Zone und überholte das Einkommen eines festsitzenden Trupps um das Mehrfache.
   const cap = state.incomeAvg === undefined ? Infinity : EXP_INCOME_SHARE * state.incomeAvg * H * hours * opt.mult;
@@ -157,18 +202,30 @@ export function expReward(state, charId, hours) {
 
 const vehicleLevel = (state, id) => (id ? garage(state).owned[id] ?? 0 : 0);
 
-/** Missionsdauer in Stunden: Fahrzeug-Level kürzt (bis −36 %). */
+/** Begleitschiffe, die gerade auf Mission sind (Flottenmodus). */
+export const shipsAway = (state) => expList(state).map((e) => e.ship).filter(Boolean);
+/** Das beste freie Begleitschiff der Klasse (Flottenmodus) oder null. */
+export function freeShip(state, cls) {
+  if (!cls) return null;
+  const away = shipsAway(state);
+  return [...getFlagship(state).escorts].filter((e) => e.type === cls && !away.includes(e.id)).sort((a, b) => b.level - a.level)[0] ?? null;
+}
+/** Fahrzeug- bzw. Schiffs-Level der Mission. */
+const toolLevel = (state, m) => (isFleetMode(state) ? freeShip(state, m?.ship)?.level ?? 0 : vehicleLevel(state, m?.vehicle));
+const needsTool = (state, m) => (isFleetMode(state) ? !!m?.ship : !!m?.vehicle);
+
+/** Missionsdauer in Stunden: Fahrzeug- oder Schiffs-Level kürzt (bis −36 %). */
 export function missionHours(state, type, hours) {
-  const m = MISSIONS[type];
-  const lvl = vehicleLevel(state, m?.vehicle);
-  const cut = m?.vehicle ? Math.min(VEHICLE_MISSION.maxCut, VEHICLE_MISSION.perLevel * (lvl - 1)) : 0;
+  const m = missionTable(state)[type];
+  const lvl = toolLevel(state, m);
+  const cut = needsTool(state, m) ? Math.min(VEHICLE_MISSION.maxCut, VEHICLE_MISSION.perLevel * (lvl - 1)) : 0;
   return hours * (1 - cut);
 }
 
 /** Belohnung einer Mission: { credits, breach, recruit, shield }. */
 export function missionReward(state, type, crew, hours) {
-  const m = MISSIONS[type];
-  const lvl = vehicleLevel(state, m.vehicle);
+  const m = missionTable(state)[type];
+  const lvl = toolLevel(state, m);
   if (type === 'recon') return { credits: expReward(state, crew[0], hours) };
   if (type === 'supply') {
     const each = crew.map((id) => expReward(state, id, hours)).sort((a, b) => b - a);
@@ -189,8 +246,9 @@ export function missionReward(state, type, crew, hours) {
 
 /** Warum eine Mission gerade nicht startet (null = geht). */
 export function missionBlock(state, type, crew) {
-  const m = MISSIONS[type];
+  const m = missionTable(state)[type];
   if (!m) return 'Unbekannt';
+  if (isFleetMode(state)) return fleetMissionBlock(state, type, m, crew);
   if (expList(state).length >= missionSlots(state)) return 'Alle Missionsplätze belegt';
   if (CREDITS_TYPES.includes(type) && expList(state).filter((e) => CREDITS_TYPES.includes(e.type ?? 'recon')).length >= CREDIT_SLOTS) return `Höchstens ${CREDIT_SLOTS} Credit-Missionen`;
   if (m.vehicle) {
@@ -205,17 +263,42 @@ export function missionBlock(state, type, crew) {
   return null;
 }
 
+function fleetMissionBlock(state, type, m, crew) {
+  if (expList(state).length >= missionSlots(state)) return 'Alle Missionsplätze belegt';
+  if (CREDITS_TYPES.includes(type) && expList(state).filter((e) => CREDITS_TYPES.includes(e.type ?? 'recon')).length >= CREDIT_SLOTS) return `Höchstens ${CREDIT_SLOTS} Credit-Missionen`;
+  if (m.ship) {
+    const cls = ESCORTS[m.ship];
+    if (!getFlagship(state).escorts.some((e) => e.type === m.ship)) return `${cls.icon} ${cls.name} fehlt`;
+    if (!freeShip(state, m.ship)) return `${cls.icon} schon unterwegs`;
+  }
+  if (type === 'assault' && getBase(state).breach > 0) return 'Bresche liegt schon bereit';
+  if (type === 'rescue') {
+    if (!BK.hasBarracks(state)) return 'Erst die Kaserne bauen';
+    if (BK.companies(state).length + expList(state).filter((e) => e.type === 'rescue').length >= BK.slotCount(state)) return 'Kaserne voll';
+  }
+  if (!crew || crew.length < m.crew[0]) return `Mindestens ${m.crew[0]} Kompanie${m.crew[0] > 1 ? 'n' : ''}`;
+  if (crew.length > m.crew[1] || new Set(crew).size !== crew.length) return 'Zu viele Kompanien';
+  if (!crew.every((id) => atBase(state, id))) return 'Kompanie nicht frei';
+  return null;
+}
+
 /** Freie Figuren für eine Mission, beste zuerst (Vorschlag im Sheet). */
 export function suggestCrew(state, type) {
-  const m = MISSIONS[type];
+  const m = missionTable(state)[type];
+  if (isFleetMode(state)) return freeCompanies(state).filter((c) => !isGuard(state, c.id)).sort(byLevel).slice(0, m.crew[1]).map((c) => c.id);
   return state.roster.filter((c) => atBase(state, c.id) && !isGuard(state, c.id)).sort((a, b) => b.level - a.level).slice(0, m.crew[1]).map((c) => c.id);
 }
 
 export function sendMission(state, type, crew, hours, now = state.lastTick ?? Date.now()) {
-  const m = MISSIONS[type];
+  const m = missionTable(state)[type];
   if (!m || !m.hours.includes(hours) || missionBlock(state, type, crew)) return state;
   const reward = missionReward(state, type, crew, hours);
   let s = state;
+  if (isFleetMode(state)) {
+    const ship = freeShip(state, m.ship);
+    const e = { type, charId: crew[0], crew, ship: ship?.id ?? null, shipType: m.ship, start: now, hours: missionHours(state, type, hours), reward: reward.credits ?? 0, effect: reward };
+    return { ...s, expeditions: [...expList(s), e] };
+  }
   // Fährt der eingesetzte Wagen los, fehlt er dem Trupp bis zur Rückkehr
   if (m.vehicle && garage(s).active === m.vehicle && vehicleCount(s, m.vehicle) - vehiclesOnMission(s, m.vehicle) <= 1) s = setVehicle(s, null);
   const e = { type, charId: crew[0], crew, vehicle: m.vehicle, start: now, hours: missionHours(state, type, hours), reward: reward.credits ?? 0, effect: reward };
@@ -253,6 +336,18 @@ export function claimExpedition(state, index, now = state.lastTick ?? Date.now()
   if (fx.retreat) base.retreat = 1;
   if (fx.discount) base.discount = Math.max(base.discount ?? 0, fx.discount);
   s = { ...s, base };
+  if (isFleetMode(s)) {
+    if (fx.levels) {
+      const b = BK.getBarracks(s);
+      s = { ...s, barracks: { ...b, companies: b.companies.map((c) => (crewOf(e).includes(c.id) && c.level < BK.MAX_COMPANY_LEVEL ? { ...c, level: c.level + fx.levels } : c)) } };
+    }
+    if (fx.speed) s = { ...s, expeditions: expList(s).map((x) => ({ ...x, start: x.start - fx.speed * H * 1e3 })) };
+    if (fx.recruit !== undefined) {
+      const g = BK.grantCompany(s, rng);
+      if (g) s = { ...g, stats: { ...g.stats, rescued: (g.stats?.rescued ?? 0) + 1 } };
+    }
+    return s;
+  }
   if (fx.levels) {
     s = { ...s, roster: s.roster.map((c) => (crewOf(e).includes(c.id) && c.level < EXP_LEVEL_CAP ? { ...c, level: c.level + fx.levels } : c)) };
     s = { ...s, team: s.team };
@@ -280,7 +375,7 @@ export function claimExpedition(state, index, now = state.lastTick ?? Date.now()
  * als Anteil der voll besetzten Basis (empty: Anteil des Trupps, wenn niemand außerhalb des Trupps ist). loot: Beute bei Abwehr in Kills der vordersten Zone.
  * plunder: Anteil der Credits aus zurückgekehrten, nicht abgeholten Missionen, den Plünderer mitnehmen. tierMult: Festung ruft stärkere Angreifer (die volle Besetzung wächst sonst davon). steal: Anteil der Credits auf der Hand, den sie bei einer Niederlage zusätzlich erbeuten.
  */
-export const RAID = { interval: 4 * H, relative: 1.2, empty: 0.15, roll: [0.85, 1.15], steep: 1.2, loot: 25, plunder: 0.7, steal: 0.04, tierMult: [1, 1, 1.8], logSize: 5 };
+export const RAID = { interval: 4 * H, relative: 1.2, empty: 0.15, roll: [0.85, 1.15], steep: 1.2, approachBonus: 0.02, fleetRelative: 1.0, loot: 25, plunder: 0.7, steal: 0.04, tierMult: [1, 1, 1.8], logSize: 5 };
 const RAID_FACTIONS = ['rust', 'swarm', 'iron'];
 export const raidsActive = (state) => baseLevel(state) >= 1;
 
@@ -298,6 +393,11 @@ export function raidFaction(state) {
  */
 export function raidPower(state) {
   const n = baseTier(state).defenders;
+  if (isFleetMode(state)) {
+    const pool = raidPool(state).sort(byLevel).slice(0, n);
+    if (!pool.length) return LD.rawPower(state, [{ level: 1 }]) * RAID.empty;
+    return LD.rawPower(state, pool) * RAID.fleetRelative * (RAID.tierMult[baseLevel(state)] ?? 1);
+  }
   const pool = state.roster
     .filter((c) => !state.team.includes(c.id) && !isGarrisoned(state, c.id) && !onCruiser(state, c.id))
     .sort((a, b) => charStats(b).atk * charStats(b).hp - charStats(a).atk * charStats(a).hp)
@@ -314,6 +414,15 @@ export function raidPower(state) {
  * damit eine halb besetzte Basis noch eine Chance hat. Liefert die Abwehrchance (0..1).
  */
 export function raidClash(state, power = raidPower(state)) {
+  if (isFleetMode(state)) {
+    const list = defenders(state);
+    if (!list.length) return { chance: 0, approachDmg: 0, defenders: 0 };
+    // Pioniere stärken die Stellungen (wie Garnison), der Anlauf-Beschuss und ein Begleitschiff im Hangar kommen dazu
+    const fx = BK.landingEffects(state, list);
+    const approach = 1 + RAID.approachBonus * baseTier(state).approach;
+    const def = LD.rawPower(state, list) * (1 + (fx.garrison ?? 0)) * approach * (1 + vehicleDefense(state));
+    return { chance: winChance(def, power), approachDmg: 0, defenders: list.length };
+  }
   const ids = defenders(state).map((c) => c.id);
   const def = squadSide(state, ids);
   const vd = vehicleDefense(state);
@@ -356,6 +465,11 @@ export function setDefenderVehicle(state, id) {
   return { ...state, base: { ...base, defender: id } };
 }
 export function vehicleDefense(state) {
+  if (isFleetMode(state)) {
+    // Ein Begleitschiff (das beste freie) deckt die Basis aus der Luft
+    const best = [...getFlagship(state).escorts].filter((e) => !shipsAway(state).includes(e.id)).sort((a, b) => b.level - a.level)[0];
+    return best ? Math.min(VEHICLE_DEFENSE.max, VEHICLE_DEFENSE.base + VEHICLE_DEFENSE.perLevel * best.level) : 0;
+  }
   const id = defenderVehicle(state);
   if (!id) return 0;
   return Math.min(VEHICLE_DEFENSE.max, VEHICLE_DEFENSE.base + VEHICLE_DEFENSE.perLevel * garage(state).owned[id]);

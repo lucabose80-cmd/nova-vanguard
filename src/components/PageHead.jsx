@@ -3,7 +3,7 @@ export const PAGE_INFO = {
   crew: { icon: '👥', title: 'Crew', sub: 'Deine Kämpfer verbessern und ins Team setzen' },
   kreuzer: { icon: '🚀', title: 'Kreuzer', sub: 'Geschütze, Rumpf und Begleiter aufrüsten, Bordsysteme reparieren' },
   werft: { icon: '🛠️', title: 'Werft', sub: 'Kreuzertypen und Begleitschiffe gezielt kaufen' },
-  camp: { icon: '🏕️', title: 'Lager', sub: 'Basis, Fahrzeuge, Forschung und Aufträge' },
+  camp: { icon: '🏕️', title: 'Lager', sub: 'Basis, Missionen, Forschung und Aufträge' },
   market: { icon: '🏪', title: 'Markt', sub: 'Neue Kämpfer gezielt anwerben' },
   map: { icon: '🗺️', title: 'Karte', sub: 'Gebiete erobern, Krieg und Flotten' },
   settings: { icon: '⚙️', title: 'Optionen', sub: 'Konto, Ton, Hilfe und Version' },

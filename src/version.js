@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.176';
+export const APP_VERSION = '0.9.177';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.177',
+    date: '2026-12-19',
+    changes: [
+      'Lager und Missionen laufen jetzt über Kompanien statt Soldaten: Wer frei ist (fertig ausgebildet, nicht im Landungsträger, nicht in einer Garnison), hält Wache und verteidigt die Basis. Wer auf Mission ist, fehlt in der Wache.',
+      'Missionen fliegen mit Begleitschiffen statt Fahrzeugen: Spähtrupp und Drill ohne Schiff, Nachschubflug (Fregatte), Vorstoß (Bomber), Bergung (Jäger, bringt eine neue Kompanie) und Luftschlag (Zerstörer). Die Schiffsstufe kürzt die Dauer. Das Schiff kämpft weiter im Verband, fliegt aber nur eine Mission zugleich.',
+      'Im Lager heißt die Kachel Hangar jetzt Kaserne (Flottenmodus). Garnisonen auf der Karte stellst du direkt mit Kompanien, nicht mehr mit Soldaten. Der Menüpunkt Bodentrupp verschwindet, solange es nur den Startsoldaten gibt.',
+    ],
+  },
   {
     version: '0.9.176',
     date: '2026-12-19',

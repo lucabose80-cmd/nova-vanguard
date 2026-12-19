@@ -193,11 +193,22 @@ export function dismissCompany(state, id) {
 /** Kompanien im Träger. carrier = Träger-Id (Kreuzer-Id). */
 export const loadedIn = (state, carrier) => companies(state).filter((c) => c.loaded === carrier);
 export const unloaded = (state) => readyCompanies(state).filter((c) => !c.loaded);
+/** Ist die Kompanie auf einer Basis-Mission (base.js)? */
+export const onMission = (state, id) => (state.expeditions ?? []).some((e) => (e.crew ?? [e.charId]).includes(id));
+/** Kostenlose Kompanie (Bergung): zufälliger freigeschalteter Typ, Stufe 1, sofort bereit. null, wenn die Kaserne voll ist. */
+export function grantCompany(state, rng = Math.random) {
+  const b = getBarracks(state);
+  if (!hasBarracks(state) || b.companies.length >= slotCount(state)) return null;
+  const open = COMPANY_IDS.filter((t) => COMPANIES[t].open <= b.level);
+  const c = { id: companyId(), type: open[Math.floor(rng() * open.length)], origin: null, level: 1, readyAt: now(state), loaded: null };
+  return put(state, { ...b, companies: [...b.companies, c] });
+}
 export function loadLock(state, id, carrier, capacity) {
   const c = companies(state).find((x) => x.id === id);
   if (!c) return 'Unbekannte Kompanie';
   if (!isReady(state, c)) return 'Noch in Ausbildung';
   if (c.loaded) return 'Schon geladen';
+  if (onMission(state, id)) return 'Auf Mission';
   if (loadedIn(state, carrier).length >= capacity) return 'Träger voll';
   return null;
 }

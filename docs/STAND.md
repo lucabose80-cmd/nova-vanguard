@@ -5,7 +5,7 @@ Sie soll so geschrieben sein, dass jemand (Mensch oder KI, auch in einer neuen S
 
 **Pflicht bei jedem PR:** Wer etwas Neues baut, ändert oder abschließt, trägt es hier ein (Abschnitt Features, Änderungen an Regeln, Offen-Liste). Siehe auch `CLAUDE.md`.
 
-- Stand dieser Datei: Version **0.9.173** (develop, 2026-12-18)
+- Stand dieser Datei: Version **0.9.177** (develop, 2026-12-19)
 - Changelog: `src/version.js` (`CHANGELOG`, neueste Version oben)
 - Detaildokumente zu einzelnen Systemen: `docs/` (Spielleiter, Fortschrittskurve, Push/APK-Anmeldung, Widgets)
 
@@ -275,6 +275,13 @@ Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16:
 - Balancing (Bot `balance.js`, `fleetShop`): Kepler-7 Gebiete 20 min / 30 min / 1,2 h / 1,8 h / 7,2 h, gesamt ~11 h (Trupp vorher ~9-10 h). Bot-Playtest `--quick` alle Archetypen 0 Befunde, Hyperion erreicht.
 - Noch Trupp-basiert (Etappen 2-8): Markt/Anwerbung, Lager, Missionen, Fahrzeuge, Galaxiekrieg-Landungen, Garnisonen. Offen: Gegnerschiffe je Fraktion, Soldaten/Klassen/Synergien entfernen.
 
+### 3.26 Lager und Missionen auf Kompanien (0.9.177, Etappe 5 Kern-Umbau)
+- Im Flottenmodus (`state.flagship`) sind die Einheiten der Basis die Kompanien (`base.js`, Abschnitt „Flottenmodus“). `freeCompanies` = fertig, nicht geladen (`loaded`), nicht auf Mission; sie stellen Wache (`guards` mit Kompanie-Ids, `toggleGuard`) und Verteidiger (`defenders`). Soldaten (`roster`) zählen in diesem Pfad nicht, der Trupp-Pfad bleibt für `newCrewGame`/alte Spielstände (Etappe 8 löscht ihn).
+- Überfälle: `raidPower` = Kraft der stärksten Kompanien (`landing.rawPower`) x `RAID.fleetRelative` (1,0) x Stufenfaktor; `raidClash` = `war.winChance(Verteidiger x Anlauf (`RAID.approachBonus` 2 % je Sekunde) x Pioniere x Begleitschiff-Deckung, Angreifer)`. Volle Basis ca. 80 %, eine Kompanie weniger ca. 58 %. `vehicleDefense` im Flottenmodus = bestes freies Begleitschiff (6 % + 1,5 % je Stufe, max. 25 %). Szene: `sceneGuards` leer (Armeen unsichtbar), Bodenüberfall-Animation nur im Trupp-Modus, sonst Banner.
+- Missionen `FLEET_MISSIONS`: Spähtrupp (zu Fuß, Credits), Nachschubflug (Fregatte, Credits), Vorstoß (Bomber, Bresche), Bergung (Jäger, neue Kompanie über `barracks.grantCompany`, braucht freien Kasernenplatz), Luftschlag (Zerstörer, 12 h Überfallschutz), Drill (zu Fuß, Kompanie +1 Stufe). Entfallen im Flottenmodus: Stellungsbau, Pionierkonvoi, Anwerbeflug, Kopfgeldjagd, Logistikflug, Feuerleitung (Markt/Fahrzeug-Bezug). Schiff wird mit `e.ship` belegt (`freeShip`, `shipsAway`), bleibt aber im Kampfverband; Schiffsstufe kürzt Dauer wie früher der Fahrzeug-Level. `expReward` im Flottenmodus: Kompanie-Stufe x 10 als Level. Kompanie auf Mission kann nicht geladen/stationiert werden (`barracks.onMission`).
+- UI: `BasePanel.jsx` mit Kompanie-Kacheln (Bild `kompanie-<typ>.webp`), Missionsarten mit Schiff-Symbol; Lager-Kachel Hangar -> Kaserne (`CampPanel.jsx`); Garnison auf der Karte (`PlanetMap.jsx`, `WarPanel.jsx`) über `CompanyGarrison.jsx`; Bodentrupp-Zeile im Kreuzer-Menü nur noch bei mehr als einem Soldaten. Bot (`runExpeditions`) schickt Flotten-Missionen. Test `baseFleet.test.js`.
+- Offen: Soldaten/Klassen/Markt endgültig entfernen (Etappe 8), Hangar-Szene im Lager zeigt noch Fahrzeug-Plätze (im Flottenmodus leer), Balance der Flotten-Missionen nur per Bot-Lauf geprüft.
+
 ### 3.25 Landungsträger und Invasion (0.9.176, Etappe 4 Kern-Umbau)
 - Neuer Kreuzertyp `lander` (`shipData.js`, nur Stationskreuzer, der Outlander kann ihn nicht werden: `flagship.typeBlock`). Nur er nimmt im Flottenmodus Planeten ein (`fleet.canCruiserAttack`: Lander braucht Kompanie an Bord, alte Kreuzer weiter Crew). Bodenangriff mit Trupp ist ohne Trupp gesperrt (`war.noGroundTeam`, Knopf ausgeblendet).
 - Logik `src/game/landing.js` (Test `landing.test.js`). Plätze `capacity` = 2 + Kasernenstufe. Kompanien laden/ausladen (`load`/`unload`, über `barracks.loadCompany`), Garnison `state.barracks.companies[].loaded = 'g:<pid>'` (`garrisonCompany`, max. `WAR.garrisonSize` je Planet, auch Kepler-7/Hyperion; `releaseLost` löst Garnisonen verlorener Planeten auf).
@@ -438,3 +445,4 @@ Noch offen:
 - 2026-12-19 (0.9.174): Werft statt Markt (Outlander-Typ, Begleiter bis 5, Stationskreuzer mit Typwahl), siehe 3.23.
 - 2026-12-19 (0.9.175): Kaserne mit 8 Kompanien (eigene Effekte, Fraktions-Kompanien, Laden in Träger vorbereitet), siehe 3.24.
 - 2026-12-19 (0.9.176): Landungsträger, Invasion aus Kompanien, Garnisonen und Kompanie-Effekte in Landung/Verteidigung, siehe 3.25.
+- 2026-12-19 (0.9.177): Lager, Wache, Überfälle, Missionen und Garnison auf Kompanien/Begleitschiffe umgestellt, siehe 3.26.

@@ -15,7 +15,7 @@ import * as BK from '../../src/game/barracks.js';
 import * as FL from '../../src/game/flotilla.js';
 import * as SGM from '../../src/game/siege.js';
 import { SHIP_CLASSES } from '../../src/game/shipData.js';
-import { MISSIONS, sendMission, suggestCrew, missionBlock, toggleGuard, guardIds, baseTier, baseLevel, atBase } from '../../src/game/base.js';
+import { MISSIONS, missionTable, sendMission, suggestCrew, missionBlock, toggleGuard, guardIds, baseTier, baseLevel, atBase } from '../../src/game/base.js';
 
 /** Sturmbefehl (ab 0.9.5) zünden, sobald bereit. */
 function rally(s, ctx) {
@@ -34,11 +34,14 @@ function rally(s, ctx) {
 function runExpeditions(s, ctx) {
   for (let e = expStatus(s, ctx.now()).find((x) => x.ready); e; e = expStatus(s, ctx.now()).find((x) => x.ready)) s = ctx.act('claimExpedition', claimExpedition, s, e.index, ctx.now());
   // Fahrzeug-Missionen (ab 0.9.46) nur mit Wagen, die nicht im Trupp fahren
-  for (const [type, m] of Object.entries(MISSIONS)) {
-    if (!m.vehicle || G.garage(s).active === m.vehicle) continue;
+  // Flottenmodus (ab 0.9.177): Kompanien fliegen mit Begleitschiffen, kein Wagen und keine Soldaten nötig
+  const fleet = !!s.flagship;
+  for (const [type, m] of Object.entries(missionTable(s))) {
+    if (fleet ? !m.ship && type !== 'calibrate' && type !== 'recon' : !m.vehicle || G.garage(s).active === m.vehicle) continue;
     const crew = suggestCrew(s, type);
     if (!missionBlock(s, type, crew)) s = ctx.act('sendMission', sendMission, s, type, crew, m.hours.at(-1), ctx.now());
   }
+  if (fleet) return s;
   for (const c of s.roster) if (canSendExpedition(s, c.id)) s = ctx.act('sendExpedition', sendExpedition, s, c.id, 4, ctx.now());
   return s;
 }

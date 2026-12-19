@@ -11,6 +11,8 @@ import HangarPanel from './HangarPanel.jsx';
 import ArchivePanel from './ArchivePanel.jsx';
 import DailyCard from './DailyCard.jsx';
 import FleetPanel from './FleetPanel.jsx';
+import KasernePanel from './KasernePanel.jsx';
+import { slotCount, companies as allCompanies } from '../game/barracks.js';
 import { fleetSummary } from '../game/fleet.js';
 import { fmtDuration } from './format.js';
 import { HubGrid, HubTile, Pill, PillRow, List, ListRow } from './ui.jsx';
@@ -48,7 +50,7 @@ function CampCanvas({ game, stageIdx }) {
       const g = gameRef.current;
       const cur = campStage(g);
       const live = stageIdx <= cur; // gesperrte Stufen sind nur Vorschau
-      const guards = live && stageIdx === cur ? B.defenders(g) : [];
+      const guards = live && stageIdx === cur ? B.sceneGuards(g) : [];
       const garage = G.garage(g);
       const away = B.vehiclesAway(g);
       const army = live ? G.armyList(g) : [];
@@ -66,7 +68,7 @@ function CampCanvas({ game, stageIdx }) {
       if (bKey !== rt.baseSeen) {
         rt.baseSeen = bKey;
         if (lr && !document.hidden) {
-          if (ground && stageIdx === cur && !rt.raid) rt.raid = startCampGroundRaid(stage.id, lr, B.defenders(g), B.baseTier(g).approach, Math.floor(ms / 100));
+          if (ground && stageIdx === cur && !rt.raid && !g.flagship) rt.raid = startCampGroundRaid(stage.id, lr, B.defenders(g), B.baseTier(g).approach, Math.floor(ms / 100));
           else rt.banner = newBanner(lr.won ? 'Überfall abgewehrt' : 'Basis überfallen', lr.won ? 'good' : 'danger');
         }
       }
@@ -119,7 +121,7 @@ export default function CampPanel({ game, actions }) {
   const research = game.research?.active;
   const relicsNew = getRelics(game).unseen > 0;
   const lowGuard = sum.raids && sum.shield <= 0 && raid.chance < 0.3;
-  const openSheet = (b) => { setSheet(b.sheet); if (b.sheet === 'lab') actions.seeRelics(); };
+  const openSheet = (b) => { setSheet(b.sheet === 'hangar' && game.flagship ? 'kaserne' : b.sheet); if (b.sheet === 'lab') actions.seeRelics(); };
   const go = (id) => openSheet(CAMP_BUILDINGS.find((b) => b.id === id));
 
   return (
@@ -173,7 +175,9 @@ export default function CampPanel({ game, actions }) {
           {fleetOpen
             ? <HubTile icon="🚀" title="Flotte" sub={fleet.ship ? (fleet.station ? `${fleet.busy}/${fleet.cruisers} Kreuzer im Einsatz` : 'Schiff bereit') : 'Schiff bauen'} tone={alarm ? 'alert' : fleet.ship ? undefined : 'accent'} badge={alarm ? '!' : ''} badgeTone="alert" onClick={() => setSheet('fleet')} />
             : <HubTile icon="🔒" title="Flotte" sub="Nach Kepler-7" tone="muted" onClick={() => setSheet('fleet-locked')} />}
-          <HubTile icon={hangarOpen ? '🚚' : '🔒'} title="Hangar" sub={hangarOpen ? `${Object.keys(G.garage(game).owned).length} Fahrzeuge` : 'Gesperrt'} onClick={() => go('hangar')} />
+          {game.flagship
+            ? <HubTile icon="🎖️" title="Kaserne" sub={`${allCompanies(game).length}/${slotCount(game)} Kompanien`} onClick={() => setSheet('kaserne')} />
+            : <HubTile icon={hangarOpen ? '🚚' : '🔒'} title="Hangar" sub={hangarOpen ? `${Object.keys(G.garage(game).owned).length} Fahrzeuge` : 'Gesperrt'} onClick={() => go('hangar')} />}
           <HubTile icon="🔬" title="Labor" sub={research ? 'Forschung läuft' : `${dataFree(game)} Daten frei`} badge={relicsNew ? '!' : ''} onClick={() => go('lab')} />
           <HubTile icon="📋" title="Aufträge" sub={orders ? `${orders} bereit` : `${openOrders} offen`} badge={orders || ''} onClick={() => go('board')} />
         </HubGrid>
@@ -193,7 +197,7 @@ export default function CampPanel({ game, actions }) {
         <Sheet title={`${stage.icon} ${stage.name}`} onClose={() => setSheet(null)}>
           <div className="lager-help">
             <p>{campDesc(stage.id)}</p>
-            {open && <p>Im Bild: 🛡️ deine Wache, 🚚 geparkte Fahrzeuge (auf Mission fehlen sie), 🛰️ Begleitschiffe der Station. Die Kacheln darunter öffnen die Menüs.</p>}
+            {open && <p>{game.flagship ? 'Im Bild: 🛰️ Begleitschiffe der Station; deine Kompanien kämpfen unsichtbar.' : 'Im Bild: 🛡️ deine Wache, 🚚 geparkte Fahrzeuge (auf Mission fehlen sie), 🛰️ Begleitschiffe der Station.'} Die Kacheln darunter öffnen die Menüs.</p>}
             {open && idx === cur && hint && <p><b>Nächste Stufe:</b> {hint}</p>}
             {open && idx < cur && <p>So sah dein Lager früher aus.</p>}
             {!open && <p>🔒 {stage.id === 'station' && sv.wreck ? 'Die alte Station ist als Wrack im Orbit. Neubau in der Werft (günstiger als der Erstbau).' : stage.hint}</p>}
@@ -205,6 +209,11 @@ export default function CampPanel({ game, actions }) {
       {sheet === 'hangar' && (
         <Sheet title="Hangar" onClose={() => setSheet(null)}>
           {hangarOpen ? <HangarPanel game={game} actions={actions} /> : <p className="muted">Der Hangar öffnet sich nach dem ersten Gebiet.</p>}
+        </Sheet>
+      )}
+      {sheet === 'kaserne' && (
+        <Sheet title="Kaserne" onClose={() => setSheet(null)}>
+          <KasernePanel game={game} actions={actions} />
         </Sheet>
       )}
       {sheet === 'fleet-locked' && (
