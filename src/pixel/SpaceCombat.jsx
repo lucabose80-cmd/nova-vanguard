@@ -2,12 +2,12 @@ import { useEffect, useRef } from 'react';
 import { startLoop } from './sceneLoop.js';
 import { teamMembers } from '../game/engine.js';
 import { bez, stationFor } from './space/spaceCombatFx.js';
+import { layoutFleets, ZONE_H, MIN_W } from './space/spaceLayout.js';
 
 // Raumkampf-Szene (Etappe 1): zeigt den laufenden Kampf als Schiffsgefecht im Orbit. Die Spiellogik bleibt unverändert,
 // Gegner und Trefferpunkte kommen aus game.battle. Keine Charaktere im Bild (Owner-Vorgabe): die Klassen der Truppe
 // lösen unsichtbar Bordsysteme (Railgun, Salve, Schildstoß ...) aus.
-const H = 320; // logische Höhe der Kampfzone
-const MIN_W = 360; // logische Mindestbreite: darauf passt Kreuzer + beide Begleiter + Gegner, auch hochkant am Handy
+const H = ZONE_H; // logische Höhe der Kampfzone (MIN_W: darauf passt Verband + Gegner, auch hochkant am Handy)
 const BASE = (import.meta.env?.BASE_URL || '/').replace(/\/?$/, '/');
 const IMG = { bg: 'raumschiff-bg', kreuzer: 'raumschiff-kreuzer', eskorte: 'raumschiff-eskorte', raider: 'raumschiff-raider' };
 const TEAM = '#ff3b4a';
@@ -16,7 +16,8 @@ const EN = '#ffae3a';
 const R = (a, b) => a + Math.random() * (b - a);
 const MAX_CREW = 6; // höchstens so viele Bordsysteme gleichzeitig
 
-export default function SpaceCombat({ game }) {
+/** fleets: Zahl der Hauptschiffe (je mit eigenen Begleitern, 1-3), short: kurze Variante für normale Quests (nur Hauptschiff). */
+export default function SpaceCombat({ game, fleets = 1, short = false }) {
   const wrapRef = useRef(null);
   const canvasRef = useRef(null);
   const gameRef = useRef(game);
@@ -48,14 +49,14 @@ export default function SpaceCombat({ game }) {
       W = dw / scale;
       VH = dh / scale;
       oy = Math.max(0, (VH - H) / 2);
-      for (const s of me) { s.x = s.fx * Math.min(W, 420); }
+      const l = layoutFleets(W, { fleets, short });
+      me.forEach((s, i) => { s.x = l[i].x; s.y = l[i].y; s.w = l[i].w; });
     };
 
-    const me = [
-      { img: 'kreuzer', fx: 0.28, y: 150, w: 170, ph: 0, guns: [[0.12, -0.33], [0.42, -0.22], [0.55, -0.05]] },
-      { img: 'eskorte', fx: 0.22, y: 58, w: 74, ph: 1.7, guns: [[0.3, -0.05]], msl: 1 },
-      { img: 'eskorte', fx: 0.2, y: 225, w: 66, ph: 3.1, guns: [[0.3, -0.05]], msl: 1 },
-    ];
+    const me = layoutFleets(W, { fleets, short });
+    const flags = () => me.filter((x) => x.img === 'kreuzer');
+    const escs = () => { const e = me.filter((x) => x.img === 'eskorte'); return e.length ? e : me; };
+    const pick = (a) => a[Math.floor(Math.random() * a.length)];
     let foe = null;
     let fx = [];
         let t = 0;
@@ -78,14 +79,14 @@ export default function SpaceCombat({ game }) {
     };
     const laser = (s, g, c, wd) => { if (!foe || foe.dead || foe.x > W) return; const a = shipPt(s, g[0], g[1]); const b = hitPt(); fx.push({ k: 'beam', a, b, c, wd, l: 0.24, L: 0.24 }); spark(b[0], b[1], c); };
     const missile = (s, n = 1) => { for (let i = 0; i < n; i++) fx.push({ k: 'msl', a: shipPt(s, 0.35, 0), delay: i * 0.12, p: 0, sp: R(1.1, 1.5), tr: [], off: [R(40, 90), R(-70, 70)] }); };
-    const foeShot = () => { const s = me[Math.random() < 0.6 ? 0 : Math.random() < 0.5 ? 1 : 2]; fx.push({ k: 'bolt', a: [foe.x - foe.w * 0.42, foe.y], b: shipPt(s, R(-0.1, 0.35), R(-0.2, 0.2)), p: 0, s }); };
+    const foeShot = () => { const s = pick(me); fx.push({ k: 'bolt', a: [foe.x - foe.w * 0.42, foe.y], b: shipPt(s, R(-0.1, 0.35), R(-0.2, 0.2)), p: 0, s }); };
 
     const stationFx = {
       pulse: () => { shield = 1; for (const s of me) fx.push({ k: 'pulse', s, l: 0.7 }); },
-      rail: () => { if (!foe || foe.dead) return; const a = shipPt(me[0], 0.55, -0.05); const b = hitPt(); fx.push({ k: 'beam', a, b, c: '#fff', wd: 6, l: 0.45, L: 0.45 }); boom(b[0], b[1], 0.4); },
-      salvo: () => { missile(me[1], 4); missile(me[2], 4); },
-      burst: () => { for (let i = 0; i < 5; i++) setTimeout(() => laser(me[0], me[0].guns[i % 3], '#ffd27a', 3), i * 90); },
-      fighters: () => { if (!foe || foe.dead) return; for (let i = 0; i < 3; i++) fx.push({ k: 'jet', a: shipPt(me[0], 0.4, 0), p: -i * 0.15, sp: 0.8, y: R(-50, 50), l: 9 }); },
+      rail: () => { if (!foe || foe.dead) return; const a = shipPt(pick(flags()), 0.55, -0.05); const b = hitPt(); fx.push({ k: 'beam', a, b, c: '#fff', wd: 6, l: 0.45, L: 0.45 }); boom(b[0], b[1], 0.4); },
+      salvo: () => { for (const e of escs()) missile(e, 4); },
+      burst: () => { const f = pick(flags()); for (let i = 0; i < 5; i++) setTimeout(() => laser(f, f.guns[i % 3], '#ffd27a', 3), i * 90); },
+      fighters: () => { if (!foe || foe.dead) return; for (let i = 0; i < 3; i++) fx.push({ k: 'jet', a: shipPt(pick(flags()), 0.4, 0), p: -i * 0.15, sp: 0.8, y: R(-50, 50), l: 9 }); },
       repair: () => { hull = Math.min(1, hull + 0.3); for (const s of me) spark(...shipPt(s, R(-0.2, 0.3), 0), '#7ee08a', 6); },
     };
 
@@ -125,9 +126,9 @@ export default function SpaceCombat({ game }) {
       if (foe) { foe.x += (foe.tx - foe.x) * Math.min(1, dt * 1.6); foe.flash = Math.max(0, foe.flash - dt); }
       // Eigene Schiffe feuern. Der Gegner verliert dabei nur sichtbar Treffer, die echten Zahlen kommen aus dem Spiel.
       gunT -= dt;
-      if (gunT <= 0) { gunT = 0.32; const s = me[Math.random() < 0.55 ? 0 : Math.random() < 0.5 ? 1 : 2]; laser(s, s.guns[Math.floor(R(0, s.guns.length))], TEAM, 2); }
+      if (gunT <= 0) { gunT = 0.32; const s = pick(me); laser(s, s.guns[Math.floor(R(0, s.guns.length))], TEAM, 2); }
       mslT -= dt;
-      if (mslT <= 0 && foe && !foe.dead) { mslT = R(1.4, 2.6); missile(me[1 + Math.floor(R(0, 2))]); }
+      if (mslT <= 0 && foe && !foe.dead) { mslT = R(1.4, 2.6); missile(pick(escs())); }
       if (foe && !foe.dead && foe.x < W + 10) { foe.cd -= dt; if (foe.cd <= 0) { foe.cd = foe.big ? 0.45 : 0.7; foeShot(); } }
       shield = Math.min(1, shield + dt * 0.04);
       hull = Math.min(1, hull + dt * 0.01);
@@ -218,7 +219,7 @@ export default function SpaceCombat({ game }) {
     let prev = 0;
     const stop = startLoop((now) => { const dt = Math.min(0.05, prev ? (now - prev) / 1000 : 0.016); prev = now; step(dt); draw(); });
     return () => { stop(); ro.disconnect(); };
-  }, []);
+  }, [fleets, short]);
 
   const b = game.battle;
   return (
