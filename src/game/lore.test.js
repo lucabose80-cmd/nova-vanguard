@@ -25,7 +25,7 @@ import * as G from './engine.js';
 describe('Neue Fraktionen', () => {
   const team = (origin, n) => {
     const roster = Array.from({ length: n }, (_, i) => ({ ...G.makeCharacter(['soldier', 'guardian', 'medic', 'sniper', 'engineer'][i], 'common', 'X', { origin, traits: ['tough'] }), level: 10 }));
-    return { ...G.newGame(0), roster, team: roster.map((c) => c.id) };
+    return { ...G.newCrewGame(0), roster, team: roster.map((c) => c.id) };
   };
   it('Aschenorden weicht aus und schlägt zurück', () => {
     const ts = G.teamStats(team('order', 4));
@@ -45,7 +45,7 @@ describe('Neue Fraktionen', () => {
 describe('Gilde, Miliz, Syndikat (0.9.150)', () => {
   const team = (origin, n) => {
     const roster = Array.from({ length: 5 }, (_, i) => ({ ...G.makeCharacter(['soldier', 'guardian', 'medic', 'sniper', 'engineer'][i], 'common', 'X', { origin: i < n ? origin : 'terran', traits: ['tough'] }), level: 30 }));
-    return { ...G.newGame(0), roster, team: roster.map((c) => c.id) };
+    return { ...G.newCrewGame(0), roster, team: roster.map((c) => c.id) };
   };
   const run = (s, sec) => { const ev = {}; for (let t = 0; t < sec; t += 0.1) { const r = G.tick(s, 0.1); s = r.state; for (const [k, v] of Object.entries(r.events)) if (typeof v === 'number') ev[k] = (ev[k] ?? 0) + v; } return { s, ev }; };
 

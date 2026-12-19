@@ -5,7 +5,7 @@ Sie soll so geschrieben sein, dass jemand (Mensch oder KI, auch in einer neuen S
 
 **Pflicht bei jedem PR:** Wer etwas Neues baut, ändert oder abschließt, trägt es hier ein (Abschnitt Features, Änderungen an Regeln, Offen-Liste). Siehe auch `CLAUDE.md`.
 
-- Stand dieser Datei: Version **0.9.160** (develop, 2026-12-18)
+- Stand dieser Datei: Version **0.9.173** (develop, 2026-12-18)
 - Changelog: `src/version.js` (`CHANGELOG`, neueste Version oben)
 - Detaildokumente zu einzelnen Systemen: `docs/` (Spielleiter, Fortschrittskurve, Push/APK-Anmeldung, Widgets)
 
@@ -266,12 +266,21 @@ Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16:
 - Kreuzertypen und Begleiter (0.9.172): 8 neue Schiffsbilder (`tools/imagegen/schiffe.mjs` + `schiffe_build.py` -> `public/art/h2/raumschiff-<kreuzer-typ|schiff-klasse>.webp`, `raumschiff.json`; ~0,35 $, Anker = Pilot-Kreuzer, Bug nach rechts). `spaceLayout.js`: `ESCORTS_BY_TYPE`, Verbände bis 6 (zwei Spalten ab 4), `fleetView.js` liest echte Kreuzer (`fleet.cruisers`, Typ + `escortsOf`). `SpaceCombat` (Prop `fleet`): Begleiter wechseln angedockt/Start/Einsatz/Rückkehr am Hauptschiff (Träger-Prinzip), Schilde nur an Hauptschiffen. Gegnerschiffe noch ein Bild (Raider).
 - Offen für Etappe 2+: Schiffe je Fraktion/Klasse (Jäger, Bomber, Zerstörer, Fregatte aus `shipData.js`), Kreuzertyp-Rollen (Entern, Planeten einnehmen), Landungsschiffe, Gegner/Bosse als Schiffe, Szene auch für Galaxiekrieg/Stationsangriffe.
 
+### 3.22 Flottenkern: Outlander-Kreuzer statt Trupp (0.9.173, Etappe 1 Kern-Umbau, Owner-Entscheidung 2026-12-19)
+- Owner: „Kern umbauen, neuer Spielstand“, Start klein im Orbit über Kepler-7, Gebiete mit 20 Zonen + Boss bleiben, Begleiter statt Fahrzeuge als Gebietsschlüssel, nach ganzem Planeten Kreuzer. Owner-Idee umgesetzt: Start als **Outlander**, schwer beschädigter Kreuzer, den man Stück für Stück instand setzt (statt kleinem Kanonenboot).
+- Logik `src/game/flagship.js` (Test `flagship.test.js`): `state.flagship` mit Geschützen (Angriff) und Rumpf (HP), beide stufenweise ausbaubar (`levelMult` wie früher Figuren). Bordsysteme mit Stufen 1-3, Reparatur kostet Credits + Abschüsse und ist an eroberte Gebiete gebunden (`SYSTEMS[*].need`): Schilde = barrier, Panzerung = melee, Reparaturdrohnen = toxic + Heilung, Triebwerke = blast, Hangardeck = Begleiterplätze (1-3). Begleiter (Jäger interrupt, Fregatte intercept, Bomber pierce, Zerstörer Salve) mit eigenem Level und Umrüsten (30 %). Jede Mechanik hat einen eigenen Schlüssel.
+- `engine.js`: `SAVE_VERSION = 6`. `teamStats()` rechnet im Flottenmodus über `fleetStats()` (Kreuzer + Begleiter). Mit `opts.ground` (Galaxiekrieg `war.js`/`warCombat.js`, Matchup-Scan) zählt weiterhin der Bodentrupp. `newGame()` legt den Outlander an, `newCrewGame()` startet im alten Trupp-Modus (für alte Tests/Bot-Archetypen). Migration v5 -> v6: neuer Spielstand, erhalten bleiben `MIGRATE_KEEP` (Konto, Kommando, Forschung, Relikte, Erfolge, Statistik, Tagesaufträge, Einführungen, Schalter).
+- Gebietsschlüssel: `regionLock`/`nextRegionStep` verlangen ein Begleitschiff (Schritt `escort`), der Sprungantrieb (= bisheriges Raumschiff `fleet.buildShip`) öffnet nach dem ersten ganzen Planeten die Galaxie. Invasion (`season.js`): `purgeFlagship` deckelt Stufen, Systeme auf Stufe 1, ein Begleiter bleibt.
+- UI: Tab „Kreuzer“ (`src/components/FlagshipPanel.jsx`, `src/ui-kreuzer.css`) statt Trupp-Tab, Bodentrupp/Aufträge/Forschung über „⋯“. Kampf zeigt im Flottenmodus immer die Raumkampf-Szene; `fleetView.js` stellt den Outlander mit echten Begleitern als ersten Verband vor die Kreuzer. Einführungen `outlander` und `escort` (`guide.js`), Hinweise `hints.js`, Boss-Konter-Texte `ATTACK_KINDS[*].fleetCounter`.
+- Balancing (Bot `balance.js`, `fleetShop`): Kepler-7 Gebiete 20 min / 30 min / 1,2 h / 1,8 h / 7,2 h, gesamt ~11 h (Trupp vorher ~9-10 h). Bot-Playtest `--quick` alle Archetypen 0 Befunde, Hyperion erreicht.
+- Noch Trupp-basiert (Etappen 2-8): Markt/Anwerbung, Lager, Missionen, Fahrzeuge, Galaxiekrieg-Landungen, Garnisonen. Offen: Werft, Kaserne/Kompanien, Landungsträger, Gegnerschiffe je Fraktion, Soldaten/Klassen/Synergien entfernen.
+
 ## 4. Wichtige Dateien
 
 - `src/version.js`: Version und Changelog. Bei jeder Änderung hochzählen.
 - `src/game/engine.js`: Kampf, Anwerben, Upgrades, Offline-Fortschritt, Ticks.
 - `src/game/data.js`: Klassen, Fraktionen, Eigenschaften, Synergien, Fahrzeuge, Angriffe, Gebiete.
-- `src/game/save.js`: Spielstand (localStorage). `SAVE_VERSION = 5` steht in `src/game/engine.js`; Zusatzfelder wie `season`, `account`, `war`, `fleet`, `base` werden ohne neue Save-Version ergänzt.
+- `src/game/save.js`: Spielstand (localStorage). `SAVE_VERSION = 6` (seit 0.9.173 Flottenkern, v5 -> v6 = neuer Spielstand mit `MIGRATE_KEEP`) steht in `src/game/engine.js`; Zusatzfelder wie `season`, `account`, `war`, `fleet`, `base` werden ohne neue Save-Version ergänzt.
 - `src/game/war.js`, `warData.js`, `warCombat.js`: Galaxiekrieg.
 - `src/game/season.js`, `purgeKinds.js`, `story.js`, `chronicleData.js`: Saisons und Story.
 - `src/game/base.js`, `camp.js`, `fleet.js`, `flotilla.js`, `siege.js`, `spaceBattle.js`, `stationRaid.js`, `shipData.js`: Basis, Raumfahrt, Belagerung, Raumschlachten.
@@ -399,3 +408,4 @@ Noch offen:
 - 2026-12-19 (0.9.170): Raumkampf-Aufstellung (mehrere Verbände, kurze Variante), siehe 3.21.
 - 2026-12-19 (0.9.171): Raumkampf-Testseite Zoom-Fehler am Handy behoben, siehe 3.21.
 - 2026-12-19 (0.9.172): Raumkampf mit Kreuzertypen, passenden Begleitern (Start/Rückkehr), bis 6 Kreuzer, siehe 3.21.
+- 2026-12-19 (0.9.173): Flottenkern: Start als Outlander-Kreuzer, Bordsysteme, Begleiter als Gebietsschlüssel, Spielstand v6, siehe 3.22.

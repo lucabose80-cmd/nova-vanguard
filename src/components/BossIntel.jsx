@@ -38,7 +38,7 @@ export default function BossIntel({ game, boss }) {
                 <br />
                 <small>
                   {effect}
-                  {r.sources.length > 0 ? ` · durch ${[...new Set(r.sources)].join(', ')}` : ` · Konter: ${k.counter}`}
+                  {r.sources.length > 0 ? ` · durch ${[...new Set(r.sources)].join(', ')}` : ` · Konter: ${ts.fleet ? k.fleetCounter : k.counter}`}
                 </small>
               </span>
             </li>

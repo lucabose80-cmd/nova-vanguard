@@ -38,19 +38,32 @@ describe('Saisonplan', () => {
   });
 });
 
-describe('Migration v4 -> v5', () => {
-  it('behält alles und ergänzt Saison und Konto', () => {
+describe('Migration v4 -> v5 -> v6', () => {
+  it('v4 -> v5 behält alles und ergänzt Saison und Konto', () => {
     const g = bigGame(5, 10);
     const old = { ...g, version: 4 };
     delete old.season; delete old.account;
-    const back = G.deserialize(JSON.stringify(old));
-    expect(back.version).toBe(5);
-    expect(back.roster.length).toBe(5);
-    expect(back.roster.filter((c) => c.commander).length).toBe(1);
-    expect(back.season.id).toBeGreaterThan(0);
-    expect(back.account.seasons).toEqual([]);
-    expect(back.zones).toEqual(g.zones);
-    expect(back.credits).toBe(g.credits);
+    const v5 = G.migrate(JSON.parse(JSON.stringify(old)), 5);
+    expect(v5.version).toBe(5);
+    expect(v5.roster.length).toBe(5);
+    expect(v5.roster.filter((c) => c.commander).length).toBe(1);
+    expect(v5.season.id).toBeGreaterThan(0);
+    expect(v5.account.seasons).toEqual([]);
+    expect(v5.zones).toEqual(g.zones);
+    expect(v5.credits).toBe(g.credits);
+  });
+  it('v5 -> v6 (Flottenkern): neuer Lauf mit Kreuzer, Konto und Kommando bleiben', () => {
+    const g = { ...bigGame(5, 10), version: 5, command: { ...(G.newGame(NOW).command), points: 7 } };
+    delete g.flagship;
+    const back = G.deserialize(JSON.stringify(g));
+    expect(back.version).toBe(6);
+    expect(back.flagship).toBeTruthy();
+    expect(back.credits).toBe(0);
+    expect(back.zones).toEqual({});
+    expect(back.roster.length).toBe(1);
+    expect(back.command.points).toBe(7);
+    expect(back.account).toEqual(g.account);
+    expect(back.migratedFrom).toBe(5);
   });
 });
 

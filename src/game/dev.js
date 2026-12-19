@@ -1,6 +1,7 @@
 // Test- und Cheat-Funktionen. Nur über das Entwickler-Panel erreichbar (?dev=1).
 // Alle Funktionen sind rein: Sie nehmen einen Zustand und geben einen neuen zurück.
 import * as G from './engine.js';
+import { SYSTEM_IDS, MAX_STAGE } from './flagship.js';
 import * as W from './war.js';
 import * as B from './base.js';
 import * as M from './meta.js';
@@ -60,7 +61,8 @@ const withHp = (state) => (state.battle ? { ...state, battle: { ...state.battle,
 /** Springt direkt in eine Zone; alles davor gilt als erobert, ein Bodenfahrzeug kommt dazu. */
 export function jumpTo(state, planetId, regionId, index) {
   let s = clearBefore(state, planetId, regionId, index);
-  if (!G.ownsGroundVehicle(s) && regionOrdinal(planetId, regionId) > 0) {
+  if (s.flagship && regionOrdinal(planetId, regionId) > 0 && !s.flagship.escorts?.length) s = grantEscort(s);
+  if (!s.flagship && !G.ownsGroundVehicle(s) && regionOrdinal(planetId, regionId) > 0) {
     const g = G.garage(s);
     s = { ...s, vehicles: { owned: { ...g.owned, transport: g.owned.transport ?? 1 }, active: g.active ?? 'transport' } };
   }
@@ -74,7 +76,14 @@ export function unlockAll(state) {
   const lastRegion = last.regions[last.regions.length - 1];
   let s = clearBefore(state, last.id, lastRegion.id, ZONES_PER_REGION + 1);
   s = grantVehicles(s, 1);
+  if (s.flagship) s = { ...s, flagship: { ...s.flagship, sys: Object.fromEntries(SYSTEM_IDS.map((k) => [k, MAX_STAGE])), escorts: s.flagship.escorts?.length ? s.flagship.escorts : ['fighter', 'frigate', 'bomber'].map((type, i) => ({ id: `dev${i}`, type, level: 1 })) } };
   return withHp(G.resetBattle(s));
+}
+
+/** Flottenkern: Hangardeck notdürftig und ein Jäger (wie früher das Bodenfahrzeug für spätere Gebiete). */
+function grantEscort(s) {
+  const f = s.flagship;
+  return { ...s, flagship: { ...f, sys: { ...f.sys, hangar: Math.max(1, f.sys?.hangar ?? 0) }, escorts: [{ id: 'dev0', type: 'fighter', level: Math.max(1, Math.floor(f.guns / 2)) }] } };
 }
 
 /** Boss sofort: springt in Zone 20 des aktuellen Gebiets und startet den Bosskampf. */

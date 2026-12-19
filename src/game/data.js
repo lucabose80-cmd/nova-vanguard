@@ -257,12 +257,12 @@ export const WAVES_PER_ZONE = 15;
 // und trifft dann mit `power` × Angriffswert des Gegners. Die Art (kind) entscheidet, welche
 // Klassen/Eigenschaften dagegen helfen (siehe teamDefense in engine.js).
 export const ATTACK_KINDS = {
-  volley: { name: 'Salve', icon: '🔫', counter: 'Abfangdrohne fängt Geschosse, Bollwerk deckt, Barriere schluckt' },
-  melee: { name: 'Nahkampf', icon: '🗡️', counter: 'Bollwerk blockt (Koloss am besten)' },
-  toxic: { name: 'Gift/Säure', icon: '☣️', counter: 'Sanitäter, Drohnenarzt, Xeno-Schwarm reinigen' },
-  blast: { name: 'Flächenschlag', icon: '💥', counter: 'Flieger weichen aus, Kampfläufer deckt' },
-  charge: { name: 'Ladeangriff', icon: '⚠️', counter: 'Unterbrechen: Scharfschütze, Saboteur, Fallensteller, Grenadier; Schildwall halbiert' },
-  plating: { name: 'Panzerung', icon: '🔩', counter: 'Durchschlag: Scharfschützen, Kopfgeldjäger, Sabotage, Kampfläufer' },
+  volley: { name: 'Salve', icon: '🔫', counter: 'Abfangdrohne fängt Geschosse, Bollwerk deckt, Barriere schluckt', fleetCounter: 'Fregatten holen Geschosse, Schildgitter schluckt' },
+  melee: { name: 'Nahkampf', icon: '🗡️', counter: 'Bollwerk blockt (Koloss am besten)', fleetCounter: 'Panzerung reparieren' },
+  toxic: { name: 'Gift/Säure', icon: '☣️', counter: 'Sanitäter, Drohnenarzt, Xeno-Schwarm reinigen', fleetCounter: 'Reparaturdeck reparieren' },
+  blast: { name: 'Flächenschlag', icon: '💥', counter: 'Flieger weichen aus, Kampfläufer deckt', fleetCounter: 'Triebwerke reparieren (Ausweichen)' },
+  charge: { name: 'Ladeangriff', icon: '⚠️', counter: 'Unterbrechen: Scharfschütze, Saboteur, Fallensteller, Grenadier; Schildwall halbiert', fleetCounter: 'Jäger fangen ab, Panzerung mildert' },
+  plating: { name: 'Panzerung', icon: '🔩', counter: 'Durchschlag: Scharfschützen, Kopfgeldjäger, Sabotage, Kampfläufer', fleetCounter: 'Bomber durchschlagen' },
 };
 
 // hits: Anzahl Geschosse (nur Optik), dot: Nachschaden { power, dur }, interrupt: nötige

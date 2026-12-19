@@ -12,7 +12,7 @@ try {
 
 const LEVEL = 100;
 const mk = (cls, origin, i, traits = ['overcharge']) => ({ ...G.makeCharacter(cls, 'rare', 'X', { origin, traits, subclassId: subclassesOf(cls)[i % 2] }), level: LEVEL });
-const power = (t) => W.powerOfStats(G.teamStats({ ...G.newGame(0), roster: t, team: t.map((c) => c.id) }));
+const power = (t) => W.powerOfStats(G.teamStats({ ...G.newGame(0), roster: t, team: t.map((c) => c.id) }, { ground: true }));
 const ratio = (A, B) => (power(A) * M.matchupFactor(A, B)) / power(B);
 
 /** Liefert null, wenn matchup.js fehlt, sonst { rows, findings }. */

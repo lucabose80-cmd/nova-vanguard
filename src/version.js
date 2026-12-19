@@ -1,6 +1,17 @@
-export const APP_VERSION = '0.9.172';
+export const APP_VERSION = '0.9.173';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.173',
+    date: '2026-12-19',
+    changes: [
+      'Neuer Spielkern: Du startest als Kapitän des Outlander, eines schwer beschädigten Kreuzers im Orbit über Kepler-7. Gekämpft wird jetzt mit dem Kreuzer und seinen Begleitschiffen statt mit dem Trupp.',
+      'Neuer Tab „Kreuzer“: Geschütze und Rumpf ausbauen, Bordsysteme (Schilde, Panzerung, Reparaturdrohnen, Triebwerke, Hangardeck) Stufe für Stufe instand setzen. Jedes System kontert eine eigene Gegnerangriffsart.',
+      'Begleitschiffe ersetzen die Bodenfahrzeuge als Schlüssel für neue Gebiete: Jäger unterbrechen, Fregatten fangen ab, Bomber durchschlagen Schilde, Zerstörer feuern Salven. Das Hangardeck bestimmt die Plätze.',
+      'Der Sprungantrieb des Outlander wird nach dem ersten ganzen Planeten repariert und öffnet die Galaxie wie bisher das Raumschiff. Die Raumkampf-Szene zeigt den Outlander mit deinen echten Begleitern.',
+      'Neuer Spielstand: Alte Spielstände starten neu. Konto, Kommando, Forschung, Relikte, Erfolge und Statistik bleiben erhalten. Der bisherige Trupp kämpft nur noch bei Landungen im Galaxiekrieg und in Garnisonen.',
+    ],
+  },
   {
     version: '0.9.172',
     date: '2026-12-19',

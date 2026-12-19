@@ -1,7 +1,8 @@
 // Balancing-Bot: spielt Kepler-7 mit festen Regeln durch. Wird von scripts/balance-sim.mjs
 // (Bericht) und engine.test.js (Leitplanken für die Zielkurve) benutzt. Keine UI-Abhängigkeiten.
 import * as G from './engine.js';
-import { WORLD, VEHICLES, ZONES_PER_REGION, RARITIES } from './data.js';
+import { WORLD, VEHICLES, ZONES_PER_REGION, RARITIES, ATTACKS } from './data.js';
+import * as F from './flagship.js';
 
 // Team-Ideen für den Vergleich "gibt es eine dominante Lösung?".
 // classes: Klassen der Reihe nach (Unterklasse optional), origin: feste Fraktion oder null.
@@ -66,6 +67,69 @@ function recruit(s, rng, archetype) {
     s = G.buyOffer(s, idx);
   }
   return s;
+}
+
+// ---------- Flottenkern (Kreuzer statt Trupp) ----------
+
+/** Welche Begleiterklasse kontert die Angriffe des Gebietsbosses am besten (fehlende Konter zuerst)? */
+export function wantedEscort(s) {
+  const boss = G.currentZone(s).boss ?? G.zoneInfo(s.location.planet, s.location.region, ZONES_PER_REGION).boss;
+  const kinds = new Set((boss?.attacks ?? []).map((id) => ATTACKS[id]?.kind));
+  const have = new Set(F.getFlagship(s).escorts.map((e) => e.type));
+  const order = [['charge', 'fighter'], ['plating', 'bomber'], ['volley', 'frigate']];
+  for (const [k, t] of order) if (kinds.has(k) && !have.has(t)) return t;
+  return have.has('destroyer') ? (have.has('fighter') ? 'frigate' : 'fighter') : 'destroyer';
+}
+
+/** Systeme in der Reihenfolge, wie ein Spieler sie gegen den nächsten Boss reparieren würde. */
+export function wantedSystems(s) {
+  const boss = G.zoneInfo(s.location.planet, s.location.region, ZONES_PER_REGION).boss;
+  const kinds = new Set((boss?.attacks ?? []).map((id) => ATTACKS[id]?.kind));
+  const pri = { armor: kinds.has('melee') || kinds.has('charge') ? 2 : 0, repair: kinds.has('toxic') ? 2 : 0, engines: kinds.has('blast') ? 2 : 0, shields: 1 };
+  return Object.keys(pri).sort((a, b) => pri[b] - pri[a]);
+}
+
+function fleetShop(s) {
+  // Pflicht zuerst: Hangardeck und ein Begleiter fürs nächste Gebiet
+  if (!F.hasEscort(s)) {
+    if (F.systemStage(s, 'hangar') === 0) s = F.repairSystem(s, 'hangar');
+    if (F.escortSlots(s) > 0) s = F.buyEscort(s, wantedEscort(s));
+  }
+  // Größere Käufe (Hangardeck, Begleiter, Systeme): sparen, wenn sie höchstens 30 Min. Einkommen kosten
+  const plan = [];
+  if (!F.repairLock(s, 'hangar')) plan.push({ cost: F.repairCost(s, 'hangar'), buy: (x) => F.repairSystem(x, 'hangar') });
+  if (!F.escortLock(s)) plan.push({ cost: F.escortCost(s), buy: (x) => F.buyEscort(x, wantedEscort(x)) });
+  for (const id of wantedSystems(s)) if (!F.repairLock(s, id)) plan.push({ cost: F.repairCost(s, id), buy: (x) => F.repairSystem(x, id) });
+  plan.sort((x, y) => x.cost - y.cost);
+  let reserve = 0;
+  for (const p of plan) {
+    if (s.credits >= p.cost) { s = p.buy(s); continue; }
+    if (p.cost <= (s.incomeAvg ?? 0) * 1800) { reserve = p.cost; break; }
+  }
+  // Rücklage für den Pflichtkauf, dann die günstigste Stufe
+  if (!F.hasEscort(s) && G.regionCleared(s, s.location.planet, s.location.region)) reserve += (F.systemStage(s, 'hangar') ? 0 : F.repairCost(s, 'hangar') ?? 0) + (F.escortCost(s) ?? 0);
+  for (let guard = 0; guard < 2000; guard++) {
+    const best = F.cheapestUpgrade(s);
+    if (!best || s.credits - reserve < best.cost) break;
+    s = G.upgradeFlagship(s, best.kind, 1);
+  }
+  return s;
+}
+
+/** Vor dem Boss: fehlenden Konter durch Umrüsten eines Begleiters holen. */
+export function fleetAdaptForBoss(s) {
+  const want = wantedEscort(s);
+  const f = F.getFlagship(s);
+  if (f.escorts.some((e) => e.type === want) || !f.escorts.length) return s;
+  const base = bossScore(s);
+  let best = null;
+  for (const e of f.escorts) {
+    const t = F.refitEscort(s, e.id, want);
+    if (t === s) continue;
+    const sc = bossScore(t);
+    if (sc > base * 1.1 && (!best || sc > best.sc)) best = { sc, t };
+  }
+  return best ? best.t : s;
 }
 
 function vehicles(s) {
@@ -225,10 +289,11 @@ function nextRegion(s) {
  * Spielt Kepler-7 durch. every: Sekunden zwischen zwei Entscheidungen (10 = aktiv, 1800 = gelegentlich).
  * Liefert Zeit bis zu jedem Gebietsboss und Kennzahlen.
  */
-export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600, seed = 7, offlineProbe = false, planet = 'p1', rally = every < 600, away = every >= 600, warp = 1, start = null, clockMs = null, onTick = null } = {}) {
+export function simulateRun({ crew = false, every = 10, archetype = null, maxTime = 40 * 3600, seed = 7, offlineProbe = false, planet = 'p1', rally = every < 600, away = every >= 600, warp = 1, start = null, clockMs = null, onTick = null } = {}) {
   const rng = mulberry(seed);
   const arch = archetype ? ARCHETYPES[archetype] : null;
-  let s = start ?? G.newGame(0);
+  const fleet = !crew && !archetype && (!start || !!start.flagship);
+  let s = start ?? (fleet ? G.newGame(0) : G.newCrewGame(0));
   if (!start) s = { ...s, market: G.rollMarket(s, rng) };
   if (arch && !start) {
     // Startfigur passend zur Teamidee
@@ -250,11 +315,14 @@ export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600,
     // Saison-Uhr für Wiederaufbau-Bonus (nur wenn clockMs gesetzt ist)
     if (clockMs != null && t % 10 === 0) s = { ...s, lastTick: clockMs + t * 1000 };
     if (t >= nextDecision) {
-      s = recruit(s, rng, arch);
-      s = vehicles(s);
-      const atBoss = !!G.currentZone(s).boss && G.canChallengeBoss(s);
-      s = spend(s, atBoss && !bossLooksWinnable(s));
-      if (t - lastOptimize > 600 && !G.currentZone(s).boss) {
+      if (fleet) s = fleetShop(s);
+      else {
+        s = recruit(s, rng, arch);
+        s = vehicles(s);
+        const atBoss = !!G.currentZone(s).boss && G.canChallengeBoss(s);
+        s = spend(s, atBoss && !bossLooksWinnable(s));
+      }
+      if (!fleet && t - lastOptimize > 600 && !G.currentZone(s).boss) {
         s = optimizeTeam(s);
         lastOptimize = t;
       }
@@ -266,7 +334,8 @@ export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600,
       }
       const zone = G.currentZone(s);
       if (zone.boss && G.canChallengeBoss(s) && bossReadyAt == null) bossReadyAt = t;
-      if (zone.boss && G.canChallengeBoss(s) && !bossLooksWinnable(s)) {
+      if (fleet && zone.boss && G.canChallengeBoss(s) && !bossLooksWinnable(s)) s = fleetAdaptForBoss(s);
+      else if (zone.boss && G.canChallengeBoss(s) && !bossLooksWinnable(s)) {
         s = adaptForBoss(s);
         // Kein passender Konter im Angebot: neu auswählen, wenn es nicht zu teuer ist
         if (!bossLooksWinnable(s) && G.rerollsLeft(s) > 0 && G.rerollCost(s) < s.credits * 0.5) {
@@ -285,7 +354,9 @@ export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600,
           const team = G.teamMembers(s);
           regions.push({
             name: p.regions[ri].name, clearedAt: t, bossTries,
-            avgLevel: team.reduce((a, c) => a + c.level, 0) / team.length,
+            avgLevel: fleet ? F.getFlagship(s).guns : team.reduce((a, c) => a + c.level, 0) / team.length,
+            escorts: fleet ? F.getFlagship(s).escorts.map((e) => `${e.type}:${e.level}`).join(' ') : undefined,
+            systems: fleet ? { ...F.getFlagship(s).sys } : undefined,
             creditsLeft: s.credits, earned, idleShare: 0, bossWait: t - (bossReadyAt ?? t), zoneTimes: { ...zoneTimes },
           });
           bossTries = 0;
@@ -294,15 +365,15 @@ export function simulateRun({ every = 10, archetype = null, maxTime = 40 * 3600,
           if (ri === p.regions.length - 1) return { regions, done: true, time: t, offline, state: s };
           // Fahrzeug besorgen (notfalls farmen), dann weiter
           let wait = 0;
-          while (!G.ownsGroundVehicle(s) && wait < 3600) {
+          while (!(fleet ? F.hasEscort(s) : G.ownsGroundVehicle(s)) && wait < 3600) {
             s = G.tick(s, 1, rng).state;
-            s = vehicles(s);
+            s = fleet ? fleetShop(s) : vehicles(s);
             wait++;
           }
           t += wait;
           // Das Spiel zieht mit Fahrzeug selbst weiter (autoAdvance), sonst von Hand
           if (s.location.region === fightRegion) s = nextRegion(s);
-          s = optimizeTeam(s);
+          if (!fleet) s = optimizeTeam(s);
           zoneStart = t;
           if (offlineProbe && !offline && s.location.region === 'r3') {
             const before = s.credits;

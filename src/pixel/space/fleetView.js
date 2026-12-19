@@ -6,6 +6,11 @@ import { MAX_FLEETS } from './spaceLayout.js';
 
 export function fleetFromGame(state) {
   const cruisers = getFleet(state).cruisers;
-  if (!cruisers.length) return [{ type: 'line' }];
-  return cruisers.slice(0, MAX_FLEETS).map((c) => ({ type: c.type ?? 'line', escorts: escortsOf(c).map((e) => e.cls).slice(0, 4) }));
+  // Flottenkern (0.9.173): Der Outlander führt den ersten Verband an, mit seinen echten Begleitern.
+  const lead = state.flagship
+    ? [{ type: 'line', escorts: (state.flagship.escorts ?? []).map((e) => e.type).slice(0, 4) }]
+    : [];
+  if (!cruisers.length) return lead.length ? lead : [{ type: 'line' }];
+  const rest = cruisers.map((c) => ({ type: c.type ?? 'line', escorts: escortsOf(c).map((e) => e.cls).slice(0, 4) }));
+  return [...lead, ...rest].slice(0, MAX_FLEETS);
 }

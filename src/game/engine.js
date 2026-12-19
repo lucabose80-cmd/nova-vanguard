@@ -14,9 +14,10 @@ import { applyStart } from './startWorld.js';
 import { initialGalaxy } from './galaxySize.js';
 import { frontBonus, joinStamp, applyArchive } from './catchup.js';
 import { record as recordChronicle } from './chronicle.js';
+import { flagshipParts, newFlagship, hasEscort, escortCost, escortLock, buyEscort, ESCORTS, cheapestUpgrade, upgradePart, isFleetMode } from './flagship.js';
 import { warpFactor, prestigeBonus, mentorMult, advanceWar, marketDiscount, offlineBonusHours, isGarrisoned, newWar, newCommand, autopilotUnlocked } from './war.js';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6; // 6: Flottenkern (Kreuzer statt Trupp im Orbitkampf, flagship.js)
 export const SPAWN_DELAY = 1.2; // Sekunden bis zum nächsten Gegner
 export const BREATHER_REGEN = 0.12; // Anteil der max. HP pro Sekunde zwischen Gegnern
 export const RECOVER_TIME = 5; // Sekunden Rückzug nach Niederlage
@@ -170,7 +171,9 @@ export function teamMembers(state) {
  * heal: Heilung/s (inkl. Regeneration), creditMult: Faktor auf Credits.
  */
 /** opts.pvp: Spielerkampf, ewige Boni zählen nur gedeckelt (Späteinsteiger, catchup.js). */
+/** opts.ground: Bodentrupp rechnen (Galaxiekrieg-Landungen, Garnisonen), auch wenn der Spielstand mit Kreuzer spielt. */
 export function teamStats(state, opts = {}) {
+  if (state.flagship && !opts.ground) return fleetStats(state, opts);
   const members = teamMembers(state);
   const syn = synergyBonuses(members);
   const vb = vehicleBonus(state);
@@ -239,6 +242,44 @@ export function teamStats(state, opts = {}) {
     creditMult: 1 + sumTeam(members, 'credits') + syn.credits + dailyBonus(state) + achievementBonus(state) + rebuildBonus(state) + frontBonus(state),
     bossCreditMult: 1 + sumTeam(members, 'credits') + syn.credits + sumTeam(members, 'bossCredits') + syn.bossCredits,
     defense: teamDefense(members, (atk > 0 ? pierceAtk / atk : 0) + syn.crit, syn),
+  };
+}
+
+/**
+ * Kampfwerte des Kreuzers mit Begleitern (Flottenkern, flagship.js), in derselben Form wie teamStats.
+ * Krieg, Kommando, Forschung, Relikte und Tagesaufträge zählen wie beim Trupp; Fahrzeuge und Synergien nicht.
+ */
+function fleetStats(state, opts = {}) {
+  const p = flagshipParts(state);
+  const syn = {};
+  for (const src of [prestigeBonus(state, opts), metaBonus(state)]) for (const [k, v] of Object.entries(src)) syn[k] = (syn[k] ?? 0) + v;
+  const g = (k) => syn[k] ?? 0;
+  const atkMult = (1 + g('atk')) * (1 + g('crit') * (CRIT.mult - 1));
+  const hp = p.hp * (1 + g('hpPct'));
+  const regen = g('regen') * hp + p.healShare * hp;
+  const d = { volley: 0, melee: p.melee, toxic: p.toxic, blast: p.blast, interrupt: p.interrupt, pierce: p.pierce, sources: p.sources };
+  for (const k of Object.keys(COUNTER_CAP)) d[k] = Math.min(COUNTER_CAP[k], d[k]);
+  d.chargeBlock = d.melee / 2;
+  d.intercept = p.intercept;
+  return {
+    atk: p.atk * atkMult * (1 + g('trash')),
+    bossAtk: p.atk * atkMult * (1 + g('boss')),
+    burst: p.burst * atkMult,
+    barrier: p.barrier * hp,
+    intercept: p.intercept,
+    reflect: g('reflect'), dodge: Math.min(0.5, g('dodge')), riposte: g('riposte'), crit: g('crit'),
+    dividend: 0, entrench: 0, venom: 0, stim: 0, staggerMult: 1 + g('staggerTime'), execute: false, rush: false, slow: 0,
+    recoverMult: 1 - Math.min(0.85, g('recover')),
+    spawnMult: 1 - Math.min(SCOUT_CAP, g('spawnCut')),
+    ambush: 0, shell: 0, stomp: 0, focus: 0, mines: 0, hunt: 0, cover: 0, decoy: 0, drop: 0,
+    hp,
+    heal: regen * (1 + g('heal')),
+    regen,
+    armor: Math.min(MAX_ARMOR, g('armor')),
+    creditMult: 1 + g('credits') + dailyBonus(state) + achievementBonus(state) + rebuildBonus(state) + frontBonus(state),
+    bossCreditMult: 1 + g('credits') + g('bossCredits'),
+    defense: d,
+    fleet: true,
   };
 }
 
@@ -527,11 +568,12 @@ export function regionLock(state, planetId, regionId) {
   if (ri === 0) {
     const prev = WORLD[pi - 1];
     if (!planetCleared(state, prev.id)) return `Erst ${prev.name} erobern`;
-    if (!hasShip(state)) return 'Raumschiff nötig (Werft im Lager)';
+    if (!hasShip(state)) return isFleetMode(state) ? 'Sprungantrieb reparieren (Kreuzer)' : 'Raumschiff nötig (Werft im Lager)';
     return null;
   }
   const prev = WORLD[pi].regions[ri - 1];
   if (!regionCleared(state, planetId, prev.id)) return `Erst Gebietsboss in ${prev.name} besiegen`;
+  if (isFleetMode(state)) return hasEscort(state) ? null : 'Begleitschiff nötig (Kreuzer, Hangardeck)';
   if (!ownsGroundVehicle(state)) return 'Bodenfahrzeug nötig (Hangar)';
   return null;
 }
@@ -587,6 +629,12 @@ export function nextRegionStep(state) {
     if (!hasShip(state)) return { kind: 'ship', region: np.regions[0], planet: np.id };
     return { kind: 'travel', region: np.regions[0], planet: np.id };
   }
+  if (isFleetMode(state)) {
+    // Flottenkern: ein Begleitschiff statt Bodenfahrzeug. 'escort' = im Kreuzer-Tab kaufen (Klasse wählen).
+    if (hasEscort(state)) return { kind: 'travel', region: next };
+    const cost = escortCost(state);
+    return { kind: 'escort', region: next, cost, lock: escortLock(state), afford: cost != null && state.credits >= cost };
+  }
   if (ownsGroundVehicle(state)) return { kind: 'travel', region: next };
   const vehicle = cheapestGroundVehicle(state);
   if (!vehicle) return null;
@@ -597,12 +645,14 @@ export function nextRegionStep(state) {
 /** Ins nächste Gebiet: kauft bei Bedarf das günstigste Bodenfahrzeug und reist nach Zone 1. */
 export function advanceRegion(state) {
   const step = nextRegionStep(state);
-  if (!step || (step.kind !== 'travel' && step.kind !== 'buy')) return state;
+  if (!step || (step.kind !== 'travel' && step.kind !== 'buy' && step.kind !== 'escort')) return state;
   let s = state;
   if (step.kind === 'buy') s = buyVehicle(s, step.vehicle);
+  // Flottenkern: ohne Wahl kommt ein Jäger (Standard), die Klasse lässt sich später umrüsten
+  if (step.kind === 'escort') s = buyEscort(s, 'fighter');
   const moved = travel(s, step.planet ?? s.location.planet, step.region.id, 1);
   if (moved === s) return state;
-  addLog(moved.battle, step.planet ? `🚀 Flug nach ${WORLD.find((p) => p.id === step.planet).name}: ${step.region.name}!` : `🚙 Aufbruch nach ${step.region.name}!`);
+  addLog(moved.battle, step.planet ? `🚀 Flug nach ${WORLD.find((p) => p.id === step.planet).name}: ${step.region.name}!` : isFleetMode(s) ? `🛰️ Kurs auf den Orbit über ${step.region.name}!` : `🚙 Aufbruch nach ${step.region.name}!`);
   return moved;
 }
 
@@ -641,7 +691,8 @@ export function autoUpgrade(state) {
   // Vor einem Pflichtkauf (Raumschiff zum nächsten Planeten, Fahrzeug fürs nächste Gebiet) spart Auto-Upgrade:
   // Sonst frisst es jedes Einkommen, und Gelegenheits-/Idle-Spieler warteten bis zu 18 h vor Hyperion.
   const step = nextRegionStep(state);
-  if (step && (step.kind === 'ship' || step.kind === 'poor')) return state;
+  if (step && (step.kind === 'ship' || step.kind === 'poor' || (step.kind === 'escort' && !step.afford))) return state;
+  if (isFleetMode(state)) return autoUpgradeFleet(state);
   const target = autoUpgradeTarget(state);
   let s = state;
   for (let i = 0; i < AUTO_UPGRADE.perTick; i++) {
@@ -670,7 +721,32 @@ export function autoUpgrade(state) {
   return s;
 }
 
-export function newGame(now = Date.now(), start = 'k7') {
+/** Altes Spiel mit Trupp im Zonenkampf (Tests der Trupp-Mechaniken, Balancing-Vergleich). */
+export const newCrewGame = (now = Date.now(), start = 'k7') => newGame(now, start, { crew: true });
+
+/** Flottenkern: Geschütze, Rumpf und Begleiter, immer die günstigste Stufe, mit derselben Rücklage. */
+function autoUpgradeFleet(state) {
+  let s = state;
+  for (let i = 0; i < AUTO_UPGRADE.perTick; i++) {
+    const best = cheapestUpgrade(s, (kind) => autoUpgradeSkipped(s, kind));
+    if (!best || best.cost > s.credits * (1 - AUTO_UPGRADE.reserve)) break;
+    const next = withTeamHpScaled(s, upgradePart(s, best.kind, 1));
+    if (next.credits === s.credits) break;
+    s = next;
+  }
+  return s;
+}
+
+/** Stufe am Kreuzer kaufen und dabei den Rumpf im laufenden Kampf mitwachsen lassen. */
+export function upgradeFlagship(state, kind, n = 1) {
+  return withTeamHpScaled(state, upgradePart(state, kind, n));
+}
+
+/**
+ * Neues Spiel. Standard (seit Save-Version 6): Outlander-Kreuzer im Orbit (flagship.js), der Kommandant bleibt als
+ * Bodentrupp für Landungen. opts.crew: altes Spiel mit Trupp im Zonenkampf (Tests, Vergleich, Balancing).
+ */
+export function newGame(now = Date.now(), start = 'k7', opts = {}) {
   const starter = { ...makeCharacter('soldier', 'common', 'Kael', { origin: 'terran', traits: ['leader'] }), commander: true };
   applyStart(start);
   let state = {
@@ -690,6 +766,7 @@ export function newGame(now = Date.now(), start = 'k7') {
     season: newSeasonState(seasonIdAt(now)),
     account: { ...newAccount(), ...joinStamp(seasonIdAt(now), now), start, galaxy: initialGalaxy() },
     lastTick: now,
+    ...(opts.crew ? {} : { flagship: newFlagship() }),
   };
   // Kriegsarchiv: Späteinsteiger starten mit dem Kommandopunkte-Sockel der laufenden Saison
   state = applyArchive(state);
@@ -1688,8 +1765,11 @@ export function serialize(state) {
 
 const ORIGIN_KEYS = Object.keys(ORIGINS);
 
+/** Was ein Spielstand vor dem Flottenkern (Version 5) behält. Alles andere beginnt neu. */
+export const MIGRATE_KEEP = ['account', 'command', 'research', 'relics', 'achievements', 'stats', 'daily', 'guide', 'hintsOff', 'autoAdvance', 'autoUpgrade'];
+
 /** Hebt alte Spielstände auf die aktuelle Version. */
-export function migrate(s) {
+export function migrate(s, upTo = SAVE_VERSION) {
   if (s.version === 1) {
     const roster = s.roster.map((c, i) => ({
       ...c,
@@ -1725,6 +1805,16 @@ export function migrate(s) {
     // Saison und Konto: bisheriger Fortschritt gehört zur laufenden Saison, nichts geht verloren
     const roster = s.roster.some((c) => c.commander) ? s.roster : s.roster.map((c, i) => (i === 0 ? { ...c, commander: true } : c));
     s = { ...s, roster, version: 5, season: s.season ?? newSeasonState(seasonIdAt(s.lastTick ?? Date.now())), account: s.account ?? newAccount() };
+  }
+  if (s.version === 5 && upTo >= 6) {
+    // Flottenkern (Owner 2026-12-19: Kern umbauen, neuer Spielstand). Der Lauf beginnt neu mit dem Outlander-Kreuzer;
+    // ewiger Fortschritt bleibt: Konto (Saisons, Titel, Startwelt, Galaxie), Kommando, Forschung, Relikte, Erfolge,
+    // Statistik, Tagesaufträge und gesehene Einführungen.
+    const now = s.lastTick ?? Date.now();
+    const fresh = newGame(now, s.account?.start ?? 'k7');
+    const keep = {};
+    for (const k of MIGRATE_KEEP) if (s[k] !== undefined) keep[k] = s[k];
+    s = resetBattle({ ...fresh, ...keep, version: 6, season: s.season ?? fresh.season, migratedFrom: 5 });
   }
   return s;
 }

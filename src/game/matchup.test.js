@@ -6,7 +6,7 @@ import { subclassesOf, CLASSES } from './data.js';
 
 const mk = (cls, origin = 'terran', i = 0) => ({ ...G.makeCharacter(cls, 'rare', 'X', { origin, traits: ['overcharge'], subclassId: subclassesOf(cls)[i % 2] }), level: 100 });
 const team = (classes, origin) => classes.map((c, i) => mk(c, origin, i));
-const power = (t) => powerOfStats(G.teamStats({ ...G.newGame(), roster: t, team: t.map((c) => c.id) }));
+const power = (t) => powerOfStats(G.teamStats({ ...G.newCrewGame(), roster: t, team: t.map((c) => c.id) }));
 /** Kampfkraft-Verhältnis A gegen B inkl. Gefechtsvorteil (>1 = A im Vorteil). */
 const ratio = (A, B) => (power(A) * matchupFactor(A, B)) / power(B);
 const mono = (cls) => team(Array(5).fill(cls));
