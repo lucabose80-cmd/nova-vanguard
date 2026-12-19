@@ -1,6 +1,13 @@
-export const APP_VERSION = '0.9.170';
+export const APP_VERSION = '0.9.171';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.171',
+    date: '2026-12-19',
+    changes: [
+      'Raumkampf-Testseite: Fehler behoben, durch den die Szene am Handy stark hineingezoomt war (die Zeichenfläche wurde mit ihrer Pixelgröße statt in Seitenbreite angezeigt). Jetzt ist der ganze Kampf zu sehen.',
+    ],
+  },
   {
     version: '0.9.170',
     date: '2026-12-19',

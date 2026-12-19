@@ -224,7 +224,7 @@ export default function SpaceCombat({ game, fleets = 1, short = false }) {
   const b = game.battle;
   return (
     <div className="pixel-scene space-scene" ref={wrapRef}>
-      <canvas ref={canvasRef} aria-label="Raumkampf im Orbit" />
+      <canvas ref={canvasRef} style={{ display: "block", width: "100%", height: "100%" }} aria-label="Raumkampf im Orbit" />
       {b.enemy.boss && <div className="boss-callout space-boss">BOSS</div>}
     </div>
   );
