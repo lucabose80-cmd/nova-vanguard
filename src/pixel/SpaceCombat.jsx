@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { startLoop } from './sceneLoop.js';
 import { teamMembers } from '../game/engine.js';
 import { bez, stationFor } from './space/spaceCombatFx.js';
-import { layoutFleets, ZONE_H, MIN_W, SHIP_IMAGES } from './space/spaceLayout.js';
+import { layoutFleets, ZONE_H, MIN_W, SHIP_IMAGES, foeImg, FOE_W, terranImg } from './space/spaceLayout.js';
 
 // Raumkampf-Szene: zeigt den laufenden Kampf als Schiffsgefecht im Orbit. Die Spiellogik bleibt unverändert,
 // Gegner und Trefferpunkte kommen aus game.battle. Keine Charaktere im Bild (Owner-Vorgabe): die Klassen der Truppe
@@ -34,7 +34,9 @@ export default function SpaceCombat({ game, fleet = DEFAULT_FLEET, short = false
       i.src = `${BASE}art/h2/raumschiff-${k}.webp`;
       IM[k] = i;
     }
-    const ok = (k) => IM[k] && IM[k].complete && IM[k].naturalWidth > 0;
+    // Gegnerschiffe (und Fraktionsschiffe) werden erst beim ersten Bedarf geladen
+    const need = (k) => { if (!IM[k]) { const i = new Image(); i.onerror = () => { if (terranImg(k) !== k) IM[k] = need(terranImg(k)); }; i.src = `${BASE}art/h2/raumschiff-${k}.webp`; IM[k] = i; } return IM[k]; };
+    const ok = (k) => { const i = need(k); return i.complete && i.naturalWidth > 0; };
     let W = 390;
     let scale = 1;
     let VH = H; // sichtbare logische Höhe (hochkant größer als H, die Zone wird mittig gesetzt)
@@ -86,7 +88,7 @@ export default function SpaceCombat({ game, fleet = DEFAULT_FLEET, short = false
     };
     const laser = (s, g, c, wd) => { if (!foe || foe.dead || foe.x > W) return; const a = shipPt(s, g[0], g[1]); const b = hitPt(); fx.push({ k: 'beam', a, b, c, wd, l: 0.24, L: 0.24 }); spark(b[0], b[1], c); };
     const missile = (s, n = 1) => { for (let i = 0; i < n; i++) fx.push({ k: 'msl', a: shipPt(s, 0.35, 0), delay: i * 0.12, p: 0, sp: R(1.1, 1.5), tr: [], off: [R(40, 90), R(-70, 70)] }); };
-    const foeShot = () => { const s = pick(visible()); fx.push({ k: 'bolt', a: [foe.x - foe.w * 0.42, foe.y], b: shipPt(s, R(-0.1, 0.35), R(-0.2, 0.2)), p: 0, s }); };
+    const foeShot = () => { const s = pick(visible()); fx.push({ k: 'bolt', a: [foe.x - foe.w * 0.42, foe.y + R(-0.1, 0.1) * h(foe)], b: shipPt(s, R(-0.1, 0.35), R(-0.2, 0.2)), p: 0, s }); };
 
     const stationFx = {
       pulse: () => { shield = 1; for (const s of flags()) fx.push({ k: 'pulse', s, l: 0.7 }); },
@@ -99,7 +101,11 @@ export default function SpaceCombat({ game, fleet = DEFAULT_FLEET, short = false
 
     const spawnFoe = (e) => {
       const big = !!e.boss;
-      foe = { x: W + 120, tx: Math.max(W - (big ? 90 : 80), 220), y: big ? 138 : R(110, 175), w: big ? 150 : 124, ph: R(0, 6), cd: 1, flash: 0, dead: false, big, name: e.name };
+      const img = foeImg(e.sprite, big);
+      const w0 = big ? FOE_W.boss : FOE_W[img.endsWith('large') ? 'large' : 'small'];
+      const w = Math.min(w0, Math.max(100, W - 198)); // am schmalen Handy nicht in den eigenen Verband ragen
+      need(img);
+      foe = { img, x: W + 120, tx: Math.max(W - w * 0.5 - 12, 220), y: big ? 150 : R(110, 190), w, ph: R(0, 6), cd: 1, flash: 0, dead: false, big, name: e.name };
     };
     const killFoe = () => { if (!foe || foe.dead) return; foe.dead = true; boom(foe.x, foe.y, foe.big ? 1.6 : 1.1); };
 
@@ -213,7 +219,7 @@ export default function SpaceCombat({ game, fleet = DEFAULT_FLEET, short = false
       for (const s of stars) { const x = (s[0] - t * s[2] * 14 + 6000) % W; cx.globalAlpha = 0.35 + s[2] * 0.4; cx.fillRect(x, s[1], s[2], s[2]); }
       cx.globalAlpha = 1; cx.fillStyle = 'rgba(5,8,18,.25)'; cx.fillRect(0, -oy, W, VH + 1);
       if (foe && !foe.dead) {
-        drawShip({ img: 'raider', x: foe.x, y: foe.y, w: foe.w, ph: foe.ph }, 0, foe.flash, Math.sin(t * 0.8 + foe.ph) * 0.03, true);
+        drawShip({ img: foe.img, x: foe.x, y: foe.y, w: foe.w, ph: foe.ph }, 1, foe.flash, Math.sin(t * 0.8 + foe.ph) * 0.03, false);
         const bw2 = 70; const bx = foe.x - bw2 / 2; const by = foe.y - h(foe) / 2 - 12;
         cx.fillStyle = '#000a'; cx.fillRect(bx, by, bw2, 5); cx.fillStyle = EN; cx.fillRect(bx, by, bw2 * (foe.ratio ?? 1), 5);
       }
