@@ -10,6 +10,7 @@ import { expStatus, claimExpedition, sendExpedition, canSendExpedition } from '.
 import { RESEARCH, startResearch, syncResearch, dataFree, nodeInfo } from '../../src/game/meta.js';
 import * as F from '../../src/game/fleet.js';
 import * as K from '../../src/game/flagship.js';
+import * as BK from '../../src/game/barracks.js';
 import * as FL from '../../src/game/flotilla.js';
 import * as SGM from '../../src/game/siege.js';
 import { SHIP_CLASSES } from '../../src/game/shipData.js';
@@ -158,6 +159,17 @@ export function applyTeam(state, ctx, team) {
 }
 
 /** Günstigstes Upgrade im Team kaufen, solange das Budget reicht. */
+/** Kaserne (0.9.174): bauen/ausbauen und Kompanien ausbilden, wenn es höchstens ein Zehntel der Credits kostet. */
+function barracksStep(state, ctx) {
+  let s = state;
+  if (!BK.kaserneLock(s) && BK.kaserneCost(s) <= s.credits * 0.1) s = ctx.act('upgradeKaserne', BK.upgradeKaserne, s);
+  for (const t of BK.COMPANY_IDS) {
+    if (BK.canTrain(s, t) && BK.trainCost(s) <= s.credits * 0.1 && !BK.companies(s).some((c) => c.type === t)) s = ctx.act('trainCompany', BK.trainCompany, s, t);
+  }
+  for (const c of BK.readyCompanies(s)) if (BK.canLevel(s, c.id) && BK.levelCost(s, c) <= s.credits * 0.05) s = ctx.act('levelCompany', BK.levelCompany, s, c.id);
+  return s;
+}
+
 /**
  * Flottenkern (0.9.172): Kreuzer statt Trupp. Erst Pflichtkäufe (Hangardeck, Begleiter), dann Systeme gegen den
  * nächsten Boss, dann die günstigsten Stufen (Geschütze, Rumpf, Begleiter) bis zum Budget.
@@ -170,6 +182,7 @@ function spendOnFlagship(state, ctx, budget) {
   for (const id of ['hangar', ...B.wantedSystems(s)]) {
     if (!K.repairLock(s, id) && K.repairCost(s, id) <= s.credits * 0.6) s = ctx.act('repairSystem', K.repairSystem, s, id);
   }
+  s = barracksStep(s, ctx);
   for (let guard = 0; guard < 500; guard++) {
     const best = K.cheapestUpgrade(s);
     if (!best || start - s.credits + best.cost > budget || s.credits < best.cost) break;

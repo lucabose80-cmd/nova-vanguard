@@ -28,6 +28,7 @@ import * as O from './game/occupation.js';
 import * as OR from './game/occupationRaid.js';
 import * as F from './game/fleet.js';
 import * as FS from './game/flagship.js';
+import * as BK from './game/barracks.js';
 import * as FL from './game/flotilla.js';
 import * as SG from './game/siege.js';
 import * as RD from './game/stationRaid.js';
@@ -320,6 +321,11 @@ export default function App() {
     repairSystem: act(FS.repairSystem, 'upgrade'),
     buyEscort: act(FS.buyEscort, 'hire'),
     refitEscort: act(FS.refitEscort),
+    upgradeKaserne: act(BK.upgradeKaserne, 'upgrade'),
+    trainCompany: act(BK.trainCompany, 'hire'),
+    rushCompany: act(BK.rushCompany),
+    levelCompany: act(BK.levelCompany, 'upgrade'),
+    dismissCompany: act(BK.dismissCompany),
     buildStation: act(F.buildStation),
     upgradeStation: act(F.upgradeStation),
     postCruiser: act(FL.postCruiser),
