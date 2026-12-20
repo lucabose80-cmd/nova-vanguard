@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { bez, stationFor, STATIONS } from './spaceCombatFx.js';
-import { spaceCombatEnabled, setSpaceCombatEnabled, onSpaceCombatSetting } from './spaceCombatSetting.js';
+import { bez, stationFor, stationsOf, STATIONS } from './spaceCombatFx.js';
 
 describe('Raumkampf-Szene', () => {
   it('Bahn läuft von Start zu Ziel', () => {
@@ -12,14 +11,10 @@ describe('Raumkampf-Szene', () => {
     expect(new Set(fx).size).toBe(fx.length);
     expect(stationFor('unbekannt').fx).toBe('burst');
   });
-  it('Schalter ist standardmäßig aus und meldet Änderungen', () => {
-    expect(spaceCombatEnabled()).toBe(false);
-    let got = null;
-    const off = onSpaceCombatSetting((v) => { got = v; });
-    setSpaceCombatEnabled(true);
-    expect(got).toBe(true);
-    expect(spaceCombatEnabled()).toBe(true);
-    setSpaceCombatEnabled(false);
-    off();
+  it('Stationen folgen den Begleitern und dem Reparaturdeck der Flotte', () => {
+    const g = { flagship: { escorts: [{ type: 'fighter' }, { type: 'fighter' }, { type: 'bomber' }] } };
+    expect(stationsOf(g, 0)).toEqual(['guns', 'fighter', 'bomber']);
+    expect(stationsOf(g, 1)).toContain('repair');
+    expect(stationsOf({}, 0)).toEqual(['guns']);
   });
 });

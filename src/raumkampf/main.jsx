@@ -3,10 +3,11 @@ import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import SpaceCombat from '../pixel/SpaceCombat.jsx';
 import { APP_VERSION } from '../version.js';
+import { newGame } from '../game/engine.js';
 import { makeFleet, FOE_FAMILIES } from '../pixel/space/spaceLayout.js';
 import { CRUISER_TYPES, CRUISER_TYPE_IDS, ALL_LOOKS } from '../game/shipData.js';
 
-const ROSTER = ['soldier', 'guardian', 'sniper', 'engineer', 'hunter', 'medic'].map((classId, i) => ({ id: `c${i}`, name: classId, classId, origin: 'terran' }));
+const BASE = newGame(0);
 // je Gegnerfamilie: kleine, große Gegner und Boss (Sprites wie in data.js)
 const FOES = {
   rust: { name: 'Plünderer', sprites: ['scrapbot', 'raiderGrunt', 'raiderHeavy'], boss: 'raider' },
@@ -31,7 +32,7 @@ function Demo() {
       if (gap > 0) { gap -= 0.1; setGame((g) => ({ ...g, battle: { ...g.battle, spawnIn: gap > 0 ? gap : 0, enemy: { ...g.battle.enemy, hp: 0 } } })); return; }
       hp -= (boss ? 0.012 : 0.03);
       if (hp <= 0) { hp = 1; n += 1; gap = 1.2; }
-      setGame({ team: ROSTER.map((c) => c.id), roster: ROSTER, battle: { spawnIn: 0, recoverIn: 0, enemy: { sprite: boss ? FOES[fam].boss : FOES[fam].sprites[n % 3], name: boss ? `${FOES[fam].name}-Boss` : `${FOES[fam].name} ${n % 3 + 1}`, maxHp: 100 + n * (boss ? 50 : 0), hp: Math.max(0, hp) * (100 + n * (boss ? 50 : 0)), boss } } });
+      setGame({ ...BASE, battle: { spawnIn: 0, recoverIn: 0, enemy: { sprite: boss ? FOES[fam].boss : FOES[fam].sprites[n % 3], name: boss ? `${FOES[fam].name}-Boss` : `${FOES[fam].name} ${n % 3 + 1}`, maxHp: 100 + n * (boss ? 50 : 0), hp: Math.max(0, hp) * (100 + n * (boss ? 50 : 0)), boss } } });
     }, 100);
     return () => clearInterval(id);
   }, [boss, fam]);

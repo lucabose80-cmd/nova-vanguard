@@ -15,7 +15,6 @@ describe('Bild-Pipeline (ohne Netz)', () => {
 
   it('deckt jede Unterklasse x Herkunft, jeden Gegner und jede Zwischensequenz ab', () => {
     const d = gameData();
-    expect(jobs.filter((j) => j.group === 'crew').length).toBe(Object.keys(d.subclasses).length * Object.keys(d.origins).length);
     expect(jobs.filter((j) => j.group === 'gegner').length).toBe(Object.keys(d.enemies).length);
     expect(jobs.filter((j) => j.id.endsWith('-platte')).length).toBe(d.themes.length);
   });
@@ -34,7 +33,7 @@ describe('Bild-Pipeline (ohne Netz)', () => {
   });
 
   it('Prompt nennt Raster, Freisteller-Farbe und kein Text', () => {
-    const crew = jobs.find((j) => j.group === 'crew');
+    const crew = jobs.find((j) => j.grid && j.grid[0] === 4 && j.grid[1] === 2) ?? jobs[0];
     const p = buildPrompt({ prompt: 'STIL', light: 'LICHT', perspective: 'SICHT' }, crew);
     expect(p).toContain('4 columns x 2 rows');
     expect(p).toContain('#FF00FF');

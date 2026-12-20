@@ -41,7 +41,7 @@ export function summarize(state) {
     credits: Math.floor(state.credits ?? 0),
     kills: state.stats?.kills ?? 0,
     bossKills: state.stats?.bossKills ?? 0,
-    roster: state.roster?.length ?? 0,
+    companies: state.barracks?.companies?.length ?? 0,
     lastTick: state.lastTick ?? 0,
   };
 }
@@ -49,7 +49,7 @@ export function summarize(state) {
 /** Hat der Spieler auf diesem Gerät schon nennenswert gespielt? */
 export function hasProgress(state) {
   if (!state) return false;
-  return (state.stats?.kills ?? 0) > 0 || (state.roster?.length ?? 0) > 1;
+  return (state.stats?.kills ?? 0) > 0 || (state.barracks?.companies?.length ?? 0) > 0;
 }
 
 /**

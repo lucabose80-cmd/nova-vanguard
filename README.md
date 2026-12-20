@@ -58,7 +58,6 @@ Vercel erkennt Vite automatisch (Build `npm run build`, Ausgabe `dist`).
 
 Figuren werden in `src/pixel/rig/` aus Teilen zusammengesetzt (Kopf, Torso, Schulterpanzer, Waffe, Schild) und auf einem gemeinsamen Skelett animiert (Idle, Laufen, Angriff, Treffer, Tod).
 Neue Figuren entstehen in `CHARACTERS` (rig.js) nur durch Teile und Farbpalette. Neue Teile sind Text-Raster in `parts.js`.
-Vorschau aller Figuren und Frames: `npm run dev` und dann `/preview.html` öffnen.
 
 ## Automatischer Playtest (Bots)
 

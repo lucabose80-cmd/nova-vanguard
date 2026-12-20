@@ -1,6 +1,16 @@
-export const APP_VERSION = '0.9.179';
+export const APP_VERSION = '0.9.180';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.180',
+    date: '2026-12-20',
+    changes: [
+      'Aufräumen nach dem Umbau: Soldaten, Klassen, Synergien, Markt, Fahrzeuge, Hangar und Ehrenmal sind aus dem Spiel entfernt. Gespielt wird mit dem Outlander-Kreuzer, Begleitschiffen und Kompanien. Alte Spielstände werden übernommen (Kommando, Erfolge, Statistik bleiben), Soldaten, Markt und Fahrzeuge fallen weg.',
+      'Der Raumkampf ist jetzt immer an, den Testschalter in den Optionen gibt es nicht mehr. Die Bodenszene ist gelöscht. Die Galaxiekarte, Schiffsbänder und Kreuzertypen zeigen die neuen Schiffsbilder.',
+      'Angriffe der KI auf deine Tore trifft jetzt deine Flotte als Verteidiger, nicht mehr die Garnison.',
+      'Das Leihausbilder-Konzept (Ausbilder aus gefallenen Soldaten) entfällt, die Späteinsteiger-Hilfen Kriegsarchiv, Frontzulage und Schonfrist bleiben. Die Kommando-Fähigkeit Anwerben senkt jetzt die Ausbildungskosten der Kompanien.',
+    ],
+  },
   {
     version: '0.9.179',
     date: '2026-12-20',

@@ -5,7 +5,7 @@ import { newGame } from './engine.js';
 describe('Spielstand-Code', () => {
   it('Export und Import ergeben denselben Stand', () => {
     const g = newGame(1000);
-    g.roster[0].name = 'Käel Ünal ★';
+    g.stats = { ...g.stats, note: 'Käel Ünal ★' };
     const code = exportCode(g);
     expect(code.startsWith('NV1:')).toBe(true);
     const back = importCode(`  ${code.slice(0, 20)}\n${code.slice(20)} `);

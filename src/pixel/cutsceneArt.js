@@ -13,14 +13,13 @@ function blit(ctx, f, x, y, { flip = false, scale = 1, white = false, alpha = 1 
 }
 
 /**
- * Kernmutter-Szene mit den echten Figuren: Trupp feuert, die Kernmutter wankt, sinkt zusammen, ihr Magma erlischt,
+ * Kernmutter-Szene mit den echten Figuren: die Kernmutter wankt, sinkt zusammen, ihr Magma erlischt,
  * die Brut kippt mit ihr um. Ablauf 10 s, dann von vorn.
  */
 function drawMotherDown(ctx, W, H, t, gy) {
   if (typeof document === 'undefined') return; // Figuren brauchen Canvas (Tests ohne Browser)
   const T = t % 10;
   const mother = getRig('coreMother'), husk = getRig('coreHusk'), larva = getRig('coreLarva'), spew = getRig('coreSpewer');
-  const squad = ['soldier', 'guardian', 'sniper'].map((id) => getRig(id));
   const dieAt = 4.6; // ab hier stirbt die Kernmutter
   const hurtPhase = T > 2 && T < dieAt, dead = T >= dieAt;
   const q = Math.min(1, Math.max(0, (T - dieAt) / 2.2));
@@ -40,13 +39,6 @@ function drawMotherDown(ctx, W, H, t, gy) {
   const mf = dead ? frameAt(mother, 'death', Math.min(0.99, q) * 2.4, 1, false) : hurtPhase && Math.sin(T * 14) > 0 ? frameAt(mother, 'hurt', 0.1, 10, false) : frameAt(mother, T < 2 ? 'idle' : 'attack', T, 6);
   blit(ctx, mf, mx + shake, gy + 2, { flip: true, scale: ms, white: hurtPhase && Math.sin(T * 25) > 0.6 });
   if (!dead && T > 3.2 && Math.sin(T * 9) > 0.7) px(ctx, mx - 20, gy - 70, 40, 60, '#ffb06018');
-  // Trupp links
-  squad.forEach((rig, i) => {
-    const sx = W * (0.12 + i * 0.14), firing = !dead && T > 0.8 && Math.sin(T * 7 + i * 2) > 0;
-    const f = dead ? frameAt(rig, 'idle', T + i, 4) : firing ? frameAt(rig, 'attack', T * 1.2 + i, 10) : frameAt(rig, 'idle', T + i, 4);
-    blit(ctx, f, sx, gy + 4 - (i % 2) * 3, { scale: 1.3 });
-    if (firing) { const mz = f.muzzle ?? [8, -16], bx = sx + mz[0] * 1.3, by = gy + 4 - (i % 2) * 3 + mz[1] * 1.3, p = (T * 4 + i * 0.3) % 1; px(ctx, bx, by, 2, 1, '#ffe27a'); px(ctx, bx + (mx - 24 - bx) * p, by + (gy - 36 - by) * p, 3, 1, '#7fe8ff'); }
-  });
   // Treffer-Funken und Magmaspritzer
   if (hurtPhase) for (let i = 0; i < 10; i++) { const p = (T * 3 + i / 10) % 1; px(ctx, mx - 14 + (hash(i * 3) - 0.5) * 20 - p * 14, gy - 40 - p * 22 + p * p * 30, 2, 2, i % 2 ? '#ffe27a' : '#ff6a2a'); }
   if (dead) {

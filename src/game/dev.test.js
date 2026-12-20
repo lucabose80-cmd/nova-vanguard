@@ -30,13 +30,6 @@ describe('Test-Modus', () => {
     expect(s.location.region).toBe('r3');
   });
 
-  it('schaltet alles frei', () => {
-    const s = D.unlockAll(G.newGame());
-    for (const p of WORLD) for (const r of p.regions) expect(G.regionCleared(s, p.id, r.id)).toBe(true);
-    expect(Object.keys(s.vehicles.owned)).toHaveLength(Object.keys(VEHICLES).length);
-    expect(G.spaceUnlocked(s)).toBe(true);
-  });
-
   it('startet sofort einen Bosskampf', () => {
     const s = D.spawnBoss(G.newGame());
     expect(s.location.zoneIndex).toBe(ZONES_PER_REGION);
@@ -44,24 +37,6 @@ describe('Test-Modus', () => {
     const w = G.tick(D.weakenEnemy(s), 0.1).state;
     expect(w.stats.bossKills).toBe(1);
     expect(G.regionCleared(w, 'p1', 'r1')).toBe(true);
-  });
-
-  it('würfelt den Markt gratis neu und setzt Limits zurück', () => {
-    let s = { ...G.newGame(), credits: 0 };
-    s = { ...s, market: { ...s.market, hires: 3, rerolls: 3 } };
-    const r = D.freeReroll(s);
-    expect(r.credits).toBe(0);
-    expect(r.market.offers).toHaveLength(MARKET_SIZE);
-    expect(G.hiresLeft(r)).toBeGreaterThan(0);
-    expect(D.epicMarket(s).market.offers.every((o) => o.rarity === 'epic')).toBe(true);
-  });
-
-  it('levelt Crew, gibt Fahrzeuge auf Maximum und Kaderplätze', () => {
-    let s = D.levelAll(G.newGame(), 10);
-    expect(s.roster[0].level).toBe(11);
-    s = D.grantVehicles(s, 99);
-    expect(Object.values(s.vehicles.owned).every((l) => l === VEHICLE_MAX_LEVEL)).toBe(true);
-    expect(G.rosterCapacity(D.addRosterSlots(s, 10))).toBe(G.rosterCapacity(s) + 10);
   });
 
   it('exportiert und importiert den Spielstand', () => {

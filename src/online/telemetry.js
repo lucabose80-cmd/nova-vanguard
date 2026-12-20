@@ -120,10 +120,11 @@ export function seasonSnapshot(state, now = Date.now()) {
   };
 }
 
-/** Kompakte Teamzusammensetzung: Fraktion:Klasse:Unterklasse je Mitglied, sortiert. */
+/** Kompakte Flottenzusammensetzung: Kreuzertyp und Begleiterklassen, sortiert. */
 export function teamSignature(state) {
-  const byId = new Map((state.roster ?? []).map((c) => [c.id, c]));
-  return (state.team ?? []).map((id) => byId.get(id)).filter(Boolean).map((c) => `${c.origin}:${c.classId}:${c.subclassId ?? '-'}`).sort();
+  const f = state.flagship;
+  if (!f) return [];
+  return [`kreuzer:${f.type ?? 'line'}`, ...(f.escorts ?? []).map((e) => `begleiter:${e.type}`).sort()];
 }
 
 export function createCollector({ meta, appVersion, wide = false, now = Date.now() }) {
@@ -183,7 +184,6 @@ export function createCollector({ meta, appVersion, wide = false, now = Date.now
         if (state.autoAdvance === false && prev.autoAdvance !== false) feat('autoAdvanceOff');
         if ((state.warp ?? 1) > 1) feat('warp', 0, true);
         if (state.warp !== prev.warp && (state.warp ?? 1) > 1) feat('warpChanges');
-        if (Object.keys(state.vehicles?.owned ?? {}).length > Object.keys(prev.vehicles?.owned ?? {}).length) feat('vehicleBought');
         if (state.war?.joined && !prev.war?.joined) feat('warJoined');
         if ((state.command?.abandoned ?? 0) > (prev.command?.abandoned ?? 0)) feat('prestige'); // Planet aufgegeben
         if (state.battle?.enemy?.boss && !prev.battle?.enemy?.boss) feat('bossStarts');
@@ -195,14 +195,14 @@ export function createCollector({ meta, appVersion, wide = false, now = Date.now
         dirty = true;
       }
       doc.team = teamSignature(state);
-      const team = (state.team ?? []).map((id) => (state.roster ?? []).find((c) => c.id === id)).filter(Boolean);
+      const parts = [state.flagship?.guns ?? 0, state.flagship?.hull ?? 0, ...(state.flagship?.escorts ?? []).map((e) => e.level)];
       doc.end = {
         frontier: f,
         at: `${state.location?.planet}-${state.location?.region}-z${state.location?.zoneIndex}`,
-        avgLevel: team.length ? Math.round(team.reduce((a, c) => a + c.level, 0) / team.length) : 0,
-        maxLevel: Math.max(0, ...(state.roster ?? []).map((c) => c.level)),
+        avgLevel: parts.length ? Math.round(parts.reduce((a, c) => a + c, 0) / parts.length) : 0,
+        maxLevel: Math.max(0, ...parts),
         credits: Math.round(Math.log10(Math.max(1, state.credits ?? 0)) * 10) / 10, // log10, grob
-        roster: state.roster?.length ?? 0,
+        companies: state.barracks?.companies?.length ?? 0,
         // Saison/Event: nur Zahlen, ohne Namen. Auswertung pro Saison-ID (siehe SEASON_PLAN in season.js)
         season: seasonSnapshot(state, now),
       };

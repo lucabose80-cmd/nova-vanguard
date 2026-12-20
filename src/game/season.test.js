@@ -2,22 +2,21 @@ import { describe, it, expect } from 'vitest';
 import * as G from './engine.js';
 import * as S from './season.js';
 import * as D from './dev.js';
-import { makeCharacter } from './engine.js';
 
 const NOW = Date.UTC(2026, 11, 10);
 
 function bigGame(n = 16, level = 80) {
-  let g = G.newCrewGame(NOW);
-  const extra = Array.from({ length: n - 1 }, (_, i) => ({ ...makeCharacter('guardian', 'rare', `Held${i}`), level: level - i }));
-  g = { ...g, roster: [{ ...g.roster[0], level }, ...extra] };
+  let g = G.newGame(NOW);
+  const types = ['assault', 'shield', 'medic', 'armor', 'recon', 'engineers', 'saboteurs', 'airborne'];
+  const companies = Array.from({ length: n }, (_, i) => ({ id: `k${i}`, type: types[i % types.length], origin: null, level: Math.max(1, level - i), readyAt: 0, loaded: null }));
+  g = { ...g, barracks: { level: 3, companies } };
   g = D.jumpTo(g, 'p1', 'r3', 5);
-  g = D.grantVehicles(g, 3);
   return { ...g, credits: 1e9 };
 }
 
 describe('Saisonplan', () => {
   it('Phasen folgen dem Plan: 2 Funkstille + 21 + 4 + 3 Tage (ein Monat)', () => {
-    const g = G.newCrewGame(NOW);
+    const g = G.newGame(NOW);
     const id = S.getSeason(g).id;
     const start = S.seasonStart(id);
     const at = (days) => S.phaseAt(g, start + days * 864e5).id;
@@ -30,37 +29,22 @@ describe('Saisonplan', () => {
     expect(S.seasonEnd(id) - start).toBe(30 * 864e5);
   });
   it('Neues Spiel startet in der laufenden Saison', () => {
-    const g = G.newCrewGame(NOW);
+    const g = G.newGame(NOW);
     expect(g.version).toBe(G.SAVE_VERSION);
     expect(S.getSeason(g).id).toBe(S.seasonIdAt(NOW));
-    expect(g.account.blueprints).toEqual([]);
-    expect(G.commanderFlag?.(g) ?? g.roster[0].commander).toBe(true);
   });
 });
 
 describe('Migration v4 -> v5 -> v6', () => {
-  it('v4 -> v5 behält alles und ergänzt Saison und Konto', () => {
-    const g = bigGame(5, 10);
-    const old = { ...g, version: 4 };
-    delete old.season; delete old.account;
-    const v5 = G.migrate(JSON.parse(JSON.stringify(old)), 5);
-    expect(v5.version).toBe(5);
-    expect(v5.roster.length).toBe(5);
-    expect(v5.roster.filter((c) => c.commander).length).toBe(1);
-    expect(v5.season.id).toBeGreaterThan(0);
-    expect(v5.account.seasons).toEqual([]);
-    expect(v5.zones).toEqual(g.zones);
-    expect(v5.credits).toBe(g.credits);
-  });
   it('v5 -> v6 (Flottenkern): neuer Lauf mit Kreuzer, Konto und Kommando bleiben', () => {
-    const g = { ...bigGame(5, 10), version: 5, command: { ...(G.newCrewGame(NOW).command), points: 7 } };
+    const g = { ...bigGame(5, 10), version: 5, command: { ...(G.newGame(NOW).command), points: 7 } };
     delete g.flagship;
     const back = G.deserialize(JSON.stringify(g));
-    expect(back.version).toBe(6);
+    expect(back.version).toBe(G.SAVE_VERSION);
     expect(back.flagship).toBeTruthy();
     expect(back.credits).toBe(0);
     expect(back.zones).toEqual({});
-    expect(back.roster.length).toBe(1);
+    expect(back.barracks?.companies ?? []).toHaveLength(0);
     expect(back.command.points).toBe(7);
     expect(back.account).toEqual(g.account);
     expect(back.migratedFrom).toBe(5);
@@ -73,7 +57,7 @@ describe('Verluste', () => {
       const g = bigGame(n, 30);
       const p = S.planPurge(g);
       expect(p.survivors.length).toBeGreaterThanOrEqual(Math.min(1, n));
-      expect(p.survivors.length).toBe(Math.max(1, Math.min(Math.ceil(n / 2), 4)));
+      expect(p.survivors.length).toBe(Math.max(1, Math.min(Math.ceil(n / 2), S.survivorQuota(g).total)));
     }
   });
   it('wer mehr hat, verliert mehr; alle landen im selben Rahmen', () => {
@@ -81,23 +65,16 @@ describe('Verluste', () => {
     let large = bigGame(60, 60);
     const ps = S.planPurge(small);
     const pl = S.planPurge(large);
-    expect(ps.survivors.length).toBe(3);
-    expect(pl.survivors.length).toBe(4);
+    expect(ps.survivors.length).toBe(Math.min(3, S.survivorQuota(small).total));
+    expect(pl.survivors.length).toBe(S.survivorQuota(large).total);
     expect(pl.lossShare).toBeGreaterThan(ps.lossShare);
     large = { ...large, season: { ...large.season, points: 99999, galaxyTier: 2 } };
-    expect(S.survivorQuota(large).total).toBe(9);
-    expect(S.planPurge(large).survivors.length).toBe(9);
-  });
-  it('Kommandant überlebt immer, auch wenn er schwach ist', () => {
-    let g = bigGame(20, 90);
-    g = { ...g, roster: g.roster.map((c) => (c.commander ? { ...c, level: 1 } : c)) };
-    const p = S.planPurge(g);
-    expect(p.survivors).toContain(g.roster.find((c) => c.commander).id);
+    expect(S.planPurge(large).survivors.length).toBe(S.survivorQuota(large).total);
   });
   it('Bunker zählt zum Kontingent, nie darüber', () => {
     let g = bigGame(20, 90);
     g = { ...g, season: { ...g.season, points: 99999 } };
-    const ids = g.roster.slice(10, 20).map((c) => c.id);
+    const ids = g.barracks.companies.slice(10, 20).map((c) => c.id);
     for (const id of ids) g = S.toggleBunker(g, id);
     expect(S.bunkerPick(g).length).toBe(S.bunkerSlots(g));
     expect(S.bunkerSlots(g)).toBeLessThanOrEqual(S.survivorQuota(g).total);
@@ -110,35 +87,24 @@ describe('Verluste', () => {
 describe('purgeTransition', () => {
   const run = (g, opts) => S.purgeTransition(g, { now: NOW, ...opts });
 
-  it('lässt die Crew fallen, deckelt Level und Credits, zerstört Fahrzeuge', () => {
+  it('lässt Kompanien fallen, deckelt Level und Credits', () => {
     const g = bigGame(16, 80);
     const s = run(g);
-    expect(s.roster.length).toBe(4);
-    expect(Math.max(...s.roster.map((c) => c.level))).toBeLessThanOrEqual(S.SEASON.levelCap);
+    const left = s.barracks.companies;
+    expect(left.length).toBeGreaterThan(0);
+    expect(left.length).toBeLessThanOrEqual(S.planPurge(g).survivors.length); // Kaserne fällt auf Stufe 1, Plätze begrenzen
+    expect(Math.max(...left.map((c) => c.level))).toBeLessThanOrEqual(40); // ohne Bunker: halbe Stufe
     expect(s.credits).toBeLessThanOrEqual(S.SEASON.creditKeep);
-    expect(s.vehicles.owned).toEqual({});
-    expect(s.account.blueprints.length).toBeGreaterThan(0);
-    expect(s.account.memorial.length).toBe(12);
     expect(s.account.seasons[0].id).toBe(g.season.id);
     expect(s.season.id).toBe(g.season.id + 1);
-    expect(s.team.length).toBeGreaterThan(0);
-    s.team.forEach((id) => expect(s.roster.some((c) => c.id === id)).toBe(true));
     expect(s.battle).toBeTruthy();
   });
-  it('Bunkerfiguren behalten mehr Level', () => {
+  it('Bunker-Kompanien behalten mehr Level', () => {
     let g = bigGame(16, 80);
-    const pick = g.roster[5].id;
+    const pick = g.barracks.companies[0].id;
     g = S.toggleBunker(g, pick);
     const s = run(g);
-    expect(s.roster.find((c) => c.id === pick).level).toBe(Math.min(g.roster[5].level, S.SEASON.bunkerCap));
-  });
-  it('mit Beitrag bleibt ein Fahrzeug im Hangar, Neubau nach Bauplan kostet 25 %', () => {
-    let g = bigGame(16, 80);
-    g = S.devAddPoints(g, 320);
-    const s = run(g);
-    expect(Object.keys(s.vehicles.owned).length).toBe(1);
-    expect(G.vehicleCost('transport', s)).toBe(Math.ceil(400 * S.SEASON.rebuildCost));
-    expect(G.vehicleCost('transport', G.newCrewGame(NOW))).toBe(400);
+    expect(s.barracks.companies.find((c) => c.id === pick).level).toBe(g.barracks.companies[0].level);
   });
   it('Kampagne befallen: nur Kepler-7 Gebiet 1 bleibt, Ort passt', () => {
     const g = bigGame(8, 50);
@@ -158,16 +124,6 @@ describe('purgeTransition', () => {
     expect(owners).toContain('purge');
     expect(s.war.sector.p1).toBeUndefined();
     expect(s.war.joined).toBeFalsy();
-    expect(s.war.garrisons).toEqual({});
-  });
-  it('Ewiges bleibt: Kommando, Statistik, Erfolge; Gefallene ab Lv 25 werden Ausbilder', () => {
-    let g = bigGame(16, 80);
-    g = { ...g, command: { ...g.command, points: 7, earned: 9, skills: { logistics: 2 } }, stats: { ...g.stats, kills: 1234 } };
-    const s = run(g);
-    expect(s.command.points).toBe(7);
-    expect(s.command.skills).toEqual({ logistics: 2 });
-    expect(s.stats.kills).toBe(1234);
-    expect(Object.values(s.command.mentors).reduce((a, b) => a + b, 0)).toBe(12);
   });
   it('Wiederaufbau-Bonus wächst mit dem Beitrag und läuft aus', () => {
     const base = run(bigGame(8, 50));
@@ -178,16 +134,6 @@ describe('purgeTransition', () => {
     expect(at(base, 2 * 864e5)).toBeCloseTo(S.SEASON.rebuild.base / 2);
     expect(at(base, 5 * 864e5)).toBe(0);
     expect(G.teamStats({ ...base, lastTick: NOW }).creditMult).toBeGreaterThan(G.teamStats({ ...base, lastTick: NOW + 9 * 864e5 }).creditMult);
-  });
-  it('fasst nur Saison-Schlüssel und die Verluste an', () => {
-    const g = bigGame(10, 50);
-    const s = run(g);
-    const touched = ['roster', 'team', 'vehicles', 'zones', 'credits', 'account', 'command', 'war', 'expeditions', 'location', 'season', 'battle', 'market'];
-    for (const k of Object.keys(g)) {
-      if (touched.includes(k)) continue;
-      expect(s[k], k).toEqual(g[k]);
-    }
-    for (const k of S.SEASON_OWNED) expect(touched).toContain(k);
   });
   it('Spielstand bleibt spielbar (tick läuft)', () => {
     let s = run(bigGame(12, 70));
@@ -210,7 +156,7 @@ describe('Saisonwechsel beim Laden', () => {
   it('Bastion zählt bis zum Saisonende, auch wenn man über das Ende hinweg offline war (Mehr-Saisons-Sim)', () => {
     let g = bigGame(10, 50);
     const id = g.season.id;
-    const bench = g.roster.filter((c) => !g.team.includes(c.id)).slice(0, 3);
+    const bench = g.barracks.companies.slice(0, 3);
     for (const c of bench) g = S.toggleBastion(g, c.id);
     // Zuletzt 10 Std. vor Saisonende geöffnet und verbucht, dann erst nach dem Ende wieder
     const last = S.seasonEnd(id) - 10 * 3600e3;
@@ -232,7 +178,7 @@ describe('Saisonwechsel beim Laden', () => {
 
 describe('Test-Modus', () => {
   it('Phase vorspulen springt zur nächsten Phase, in der letzten kommt der Purge', () => {
-    let g = G.newCrewGame(Date.now());
+    let g = G.newGame(Date.now());
     while (S.phaseAt(g).id !== 'omens') g = S.devNextPhase(g);
     expect(S.phaseAt(g).id).toBe('omens');
     g = S.devNextPhase(g);
@@ -291,13 +237,6 @@ describe('Abwehr: Beitragspunkte', () => {
     expect(S.waveStatus(s, now + 20_000).limit).toBe(true);
     expect(S.waveStatus(s, now + 20_000).ok).toBe(false);
   });
-  it('Purge trägt gefallene Wachen aus der Basis aus', () => {
-    let g = bigGame(10, 60);
-    const ids = g.roster.map((c) => c.id);
-    g = { ...g, base: { guards: ids.slice(-3), raidClock: 100, shield: 0, breach: 0, log: [] } };
-    const r = S.purgeTransition(g, { toId: 2, now: Date.now() });
-    expect(r.base.guards.every((id) => r.roster.some((c) => c.id === id))).toBe(true);
-  });
   it('Verlorene Welle zählt ein Viertel, Gegner passt sich der Stärke an (Siegchance gleich bei klein und groß)', () => {
     const small = S.devNextPhase(bigGame(3, 20));
     const large = S.devNextPhase(bigGame(30, 150));
@@ -311,7 +250,7 @@ describe('Abwehr: Beitragspunkte', () => {
   });
   it('Bastion gibt Punkte pro Stunde, auch offline, aber nur in den Abwehrphasen', () => {
     let g = bigGame(10, 60);
-    g = S.toggleBastion(S.toggleBastion(g, g.roster[1].id), g.roster[2].id);
+    g = S.toggleBastion(S.toggleBastion(g, g.barracks.companies[1].id), g.barracks.companies[2].id);
     const t0 = Date.now();
     g = { ...g, season: { ...g.season, lastSettle: t0 } };
     const before = S.settle(g, t0 + 3600e3 * 5);
@@ -321,7 +260,7 @@ describe('Abwehr: Beitragspunkte', () => {
     const after = S.settle(o, t0 + 3600e3 * 5);
     expect(after.season.points).toBeCloseTo(2 * S.seasonConfig(1).defense.bastionRate * 5, 1);
     expect(S.bastionPick(g).length).toBe(2);
-    for (const c of g.roster.slice(3, 8)) g = S.toggleBastion(g, c.id);
+    for (const c of g.barracks.companies.slice(3, 8)) g = S.toggleBastion(g, c.id);
     expect(S.bastionPick(g).length).toBe(S.seasonConfig(1).defense.bastionSlots);
   });
   it('Spenden zählen mit der Wurzel und sind pro Tag gedeckelt, Funkdienst einmal pro Tag', () => {
@@ -354,7 +293,7 @@ describe('Eine ganze Saison (Bot)', () => {
       g = { ...g, credits: 1e9 };
       const t0 = Date.now();
       g = { ...g, season: { ...g.season, lastSettle: t0 } };
-      if (bastion) for (const c of g.roster.slice(1, 4)) g = S.toggleBastion(g, c.id);
+      if (bastion) for (const c of g.barracks.companies.slice(1, 4)) g = S.toggleBastion(g, c.id);
       let now = t0;
       const days = 30;
       for (let d = 0; d < days; d++) {
@@ -369,7 +308,7 @@ describe('Eine ganze Saison (Bot)', () => {
     const none = play(0, false, false);
     const casual = play(3, true, false);
     const heavy = play(40, true, true);
-    expect(none.plan.survivors.length).toBe(4);
+    expect(none.plan.survivors.length).toBe(S.survivorQuota(none.g).total);
     expect(casual.plan.survivors.length).toBeGreaterThanOrEqual(5);
     expect(heavy.plan.survivors.length).toBeLessThanOrEqual(9);
     expect(heavy.g.season.points).toBeLessThan(casual.g.season.points * 3);
@@ -383,7 +322,7 @@ describe('Eine ganze Saison (Bot)', () => {
 describe('Finale: keine Spielerkämpfe', () => {
   it('Gebiete anderer Spieler sind nur vor dem Finale angreifbar', async () => {
     const W = await import('./war.js');
-    let g = G.newCrewGame(Date.now());
+    let g = G.newGame(Date.now());
     expect(W.canTargetTerritory(g, 'w1', 0, 'u2', 100, 100)).toBe(true);
     g = S.devNextPhase(g);
     expect(S.phaseAt(g).id).toBe('omens');

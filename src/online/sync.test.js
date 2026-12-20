@@ -44,7 +44,7 @@ describe('Hilfen', () => {
   it('erkennt Fortschritt und fasst zusammen', () => {
     expect(hasProgress(fresh)).toBe(false);
     expect(hasProgress(played)).toBe(true);
-    expect(summarize(played)).toMatchObject({ kills: 50, roster: 1 });
+    expect(summarize(played)).toMatchObject({ kills: 50 });
   });
 
   it('vergibt eine feste Geräte-ID', () => {

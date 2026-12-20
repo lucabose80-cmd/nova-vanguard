@@ -17,8 +17,7 @@ const files = {};
     if (statSync(p).isDirectory()) walk(p);
     else {
       const rel = relative(dist, p).split(sep).join('/');
-      // pilot/: Bilder der Grafik-Pilot-Vergleichsseite (nur Web), nicht ins OTA-Paket
-      if (!SKIP.has(rel) && !rel.startsWith('pilot/')) files[rel] = new Uint8Array(readFileSync(p));
+      if (!SKIP.has(rel)) files[rel] = new Uint8Array(readFileSync(p));
     }
   }
 })(dist);

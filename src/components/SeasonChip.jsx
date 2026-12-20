@@ -9,7 +9,6 @@ import '../pixel/rig/devourer.js';
 import * as S from '../game/season.js';
 import { catchupSummary } from '../game/catchup.js';
 import * as ST from '../game/story.js';
-import { CLASSES, RARITIES } from '../game/data.js';
 import { fmt } from './format.js';
 import { AnnalsButton } from './Annals.jsx';
 
@@ -105,9 +104,8 @@ function SeasonSheet({ game, actions, onClose }) {
           <div className="card">
             <b><PixelIcon name="memorial" size={18} /> Rückblick: {report.eventName} (Saison {report.seasonId})</b>
             <p>
-              {report.fallen} von {report.crew} {report.company ? 'Kompanien' : 'Figuren'} sind gefallen, {report.kept} haben überlebt
-              {report.bunkered > 0 ? ` (${report.bunkered} im Bunker)` : ''}. Die Gefallenen stehen im Ehrenmal.
-              {report.hangar ? ' Ein Fahrzeug ist im Hangar geblieben.' : ' Alle Fahrzeuge sind zerstört, die Baupläne bleiben (Neubau 25 %).'}
+              {report.fallen} von {report.crew} Kompanien sind gefallen, {report.kept} haben überlebt
+              {report.bunkered > 0 ? ` (${report.bunkered} im Bunker)` : ''}.
               {' '}Die Kampagne ist befallen, nur {homeName()} Gebiet 1 hält. Dein Wiederaufbau-Bonus läuft einige Tage.
             </p>
             <p>
@@ -181,11 +179,11 @@ function SeasonSheet({ game, actions, onClose }) {
             </div>
             <div className="muted">Spenden zählen mit der Wurzel, heute {Math.round(daily.donated)}/{C.defense.donateCap}.</div>
             <details open>
-              <summary>Bastion besetzen ({bastion.length}/{C.defense.bastionSlots}, {Math.round(C.defense.bastionRate * S.focusMult(C, 'bastion') * 10) / 10} Punkte/Std je Figur, auch offline)</summary>
+              <summary>Bastion besetzen ({bastion.length}/{C.defense.bastionSlots}, {Math.round(C.defense.bastionRate * S.focusMult(C, 'bastion') * 10) / 10} Punkte/Std je Kompanie, auch offline)</summary>
               <div className="bunker-list">
                 {S.unitsOf(game).map((c) => (
                   <button key={c.id} className={`chip ${bastion.includes(c.id) ? 'on' : ''}`} disabled={!bastion.includes(c.id) && bastion.length >= C.defense.bastionSlots} onClick={() => actions.toggleBastion(c.id)}>
-                    {c.company ? '' : CLASSES[c.classId]?.icon ?? ''} {c.name} · Lv {c.level}
+                    {c.name} · Lv {c.level}
                   </button>
                 ))}
               </div>
@@ -195,12 +193,12 @@ function SeasonSheet({ game, actions, onClose }) {
 
         {revealed && <><h4>Erwartete Verluste</h4>
         <div className="loss">
-          <b>{plan.crew - plan.survivors.length} von {plan.crew}</b> {plan.company ? 'Kompanien' : 'Figuren'} fallen
+          <b>{plan.crew - plan.survivors.length} von {plan.crew}</b> Kompanien fallen
           {' '}<span className="muted">({Math.round(plan.lossShare * 100)} %)</span>
         </div>
         <div className="muted">
           Es überleben höchstens {q.total}: {q.base} Grundkontingent, +{q.contrib} Beitrag, +{q.galaxy} Galaxie-Ergebnis{q.shield ? `, +${q.shield} Bollwerk` : ''}.
-          Mindestens die Hälfte fällt, der Kommandant überlebt immer.
+          Mindestens die Hälfte fällt.
         </div>
         {(() => {
           const sh = S.systemShield(game);
@@ -224,7 +222,7 @@ function SeasonSheet({ game, actions, onClose }) {
             return (
               <button key={c.id} className={`chip ${on ? 'on' : ''}`} disabled={!on && picked.length >= slots} onClick={() => actions.toggleBunker(c.id)}
                 title={sure ? 'überlebt' : 'fällt'}>
-                {c.company ? '' : CLASSES[c.classId]?.icon ?? ''} {c.name} · Lv {c.level} {sure ? '✓' : '✕'}
+                {c.name} · Lv {c.level} {sure ? '✓' : '✕'}
               </button>
             );
           })}
@@ -233,11 +231,10 @@ function SeasonSheet({ game, actions, onClose }) {
         <details>
           <summary>Was die Invasion nimmt</summary>
           <ul>
-            <li>Fahrzeuge werden zerstört{plan.hangar ? ', eines bleibt im Hangar' : ''}. Baupläne bleiben, Neubau kostet 25 %.</li>
             <li>Die Kampagne ist befallen, nur {homeName()} Gebiet 1 bleibt.</li>
             <li>Credits: höchstens {fmt(C.creditKeep)} bleiben.</li>
             <li>Der Galaxiekrieg beginnt neu ({C.enemyName} und KI besetzen die Karte, Heimatplanet bleibt).</li>
-            <li>Bleibt: Kommando-Baum, Erfolge, Statistik, Ehrenmal. Gefallene ab Level {C.legendLevel} werden Ausbilder.</li>
+            <li>Bleibt: Kommando-Baum, Erfolge, Statistik, Flotte.</li>
           </ul>
         </details></>}
 
@@ -245,12 +242,9 @@ function SeasonSheet({ game, actions, onClose }) {
 
         <details>
           <summary>Archiv und Belohnungen</summary>
-          <div className="muted">Galaxie-Ergebnis: {C.galaxyTiers[season.galaxyTier - 1] ?? 'noch keins'}. Veteranen-Saisons: {acc.veteran}. Gefallene im Ehrenmal: {acc.memorial.length}.</div>
+          <div className="muted">Galaxie-Ergebnis: {C.galaxyTiers[season.galaxyTier - 1] ?? 'noch keins'}. Veteranen-Saisons: {acc.veteran}.</div>
           {(acc.titles ?? []).length > 0 && <div className="muted">Titel: {acc.titles.join(', ')}</div>}
           {(acc.cosmetics ?? []).length > 0 && <div className="muted">Kosmetik: {acc.cosmetics.map((c) => c.label).join(', ')}</div>}
-          {acc.memorial.slice(0, 8).map((m, i) => (
-            <div key={i} className="muted">🕯 {m.name}, {CLASSES[m.classId]?.name} Lv {m.level} ({RARITIES[m.rarity]?.name}), Saison {m.season}</div>
-          ))}
         </details>
       </div>
     </Sheet>
@@ -263,7 +257,6 @@ function CatchupCard({ game }) {
   const lines = [
     c.frontBonus > 0 && `💰 Frontzulage: +${Math.round(c.frontBonus * 100)} % Credits, noch ${Math.ceil(c.frontDaysLeft)} T`,
     c.archivePoints > 0 && `📜 Kriegsarchiv: ${c.archivePoints} Kommandopunkte erhalten`,
-    c.mentorFloor > 0 && `🎖️ Leih-Ausbilder: ${c.mentorFloor} je Klasse`,
     c.grace && '🛡️ Schonfrist: Bei der Verheerung überlebt das volle Kontingent',
   ].filter(Boolean);
   if (!lines.length) return null;

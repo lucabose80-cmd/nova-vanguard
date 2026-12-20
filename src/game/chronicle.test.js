@@ -5,11 +5,10 @@ import * as C from './chronicle.js';
 import { WORLD } from './data.js';
 
 function veteran(level = 200) {
-  let s = G.newCrewGame();
+  let s = G.newGame();
   const zones = {};
   for (const r of WORLD[0].regions) for (let i = 1; i <= 20; i++) zones[G.zoneKey('p1', r.id, i)] = { kills: 15, cleared: true };
-  const roster = [0, 1, 2, 3, 4, 5].map((i) => ({ ...G.makeCharacter(['soldier', 'guardian', 'medic', 'sniper', 'soldier', 'guardian'][i], 'rare'), level }));
-  return { ...s, zones, roster, team: roster.slice(0, 4).map((c) => c.id), fleet: { ship: true } };
+  return { ...s, zones, flagship: { ...s.flagship, guns: level, hull: level }, fleet: { ship: true } };
 }
 const fixed = (v) => () => v;
 function advFlush(s, dt, rng) {
@@ -20,10 +19,9 @@ function advFlush(s, dt, rng) {
 }
 function attacked(rng) {
   let s = W.joinWar(veteran());
-  s = W.startOperation(s, 'h1', 0);
-  s = W.advanceWar(s, s.war.op.total + 1, fixed(0.99)).state;
-  s = W.startOperation(s, 'h1', 1);
-  s = W.advanceWar(s, s.war.op.total + 1, fixed(0.99)).state;
+  s = { ...s, barracks: { level: 1, companies: ['assault', 'shield', 'medic'].map((type, i) => ({ id: `k${i}`, type, origin: null, level: 20, readyAt: 0, loaded: null })) } };
+  const sp = s.war.sector.h1;
+  s = { ...s, war: { ...s.war, sector: { ...s.war.sector, h1: { ...sp, owners: sp.owners.map((o, i) => (i < 2 ? 'me' : o)) } } } };
   s = { ...s, war: { ...s.war, jumps: { j1: 'gate' }, sector: { ...s.war.sector, h1: { ...s.war.sector.h1, shield: 0 } }, aiClock: 0 } };
   return advFlush(s, 1, rng).state;
 }
@@ -75,7 +73,7 @@ describe('Kriegschronik', () => {
 describe('Angriffe auf eroberte Planeten in der Chronik', () => {
   it('Ergebnis eines Planetenangriffs steht im Kriegsbericht', async () => {
     const OR = await import('./occupationRaid.js');
-    let s = G.newCrewGame();
+    let s = G.newGame();
     const zones = {};
     for (const r of WORLD[1].regions) zones[G.zoneKey('p2', r.id, 20)] = { kills: 0, cleared: true };
     s = { ...s, zones, war: W.newWar() };

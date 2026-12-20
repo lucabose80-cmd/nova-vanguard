@@ -13,8 +13,7 @@ function kepler(level = 200) {
   const s = G.newGame();
   const zones = {};
   for (const r of WORLD[0].regions) for (let i = 1; i <= 20; i++) zones[G.zoneKey('p1', r.id, i)] = { kills: 15, cleared: true };
-  const roster = Array.from({ length: 6 }, (_, i) => ({ ...G.makeCharacter(['soldier', 'guardian', 'medic', 'sniper', 'hunter'][i % 5], 'rare'), level }));
-  return { ...s, zones, roster, team: roster.slice(0, 4).map((c) => c.id), credits: 1e15 };
+  return { ...s, zones, flagship: { ...s.flagship, guns: level, hull: level }, credits: 1e15 };
 }
 const claim = (s, pid) => {
   const sp = s.war.sector[pid];
@@ -154,9 +153,4 @@ describe('Landungsträger', () => {
     expect(L.garrison(L.releaseLost(lost), 'h1')).toHaveLength(0);
   });
 
-  it('Bodenangriff ohne Trupp im Flottenmodus gesperrt', () => {
-    const s = strong(setup());
-    expect(W.noGroundTeam(s)).toBe(true);
-    expect(W.startOperation(s, 'h2', 0)).toBe(s);
-  });
 });

@@ -83,7 +83,7 @@ for (const n of seasons) {
     for (const a of snaps) {
       const row = snaps.map((b) => {
         if (a === b) return '–';
-        const sa = WC.pvpSide(a.s, a.s.team), sb = WC.pvpSide(b.s, b.s.team);
+        const sa = WC.pvpSide(a.s), sb = WC.pvpSide(b.s);
         const ch = WC.clash(sa, sb).chance;
         const ok = W.canTargetPlayer(W.teamPower(a.s), W.teamPower(b.s));
         return `${pct(ch)}${ok ? '' : '*'}`;

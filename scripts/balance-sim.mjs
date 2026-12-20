@@ -1,11 +1,11 @@
 // Balancing-Simulation für Kepler-7: spielt das Spiel mit einem Bot (src/game/balance.js) durch und
-// misst Zeit pro Gebiet, Idle gegen aktiv und wie gut verschiedene Team-Ideen abschneiden.
+// misst Zeit pro Gebiet (Kreuzer mit Begleitern) und Idle gegen aktiv.
 //
 //   node scripts/balance-sim.mjs            # alles (dauert ~1-2 Min.)
 //   node scripts/balance-sim.mjs --quick    # nur aktiver Spieler
 //
 // Zielkurve (aktiv): Gebiet 1 ~25 Min., 2 ~40 Min., 3 ~1,5 Std., 4 ~2,5-3 Std., 5 ~4,5 Std.
-import { simulateRun, ARCHETYPES } from '../src/game/balance.js';
+import { simulateRun } from '../src/game/balance.js';
 
 const quick = process.argv.includes('--quick');
 const SEEDS = [1, 2, 3, 4];
@@ -32,6 +32,4 @@ line('Aktiv (alle 10 s)', runMany({ every: 10 }));
 if (!quick) {
   line('Gelegentlich (alle 30 min)', runMany({ every: 1800, maxTime: 60 * 3600 }));
   line('Selten (alle 4 h)', runMany({ every: 4 * 3600, maxTime: 120 * 3600 }));
-  console.log('\nArchetypen (aktiv, feste Teamidee, Markt zeigt nur passende Figuren):');
-  for (const [id, a] of Object.entries(ARCHETYPES)) line(a.name, runMany({ every: 10, archetype: id, maxTime: 30 * 3600 }, [1, 2]));
 }

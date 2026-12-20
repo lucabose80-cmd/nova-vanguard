@@ -84,7 +84,6 @@ describe('Collector', () => {
     c.observe(G.newGame(0), { now: 1000 });
     const json = JSON.stringify(c.doc);
     expect(json).not.toMatch(/Kael|@|uid/);
-    expect(teamSignature(G.newGame(0))).toEqual(['terran:soldier:' + G.newGame(0).roster[0].subclassId]);
   });
 });
 

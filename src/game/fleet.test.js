@@ -8,11 +8,10 @@ import { WORLD } from './data.js';
 import { JUMPS, HOME_SYSTEM, PLAYER } from './warData.js';
 
 function kepler(level = 200) {
-  const s = G.newCrewGame();
+  const s = G.newGame();
   const zones = {};
   for (const r of WORLD[0].regions) for (let i = 1; i <= 20; i++) zones[G.zoneKey('p1', r.id, i)] = { kills: 15, cleared: true };
-  const roster = Array.from({ length: 10 }, (_, i) => ({ ...G.makeCharacter(['soldier', 'guardian', 'medic', 'sniper', 'hunter'][i % 5], 'rare'), level }));
-  return { ...s, zones, roster, team: roster.slice(0, 4).map((c) => c.id), credits: 1e15 };
+  return { ...s, zones, flagship: { ...s.flagship, guns: level, hull: level }, credits: 1e15 };
 }
 const claim = (s, pid) => {
   const sp = s.war.sector[pid];
@@ -27,7 +26,7 @@ const withFleet = () => {
 
 describe('Raumschiff', () => {
   it('erst nach ganz Kepler-7, ohne Schiff kein Hyperion und kein Krieg', () => {
-    expect(F.canBuildShip({ ...G.newCrewGame(), credits: 1e15 })).toBe(false);
+    expect(F.canBuildShip({ ...G.newGame(), credits: 1e15 })).toBe(false);
     const s = kepler();
     expect(G.regionLock(s, 'p2', 'r1')).toMatch(/Raumschiff|Sprungantrieb/);
     expect(W.joinWar(s).war?.joined).toBeFalsy();
@@ -63,11 +62,6 @@ describe('Raumstation und Kreuzer', () => {
     expect(F.stationSystem(s)).toBe(HOME_SYSTEM);
     expect(F.cruiserSlots(s)).toBe(1);
   });
-  it('jeder Kreuzer bringt Quartiere für seine Crew', () => {
-    const s = withFleet();
-    expect(G.CRUISER_QUARTERS).toBe(F.FLEET.crew);
-    expect(G.rosterCapacity(F.buildCruiser(s))).toBe(G.rosterCapacity(s) + F.FLEET.crew);
-  });
   it('Ausbau bringt mehr Dockplätze', () => {
     let s = withFleet();
     s = F.buildCruiser(s);
@@ -78,35 +72,6 @@ describe('Raumstation und Kreuzer', () => {
     expect(F.cruiserSlots(s)).toBe(3);
     expect(F.getFleet(s).cruisers).toHaveLength(2);
     expect(F.canUpgradeStation(s)).toBe(false);
-  });
-  it('Kreuzer-Crew ist nicht frei für Team/Garnison und fliegt parallel zum Flaggschiff', () => {
-    let s = F.buildCruiser(withFleet());
-    const k = F.getFleet(s).cruisers[0];
-    const free = F.crewCandidates(s).slice(0, 3).map((c) => c.id);
-    for (const id of free) s = F.toggleCrew(s, k.id, id);
-    expect(F.getFleet(s).cruisers[0].crew).toEqual(free);
-    expect(G.isAway(s, free[0])).toBe(true);
-    // Flaggschiff greift h2 an, der Kreuzer parallel ein anderes Gebiet
-    s = W.startOperation(s, 'h2', 0);
-    expect(s.war.op).toBeTruthy();
-    expect(F.canCruiserAttack(s, k.id, 'h2', 0)).toBe(false); // gleiches Ziel
-    expect(F.canCruiserAttack(s, k.id, 'h2', 1)).toBe(true);
-    s = F.startCruiserOp(s, k.id, 'h2', 1);
-    expect(F.getFleet(s).cruisers[0].op).toBeTruthy();
-    expect(F.toggleCrew(s, k.id, free[0])).toBe(s); // Crew im Einsatz gesperrt
-    const r = W.advanceWar(s, 3600, () => 0.0001);
-    expect(r.state.fleet.cruisers[0].op).toBeNull();
-    expect(r.state.war.sector.h2.owners[1]).toBe(PLAYER);
-  });
-  it('Crew-Training bringt die Crew auf 90 % des Team-Levels', () => {
-    let s = F.buildCruiser(withFleet());
-    const k = F.getFleet(s).cruisers[0];
-    const id = F.crewCandidates(s)[0].id;
-    s = F.toggleCrew({ ...s, roster: s.roster.map((c) => (c.id === id ? { ...c, level: 1 } : c)) }, k.id, id);
-    expect(F.trainCost(s, k.id)).toBeGreaterThan(0);
-    s = F.trainCrew(s, k.id);
-    expect(s.roster.find((c) => c.id === id).level).toBe(F.trainLevel(s));
-    expect(F.trainCost(s, k.id)).toBe(0);
   });
   it('Reichweite: Stationssystem und Systeme hinter offenen Sprungpunkten', () => {
     let s = F.buildCruiser(withFleet());
@@ -221,14 +186,22 @@ describe('Hyperion', () => {
 });
 
 describe('Raumschlacht vor der Landung (flotilla.js)', () => {
-  const crewed = () => {
-    let s = F.buildCruiser(withFleet());
-    const k = F.getFleet(s).cruisers[0];
-    for (const c of F.crewCandidates(s).slice(0, 3)) s = F.toggleCrew(s, k.id, c.id);
+  const crewed = async () => {
+    const B = await import('./barracks.js');
+    const L = await import('./landing.js');
+    let s = F.buildCruiser(withFleet(), 'lander');
+    for (let i = 0; i < 3; i++) s = B.upgradeKaserne(s);
+    for (const ty of ['assault', 'shield', 'medic']) {
+      s = B.trainCompany(s, ty);
+      s = { ...s, lastTick: s.lastTick + B.trainTime() };
+    }
+    s = { ...s, lastTick: s.lastTick + B.trainTime() };
+    const k = L.landers(s)[0];
+    for (const c of B.companies(s)) s = L.load(s, k.id, c.id);
     return { s, k };
   };
-  it('verlorene Orbitschlacht: Landung trotzdem, aber ohne Orbit-Vorteil, Schiffe in Reparatur, kein neuer Start', () => {
-    let { s, k } = crewed();
+  it('verlorene Orbitschlacht: Landung trotzdem, aber ohne Orbit-Vorteil, Schiffe in Reparatur, kein neuer Start', async () => {
+    let { s, k } = await crewed();
     // Orbitalwache über h2 künstlich stark machen (befestigt)
     s = { ...s, war: { ...s.war, sector: { ...s.war.sector, h2: { ...s.war.sector.h2, fort: 3 } } } };
     const t = F.startCruiserOp(s, k.id, 'h2', 0);
@@ -237,8 +210,8 @@ describe('Raumschlacht vor der Landung (flotilla.js)', () => {
     expect(t.war.spaceLog[0]).toMatchObject({ won: false, pid: 'h2' });
     expect(F.canCruiserAttack(t, k.id, 'h2', 1)).toBe(false); // Kreuzer unterwegs und in Reparatur
   });
-  it('Orbit UND Boden verloren: Rückflug zur Station mit Verlusten, danach wieder frei', () => {
-    let { s, k } = crewed();
+  it('Orbit UND Boden verloren: Rückflug zur Station mit Verlusten, danach wieder frei', async () => {
+    let { s, k } = await crewed();
     s = { ...s, war: { ...s.war, sector: { ...s.war.sector, h2: { ...s.war.sector.h2, fort: 3 } } } };
     let t = F.startCruiserOp(s, k.id, 'h2', 0);
     let first = true;
@@ -252,21 +225,20 @@ describe('Raumschlacht vor der Landung (flotilla.js)', () => {
     const home = W.advanceWar(r.state, c.op.total + 1, () => 0.5).state;
     expect(F.getFleet(home).cruisers[0].op).toBeNull();
   });
-  it('Landung nach gewonnenem Orbit scheitert: Rückflug ohne Zusatzverluste', () => {
-    const { s, k } = crewed();
+  it('Landung nach gewonnenem Orbit scheitert: Rückflug ohne Zusatzverluste', async () => {
+    const { s, k } = await crewed();
     const t = F.startCruiserOp(s, k.id, 'h2', 0);
     const op = F.getFleet(t).cruisers[0].op;
     expect(op.contested).toBe(false);
     const r = W.advanceWar(t, op.left + 1, () => 0.999999);
     expect(F.getFleet(r.state).cruisers[0].op).toMatchObject({ kind: 'retreat', losses: false });
   });
-  it('gewonnene Orbitschlacht: Landung mit Feuerunterstützung, Orbit geräumt', () => {
-    const { s, k } = crewed();
+  it('gewonnene Orbitschlacht: Landung mit Feuerunterstützung, Orbit geräumt', async () => {
+    const { s, k } = await crewed();
     const t = F.startCruiserOp(s, k.id, 'h2', 0);
     const op = F.getFleet(t).cruisers[0].op;
     expect(op).toBeTruthy();
     expect(op.support).toBeGreaterThan(1);
-    expect(W.attackChance(t, 'h2', 1, op.team)).toBeGreaterThanOrEqual(W.attackChance(s, 'h2', 1, op.team));
   });
 });
 

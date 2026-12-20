@@ -119,7 +119,6 @@ export function cruiserBlock(state, c) {
   if (c.op) return 'unterwegs';
   if (FL.isFlagship(c) && FL.flagshipBusy(state)) return 'am Boden im Einsatz';
   if (FL.cruiserPost(state, c)) return 'stationiert';
-  if (!F.cruiserManned(state, c)) return 'ohne Crew';
   if (!FL.cruiserReady(state, c)) return 'in Reparatur';
   return null;
 }

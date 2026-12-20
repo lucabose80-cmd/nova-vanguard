@@ -3,13 +3,11 @@ import { CRUISER_TYPES, CRUISER_TYPE_IDS, STATION_FOCI, STATION_FOCUS_IDS } from
 import * as F from '../game/fleet.js';
 import * as FL from '../game/flotilla.js';
 import { fmt } from './format.js';
-import { dockedShipImage } from '../pixel/spaceScene.js';
 
 /** Kleines Schiffsbild eines Kreuzer-Typs für die Typkacheln. */
 function TypeThumb({ id }) {
-  const im = dockedShipImage('capital', { level: 3, type: id === 'line' ? null : id });
-  const url = im?.img?.toDataURL?.();
-  return url ? <img className="type-thumb" src={url} alt="" draggable="false" /> : null;
+  const src = `${import.meta.env.BASE_URL}art/h2/raumschiff-${id === 'line' ? 'kreuzer' : `kreuzer-${id}`}.webp`;
+  return <img className="type-thumb" src={src} alt="" draggable="false" />;
 }
 
 /** Typkacheln. onPick(typeId); current = aktueller Typ (hervorgehoben), blockOf(typeId) = Grund, warum gesperrt (oder null). */

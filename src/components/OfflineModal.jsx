@@ -1,7 +1,7 @@
 import { fmt, fmtDuration } from './format.js';
 import { canBoost, boostWaitMs } from '../game/offlineBoost.js';
 import { dailyList } from '../game/daily.js';
-import { expStatus } from '../game/expedition.js';
+import { expStatus } from '../game/base.js';
 
 export default function OfflineModal({ summary, game, onClose, onBoost }) {
   // Was wartet jetzt? (kurze Liste, damit nichts liegen bleibt)

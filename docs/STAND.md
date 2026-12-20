@@ -47,16 +47,14 @@ Grundsätze, die der Owner festgelegt hat:
 
 Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas erst mit einem späteren Schritt vollständig war, steht das in der Offen-Liste.
 
-### 3.1 Kern: Kämpfe, Team, Anwerben
-- Rekrutieren über Markt mit fünf sichtbaren Kandidaten, Auffrischung alle 10 Min. oder gegen Credits (v0.5.0).
-- 6 Klassen mit je 2 Unterklassen, Fraktionen (9, siehe 3.7), 12 Eigenschaften (z. B. Schilde, Drohnen, Jetpack), Team: 4 Bodenplätze + 1 Luftplatz, Kader bis 20 (v0.5.0).
-- Teamsynergien (v0.7.x/0.9.8). Regel: Jeder Bonus braucht eine eigene, sichtbare Mechanik; ein Test verbietet doppelte Werteschlüssel (`engine.test.js`).
-- Gegnerangriffe mit Konter-Logik (Schilde, Bollwerk blockt Nahkampf, Sanitäter gegen Gift, unblockbare Angriffe, unterbrechbare Ladeangriffe). Boss-Aufklärung zeigt Konter vor dem Kampf. (`data.js` ATTACKS/BOSS_ATTACKS, `engine.js` resolveAttack, `BossIntel.jsx`; v0.7.0)
-- Rückzug-Softlock-Schutz: 3 Niederlagen ohne Abschuss führen eine Zone zurück (v0.9.1).
-- Gebietsboss-Zermürbung: jede verlorene Bossschlacht senkt das Boss-Leben, max. 80 % (`BOSS_WEAR` step 7 %, v0.9.27, nachjustiert v0.9.146, Details `docs/balancing.md`).
-- Sturmbefehl (Aktiv-Bonus gegen normale Gegner), Versorgungsabwürfe alle 240 s (v0.9.20).
-- Matchup-Konter Fraktion und Klasse (`matchup.js`, ±20 % bzw. ±35 %; v0.9.10/0.9.12).
-- Level-Deckel 15 bzw. 50 (v0.9.89), Meilensteine x2 Schaden bei Level 25/50/100.
+### 3.1 Kern: Kämpfe, Flotte, Kompanien (seit 0.9.180 ohne Soldaten)
+- Gespielt wird mit dem Outlander-Kreuzer (`flagship.js`: Geschütze, Rumpf, Systeme, Begleitschiffe). Soldaten, Klassen, Unterklassen, Eigenschaften, Teamsynergien, Markt/Anwerben, Fahrzeuge/Hangar, Ehrenmal, Ausbilder und Ruhestand sind entfernt. Der Kampf läuft immer als Raumkampf (`SpaceCombat.jsx`).
+- Bodentruppen sind Kompanien (`barracks.js`, 3.24) und fliegen im Landungsträger (`landing.js`, 3.25). Ausbildung kostet Credits, Kommando-Fähigkeit „Anwerben“ senkt den Preis.
+- Gegnerangriffe mit Konter-Logik (Schilde, Bollwerk, unblockbare Angriffe, unterbrechbare Ladeangriffe). Boss-Aufklärung zeigt Konter vor dem Kampf. (`data.js` ATTACKS/BOSS_ATTACKS, `engine.js` resolveAttack, `BossIntel.jsx`)
+- Rückzug-Softlock-Schutz: 3 Niederlagen ohne Abschuss führen eine Zone zurück. Gebietsboss-Zermürbung (`BOSS_WEAR`, Details `docs/balancing.md`).
+- Sturmbefehl (Aktiv-Bonus), Versorgungsabwürfe alle 240 s, Level-Deckel 15 bzw. 50, Meilensteine x2 Schaden bei Level 25/50/100.
+- Fraktionsring (`matchup.js`: nur noch `ORIGIN_RING`, `originEdge`; Gegnerschiffe und Flottenlooks nutzen ihn).
+- `engine.teamStats(state)` ist rein flottenbasiert. Spielstand `SAVE_VERSION = 7`: v6 -> v7 streicht `roster, team, market, vehicles, autoUpgradeTarget`, `account.memorial` und setzt `war.garrisons` zurück (Kommando, Erfolge, Statistik, Flotte, Kaserne bleiben); v5 und älter beginnen neu mit `MIGRATE_KEEP`.
 
 ### 3.2 Gebiete, Zonen, Grafik
 - Gebiete mit eigenem Hintergrund, der sich alle 5 Zonen verdüstert; Zone 20 mit rotem Bosshimmel (`src/pixel/biomes.js`, v0.5.2).
@@ -75,12 +73,10 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - Karten aufgeräumt (v0.9.126): Galaxiekarte nur mit Systemnamen, Zusatzzeile/Flottenmarker nur im Infofenster (`FleetLine` in `GalaxySystemsMap.jsx`), Warn-/Fertig-Marker 🚨/✔ am System. Gebietskarte (`RegionMap.jsx`) im Stil von Galaxie/System: runde Zonen, Abschnittsetiketten (`.rm-pill`), ohne Raster/Schraffur/Kompass/Scanlinien. Neue Karten-Elemente mit `tools/readability/check.mjs` prüfen. v0.9.129: Systemkarte zeigt Flotten/Freigabering/Zusatzzeile nur beim gewählten Körper; Globus (`PlanetGlobe.jsx`) mit kompakten Marken für nicht gewählte Gebiete und ohne Basis-Tags, `PlanetMap.jsx` Info mit Gegner-Icons statt Abschnittsliste.
 - Haupt-Tabs am Handy: Kampf, Crew/Markt, Lager, Karte, Optionen u. a.
 
-### 3.4 Lager, Basis, Fahrzeuge
+### 3.4 Lager, Basis
 - Lager-Stufen: Feldlager (keine Überfälle), Außenposten (ab Gebiet 1), Festung (alle Gebiete); Schiff und Station als Lager-Stufen (v0.9.94).
 - Fünf antippbare Gebäude: Kommando (Missionen), Wache, Hangar, Labor (Forschung), Aufträge (`CAMP_BUILDINGS`, `campScene.js`, PR 102, v0.9.73).
-- Missionen: Aufklärung zu Fuß, Versorgung (Transporter), Sturm (Läufer, Bresche am Boss), Rettung (Sanitätsgleiter), Schlag (Kanonenboot, 12 h Überfallschutz) und weitere (fortify, calibrate, sapper, airlift, bounty, firesupport, logistics). Details: `base.md`, `vehicles.md`.
-- Fahrzeugtypen mit eigenen Boni und Sprites (`vehicleArt.js`, Fraktions-Skins), Stampfer, Prisma-Panzer, Minenraupe, Sanitätsgleiter, Kanonenboot, Landungsschiff, Jagdbike, Schwebe-Artillerie, Drohnenträger (PR 84/85, v0.9.57/0.9.59).
-- Auto-Upgrade (`engine.js`): Ziel Crew/Fahrzeuge/beides (`autoUpgradeTarget`), Ausnahmen je Figur (Steckbrief) und Fahrzeug (Hangar, `autoUpgradeSkip`). Ein gewähltes Fahrzeug (`base.defender`, 🛡️ im Hangar, sonst das stärkste geparkte) gibt Verteidigern +6 % +1,5 %/Stufe, max +25 % (`vehicleDefense`, `defenderVehicle`, `setDefenderVehicle`). Spielertexte sagen nur „Invasion“ (nie „Purge“/„Finale“). Mehrere Exemplare je Fahrzeug über Kreuzer (`vehicles.count`, `vehicleCopyCap`, max 4, ➕ im Hangar). **Fahrzeug-Armee (v0.9.132):** `vehicles.army` (Liste Fahrzeug-IDs), Plätze = Kreuzer (`armySlots`, max `ARMY_MAX` 3), nur Bodenfahrzeuge. `armyList` kürzt zur Laufzeit auf freie Exemplare (nicht aktiv, nicht auf Mission, nicht doppelt) und Plätze; `armyBonus` gibt jedem Begleiter `ARMY_SHARE` 50 % seines Bonus (additiv in `teamStats`), keine Truppenplätze/Slots. `addToArmy`/`removeFromArmy`, Hangar-Knöpfe 🚙+/🚙−, Zeile „Armee n/m“, Eintrag in der Bonusliste (`bonusFx.js`). Geparkte Verteidiger zählen Begleiter nicht mit (`parkedVehicles`). Bot (`bots.js`) füllt freie Plätze. Test in `base.test.js`. Begleiter-Sprites in der Kampfszene (`PixelBattle.jsx`, kleiner und hinter dem Hauptfahrzeug) erledigt. Offen: Missionen wechseln Begleiter automatisch (Armee wird nur gekürzt).
+- Missionen laufen mit Begleitschiffen und Kompanien (3.26). Fahrzeuge, Hangar, Fahrzeug-Armee und Auto-Upgrade-Ziele sind seit 0.9.180 entfernt, Auto-Upgrade rüstet Kreuzer und Begleiter auf.
 - Überfälle alle 4 h, auch offline; Angreifer skaliert mit der Basis (`base.js`, `RAID`).
 - Wachen fest einteilbar (v0.9.56).
 - Wrack-/Neubau-Animationen und Zwischensequenzen (`cutscenes.js`, `cutsceneArt`).
@@ -191,46 +187,6 @@ Die Versionsnummern stammen aus dem Changelog bzw. den Projektnotizen. Wo etwas 
 - **Begleitflotte:** `components/ShipBanner.jsx` (Kreuzer vorn, Begleitschiffe dahinter) in der Schiffsansicht (`FleetPanel.jsx`), Typkacheln mit Schiffsbild (`FleetTypes.jsx`), Raumschiff-Lagerstufe zeigt patrouillierende Begleitschiffe (`camp.js` campShipFleetView).
 - **Orbit auf der Karte:** `flotilla.js` orbitStatus; `SystemMap.jsx` zeichnet Ringe (grün gestrichelt = Stellplatz frei, blau = eigene Wache, rot = Orbitalwache) mit Legende; die Planetenkarte (`WarPanel.jsx` OrbitLine) bietet Knöpfe „Kreuzer abstellen“.
 
-### 3.18b Etappe 2, Nachbesserung (v0.9.160)
-- Owner-Feedback: rau, Figuren schweben, Fahrzeuge gepixelt, Effekte ohne Tiefe, Laufen wirkt komisch.
-- Boden: weicher Radialschatten (`hdShadow`), Füße leicht eingesunken. Fliegende Klassen schweben 22 px hoch, Schatten kleiner.
-- Fahrzeuge: `tools/imagegen/vehikel.mjs` (15 Bilder, Legion-Look) + `vehikel_build.py` -> `public/art/h2/veh-<id>.webp`, `vehikel.json`; `drawHdVehicle` in `hdScene.js`. Eine Haut für alle Fraktionen.
-- Zonenwechsel in der neuen Grafik: Schwarzblende (`vs.fade`), kein Laufen, Gegner blendet ein.
-- Schildwall: `cfxBack` (Rückwand, Bodenlicht) vor den Figuren, Vorderkante mit Wabengitter und Einschlagwellen (`cfxDomeHit`); alter Viertelkreis-Schild nur noch ohne neue Grafik.
-- Offen: Fahrzeuge je Fraktion, Effektstärke in Optionen.
-
-### 3.18c Schaukasten und Fraktionsfarben (v0.9.161)
-- `galerie.html` + `src/galerie/main.js` (mitgebaut): Tabs Figuren (9 Fraktionen x 12 Klassen), Fahrzeuge (15, groß), Effekte (Klasse einzeln, Alle, Schildwall, Barriere; Auto-Schuss). Als eigenes Test-Artifact veröffentlicht.
-- `src/pixel/hd/theme.js`: `setTheme(origin)`, `T(farbe)` dreht blaue Töne auf die Fraktionsfarbe (`FACTION_HUE`); genutzt in Kuppel/Schildwall (`classFx.js`) und Barriere (`bonusScene.js`). Theme = häufigste Herkunft im Trupp.
-- Fahrzeuge in der Kampfszene (neue Grafik): Spur `HD_LANE` 50 px über der Bodenlinie, Hauptfahrzeug links, Armee rechts daneben, Größe x1,2.
-- Nur Jetpack-Figuren schweben (Späher stehen am Boden).
-- Probe: `VEH=stomper tools/hd/fx-probe.mjs ...` setzt ein aktives Fahrzeug.
-
-### 3.19 Regelwerk Kampfszene (v0.9.165)
-- Aufstellung, Fahrzeug-Maßstäbe, Ankerpunkte, Ebenen, Schilde und Farben stehen in `docs/kampfszene.md` und gelten für beide Grafiken. Neue Klassen: Reihe in `RANK` (`formation.js`) eintragen; neue Fahrzeuge: Höhe in `VEH_SCALE_S` oder Breite in `VEH_FLY_W_S`. Offen: Owner prüft am Gerät; Pixel-Flieger (Kanonenboot, Sanitätsgleiter) sind alte kleine Sprites.
-
-### 3.20 Figuren mit waagerechter Waffe, projizierte Schilde, alle Fahrzeuge greifen an (v0.9.166)
-- Owner 2026-12-18: Figuren nicht drehen, lieber neu generieren. Alle Figuren (Legion + 8 Fraktionen) neu aus `tools/imagegen/fraktionen.mjs` (Haltung `POSE`/`POSE_FLY`/`AIM`): strenge Seitenansicht, Waffe waagerecht, Mündung vorderster Punkt. Legion-Bilder heißen roh `terran-<klasse>-ganz.png` und werden in `figur_build.py` zu `fig-<klasse>`. Anker für die übrigen Fraktionen ist die neue Legion-Figur Frontkämpfer (Stil und Haltung).
-- Die Zieldrehung (`aim` in `figur.js`) ist entfernt. Nur noch Atmen, Rückstoß, Treffer, Fallen.
-- Schild: `figur_build.py` misst die Vorderkante des getragenen Generators (`shield: [x, oben, unten]` in `figuren.json`). `drawHdFigure` gibt die Kante mit der gezeichneten Pose zurück (`sh`), `heldShield` (`classFx.js`) projiziert die Energiewand direkt davor (Kopf bis Boden, Lichtfäden vom Generator). Nur der vorderste Träger zeigt die Wand, hintere leuchten nur am Generator.
-- Fahrzeuge: Takt je Fahrzeug `VEH_PERIOD` (`PixelBattle.jsx`); neue Angriffe in `cfxVehicle` für Späh-Gleiter (Schiene), Truppengleiter (Zwillings-MG), Prisma als Begleiter. Begleitfahrzeuge der Armee schießen jetzt mit eigenem Takt (`vs.army`). Prisma-Dauerstrahl startet an der HD-Mündung. Neu generiert (`vehikel.mjs`): Jagdbike ohne Fahrer, Späh-Gleiter/Truppengleiter/Bunker mit sichtbarer Waffe; `vehikel_build.py [ids]` ersetzt nur diese Einträge in `vehikel.json` (Mündungen von Dachgeschütz/Schiene dort von Hand). Lange flache Fahrzeuge (Gleiter, Bike) nach Länge skaliert (`VEH_LEN_S`).
-- Kosten: 108 Figuren + 4 Fahrzeuge, rund 6,3 $ Listenpreis. Google bremst nach etwa 30 Bildern mit 429 ("spending cap"); kurze Pause oder höhere Grenze, dann weiter (Skripte überspringen vorhandene Bilder). Kein Bot-Playtest nötig: nur Grafik, keine Spiellogik geändert.
-- Effekte: Granate mit Glutspur und Kontur, kurze Raketen-Rauchspur, in der neuen Grafik keine Pixelquadrate (Partikel weich) und keine Pixelstriche bei übrigen Geschossen.
-- Owner-Plan (später, nicht jetzt): je Fraktion eigene Variante jedes Fahrzeugtyps; je Fraktion 1-2 exklusive Einheiten und 1 exklusives Fahrzeug (siehe Offen-Liste).
-
-### 3.18 Neue Grafik Etappe 2: Fraktions-Figuren und Klasseneffekte (v0.9.158)
-- **Fraktions-Figuren:** alle 9 Fraktionen x 12 Unterklassen als handgezeichnete Ganzfiguren (`public/art/h2/fig-<herkunft>-<klasse>-*.webp`, Herkunft = Schlüssel aus `ORIGINS`, Legion/`terran` bleibt ohne Präfix). Erzeugung `tools/imagegen/fraktionen.mjs --fac <herkunft>` (je Klasse EIN ganzes Bild; Stil-Anker Legion-Frontkämpfer `out/raw/anker/vanguard.png`, Fraktions-Stilblatt als zweite Vorlage, Gilde/Miliz/Syndikat nur per Text), Bau `figur_build.py` (nimmt vorhandene Bilder automatisch auf; Beinerkennung jetzt auch bei Krallenfüßen). 96 Bilder, ca. 5,5 $ (gesamt bisher ca. 10 $). Einige Figuren ohne Beintrennung (Geschützbauer mit Geschütz, einzelne Mäntel): starr, funktioniert.
-- **Spiel:** `hdScene.js` `figFor(c)` nimmt `<c.origin>-<Klasse>`, sobald geladen (Bilder laden bei Bedarf, bis dahin Legion-Figur), `figClass(id)` liefert die Klasse. Test `classFx.test.js` prüft alle Fraktionen x Klassen.
-- **Klasseneffekte** (`src/pixel/hd/classFx.js`, nur Code, aufgerufen aus `PixelBattle.jsx`): jede Unterklasse hat einen Effekt, der von ihrer Figur ausgeht: Frontkämpfer Mündungsfeuer+Hülsen, Grenadier Granatenwurf+Druckwelle, Schildträger Schildpuls+Bodenfunken, Koloss Stampfer+Staub, Sanitäter Heilwellen, Drohnenarzt Heilstrahlen zu jedem Verbündeten, Präzisionsschütze Laser+Leuchtspur+Kopftreffer, Späher Zielerfassung, Jetpack-Jäger Flammenkegel+Düsen, Fallensteller Fangdraht+Zuschnappen, Geschützbauer Geschütz-Salve, Saboteur Blitze+Störfunken. **Schildwall:** ab 2 Bollwerken/Kolossen Kuppel über dem Trupp und Energiebögen von Schild zu Schild. Wucht: Hit-Stop (50 ms, höchstens alle 0,5 s), Wackeln, Funken, Staub. Rein optisch, Spiellogik unverändert. Vorschau `tools/hd/fx-probe.mjs` (Playwright, lokal).
-- **0.9.160 Effekte/Figuren:** Schützen legen beim Schuss die Waffe an (Winkel aus Mündung/Körpermitte je Figur, `AIMLESS` = Schild-, Werkzeug-, Fallenfiguren ohne Anlegen), Kampfhaltung (`ready`). Schildkuppel (ab 2 Schildträgern, `cfxBack`/`cfxAmbient` in `classFx.js`) mit sichtbarem Aufbau: Bodenring, Strahlen aus den Schilden zur Spitze, Kuppel wird vom Boden hochgezogen (`domeBuild`, `buildClip`); Barriere-Blasen und Drohnenwand nutzen dasselbe Wabengitter (`shieldFx.js`, unter der Kuppel entfällt die Blase). Jetpack: Raketensalve. Eigene Fraktionseffekte (`EXCLUSIVE`, Schlüssel `<Fraktion>-<Klasse>`): terran-vanguard, xeno-marksman/-fieldmedic, android-marksman/-saboteur, helix-grenadier/-trapper, pirate-grenadier, order-vanguard, guild-turret, militia-vanguard, syndicate-saboteur. Neue Effekte dort eintragen und in `cfxDraw` zeichnen. Team-Geschosse sind in der neuen Grafik unsichtbar (`quiet`), gezeichnet wird nur von den Klasseneffekten. Offen: Owner prüft Look am Gerät; weitere Fraktions-Einheiten bei Bedarf.
-- Offen: Effektstärke abschwächbar machen (Schalter `cfx.calm` existiert, noch nicht in den Optionen); Frontkämpfer/Koloss-Mechanik (Owner-Entscheidung); Gegner-Fraktionen/andere Gebiete noch Pixelgrafik; Hände/Waffen der Ganzfiguren sind starr.
-
-### 3.17 Neue Grafik im Spiel, Etappe 1 (v0.9.156)
-- **Handgezeichnete Figuren im Kampf** für Kepler-7 · Rostwüste (`HD_REGIONS` in `src/pixel/hd/hdScene.js`): alle 12 Unterklassen, Schrott-Bot, Schrott-Schütze, Plünderer, schwerer Plünderer, Boss Varok, neuer Wüstenhintergrund. Seit 0.9.157 Ganzfiguren: jede Figur ist ihr ganzes Bild, nur an der Hüfte geschnitten (`src/pixel/hd/figur.js`, Bau `tools/imagegen/figur_build.py`, Bilder `public/art/h2/fig-*.webp` + `figuren.json`, gehen ins OTA-Paket). Kein Zeilenraster und keine Pixel-Basis in der neuen Grafik (außer bei Überfällen). Andere Gebiete und der Schalter „aus“ zeigen die alte Pixelgrafik.
-- **Schalter** in den Optionen: „Neue Grafik (Test)“ (localStorage `nova-vanguard-hd-art`, Standard an).
-- **Falle des Fallenstellers** fliegt bei unterbrochenem Ladeangriff zum Gegner und schnappt zu.
-- Erzeugung und Gelenk-Bestimmung: `tools/imagegen/spielgrafik.mjs`, `spiel_build.py`, `rig_fit.py`; Ablauf in `docs/bildgenerierung.md` (Etappe 1).
-
 ### 3.14 Designsystem (Menüs und Panels)
 Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16: modern, aufgeräumt, gut erklärt). Regeln:
 - **Tokens** (oben in `src/styles.css`): Abstände `--sp-1..4` (4/8/12/16 px), Schrift `--fs-sm` 0,8 rem (Minimum), `--fs-md` 0,95, `--fs-lg` 1,15, `--fs-xl` 1,4, Flächen `--surface`, `--surface-2`, Linie `--line`, Tippfläche `--tap` 44 px.
@@ -273,14 +229,14 @@ Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16:
 - Gebietsschlüssel: `regionLock`/`nextRegionStep` verlangen ein Begleitschiff (Schritt `escort`), der Sprungantrieb (= bisheriges Raumschiff `fleet.buildShip`) öffnet nach dem ersten ganzen Planeten die Galaxie. Invasion (`season.js`): `purgeFlagship` deckelt Stufen, Systeme auf Stufe 1, ein Begleiter bleibt.
 - UI: Tab „Kreuzer“ (`src/components/FlagshipPanel.jsx`, `src/ui-kreuzer.css`) statt Trupp-Tab, Bodentrupp/Aufträge/Forschung über „⋯“. Kampf zeigt im Flottenmodus immer die Raumkampf-Szene; `fleetView.js` stellt den Outlander mit echten Begleitern als ersten Verband vor die Kreuzer. Einführungen `outlander` und `escort` (`guide.js`), Hinweise `hints.js`, Boss-Konter-Texte `ATTACK_KINDS[*].fleetCounter`.
 - Balancing (Bot `balance.js`, `fleetShop`): Kepler-7 Gebiete 20 min / 30 min / 1,2 h / 1,8 h / 7,2 h, gesamt ~11 h (Trupp vorher ~9-10 h). Bot-Playtest `--quick` alle Archetypen 0 Befunde, Hyperion erreicht.
-- Noch Trupp-basiert (Etappen 2-8): Markt/Anwerbung, Lager, Missionen, Fahrzeuge, Galaxiekrieg-Landungen, Garnisonen. Offen: Gegnerschiffe je Fraktion, Soldaten/Klassen/Synergien entfernen.
+- Erledigt mit 0.9.180 (3.29): Soldaten, Klassen, Synergien, Markt und Fahrzeuge sind entfernt. Offen: Gegnerschiffe je Fraktion.
 
 ### 3.26 Lager und Missionen auf Kompanien (0.9.177, Etappe 5 Kern-Umbau)
 - Im Flottenmodus (`state.flagship`) sind die Einheiten der Basis die Kompanien (`base.js`, Abschnitt „Flottenmodus“). `freeCompanies` = fertig, nicht geladen (`loaded`), nicht auf Mission; sie stellen Wache (`guards` mit Kompanie-Ids, `toggleGuard`) und Verteidiger (`defenders`). Soldaten (`roster`) zählen in diesem Pfad nicht, der Trupp-Pfad bleibt für `newCrewGame`/alte Spielstände (Etappe 8 löscht ihn).
 - Überfälle: `raidPower` = Kraft der stärksten Kompanien (`landing.rawPower`) x `RAID.fleetRelative` (1,0) x Stufenfaktor; `raidClash` = `war.winChance(Verteidiger x Anlauf (`RAID.approachBonus` 2 % je Sekunde) x Pioniere x Begleitschiff-Deckung, Angreifer)`. Volle Basis ca. 80 %, eine Kompanie weniger ca. 58 %. `vehicleDefense` im Flottenmodus = bestes freies Begleitschiff (6 % + 1,5 % je Stufe, max. 25 %). Szene: `sceneGuards` leer (Armeen unsichtbar), Bodenüberfall-Animation nur im Trupp-Modus, sonst Banner.
 - Missionen `FLEET_MISSIONS`: Spähtrupp (zu Fuß, Credits), Nachschubflug (Fregatte, Credits), Vorstoß (Bomber, Bresche), Bergung (Jäger, neue Kompanie über `barracks.grantCompany`, braucht freien Kasernenplatz), Luftschlag (Zerstörer, 12 h Überfallschutz), Drill (zu Fuß, Kompanie +1 Stufe). Entfallen im Flottenmodus: Stellungsbau, Pionierkonvoi, Anwerbeflug, Kopfgeldjagd, Logistikflug, Feuerleitung (Markt/Fahrzeug-Bezug). Schiff wird mit `e.ship` belegt (`freeShip`, `shipsAway`), bleibt aber im Kampfverband; Schiffsstufe kürzt Dauer wie früher der Fahrzeug-Level. `expReward` im Flottenmodus: Kompanie-Stufe x 10 als Level. Kompanie auf Mission kann nicht geladen/stationiert werden (`barracks.onMission`).
 - UI: `BasePanel.jsx` mit Kompanie-Kacheln (Bild `kompanie-<typ>.webp`), Missionsarten mit Schiff-Symbol; Lager-Kachel Hangar -> Kaserne (`CampPanel.jsx`); Garnison auf der Karte (`PlanetMap.jsx`, `WarPanel.jsx`) über `CompanyGarrison.jsx`; Bodentrupp-Zeile im Kreuzer-Menü nur noch bei mehr als einem Soldaten. Bot (`runExpeditions`) schickt Flotten-Missionen. Test `baseFleet.test.js`.
-- Offen: Soldaten/Klassen/Markt endgültig entfernen (Etappe 8), Hangar-Szene im Lager zeigt noch Fahrzeug-Plätze (im Flottenmodus leer), Balance der Flotten-Missionen nur per Bot-Lauf geprüft.
+- Erledigt mit 0.9.180: Soldaten, Klassen, Markt, Hangar-Fahrzeugplätze sind entfernt. Offen: Balance der Flotten-Missionen nur per Bot-Lauf geprüft.
 
 ### 3.28 Galaxiekrieg, Invasion und Kreuzer ohne Trupp (0.9.179, Etappe 6 Kern-Umbau)
 - `war.fleetWar(state)` (= `state.flagship`) macht den Krieg im Flottenmodus soldatenfrei: `noGroundTeam` ist immer wahr (kein Bodenangriff des Trupps), `garrisonOf` ist leer und `setGarrison` wirkungslos (Garnisonen stellen Kompanien, `landing.js`), Operationen speichern `team: []`, `teamPower` = Kompanie-Bezug (`landing.referencePower`).
@@ -324,12 +280,20 @@ Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16:
 - Stationskreuzer: Kauf mit Typ über `fleet.buildCruiser(type)` (Station nötig), Umrüsten/Einsatz weiter in der Flottenansicht der Karte. Szene (`fleetView.js`) zeigt den Typ des Outlander. Bot (`balance.js` `fleetShop`) baut den Outlander zum Träger um, sobald das Hangardeck voll ist.
 - Offen: Kreuzertypen mit eigenen Bildern je Fraktion, Landungsträger als Kompanien-Transport (Kaserne-Thread), Bezeichnung „Team“ im Kampf-HUD.
 
+### 3.29 Etappe 8: Soldaten und Bodenszene entfernt (0.9.180)
+- Gelöscht: `PixelBattle.jsx`, Bodenfiguren und -fahrzeuge (`src/pixel/rig` außer Gegner-Baukasten, `hd/`, `formation.js`, Effekte), Porträts, Schaukasten (`galerie.html`, `src/galerie`), Pilot und Vorschau (`pilot.html`, `preview.html`, `src/pilot`, `tools/hd`), Grafik-Dateien `public/art/h2/fig-*`, `veh-*`, `falle-*`, Komponenten `CrewPanel`, `MarketPanel`, `SynergyPanel`, `HangarPanel`, `CharacterSheet`, `CharTags`, `expedition.js`, `lore.js`. Raumkampf-Schalter in den Optionen entfällt (`spaceCombatSetting.js` gelöscht).
+- Umgebaut: `balance.js` (nur Flotte: `simulateRun`, `fightBoss`, Kaufplan), `catchup.js` ohne Leih-Ausbilder, `war.js` (Tore verteidigt die Flotte, `setOwner` exportiert), `season.js`/`base.js`/`fleet.js`/Basis-, Kriegs- und Karten-Panels nur noch Kompanien und Begleiter.
+- Karte und Schiffsbilder: `src/pixel/shipArt.js` liefert die echten Schiffsbilder (`public/art/h2/raumschiff-*.webp`) für `spaceScene.js` (Galaxiekarte, Raumschlacht), `ShipBanner`, `FleetTypes`, Lager (`campScene.js`: angedockte Kreuzer und Begleiter). Ohne geladenes Bild gilt das alte Pixelraster. Fraktions-Looks fallen auf das Legion-Bild zurück, bis „Schiffe je Fraktion“ Bilder liefert.
+- Tests: 61 Dateien, 487 Tests. `engine.test.js` und `baseFleet.test.js` ersetzen die Soldaten-Tests, gelöschte Tests betrafen nur entfernte Mechaniken. Playtest-Bots (`tools/playtest`) laufen flottenbasiert (Kompanien, Kaserne, Landungsträger, Begleiter), `--quick` ohne harte Befunde. Die Mehr-Saisons-Sim (`tools/playtest/world`) braucht pro Spieler und Saison etwa 8 bis 10 Minuten: Feierabend Saison 1 lief ohne Absturz durch, die übrigen Spieler laufen in Gruppen nach.
+- Fairness-relevant: Leih-Ausbilder entfallen (Kriegsarchiv, Frontzulage, Schonfrist, PvP-Deckel bleiben). Ältere Spielstände verlieren Soldaten, Markt, Fahrzeuge und Ehrenmal.
+- Offen: Bilder „Schiffe je Fraktion“, Handy-Prüfung am echten Gerät, Playtest-Weltsimulation in Gruppen fertig laufen lassen.
+
 ## 4. Wichtige Dateien
 
 - `src/version.js`: Version und Changelog. Bei jeder Änderung hochzählen.
 - `src/game/engine.js`: Kampf, Anwerben, Upgrades, Offline-Fortschritt, Ticks.
-- `src/game/data.js`: Klassen, Fraktionen, Eigenschaften, Synergien, Fahrzeuge, Angriffe, Gebiete.
-- `src/game/save.js`: Spielstand (localStorage). `SAVE_VERSION = 6` (seit 0.9.173 Flottenkern, v5 -> v6 = neuer Spielstand mit `MIGRATE_KEEP`) steht in `src/game/engine.js`; Zusatzfelder wie `season`, `account`, `war`, `fleet`, `base` werden ohne neue Save-Version ergänzt.
+- `src/game/data.js`: Fraktionen, Seltenheiten, Angriffe, Gegnertypen, Gebiete.
+- `src/game/save.js`: Spielstand (localStorage). `SAVE_VERSION = 7` (seit 0.9.180; v6 -> v7 streicht Soldaten, Markt, Fahrzeuge; v5 -> v6 = neuer Spielstand mit `MIGRATE_KEEP`) steht in `src/game/engine.js`; Zusatzfelder wie `season`, `account`, `war`, `fleet`, `base` werden ohne neue Save-Version ergänzt.
 - `src/game/war.js`, `warData.js`, `warCombat.js`: Galaxiekrieg.
 - `src/game/season.js`, `purgeKinds.js`, `story.js`, `chronicleData.js`: Saisons und Story.
 - `src/game/barracks.js`: Kaserne und Kompanien. `src/game/base.js`, `camp.js`, `fleet.js`, `flotilla.js`, `siege.js`, `spaceBattle.js`, `stationRaid.js`, `shipData.js`: Basis, Raumfahrt, Belagerung, Raumschlachten.
@@ -337,7 +301,7 @@ Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16:
 - `src/App.jsx`: Hauptschleife, Tabs, Aktionen (`act(fn, sound)`).
 - `src/components/primaryAction.js`, `nextRegionAction.js`: Haupt-Knopf am Handy.
 - `src/pixel/`: Grafik (Szenen, Baukasten, Fahrzeuge, Schiffe, Planeten).
-- `tools/imagegen/`: Bild-Pipeline für KI-Grafik (Nano Banana), Konzept `docs/bildgenerierung.md`. Grafik-Pilot: `pilot.mjs` (Bilder), `pilot_build.py` (Teile/Frames), Vergleichsseite `pilot.html` + `src/pilot/` (Rig, Ablauf, Effekte), Bilder `public/pilot/art/` (nicht im OTA-Paket). Spielgrafik Etappe 1: `spielgrafik.mjs`, `spiel_build.py`, `rig_fit.py` → `public/art/h2/`, Code in `src/pixel/hd/`.
+- `tools/imagegen/`: Bild-Pipeline für KI-Grafik (Nano Banana), Konzept `docs/bildgenerierung.md`. Schiffsbilder: `schiffe.mjs`, `schiffe_build.py` → `public/art/h2/raumschiff-*.webp`.
 - `firestore.rules`, `firebase.json`, `api/push.js`, `scripts/`, `tools/`: Backend-Regeln, Push, Skripte, Playtest, Lesbarkeitstest.
 - Ältere Konzeptnotizen liegen im Projektordner des Owners (Konzepte, Playtest-Berichte Runde 1–6, Saison-Simulation).
 
@@ -416,6 +380,7 @@ Noch offen:
 - 2026-12-16 (0.9.130): Besatzung der Kampagnenplaneten, Opfern von Hyperion.
 - 2026-12-16 (0.9.132): Fahrzeug-Armeen (Begleitfahrzeuge über Kreuzer-Plätze, 50 % Bonus), siehe Fahrzeuge.
 - 2026-12-16 (0.9.133): Begleiter der Fahrzeug-Armee als Sprites in der Kampfszene.
+- 2026-12-20 (0.9.180): Etappe 8, Soldaten, Klassen, Markt, Fahrzeuge und Bodenszene entfernt (siehe 3.29); Abschnitte zu Bodenfiguren-Grafik (3.17 bis 3.20) gelöscht, 3.1 und 3.4 neu geschrieben.
 
 ### Testlink (Claude-Artifact) aktualisieren
 1. Auf `develop`: `npx vite build`.

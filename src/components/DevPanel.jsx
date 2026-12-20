@@ -85,7 +85,7 @@ export default function DevPanel({ game, apply, dev, setDev, onOffline, onReset,
           {btn('Hinspringen', () => { apply((g) => D.jumpTo(g, planet, region, zone)); say('Gesprungen, alles davor erobert'); }, 'btn-primary')}
         </div>
         <div className="dev-row">
-          {btn('Alles freischalten', () => { apply(D.unlockAll); say('Alle Gebiete und Fahrzeuge frei'); })}
+          {btn('Alles freischalten', () => { apply(D.unlockAll); say('Alle Gebiete frei'); })}
           {btn('Boss jetzt', () => apply(D.spawnBoss))}
           {btn('Gegner auf 1 HP', () => apply(D.weakenEnemy))}
           {btn('Team heilen', () => apply(D.healTeam))}
@@ -93,30 +93,17 @@ export default function DevPanel({ game, apply, dev, setDev, onOffline, onReset,
       </section>
 
       <section>
-        <h4>Crew und Fahrzeuge</h4>
+        <h4>Flotte, Forschung und Basis</h4>
         <div className="dev-row">
-          {btn('Alle +10 Level', () => apply((g) => D.levelAll(g, 10)))}
-          {btn('Alle +100 Level', () => apply((g) => D.levelAll(g, 100)))}
-          {btn('+10 Kaderplätze', () => apply((g) => D.addRosterSlots(g, 10)))}
-          {btn('Alle Fahrzeuge', () => apply((g) => D.grantVehicles(g, 1)))}
-          {btn('Fahrzeug-Ankunft zeigen', () => { window.dispatchEvent(new Event('nv-veh-arrival')); say('Ankunft: Szene ansehen'); })}
-          {btn('Fahrzeuge max.', () => apply((g) => D.grantVehicles(g, 99)))}
+          {btn('Flotte +10 Stufen', () => apply((g) => D.levelAll(g, 10)))}
+          {btn('Flotte +100 Stufen', () => apply((g) => D.levelAll(g, 100)))}
           {btn('+20 Forschungsdaten', () => apply((g) => D.addResearchData(g, 20)))}
           {btn('Forschung fertig', () => apply(D.finishResearch))}
           {btn('Relikt finden', () => apply((g) => D.findRelic(g)))}
           {btn('Alle Relikte', () => apply((g) => D.grantRelics(g, 1)))}
           {btn('Relikte max.', () => apply((g) => D.grantRelics(g, 3)))}
           {btn('Missionen fertig', () => apply(D.finishMissions))}
-          {btn('Überfall auf Basis', () => { apply(D.raidNow); say('Überfall aufgelöst (Basis-Protokoll im Crew-Tab)'); })}
-        </div>
-      </section>
-
-      <section>
-        <h4>Markt</h4>
-        <div className="dev-row">
-          {btn('Gratis neu würfeln', () => apply((g) => D.freeReroll(g)))}
-          {btn('Nur Epische', () => apply(D.epicMarket))}
-          {btn('Limits zurücksetzen', () => apply(D.resetMarketLimits))}
+          {btn('Überfall auf Basis', () => { apply(D.raidNow); say('Überfall aufgelöst (Basis-Protokoll im Lager)'); })}
         </div>
       </section>
 
