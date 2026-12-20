@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { dockedShipImage } from '../pixel/spaceScene.js';
+import { shipArt, drawArt } from '../pixel/shipArt.js';
 import { startLoop } from '../pixel/sceneLoop.js';
 
 const W = 192;
@@ -44,15 +45,24 @@ export default function ShipBanner({ type = null, level = 1, escorts = [], class
       // Begleitflotte hinten: kleiner Versatz, gedämpft
       ctx.globalAlpha = 0.72;
       p.escorts.slice(0, 8).forEach((e, i) => {
-        const im = dockedShipImage(e.cls, { level: e.level, flip: false });
-        if (!im?.img) return;
         const col = i % 4; const row = Math.floor(i / 4);
         const x = 92 + col * 25 + row * 9 + Math.sin(t * 0.7 + i) * 1.5;
         const y = 12 + row * 26 + (col % 2) * 7 + Math.sin(t * 0.9 + i * 2) * 1.2;
+        const art = shipArt(e.cls);
+        if (art) { drawArt(ctx, { ...art, w: art.w * 0.85, h: art.h * 0.85 }, x + 10, y + 5); return; }
+        const im = dockedShipImage(e.cls, { level: e.level, flip: false });
+        if (!im?.img) return;
         ctx.drawImage(im.img, Math.round(x), Math.round(y));
       });
       ctx.globalAlpha = 1;
       // Kreuzer vorn
+      const art = shipArt('capital', { type: p.type });
+      if (art) {
+        const k = Math.min(80 / art.w, 46 / art.h);
+        const w = art.w * k, h = art.h * k;
+        drawArt(ctx, { ...art, w, h }, 8 + w / 2, H / 2 + Math.sin(t * 1.1) * 1.2);
+        return;
+      }
       const cap = dockedShipImage('capital', { level: p.level, type: p.type, flip: false });
       if (cap?.img) {
         const sc = Math.min(1, 80 / cap.w, 46 / cap.h);

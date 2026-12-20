@@ -50,7 +50,7 @@ export const raidIncoming = (state) => getRaid(state).inc;
 export const stationDefenders = (state) => [
   // Flaggschiff verteidigt mit, wenn es im Dock liegt (kein Raum- und kein Bodeneinsatz) und heil ist
   ...[FL.getFlagship(state)].filter((c) => c && !c.op && !FL.flagshipBusy(state) && FL.cruiserReady(state, c)),
-  ...FL.getCruisers(state).filter((c) => !c.op && !FL.cruiserPost(state, c) && FL.cruiserReady(state, c) && F.cruiserManned(state, c)),
+  ...FL.getCruisers(state).filter((c) => !c.op && !FL.cruiserPost(state, c) && FL.cruiserReady(state, c)),
 ];
 
 /** Eigene Abwehr: freie Kreuzer als Verband, ohne Kreuzer die Stationsbesatzung (kleine Wache). */

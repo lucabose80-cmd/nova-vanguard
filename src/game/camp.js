@@ -17,7 +17,7 @@ export const CAMP_STAGES = [
 export const CAMP_BUILDINGS = [
   { id: 'hq', icon: '🎖️', name: 'Kommando', sheet: 'missions' },
   { id: 'guard', icon: '🛡️', name: 'Wache', sheet: 'guard' },
-  { id: 'hangar', icon: '🚚', name: 'Hangar', sheet: 'hangar' },
+  { id: 'hangar', icon: '🎖️', name: 'Kaserne', sheet: 'kaserne' },
   { id: 'lab', icon: '🔬', name: 'Labor', sheet: 'lab' },
   { id: 'board', icon: '📋', name: 'Aufträge', sheet: 'board' },
 ];

@@ -7,8 +7,6 @@ import BattlePanel from './components/BattlePanel.jsx';
 import BattleStrip from './components/BattleStrip.jsx';
 import { useWide } from './components/useWide.js';
 import FlagshipPanel from './components/FlagshipPanel.jsx';
-import CrewPanel from './components/CrewPanel.jsx';
-import MarketPanel from './components/MarketPanel.jsx';
 import WerftPanel from './components/WerftPanel.jsx';
 import MapPanel from './components/MapPanel.jsx';
 import SettingsPanel from './components/SettingsPanel.jsx';
@@ -37,9 +35,7 @@ import * as RD from './game/stationRaid.js';
 import * as D from './game/dev.js';
 import { syncDaily, claimDaily } from './game/daily.js';
 import { startResearch, syncResearch, seeRelics } from './game/meta.js';
-import { sendExpedition, claimExpedition } from './game/expedition.js';
-import { sendMission, toggleGuard, setDefenderVehicle } from './game/base.js';
-import { autoTeam } from './game/balance.js';
+import { sendMission, toggleGuard, claimExpedition } from './game/base.js';
 import CampPanel from './components/CampPanel.jsx';
 import { tabBadges } from './game/badges.js';
 import { onboardingHint } from './game/hints.js';
@@ -100,18 +96,16 @@ function initDev() {
   return { on, ...settings };
 }
 
-const MCrew = memo(CrewPanel);
 const MFlagship = memo(FlagshipPanel);
-const MMarket = memo(MarketPanel);
 const MWerft = memo(WerftPanel);
 const MMap = memo(MapPanel);
 const MCamp = memo(CampPanel);
 
 const TABS = [
   { id: 'battle', label: 'Kampf', icon: '⚔️', phoneOnly: true },
-  { id: 'crew', label: 'Crew', icon: '👥' },
+  { id: 'crew', label: 'Kreuzer', icon: '🚀' },
   { id: 'camp', label: 'Lager', icon: '🏕️' },
-  { id: 'market', label: 'Markt', icon: '🏪' },
+  { id: 'market', label: 'Werft', icon: '🛠️' },
   { id: 'map', label: 'Karte', icon: '🗺️' },
   { id: 'settings', label: 'Optionen', icon: '⚙️' },
 ];
@@ -258,36 +252,21 @@ export default function App() {
   toggleDevRef.current = toggleDev;
   // Stabil über alle Renders, damit memoisierte Panels nicht nur wegen neuer Funktionen neu zeichnen
   const actions = useMemo(() => ({
-    buyOffer: act(G.buyOffer, 'hire'),
-    rerollMarket: act(G.rerollMarket),
-    dismiss: act(G.dismiss),
-    buyVehicle: act(G.buyVehicle),
-    upgradeVehicle: act(G.upgradeVehicle),
-    setVehicle: act(G.setVehicle),
     travel: act(G.travel),
     setAutoAdvance: act(G.setAutoAdvance),
     setAutoUpgrade: act(G.setAutoUpgrade),
     toggleAutoUpgradeSkip: act(G.toggleAutoUpgradeSkip),
-    setAutoUpgradeTarget: act(G.setAutoUpgradeTarget),
-    buyVehicleCopy: act(G.buyVehicleCopy),
-    addToArmy: act(G.addToArmy),
-    removeFromArmy: act(G.removeFromArmy),
     openMarket: () => setTab('market'),
     openFlagship: () => setTab('crew'),
-    upgrade: act(G.upgrade, 'upgrade'),
-    toggleTeam: act(G.toggleTeam),
     challengeBoss: act(G.challengeBoss, 'boss'),
     startRally: act(G.startRally, 'rally'),
     claimDrop: act(G.claimDrop, 'claim'),
-    autoTeam: act(autoTeam),
     claimDaily: act(claimDaily, 'claim'),
     startResearch: act(startResearch, 'claim'),
     seeRelics: act(seeRelics),
-    sendExpedition: act(sendExpedition),
     claimExpedition: act(claimExpedition, 'claim'),
     sendMission: act((g, ...a) => { if (notifyEnabled()) askPermission(); return sendMission(g, ...a); }),
     toggleGuard: act(toggleGuard),
-    setDefenderVehicle: act(setDefenderVehicle),
     hintsOff: act((s) => ({ ...s, hintsOff: true })),
     markGuideSeen: act((s, id) => markGuideSeen(s, id)),
     skipAllGuides: act(skipAllGuides),
@@ -306,14 +285,11 @@ export default function App() {
     scout: act(scout),
     fightWave: act((g) => fightWave(g).state),
     joinWar: act(W.joinWar),
-    startOperation: act(W.startOperation),
     cancelOperation: act(W.cancelOperation),
-    toggleGarrison: act(W.toggleGarrison),
     callAlarm: act(W.callAlarm),
     abandonPlanet: act(W.abandonPlanet),
     sacrificePlanet: act(O.sacrificePlanet),
     occAlarm: act(OR.occAlarm),
-    retireVeteran: act(W.retireVeteran),
     buySkill: act(W.buySkill),
     setWarp: act(W.setWarp),
     buildGate: act(W.buildGate),
@@ -342,8 +318,6 @@ export default function App() {
     buildCruiser: act(F.buildCruiser),
     retypeCruiser: act(F.retypeCruiser),
     refocusStation: act(F.refocusStation),
-    toggleCrew: act(F.toggleCrew),
-    trainCrew: act(F.trainCrew),
     startCruiserOp: act(F.startCruiserOp),
     cancelCruiserOp: act(F.cancelCruiserOp),
     startSiege: act(SG.startSiege),
@@ -418,7 +392,7 @@ export default function App() {
         </section>
         <section className="side-col">
           <nav className="tabs">
-            {TABS.filter((t) => !(wide && t.phoneOnly)).map((t) => (game.flagship && t.id === 'crew' ? { ...t, label: 'Kreuzer', icon: '🚀' } : game.flagship && t.id === 'market' ? { ...t, label: 'Werft', icon: '🛠️' } : t)).map((t) => (
+            {TABS.filter((t) => !(wide && t.phoneOnly)).map((t) => (
               <button key={t.id} data-guide={`tab-${t.id}`} className={tab === t.id ? 'tab active' : 'tab'} onClick={() => setTab(t.id)}>
                 <span className="tab-icon">{t.icon}</span>
                 <span>{t.label}</span>
@@ -430,9 +404,9 @@ export default function App() {
             <div className="panel-scroll">
               <PageHead tab={tab} fleet={!!game.flagship} />
               <SafeBoundary name={`tab:${tab}`} resetKey={tab}>
-              {tab === 'crew' && (slowGame.flagship ? <MFlagship game={slowGame} actions={actions} /> : <MCrew game={slowGame} actions={actions} />)}
+              {tab === 'crew' && <MFlagship game={slowGame} actions={actions} />}
               {tab === 'camp' && <MCamp game={slowGame} actions={actions} />}
-              {tab === 'market' && (slowGame.flagship ? <MWerft game={slowGame} actions={actions} /> : <MMarket game={slowGame} actions={actions} />)}
+              {tab === 'market' && <MWerft game={slowGame} actions={actions} />}
               {tab === 'map' && <MMap game={slowGame} actions={actions} />}
               {tab === 'settings' && <SettingsPanel game={slowGame} actions={actions} cloud={cloud} telemetry={telemetry} online={online} />}
               </SafeBoundary>

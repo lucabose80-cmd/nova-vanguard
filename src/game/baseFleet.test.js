@@ -25,7 +25,6 @@ describe('Basis im Flottenmodus', () => {
   it('Verteidiger sind freie Kompanien; wer auf Mission ist, fehlt', () => {
     let s = setup();
     expect(B.defenders(s).map((c) => c.id).sort()).toEqual(['k0', 'k1', 'k2']);
-    expect(B.sceneGuards(s)).toEqual([]);
     s = B.sendMission(s, 'recon', ['k0'], 1);
     expect(B.expList(s)).toHaveLength(1);
     expect(B.defenders(s).map((c) => c.id)).not.toContain('k0');

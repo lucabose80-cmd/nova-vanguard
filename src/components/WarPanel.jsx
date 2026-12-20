@@ -2,7 +2,7 @@ import * as LD from '../game/landing.js';
 import { garrison as LGarrison } from '../game/landing.js';
 import CompanyGarrison from './CompanyGarrison.jsx';
 import Sheet from './Sheet.jsx';
-import { HubGrid, HubTile, Pill, PillRow, Segment, List, ListRow } from './ui.jsx';
+import { HubGrid, HubTile, Pill, PillRow, List, ListRow } from './ui.jsx';
 import PlanetGlobe from './map/PlanetGlobe.jsx';
 import RaidCard from './RaidCard.jsx';
 import { homeName } from '../game/startWorld.js';
@@ -11,15 +11,14 @@ import WarReport from './WarReport.jsx';
 import { unseenEvents, chronicleOf } from '../game/chronicle.js';
 // Bausteine des Galaxiekriegs. Sie erscheinen in der Einsatzkarte (MapPanel).
 import * as W from '../game/war.js';
-import { CLASSES, RARITIES, WORLD, ATTACKS } from '../game/data.js';
+import { RARITIES, WORLD, ATTACKS } from '../game/data.js';
 import { PLAYER, FACTIONS, WAR, COMMAND_TREE, JUMPS, FACTION_TACTICS } from '../game/warData.js';
 import { fmt, fmtDuration } from './format.js';
-import { teamMembers, autoUpgradeUnlocked, hasShip } from '../game/engine.js';
+import { autoUpgradeUnlocked, hasShip } from '../game/engine.js';
 import * as F from '../game/fleet.js';
 import * as FL from '../game/flotilla.js';
 import { FLEET as SHIPS } from '../game/shipData.js';
 import { FleetMix } from './SpaceBattleView.jsx';
-import { matchup, FACTION_PROFILES } from '../game/matchup.js';
 import { typeLine, typeInfo, lookOf, moonsOf, orbitOwner } from '../game/world.js';
 import { ORBIT } from '../game/planetData.js';
 import CoreBrood from './CoreBrood.jsx';
@@ -187,33 +186,15 @@ function OpStatus({ war, onCancel }) {
 function CruiserButton({ game, actions, pid, idx }) {
   const k = F.cruiserFor(game, pid, idx);
   if (!k) return null;
-  const lander = LD.isLander(k);
-  const pv = lander ? LD.previewChance(game, LD.aboard(game, k.id), pid, idx) : null;
-  const ch = lander ? pv.chance : W.attackChance(game, pid, idx, k.crew);
+  const lander = true;
+  const pv = LD.previewChance(game, LD.aboard(game, k.id), pid, idx);
+  const ch = pv.chance;
   const orbit = FL.guardFleet(game, pid) ? FL.assaultChance(game, k.id, pid) : null;
   return (
     <button className="btn btn-small" title={lander ? `Landungsträger schicken${pv.exact ? '' : ' (grobe Schätzung, Aufklärer zeigen genau)'}` : orbit === null ? 'Kreuzer schicken' : 'Kreuzer schicken: erst Raumschlacht um den Orbit, dann Landung'} onClick={() => actions.startCruiserOp(k.id, pid, idx)}>
       {lander ? '🛬' : '🛰️'} <small>{!lander || pv.exact ? '' : '~'}{orbit !== null && <>🌌{pct(orbit)} · </>}{pct(ch)}</small>
     </button>
   );
-}
-
-/** Gefechtsvorteil des Einsatzteams gegen die Fraktionen auf diesem Planeten (Fraktionsring, Klassen-Konter). */
-function EdgeLine({ game, owners }) {
-  const members = teamMembers(game);
-  const foes = [...new Set(owners)].filter((o) => o !== PLAYER && FACTION_PROFILES[o]);
-  if (!members.length || !foes.length) return null;
-  return foes.map((f) => {
-    const m = matchup(members, FACTION_PROFILES[f]);
-    const d = m.factor - 1;
-    const sign = d >= 0 ? '+' : '−';
-    const reasons = m.reasons.slice(0, 2).map((r) => r.text).join(' · ');
-    return (
-      <div key={f} className="muted edge-line" style={{ color: Math.abs(d) < 0.03 ? undefined : d > 0 ? 'var(--good, #6c6)' : 'var(--bad, #e66)' }}>
-        ⚔️ Gefechtsvorteil gegen {FACTIONS[f]?.name ?? f}: {sign}{Math.round(Math.abs(d) * 100)} %{reasons && ` · ${reasons}`}
-      </div>
-    );
-  });
 }
 
 /** Orbitalwache (Raumschlacht vor jeder Kreuzer-Landung) bzw. geräumter Orbit. */
@@ -257,7 +238,7 @@ export function PlanetCard({ game, pid, actions, power }) {
   const p = W.planetDef(pid);
   const sp = war.sector[pid];
   const mine = W.playerRegions(war, pid);
-  const garrison = game.flagship ? LGarrison(game, pid) : W.garrisonOf(game, pid);
+  const garrison = LGarrison(game, pid);
   const pts = W.abandonPoints(game, pid);
   const hqO = W.hqOwner(sp);
   const hqDef = W.defensePower(game, pid, W.HQ);
@@ -285,7 +266,6 @@ export function PlanetCard({ game, pid, actions, power }) {
       {war.joined && !W.reachable(game, pid) && <div className="muted">🔒 Außer Reichweite: Erobere erst einen Nachbarplaneten oder öffne den Sprungpunkt.</div>}
       {route.calm && <div className="muted">📡 Funkstille: Die Sprungnetze werden wiederhergestellt. Bis zum Ende der Ruhephase verlässt niemand das Heimatsystem.</div>}
       {route.toll && <div className="muted">💸 Anreise nur durch fremdes Tor ({FACTIONS[W.gateOwner(game, route.toll)]?.name ?? 'Torherr'}): Maut 💰 {fmt(W.tollCost(pid, game))} pro Operation ({pct(WAR.toll.lootShare)} der Beute), {pct(WAR.toll.delay - 1)} länger. Besetze das Tor, um frei zu reisen.</div>}
-      <EdgeLine game={game} owners={[hqO, ...sp.owners]} />
       <OrbitLine game={game} pid={pid} actions={actions} />
       <PlanetGlobe
         seedId={`war-${pid}`}
@@ -326,17 +306,11 @@ export function PlanetCard({ game, pid, actions, power }) {
             {hqO !== PLAYER && !majority && <div className="muted">🔒 Erst die Mehrheit der Gebiete erobern ({Math.floor(p.regions.length / 2) + 1} von {p.regions.length}).</div>}
             {hqO === PLAYER && <div className="muted">👑 Planet gehört dir. Verlierst du die Mehrheit, kann das HQ angegriffen werden.</div>}
           </div>
-          {hqO !== PLAYER && !W.noGroundTeam(game) && (
-            <button className="btn btn-small btn-primary" disabled={!W.canAttack(game, pid, W.HQ)} onClick={() => actions.startOperation(pid, W.HQ)}>
-              Angreifen <small>{pct(W.attackChance(game, pid, W.HQ))}</small>
-            </button>
-          )}
           {hqO !== PLAYER && <CruiserButton game={game} actions={actions} pid={pid} idx={W.HQ} />}
         </li>
         {p.regions.map((name, idx) => {
           const owner = sp.owners[idx];
           const def = W.defensePower(game, pid, idx);
-          const chance = W.attackChance(game, pid, idx);
           return (
             <li key={idx}>
               <span className="wr-dot" style={{ background: ownerColor(owner) }} />
@@ -344,11 +318,6 @@ export function PlanetCard({ game, pid, actions, power }) {
                 <b>{name}</b>
                 <div className="muted">{ownerName(owner)} · {owner === PLAYER && def <= 0 ? '⚠️ ohne Garnison' : `Abwehr ${fmt(def)}`}</div>
               </div>
-              {owner !== PLAYER && !W.noGroundTeam(game) && (
-                <button className="btn btn-small btn-primary" disabled={!W.canAttack(game, pid, idx)} onClick={() => actions.startOperation(pid, idx)}>
-                  Angreifen <small>{pct(chance)}</small>
-                </button>
-              )}
               {owner !== PLAYER && <CruiserButton game={game} actions={actions} pid={pid} idx={idx} />}
             </li>
           );
@@ -361,16 +330,7 @@ export function PlanetCard({ game, pid, actions, power }) {
           <h4>🏰 Garnison <span className="muted">{garrison.length}/{WAR.garrisonSize} · Stärke {fmt(W.playerGarrisonPower(game, pid))}</span></h4>
           <p className="muted">Wer hier steht, kämpft nicht im Einsatzteam. Ohne Garnison holen sich die Fraktionen deine Gebiete zurück.</p>
           <div className="garrison-chips">
-            {game.flagship ? <CompanyGarrison game={game} pid={pid} actions={actions} /> : <>{game.roster.filter((c) => !game.team.includes(c.id)).map((c) => {
-              const here = garrison.includes(c.id);
-              const elsewhere = !here && W.isGarrisoned(game, c.id);
-              return (
-                <button key={c.id} className={`chip ${here ? 'on' : ''}`} disabled={elsewhere || (!here && garrison.length >= WAR.garrisonSize)} onClick={() => actions.toggleGarrison(pid, c.id)}>
-                  {CLASSES[c.classId]?.icon} {c.name} <small>Lv. {c.level}</small>
-                </button>
-              );
-            })}
-            {game.roster.length === game.team.length && <span className="muted">Alle Kader sind im Einsatzteam. Wirb mehr an oder nimm jemanden aus dem Team.</span>}</>}
+            <CompanyGarrison game={game} pid={pid} actions={actions} />
           </div>
         </div>
       )}
@@ -421,30 +381,25 @@ export function BonusSummary({ game }) {
 }
 
 export function CommandView({ game, actions }) {
-  const [part, setPart] = useState('skills');
   const [sel, setSel] = useState(null);
-  const [retiring, setRetiring] = useState(null);
   const [help, setHelp] = useState(false);
   const cmd = W.getCommand(game);
-  const vets = game.roster.filter((c) => W.retirePoints(c) > 0).sort((a, b) => W.canRetire(game, b.id) - W.canRetire(game, a.id) || b.level - a.level);
-  const mentors = Object.entries(cmd.mentors ?? {});
   const skills = Object.entries(COMMAND_TREE);
   const cur = sel && COMMAND_TREE[sel] ? sel : null;
 
   return (
     <div className="cmd-view">
       <div className="cmd-head">
-        <Segment items={[{ id: 'skills', label: 'Skills' }, { id: 'retire', label: `Ruhestand${vets.length ? ` (${vets.length})` : ''}` }]} value={part} onChange={setPart} />
+        <b>Kommando-Skills</b>
         <Pill icon="⭐" tone="accent" onClick={() => setHelp(true)}>{cmd.points}</Pill>
       </div>
       {help && (
         <Sheet title="⭐ Skillpunkte" onClose={() => setHelp(false)}>
-          <p>Du hast {cmd.points} Punkte (insgesamt {cmd.earned}). Punkte gibt es, wenn du Planeten aufgibst oder Veteranen in den Ruhestand schickst.</p>
-          <p className="muted">Ruhestand: Veteranen ab Level {WAR.retireMinLevel} verlassen den Kader und bilden danach ihre Klasse aus: +{pct(WAR.mentorBonus)} Schaden und Leben pro Ausbilder (höchstens {WAR.mentorMax}).</p>
+          <p>Du hast {cmd.points} Punkte (insgesamt {cmd.earned}). Punkte gibt es, wenn du Planeten aufgibst.</p>
         </Sheet>
       )}
 
-      {part === 'skills' && (
+      {true && (
         <>
           <HubGrid cols={3} className="skill-grid">
             {skills.map(([id, n]) => {
@@ -494,37 +449,6 @@ export function CommandView({ game, actions }) {
         </>
       )}
 
-      {part === 'retire' && (
-        <>
-          {vets.length === 0 && <p className="muted">Noch kein Veteran mit Level {WAR.retireMinLevel}.</p>}
-          {vets.length > 0 && (
-            <List>
-              {vets.map((c) => {
-                const ok = W.canRetire(game, c.id);
-                return (
-                  <ListRow
-                    key={c.id}
-                    icon={CLASSES[c.classId]?.icon}
-                    title={`${c.name} · Lv. ${c.level}`}
-                    sub={ok ? `+${W.retirePoints(c)} ⭐` : 'erst aus Team/Garnison nehmen'}
-                    action={retiring === c.id ? (
-                      <span className="row" style={{ gap: 4 }}>
-                        <button className="btn btn-small btn-danger" onClick={() => { actions.retireVeteran(c.id); setRetiring(null); }}>Sicher?</button>
-                        <button className="btn btn-small btn-ghost" onClick={() => setRetiring(null)} aria-label="Abbrechen">✕</button>
-                      </span>
-                    ) : (
-                      <button className="btn btn-small" disabled={!ok} onClick={() => setRetiring(c.id)}>Ruhestand</button>
-                    )}
-                  />
-                );
-              })}
-            </List>
-          )}
-          {mentors.length > 0 && (
-            <PillRow>{mentors.map(([cls, n]) => <Pill key={cls} icon={CLASSES[cls]?.icon}>{CLASSES[cls]?.name} ×{Math.min(n, WAR.mentorMax)}</Pill>)}</PillRow>
-          )}
-        </>
-      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@
 import { hash, mix } from './biomes.js';
 import { TEAM_COLORS } from '../game/shipData.js';
 import { surfaceTexture, renderSphere } from './planetSurface.js';
+import { shipArt, drawArt } from './shipArt.js';
 
 export const SPACE_W = 220;
 export const SPACE_H = 124;
@@ -392,6 +393,7 @@ export function drawSpace(ctx, sc, dt) {
   step(sc, Math.min(0.1, dt));
   const t = sc.t;
   ctx.save();
+  ctx.imageSmoothingEnabled = false;
   if (sc.shake > 0) ctx.translate(Math.round((hash(t * 50) - 0.5) * 5 * sc.shake), Math.round((hash(t * 70) - 0.5) * 5 * sc.shake));
   backdrop(ctx, t + 10);
   if (sc.station) drawStation(ctx, sc, t);
@@ -401,7 +403,11 @@ export function drawSpace(ctx, sc, dt) {
   const order = [...sc.ships].sort((p, q) => (p.cls === 'capital' ? 0 : 1) - (q.cls === 'capital' ? 0 : 1));
   for (const s of order) {
     if (s.dead > 1.9) continue;
-    const { img, w, h } = shipImage(s.spec, s.pal, s.flip, s.team);
+    // Echte Schiffsbilder, solange sie geladen sind; sonst das Raster-Schiff
+    const art = shipArt(s.cls, { type: s.spec.type, pal: s.pal });
+    const grid = art ? null : shipImage(s.spec, s.pal, s.flip, s.team);
+    const img = grid?.img;
+    const w = art ? Math.round(art.w) : grid.w, h = art ? Math.round(art.h) : grid.h;
     const slide = intro * 70 * (s.flip ? 1 : -1);
     const [ax, ay] = sway[s.cls] ?? [1, 1];
     const bob = Math.sin(t * 2 + s.ph) * ay;
@@ -414,9 +420,12 @@ export function drawSpace(ctx, sc, dt) {
       const len = s.cls === 'capital' ? 8 : s.cls === 'fighter' ? 4 : 5;
       for (let i = 0; i < len; i++) { ctx.globalAlpha = 0.9 - i / (len + 1); ctx.fillStyle = i < 2 ? pal.w : pal.e; ctx.fillRect(s.flip ? x + w + i : x - 1 - i, y + Math.floor(h / 2) + (s.cls === 'capital' ? (i % 2) - 1 : 0), 1, s.cls === 'capital' ? 3 : 1); }
       ctx.globalAlpha = 1;
-      if (img) ctx.drawImage(img, x, y);
-      const over = s.hit > 0 ? shipImage(s.spec, 'flash', s.flip, s.team).img : null;
-      if (over) { ctx.globalAlpha = 0.7; ctx.drawImage(over, x, y); ctx.globalAlpha = 1; }
+      if (art) drawArt(ctx, art, x + w / 2, y + h / 2, { flip: s.flip });
+      else if (img) ctx.drawImage(img, x, y);
+      if (s.hit > 0) {
+        if (art) { ctx.globalCompositeOperation = 'lighter'; drawArt(ctx, art, x + w / 2, y + h / 2, { flip: s.flip, alpha: 0.55 }); ctx.globalCompositeOperation = 'source-over'; }
+        else { const over = shipImage(s.spec, 'flash', s.flip, s.team).img; if (over) { ctx.globalAlpha = 0.7; ctx.drawImage(over, x, y); ctx.globalAlpha = 1; } }
+      }
       if (s.fire > 0) { ctx.fillStyle = pal.w; ctx.fillRect(s.flip ? x - 2 : x + w, y + Math.floor(h / 2) - 1, 2, 3); }
       if (s.shield > 0) { ctx.strokeStyle = pal.d; ctx.globalAlpha = Math.min(1, s.shield * 5) * 0.8; ctx.strokeRect(x - 2.5, y - 2.5, w + 5, h + 5); ctx.globalAlpha = 1; }
       // Teammarke: kleines Dreieck in Teamfarbe über jedem Schiff (Kreuzer größer)
@@ -438,7 +447,16 @@ export function drawSpace(ctx, sc, dt) {
       const d = s.dead, half = Math.floor(h / 2);
       const fade = Math.max(0, 1 - d / 1.9);
       ctx.globalAlpha = fade;
-      if (img) {
+      if (art) {
+        const halves = [[0, -Math.round(d * 4 * (s.flip ? -1 : 1)), -d * 9], [half, Math.round(d * 3 * (s.flip ? -1 : 1)), d * 8]];
+        halves.forEach(([, dx, dy], i) => {
+          ctx.save();
+          ctx.translate(dx, dy);
+          ctx.beginPath(); ctx.rect(x - 40, i ? y + half : y - 60, w + 80, i ? h : half + 60); ctx.clip();
+          drawArt(ctx, art, x + w / 2, y + h / 2, { flip: s.flip, alpha: fade });
+          ctx.restore();
+        });
+      } else if (img) {
         ctx.drawImage(img, 0, 0, w, half, x - Math.round(d * 4 * (s.flip ? -1 : 1)), Math.round(y - d * 9), w, half);
         ctx.drawImage(img, 0, half, w, h - half, x + Math.round(d * 3 * (s.flip ? -1 : 1)), Math.round(y + half + d * 8), w, h - half);
         const burn = shipImage(s.spec, 'burn', s.flip, s.team).img;

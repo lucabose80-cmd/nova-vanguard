@@ -148,9 +148,6 @@ export function pendingCutscene(state, now = Date.now()) {
     const has = k === 'first' ? owned.length > 0 : owned.some((x) => x.rarity === k);
     if (has && !hasSeen(state, `relic-${k}`)) { const sc = RELIC_SCENES[k]; return build(`relic-${k}`, sc[0], sc[1], ['relic']); }
   }
-  if ((state.roster ?? []).some((c) => c.rarity === 'epic') && !hasSeen(state, 'rare-epic')) {
-    return build('rare-epic', 'Ein außergewöhnlicher Rekrut', 'Er trägt keine Abzeichen und braucht keine. Als er das Lager betritt, werden die Gespräche leiser. Das ist jemand, den man nicht jeden Tag findet.', ['recruit']);
-  }
   if ((state.stats?.bossKills ?? 0) >= 1 && !hasSeen(state, 'first-boss')) {
     return build('first-boss', 'Der erste Boss fällt', `Der Boden bebt, dann herrscht Stille. Der Gebietsboss liegt am Boden, und die Söldner jubeln. Auf ${planetNameNow(state)} flüstert man jetzt einen neuen Namen: deine Kompanie.`, ['victory', 'camp']);
   }

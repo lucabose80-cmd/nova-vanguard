@@ -1,6 +1,5 @@
 // Gezielte Proben für Wechselwirkungen, die ein normaler Bot-Lauf nicht von selbst zeigt:
-// Zeitdehnung gegen echte Zeit, Auto-Upgrade gegen andere Käufe, Expeditionen gegen Kampfeinkommen,
-// Doppel-Abholungen, Schrittweiten-Unabhängigkeit. Jede Probe liefert Tabellenzeilen für den Bericht
+// Zeitdehnung gegen echte Zeit, Doppel-Abholungen, Schrittweiten-Unabhängigkeit. Jede Probe liefert Tabellenzeilen für den Bericht
 // und optional Befunde (gleiches Format wie die Bot-Läufe).
 import * as G from '../../src/game/engine.js';
 import { BOTS } from './bots.js';
@@ -9,7 +8,8 @@ const WD_JUMPS = WD?.JUMPS;
 import { install, restore } from './rng.js';
 import { claimDaily, dailyList, syncDaily } from '../../src/game/daily.js';
 import { runProbesV6 } from './probes-v6.js';
-import { sendExpedition, canSendExpedition, claimExpedition, expStatus, expReward, EXP_OPTIONS, EXP_SLOTS } from '../../src/game/expedition.js';
+import * as BK from '../../src/game/barracks.js';
+import { sendMission, claimExpedition, expStatus, freeCompanies, suggestCrew, missionBlock } from '../../src/game/base.js';
 
 const fmt = (n) => {
   const a = Math.abs(n);
@@ -49,7 +49,7 @@ export function runProbes() {
   const out = { sections: [], findings: [] };
   const find = (code, severity, msg) => out.findings.push({ code, severity, msg, count: 1 });
   const { state: mid0 } = stateAt(6);
-  // Expeditionen/Garnisonen des Bots entfernen, damit die Proben die Bank frei sehen
+  // Missionen/Garnisonen des Bots entfernen, damit die Proben die Kompanien frei sehen
   const mid = { ...mid0, expeditions: [], war: mid0.war && { ...mid0.war, garrisons: {} } };
 
   // ---- 1. Zeitdehnung gegen echte Zeit ----
@@ -74,67 +74,7 @@ export function runProbes() {
     out.sections.push({ title: 'Zeitdehnung gegen echte Zeit (10 Min. Kampf, Spielstand nach 6 h)', md: ['| Faktor | Credits | Abschüsse | Einkommen vs. x1 | Sturmbefehl-Zeit | Abwurf-Zeit |', '|---|---|---|---|---|---|', ...rows].join('\n') });
   }
 
-  // ---- 2. Auto-Upgrade gegen andere Käufe ----
-  {
-    const base = ready(withSkills({ ...mid, autoAdvance: false, rally: { left: 0, cooldown: 1e9 } }, { autopilot: 1 }));
-    const manual = { ...base, autoUpgrade: false };
-    const auto = { ...base, autoUpgrade: true };
-    // Handarbeit: alles Guthaben ins günstigste Teammitglied (wie spendOnUpgrades, 100 %)
-    const spendAll = (s) => {
-      for (let g = 0; g < 400; g++) {
-        const c = G.teamMembers(s).reduce((a, b) => (G.upgradeCost(a) <= G.upgradeCost(b) ? a : b));
-        if (s.credits < G.upgradeCost(c)) break;
-        s = G.upgrade(s, c.id, 1);
-      }
-      return s;
-    };
-    let m = manual, a = auto;
-    let peakAuto = 0, peakManual = 0;
-    install(9);
-    const steps = 2 * 3600 / 0.5;
-    for (let i = 0; i < steps; i++) {
-      m = G.tick(m, 0.5, Math.random).state;
-      a = G.tick(a, 0.5, Math.random).state;
-      if (i % 20 === 0) { m = spendAll(m); }
-      peakAuto = Math.max(peakAuto, a.credits);
-    }
-    restore();
-    const lv = (s) => G.teamMembers(s).reduce((x, c) => x + c.level, 0);
-    const cheapestUp = Math.min(...G.teamMembers(a).map((c) => G.upgradeCost(c)));
-    const offers = (a.market?.offers ?? []).filter(Boolean).map((o) => G.offerPrice(a, o));
-    const gate = W?.gateCost ? Math.min(...Object.keys((WD_JUMPS ?? {})).map((j) => W.gateCost(j))) : null;
-    const gates = W?.gateCost && WD_JUMPS ? Object.keys(WD_JUMPS).map((j) => W.gateCost(j)) : [];
-    const veh = G.activeVehicle(a);
-    const vehUp = veh ? G.vehicleUpgradeCost(veh.id, veh.level) : null;
-    const rows = [
-      `| Teamlevel-Summe nach 2 h | ${lv(m)} (von Hand, alle 10 s) | ${lv(a)} (Auto-Upgrade) | ${(lv(a) / lv(m)).toFixed(3)} |`,
-      `| Höchstes Guthaben mit Auto-Upgrade | ${fmt(peakAuto)} | günstigstes Upgrade ${fmt(cheapestUp)} | ${(peakAuto / cheapestUp).toFixed(2)}× |`,
-      `| Günstigster Rekrut im Markt | ${offers.length ? fmt(Math.min(...offers)) : '–'} | erreichbar: ${offers.length && peakAuto >= Math.min(...offers) ? 'ja' : 'nein'} | |`,
-      `| Sprungtor (günstigstes) | ${gates.length ? fmt(Math.min(...gates)) : '–'} | erreichbar: ${gates.length && peakAuto >= Math.min(...gates) ? 'ja' : 'nein'} | |`,
-      `| Fahrzeug-Upgrade | ${vehUp ? fmt(vehUp) : '–'} | erreichbar: ${vehUp && peakAuto >= vehUp ? 'ja' : 'nein'} | |`,
-    ];
-    if (lv(a) / lv(m) < 0.97) find('autoupgrade-slow', 'Balancing', `Auto-Upgrade bringt nach 2 h ${((1 - lv(a) / lv(m)) * 100).toFixed(1)} % weniger Level als Handarbeit (20 % Rücklage bleiben liegen)`);
-    if (offers.length && peakAuto < Math.min(...offers)) find('autoupgrade-starves-market', 'UX', `Mit Auto-Upgrade erreicht das Guthaben nie den Preis des günstigsten Rekruten (${fmt(Math.min(...offers))}), Anwerben ist nur nach Ausschalten möglich`);
-    if (vehUp && peakAuto < vehUp) find('autoupgrade-starves-vehicle', 'UX', `Mit Auto-Upgrade bleibt das Guthaben unter den Kosten fürs nächste Fahrzeug-Upgrade (${fmt(vehUp)}), Fahrzeuge lassen sich nur nach Ausschalten aufrüsten`);
-    out.sections.push({ title: 'Auto-Upgrade gegen Handarbeit und andere Käufe (2 h, Spielstand nach 6 h)', md: ['| Messwert | Wert | Vergleich | Verhältnis |', '|---|---|---|---|', ...rows].join('\n') });
-  }
-
-  // ---- 3. Expeditionen gegen Kampfeinkommen ----
-  {
-    const base = ready({ ...mid, autoAdvance: false, rally: { left: 0, cooldown: 1e9 }, drop: { in: 1e9, left: 0 } });
-    const online = advance(base, 3600);
-    const offline = G.simulateOffline(base, 3600).summary;
-    const bench = base.roster.filter((c) => canSendExpedition(base, c.id)).sort((x, y) => y.level - x.level).slice(0, EXP_SLOTS);
-    const rows = [];
-    for (const opt of EXP_OPTIONS) {
-      const perHour = bench.reduce((a, c) => a + expReward(base, c.id, opt.hours) / opt.hours, 0);
-      rows.push(`| ${opt.label} | ${fmt(perHour)} | ${(perHour / online.credits).toFixed(2)}× | ${(perHour / Math.max(1, offline.credits)).toFixed(2)}× |`);
-      if (opt.hours === 8 && perHour / Math.max(1, offline.credits) > 0.5) find('expedition-strong', 'Balancing', `Expeditionen (8 Std., ${bench.length} Figuren) bringen ${(perHour / offline.credits * 100).toFixed(0)} % des Offline-Kampfeinkommens des Trupps (Ziel laut Code: deutlich darunter)`);
-    }
-    out.sections.push({ title: `Expeditionen gegen Kampfeinkommen (${bench.length} Bank-Figuren, Level ${bench.map((c) => c.level).join('/')}, Spielstand nach 6 h)`, md: [`Kampf online x1: ${fmt(online.credits)} Credits/h, offline: ${fmt(offline.credits)} Credits/h`, '', '| Dauer | Expeditionen pro Stunde (alle Plätze) | vs. Kampf online | vs. Kampf offline |', '|---|---|---|---|', ...rows].join('\n') });
-  }
-
-  // ---- 4. Schrittweiten-Unabhängigkeit ----
+  // ---- 2. Schrittweiten-Unabhängigkeit ----
   {
     const base = ready(withSkills({ ...mid, autoAdvance: false, rally: { left: 0, cooldown: 1e9 }, drop: { in: 1e9, left: 0 } }, { timewarp: 2 }));
     const rows = [];
@@ -148,7 +88,7 @@ export function runProbes() {
     out.sections.push({ title: 'Schrittweite: Einkommen in 1 Std. bei verschiedenen Tick-Längen', md: ['| Zeitdehnung | Schritt | Credits | Abschüsse |', '|---|---|---|---|', ...rows].join('\n') });
   }
 
-  // ---- 5. Doppel-Abholungen und Uhr ----
+  // ---- 3. Doppel-Abholungen und Uhr ----
   {
     const lines = [];
     let s = ready({ ...mid });
@@ -165,26 +105,24 @@ export function runProbes() {
     const d2 = G.claimDrop(d1);
     lines.push(`- Abwurf doppelt abholen: ${d2.credits === d1.credits ? 'zweites Mal abgelehnt ✓' : 'DOPPELT ✗'}`);
     if (d2.credits !== d1.credits) find('drop-double', 'hart', 'Versorgungsabwurf lässt sich doppelt abholen');
-    // Expedition doppelt
-    const c = s.roster.find((x) => canSendExpedition(s, x.id));
-    if (c) {
-      const sent = sendExpedition(s, c.id, 1, now);
-      const again = sendExpedition(sent, c.id, 1, now);
-      lines.push(`- Dieselbe Figur zweimal losschicken: ${again === sent ? 'abgelehnt ✓' : 'ANGENOMMEN ✗'}`);
-      if (again !== sent) find('exp-double-send', 'hart', 'Dieselbe Figur lässt sich auf zwei Expeditionen schicken');
+    // Mission doppelt
+    const crew = suggestCrew(s, 'recon');
+    if (crew.length && !missionBlock(s, 'recon', crew)) {
+      const sent = sendMission(s, 'recon', crew, 1, now);
+      const again = sendMission(sent, 'recon', crew, 1, now);
+      lines.push(`- Dieselbe Kompanie zweimal losschicken: ${again === sent ? 'abgelehnt ✓' : 'ANGENOMMEN ✗'}`);
+      if (again !== sent) find('exp-double-send', 'hart', 'Dieselbe Kompanie lässt sich auf zwei Missionen schicken');
       const c1 = claimExpedition(sent, 0, now + 3600e3 + 1);
       const c2 = claimExpedition(c1, 0, now + 3600e3 + 1);
-      lines.push(`- Expedition doppelt abholen: ${c2.credits === c1.credits ? 'zweites Mal ins Leere ✓' : 'DOPPELT ✗'}`);
-      if (c2.credits !== c1.credits) find('exp-double-claim', 'hart', 'Expedition lässt sich doppelt abholen');
-      const dismissed = G.dismiss(sent, c.id);
-      lines.push(`- Figur auf Expedition entlassen: ${dismissed === sent ? 'abgelehnt ✓' : 'ENTLASSEN ✗'}`);
-      if (dismissed !== sent) find('exp-dismiss', 'hart', 'Figur auf Expedition lässt sich entlassen (Belohnung geht verloren/Geisterfigur)');
+      lines.push(`- Mission doppelt abholen: ${c2.credits === c1.credits ? 'zweites Mal ins Leere ✓' : 'DOPPELT ✗'}`);
+      if (c2.credits !== c1.credits) find('exp-double-claim', 'hart', 'Mission lässt sich doppelt abholen');
+      const dismissed = BK.dismissCompany(sent, crew[0]);
+      lines.push(`- Kompanie auf Mission entlassen: ${dismissed === sent ? 'abgelehnt ✓' : 'ENTLASSEN ✗'}`);
+      if (dismissed !== sent) find('exp-dismiss', 'hart', 'Kompanie auf Mission lässt sich entlassen (Belohnung geht verloren/Geisterkompanie)');
       const back = expStatus(sent, now - 5 * 3600e3)[0];
-      lines.push(`- Uhr zurückgestellt (−5 h): Expedition zeigt ${(back.left / 3600).toFixed(1)} Std. Rest, Fortschritt ${(back.progress * 100).toFixed(0)} %${back.progress < 0 ? ' ✗ negativ' : ''}`);
-      if (back.progress < 0) find('exp-clock-back', 'UX', `Uhr zurückgestellt: Expeditions-Fortschritt ist negativ (${(back.progress * 100).toFixed(0)} %), Restzeit länger als die Dauer`);
-      const fwd = claimExpedition(sent, 0, now + 365 * 24 * 3600e3);
-      lines.push(`- Uhr ein Jahr vorgestellt: Expedition sofort abholbar (${fwd.credits > sent.credits ? 'ja' : 'nein'}) – Gerätezeit ist manipulierbar, online später serverseitig prüfen`);
-    }
+      lines.push(`- Uhr zurückgestellt (−5 h): Mission zeigt ${(back.left / 3600).toFixed(1)} Std. Rest, Fortschritt ${(back.progress * 100).toFixed(0)} %`);
+      if (back.progress < 0) find('exp-clock-back', 'UX', `Uhr zurückgestellt: Missions-Fortschritt ist negativ (${(back.progress * 100).toFixed(0)} %), Restzeit länger als die Dauer`);
+    } else lines.push('- Keine freie Kompanie für die Mission-Proben');
     out.sections.push({ title: 'Doppel-Abholungen und Gerätezeit', md: lines.join('\n') });
   }
   const v6 = runProbesV6();

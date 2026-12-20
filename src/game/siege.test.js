@@ -12,8 +12,7 @@ function kepler(level = 200) {
   const s = G.newGame();
   const zones = {};
   for (const r of WORLD[0].regions) for (let i = 1; i <= 20; i++) zones[G.zoneKey('p1', r.id, i)] = { kills: 15, cleared: true };
-  const roster = Array.from({ length: 12 }, (_, i) => ({ ...G.makeCharacter(['soldier', 'guardian', 'medic', 'sniper', 'hunter'][i % 5], 'rare'), level }));
-  return { ...s, zones, roster, team: roster.slice(0, 4).map((c) => c.id), credits: 1e15 };
+  return { ...s, zones, flagship: { ...s.flagship, guns: level, hull: level }, credits: 1e15 };
 }
 const claim = (s, pid) => {
   const sp = s.war.sector[pid];
@@ -27,8 +26,6 @@ function fleet3() {
   s = F.upgradeStation(F.upgradeStation(s));
   s = { ...s, war: { ...s.war, jumps: { j1: { kind: 'gate', owner: PLAYER } } } };
   for (let i = 0; i < 3; i++) s = F.buildCruiser(s);
-  const cands = F.crewCandidates(s);
-  F.getFleet(s).cruisers.forEach((k, i) => { cands.slice(i * 3, i * 3 + 3).forEach((c) => { s = F.toggleCrew(s, k.id, c.id); }); });
   // Funkstille vorbei: Spielerkämpfe offen
   while (!S.pvpOpen(s)) s = S.devNextPhase(s);
   return s;

@@ -7,7 +7,7 @@ function Side({ title, s, onPick, label, primary }) {
       <h4>{title}</h4>
       <p>💰 {fmt(s.credits)}</p>
       <p>⚔️ {fmt(s.kills)} Gegner · 👑 {fmt(s.bossKills)} Bosse</p>
-      <p>👥 {s.roster} Crew</p>
+      <p>🎖️ {s.companies ?? 0} Kompanien</p>
       <p className="muted">zuletzt vor {ago}</p>
       <button className={primary ? 'btn btn-primary' : 'btn'} onClick={onPick}>{label}</button>
     </div>

@@ -17,8 +17,7 @@ function setup(cruisers = 3, level = 200) {
   const s0 = G.newGame();
   const zones = {};
   for (const r of WORLD[0].regions) for (let i = 1; i <= 20; i++) zones[G.zoneKey('p1', r.id, i)] = { kills: 15, cleared: true };
-  const roster = Array.from({ length: 12 }, (_, i) => ({ ...G.makeCharacter(['soldier', 'guardian', 'medic', 'sniper', 'hunter'][i % 5], 'rare'), level }));
-  let s = { ...s0, zones, roster, team: roster.slice(0, 4).map((c) => c.id), credits: 1e15 };
+  let s = { ...s0, zones, flagship: { ...s0.flagship, guns: level, hull: level }, credits: 1e15 };
   s = W.joinWar(F.buildShip(s));
   const sp = s.war.sector.h1;
   s = { ...s, war: { ...s.war, sector: { ...s.war.sector, h1: { ...sp, owners: sp.owners.map(() => PLAYER), hq: PLAYER, claimed: true } } } };
@@ -26,8 +25,6 @@ function setup(cruisers = 3, level = 200) {
   s = F.upgradeStation(F.upgradeStation(s));
   s = { ...s, war: { ...s.war, jumps: { j1: { kind: 'gate', owner: PLAYER } } } };
   for (let i = 0; i < cruisers; i++) s = F.buildCruiser(s);
-  const cands = F.crewCandidates(s);
-  F.getFleet(s).cruisers.forEach((k, i) => { cands.slice(i * 3, i * 3 + 3).forEach((c) => { s = F.toggleCrew(s, k.id, c.id); }); });
   while (!S.pvpOpen(s)) s = S.devNextPhase(s);
   return s;
 }

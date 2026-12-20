@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
 import * as G from '../game/engine.js';
-import PixelBattle from '../pixel/PixelBattle.jsx';
 import SpaceCombat from '../pixel/SpaceCombat.jsx';
 import { fleetFromGame } from '../pixel/space/fleetView.js';
-import { spaceCombatEnabled, onSpaceCombatSetting } from '../pixel/space/spaceCombatSetting.js';
 import Bar from './Bar.jsx';
 import BossIntel from './BossIntel.jsx';
 import Sheet from './Sheet.jsx';
@@ -39,14 +37,11 @@ function BattleLog({ log, limit }) {
 export default function BattlePanel({ game, actions }) {
   const wide = useWide();
   const [sheet, setSheet] = useState(null); // 'intel' | null (nur Handy)
-  const [space, setSpace] = useState(spaceCombatEnabled);
-  useEffect(() => onSpaceCombatSetting(setSpace), []);
   const zone = G.currentZone(game);
   const { planet, region } = zone;
   const b = game.battle;
   const ts = G.teamStats(game);
   const prog = G.zoneProgress(game);
-  const members = G.teamMembers(game);
   const wave = Math.min(prog.kills, zone.waves);
   const recovering = b.recoverIn > 0;
   const cast = b.enemy.cast;
@@ -76,7 +71,7 @@ export default function BattlePanel({ game, actions }) {
       <Bar value={wave} max={zone.waves} kind="wave" />
 
       <div className={`arena ${recovering ? 'recovering' : ''}`}>
-        {space || game.flagship ? <SpaceCombat game={game} fleet={fleetFromGame(game)} /> : <PixelBattle game={game} />}
+        <SpaceCombat game={game} fleet={fleetFromGame(game)} />
         <div className="scene-hud">
           <div className="enemy-name">
             {b.enemy.boss && <span className="boss-tag">BOSS</span>} {b.enemy.name}
@@ -98,11 +93,11 @@ export default function BattlePanel({ game, actions }) {
       </div>
 
       <div className="team-row">
-        <Bar value={b.teamHp} max={ts.hp} kind="team" label={`Team ${fmt(b.teamHp)} / ${fmt(ts.hp)}`} />
+        <Bar value={b.teamHp} max={ts.hp} kind="team" label={`Flotte ${fmt(b.teamHp)} / ${fmt(ts.hp)}`} />
         <div className="team-stats">
           <span>⚔️ {fmt(ts.atk)}/s</span>
           {ts.heal > 0 && <span>💉 {fmt(ts.heal)}/s</span>}
-          <span className="muted">{game.flagship ? `🛩️ ${game.flagship.escorts?.length ?? 0}` : `👥 ${members.length}`}</span>
+          <span className="muted">{`🛩️ ${game.flagship.escorts?.length ?? 0}`}</span>
         </div>
       </div>
 

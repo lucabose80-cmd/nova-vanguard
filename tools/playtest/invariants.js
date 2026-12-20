@@ -2,7 +2,8 @@
 // Bot, Seed, Spielzeit und letzter Aktion gemeldet (siehe run.js).
 import * as G from '../../src/game/engine.js';
 import * as K from '../../src/game/flagship.js';
-import { MARKET_HIRES, MARKET_SIZE, WORLD } from '../../src/game/data.js';
+import { WORLD } from '../../src/game/data.js';
+import * as BK from '../../src/game/barracks.js';
 import { missionSlots } from '../../src/game/base.js';
 
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);
@@ -15,12 +16,13 @@ export function checkState(s) {
   if (!finite(s.credits)) bad('credits-nan', `Credits nicht endlich: ${s.credits}`);
   else if (s.credits < -1e-6) bad('credits-negative', `Credits negativ: ${s.credits}`);
 
-  if (!Array.isArray(s.roster) || s.roster.length === 0) bad('roster-empty', 'Kader leer');
-  if (!Array.isArray(s.team) || s.team.length === 0) bad('team-empty', 'Einsatzteam leer');
-  const ids = new Set(s.roster.map((c) => c.id));
-  if (ids.size !== s.roster.length) bad('roster-dup', 'Doppelte Charakter-IDs im Kader');
-  if (new Set(s.team).size !== s.team.length) bad('team-dup', 'Doppelte IDs im Team');
-  for (const id of s.team) if (!ids.has(id)) bad('team-ghost', `Team verweist auf entlassene/unbekannte ID ${id}`);
+  // Kompanien (Kaserne): eindeutige IDs, Stufen ganzzahlig, Plätze im Rahmen
+  const cs = BK.companies(s);
+  const ids = new Set(cs.map((c) => c.id));
+  if (ids.size !== cs.length) bad('company-dup', 'Doppelte Kompanie-IDs');
+  if (cs.length > BK.slotCount(s)) bad('company-over', `Kompanien ${cs.length} > Plätze ${BK.slotCount(s)}`);
+  for (const c of cs) if (!Number.isInteger(c.level) || c.level < 1) bad('company-level', `Kompanie ${c.type}: Stufe ${c.level}`);
+  if (!s.flagship) bad('flagship-missing', 'Kein Kreuzer im Spielstand');
 
   // Forschung und Relikte (ab 0.9.62): Daten nie negativ, Stufen im Rahmen
   if (s.research) {
@@ -29,18 +31,6 @@ export function checkState(s) {
     if (free) bad('research-bonus', 'Forschung: Bonusdaten negativ');
   }
   for (const [id, n] of Object.entries(s.relics?.owned ?? {})) if (!(n >= 1)) bad('relic-count', `Relikt ${id} mit Anzahl ${n}`);
-
-  const u = G.slotUsage(s);
-  if (u.ground > u.slots.ground || u.air > u.slots.air) bad('slots-over', `Team belegt ${u.ground}/${u.slots.ground} Boden, ${u.air}/${u.slots.air} Luft`);
-
-  const cap = G.rosterCapacity(s);
-  if (s.roster.length > cap) bad('roster-over', `Kader ${s.roster.length} > Kapazität ${cap}`);
-
-  for (const c of s.roster) {
-    const cs = G.charStats(c);
-    if (!finite(cs.atk) || !finite(cs.hp) || !finite(cs.heal)) bad('char-nan', `Werte von ${c.name} (${c.classId}) nicht endlich`);
-    if (!Number.isInteger(c.level) || c.level < 1) bad('char-level', `${c.name}: Level ${c.level}`);
-  }
 
   // Flottenkern (0.9.172): Kreuzer-Stufen, Reparaturstufen, Begleiter im Rahmen
   if (s.flagship) {
@@ -73,37 +63,17 @@ export function checkState(s) {
   }
   if (loc && !G.zoneUnlocked(s, loc.planet, loc.region, loc.zoneIndex)) bad('location-locked', `Steht in gesperrter Zone ${loc.planet}-${loc.region}-z${loc.zoneIndex}`);
 
-  const m = s.market;
-  if (!m) bad('market-missing', 'Kein Markt');
-  else {
-    if (!Array.isArray(m.offers) || m.offers.length !== MARKET_SIZE) bad('market-size', `Markt hat ${m.offers?.length} Plätze`);
-    if ((m.hires ?? 0) > MARKET_HIRES) bad('market-hires', `hires ${m.hires} > ${MARKET_HIRES}`);
-    if (!finite(m.refreshIn) || m.refreshIn < 0) bad('market-timer', `refreshIn = ${m.refreshIn}`);
-  }
-
-  const g = G.garage(s);
-  if (g.active && !g.owned[g.active]) bad('vehicle-ghost', `Aktives Fahrzeug ${g.active} nicht im Besitz`);
-
-  // Missionen der Basis (ab 0.9.46, vorher Expeditionen): Crew existiert, ist nicht im Team/Garnison,
-  // Plätze, Fahrzeuge und Zeiten gültig
+  // Missionen der Basis: Kompanien existieren, sind nicht in einer Garnison, Plätze und Zeiten gültig
   const exps = s.expeditions ?? [];
   const slots = missionSlots(s);
   if (exps.length > slots) bad('exp-slots', `${exps.length} Missionen gleichzeitig (Plätze: ${slots})`);
   const away = new Set();
-  const cars = new Set();
   for (const e of exps) {
     for (const id of e.crew ?? [e.charId]) {
-      if (!ids.has(id)) bad('exp-ghost', `Mission mit entlassener/unbekannter Figur ${id}`);
-      if (away.has(id)) bad('exp-dup', `Figur ${id} auf zwei Missionen`);
+      if (!ids.has(id)) bad('exp-ghost', `Mission mit unbekannter Kompanie ${id}`);
+      if (away.has(id)) bad('exp-dup', `Kompanie ${id} auf zwei Missionen`);
       away.add(id);
-      if (s.team.includes(id)) bad('exp-team', `Figur ${id} gleichzeitig im Team und auf Mission`);
-      for (const list of Object.values(s.war?.garrisons ?? {})) if (list.includes(id)) bad('exp-garrison', `Figur ${id} gleichzeitig in Garnison und auf Mission`);
-    }
-    if (e.vehicle) {
-      if (cars.has(e.vehicle)) bad('mission-vehicle-dup', `Fahrzeug ${e.vehicle} auf zwei Missionen`);
-      cars.add(e.vehicle);
-      if (g.active === e.vehicle) bad('mission-vehicle-active', `Fahrzeug ${e.vehicle} gleichzeitig im Trupp und auf Mission`);
-      if (!g.owned[e.vehicle]) bad('mission-vehicle-ghost', `Mission mit Fahrzeug ${e.vehicle}, das nicht im Besitz ist`);
+      for (const list of Object.values(s.war?.garrisons ?? {})) if (list.includes(id)) bad('exp-garrison', `Kompanie ${id} gleichzeitig in Garnison und auf Mission`);
     }
     if (!finite(e.reward) || e.reward < 0) bad('exp-reward', `Missions-Belohnung ${e.reward}`);
   }
@@ -126,7 +96,6 @@ export function checkState(s) {
       const seen = new Set();
       for (const [pid, list] of Object.entries(w.garrisons)) {
         for (const id of list) {
-          if (s.team.includes(id)) bad('war-garrison-team', `${id} ist gleichzeitig im Team und Garnison ${pid}`);
           if (seen.has(id)) bad('war-garrison-dup', `${id} in mehreren Garnisonen`);
           seen.add(id);
         }

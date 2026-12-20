@@ -1,7 +1,7 @@
 // Kompakte, rein lesende Zusammenfassung des Spielstands für Homescreen-Widgets (und Teilen).
 // Bewusst klein und flach: Das Android-Widget zeigt nur Zahlen/Kurztexte, keine Spiellogik.
-import { zoneInfo, teamMembers } from './engine.js';
-import { CLASSES } from './data.js';
+import { zoneInfo } from './engine.js';
+import { ESCORTS, getFlagship } from './flagship.js';
 import { ZONES_PER_REGION } from './data.js';
 import { heldPlanets, warUnlocked, getWar, playerRegions, overextension } from './war.js';
 import { SECTOR } from './warData.js';
@@ -13,7 +13,9 @@ export function widgetSnapshot(state, now = Date.now()) {
   const loc = state.location;
   let zone = null;
   try { zone = zoneInfo(loc.planet, loc.region, loc.zoneIndex); } catch { /* Ort ungültig */ }
-  const crew = teamMembers(state).map((m) => ({ icon: CLASSES[m.classId]?.icon ?? '🪖', level: m.level }));
+  // Das Widget zeigt die Flotte: Kreuzer (Stufe der Geschütze) und seine Begleitschiffe.
+  const fl = getFlagship(state);
+  const crew = [{ icon: '🚀', level: fl.guns }, ...fl.escorts.map((e) => ({ icon: ESCORTS[e.type]?.icon ?? '🛩️', level: e.level }))];
   const snap = {
     v: SNAPSHOT_VERSION,
     t: now,

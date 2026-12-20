@@ -21,8 +21,7 @@ build.id = `${version}+${build.commit}`;
 const sentryToken = process.env.SENTRY_AUTH_TOKEN;
 
 export default defineConfig({
-  // pilot.html: Entwickler-Vergleichsseite des Grafik-Piloten (alt / KI-Teile / KI-Frames), wird mitgebaut.
-  build: { sourcemap: sentryToken ? 'hidden' : false, rollupOptions: { input: { main: resolve('index.html'), pilot: resolve('pilot.html'), galerie: resolve('galerie.html'), raumkampf: resolve('raumkampf.html') } } },
+  build: { sourcemap: sentryToken ? 'hidden' : false, rollupOptions: { input: { main: resolve('index.html'), raumkampf: resolve('raumkampf.html') } } },
   base: './',
   define: { __OTA__: JSON.stringify(build) },
   plugins: [

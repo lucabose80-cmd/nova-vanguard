@@ -23,7 +23,7 @@ export const OCC_HOME = WORLD[0].id;
 export const occData = (state) => state.occ ?? {};
 export const isCampaign = (pid) => WORLD.some((p) => p.id === pid);
 export const campaignCleared = (state, pid) => isCampaign(pid) && planetCleared(state, pid);
-const garrisonIds = (state, pid) => [...(state.war?.garrisons?.[pid] ?? []).filter((id) => state.roster.some((c) => c.id === id)), ...landGarrison(state, pid).map((c) => c.id)];
+const garrisonIds = (state, pid) => landGarrison(state, pid).map((c) => c.id);
 
 /** Erobert, aber (noch) ohne Garnison? */
 export const isUnmanned = (state, pid) => campaignCleared(state, pid) && garrisonIds(state, pid).length === 0;

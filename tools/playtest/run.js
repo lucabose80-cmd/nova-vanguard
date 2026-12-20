@@ -11,7 +11,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { BOTS } from './bots.js';
 import { runOne, W, REGION_LIST, fmtH } from './sim.js';
-import { scanMatchups } from './matchup-scan.js';
 import { runProbes } from './probes.js';
 
 // ---------- Argumente ----------
@@ -56,12 +55,6 @@ function report(runs) {
 
   // Befunde zusammenführen
   const all = new Map();
-  const scan = scanMatchups();
-  if (scan) for (const f of scan.findings) {
-    const prev = all.get(f.code);
-    if (prev) prev.count++;
-    else all.set(f.code, { ...f, count: 1, runs: new Set(['matchup']), first: { bot: 'matchup', seed: 1, t: 0, location: null } });
-  }
   const probes = process.env.NO_PROBES ? null : runProbes();
   if (probes) for (const f of probes.findings) {
     if (!all.has(f.code)) all.set(f.code, { ...f, count: 1, runs: new Set(['probe']), first: { bot: 'probe', seed: 1, t: 0, location: null } });
@@ -83,17 +76,16 @@ function report(runs) {
     if (f.first.stall) L.push(`- Lage: \`${JSON.stringify(f.first.stall)}\``);
     if (f.first.stack) L.push('```', f.first.stack, '```');
     if (f.first.lastActions?.length) L.push(`- Letzte Aktionen: ${f.first.lastActions.map((a) => `\`${a}\``).join(' · ')}`);
-    if (f.first.bot === 'matchup') { L.push('- Repro: Abschnitt „Krieg/PvP-Aufstellungen“ unten, `tools/playtest/matchup-scan.js`', ''); continue; }
     if (f.first.bot === 'probe') { L.push('- Repro: Abschnitt „Proben“ unten, `tools/playtest/probes.js`', ''); continue; }
     L.push(`- Repro: \`npm run playtest -- --bots ${f.first.bot} --seeds ${f.first.seed} --hours ${Math.ceil(f.first.t / 3600)}\``, '');
   }
 
   L.push('## Fortschritt je Bot', '');
-  L.push('| Bot | Seed | Ende bei | Gebiete | Max-Level | Kader | Fahrzeuge | Niederlagen (Boss) | Credits verdient (davon offline) | Inhalt durch nach | Krieg |');
+  L.push('| Bot | Seed | Ende bei | Gebiete | Max-Level | Kompanien | Begleiter | Niederlagen (Boss) | Credits verdient (davon offline) | Inhalt durch nach | Krieg |');
   L.push('|---|---|---|---|---|---|---|---|---|---|---|');
   for (const r of runs) {
     const f = r.final;
-    L.push(`| ${BOTS[r.bot].label} | ${r.seed} | ${f.frontierLabel} | ${Object.keys(r.regionClears).length} | ${f.maxLevel} | ${f.roster} | ${f.vehicles.join(', ') || '–'} | ${r.defeats} (${r.bossFails}) | ${fmtN(r.earned)} (${fmtN(r.offlineEarned)}) | ${r.contentEnd ? fmtH(r.contentEnd) : '–'} | ${f.war ? `${f.war.regions} Geb., ${f.war.planets} Pl., ${f.war.points} P.` : '–'} |`);
+    L.push(`| ${BOTS[r.bot].label} | ${r.seed} | ${f.frontierLabel} | ${Object.keys(r.regionClears).length} | ${f.maxLevel} | ${f.companies} | ${f.escorts.join(', ') || '–'} | ${r.defeats} (${r.bossFails}) | ${fmtN(r.earned)} (${fmtN(r.offlineEarned)}) | ${r.contentEnd ? fmtH(r.contentEnd) : '–'} | ${f.war ? `${f.war.regions} Geb., ${f.war.planets} Pl., ${f.war.points} P.` : '–'} |`);
   }
   L.push('');
   L.push('## Einkommensquellen (Anteil der gebuchten Credits, ohne Kriegsbeute)', '');
@@ -136,15 +128,6 @@ function report(runs) {
     L.push('| Lauf | Ereignisse | Maut gezahlt | Maut / verdient |');
     L.push('|---|---|---|---|');
     for (const r of runs) if (r.warEvents) L.push(`| ${r.bot}#${r.seed} | ${Object.entries(r.warEvents).map(([k, v]) => `${k} ${v}`).join(', ')} | ${r.tolls ?? 0}× ${fmtN(r.tollPaid ?? 0)} | ${((100 * (r.tollPaid ?? 0)) / Math.max(1, r.earned)).toFixed(2)} % |`);
-    L.push('');
-  }
-  if (scan) {
-    L.push(`## Krieg/PvP-Aufstellungen (${scan.teams} Trupps, Level 100, selten; Kampfkraft × Gefechtsvorteil)`, '');
-    L.push('| Trupp | Siegquote | knappstes Duell | gegen | Kraft roh |');
-    L.push('|---|---|---|---|---|');
-    for (const r of scan.rows.slice(0, 12)) L.push(`| ${r.name} | ${Math.round(r.winRate * 100)} % | ${r.worst.r.toFixed(2)} | ${r.worst.by} | ${fmtN(r.raw)} |`);
-    L.push('| … | | | | |');
-    for (const r of scan.rows.slice(-5)) L.push(`| ${r.name} | ${Math.round(r.winRate * 100)} % | ${r.worst.r.toFixed(2)} | ${r.worst.by} | ${fmtN(r.raw)} |`);
     L.push('');
   }
   if (probes) {

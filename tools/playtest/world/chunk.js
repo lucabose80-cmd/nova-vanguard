@@ -168,7 +168,7 @@ function phaseSnapshot(state, now, label) {
   const plan = SE.planPurge(state);
   metrics.phases[label] = {
     at: new Date(now).toISOString(), season: se.id, phase: SE.phaseAt(state, now).id,
-    frontier: zoneLabel(frontier(state)), roster: state.roster.length, maxLevel: Math.max(...state.roster.map((c) => c.level)),
+    frontier: zoneLabel(frontier(state)), companies: state.barracks?.companies?.length ?? 0, maxLevel: state.flagship.guns,
     credits: Math.round(state.credits), power: Math.round(W.teamPower(state)),
     planets: W.heldPlanets(state).length, claimed: WD.SECTOR.planets.filter((p) => state.war?.sector?.[p.id]?.claimed).length,
     systems: W.systemBonusList(state).length, command: state.command?.earned ?? 0, archive: state.command?.archive ?? 0,
@@ -277,7 +277,7 @@ try {
 
 metrics.earned = Math.round(earned);
 metrics.wallSec = Math.round((realNow() - wall0) / 1000);
-metrics.final = { season: SE.getSeason(s).id, roster: s.roster.length, frontier: zoneLabel(frontier(s)), credits: Math.round(s.credits), account: { veteran: s.account?.veteran, seasons: (s.account?.seasons ?? []).map((a) => ({ id: a.id, kind: a.kind, points: Math.round(a.points), tier: a.tier, galaxyTier: a.galaxyTier, kept: a.kept, fallen: a.fallen, crew: a.crew })) }, command: s.command?.earned ?? 0, mentors: s.command?.mentors ?? {} };
+metrics.final = { season: SE.getSeason(s).id, companies: s.barracks?.companies?.length ?? 0, frontier: zoneLabel(frontier(s)), credits: Math.round(s.credits), account: { veteran: s.account?.veteran, seasons: (s.account?.seasons ?? []).map((a) => ({ id: a.id, kind: a.kind, points: Math.round(a.points), tier: a.tier, galaxyTier: a.galaxyTier, kept: a.kept, fallen: a.fallen, crew: a.crew })) }, command: s.command?.earned ?? 0, mentors: s.command?.mentors ?? {} };
 metrics.findings = [...findings.values()];
 fs.writeFileSync(statePath, G.serialize({ ...s, lastTick: s.lastTick ?? NOW }));
 fs.writeFileSync(memPath, JSON.stringify(mem));

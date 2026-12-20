@@ -5,7 +5,6 @@ import * as F from '../game/fleet.js';
 import * as W from '../game/war.js';
 import * as R from '../game/stationRaid.js';
 import { hasShip, spaceUnlocked } from '../game/engine.js';
-import { CLASSES } from '../game/data.js';
 import { SYSTEMS, SECTOR } from '../game/warData.js';
 import { useState } from 'react';
 import { fmt, fmtDuration } from './format.js';
@@ -32,8 +31,8 @@ function Cost({ game, cost }) {
 
 const HELP = [
   ['🚀 Flaggschiff', 'Trägt dein Einsatzteam: Flüge zu anderen Planeten und Operationen im Galaxiekrieg. Mit eigener Begleitflotte nimmt es an koordinierten Stationsangriffen teil.'],
-  ['🛰️ Station', `Koordiniert mehrere Schiffe: Kreuzer mit eigener Crew fliegen parallel zum Flaggschiff Angriffe. Garnisonen im Stationssystem +${Math.round((F.FLEET.stationGarrison - 1) * 100)} %. Ausbau bringt mehr Docks, Verlegen ist sehr teuer.`],
-  ['⚔️ Kreuzer', `Je Kreuzer ${F.FLEET.crew} Crew-Plätze und Begleitschiffe. Freie Kreuzer fangen Angriffe ab, stationierte verteidigen einen Planeten (Garnison +${Math.round((F.FLEET.postGarrison - 1) * 100)} %). Ziele wählst du auf der Kriegskarte (Knopf 🛰️ am Gebiet).`],
+  ['🛰️ Station', `Koordiniert mehrere Schiffe: Kreuzer fliegen parallel zum Flaggschiff Angriffe. Garnisonen im Stationssystem +${Math.round((F.FLEET.stationGarrison - 1) * 100)} %. Ausbau bringt mehr Docks, Verlegen ist sehr teuer.`],
+  ['⚔️ Kreuzer', `Jeder Kreuzer hat Begleitschiffe. Freie Kreuzer fangen Angriffe ab, stationierte verteidigen einen Planeten (Garnison +${Math.round((F.FLEET.postGarrison - 1) * 100)} %). Ziele wählst du auf der Kriegskarte (Knopf 🛰️ am Gebiet).`],
   ['🏴 Rivalen', 'Rivalen-Stationen greifst du mit mehreren Schiffen gemeinsam an. Bei Niederlage ziehen sich alle Schiffe mit Verlusten zurück.'],
   ['🛡️ Abwehr', 'Spieler, Raubflotten und in den Vorboten die Invasoren können die Station angreifen. Bei Niederlage: Plünderung und beschädigte Station, nichts geht endgültig verloren.'],
 ];
@@ -60,8 +59,6 @@ function ShipTile({ game, k, i, onOpen }) {
     progress = 1 - k.op.left / k.op.total;
   } else if (!flag && FL.cruiserPost(game, k)) {
     sub = `Wache ${W.planetDef(FL.cruiserPost(game, k)).name}${broken}`; badge = 'Wache'; tone = 'good';
-  } else if (!flag && !F.cruiserManned(game, k)) {
-    sub = `Ohne Crew${broken}`; badge = 'Leer'; tone = 'muted';
   } else {
     sub = flag ? `Flaggschiff · St. ${fleetLevel(FL.cruiserFleet(game, k))}${broken}` : `${t.name} · St. ${fleetLevel(FL.cruiserFleet(game, k))}${broken}`; badge = 'Bereit'; tone = 'good';
   }
@@ -112,51 +109,27 @@ function PostRow({ game, actions, k }) {
   );
 }
 
-/** Detailansicht eines Schiffs: Einsatz, dann Reiter Crew / Flotte / Typ & Wache. */
+/** Detailansicht eines Schiffs: Einsatz, dann Reiter Flotte / Typ & Wache. */
 function ShipView({ game, actions, id, onBack }) {
   const f = F.getFleet(game);
   const flag = id === FL.FLAG_ID;
   const k = flag ? FL.getFlagship(game) : f.cruisers.find((c) => c.id === id);
-  const fleetMode = W.fleetWar(game); // Flottenmodus: Kreuzer fliegen mit eigener Besatzung, keine Soldaten-Crew
-  const [tab, setTab] = useState(flag || fleetMode ? 'fleet' : 'crew');
+  const [tab, setTab] = useState('fleet');
   if (!k) return <Back title="Schiff" onBack={onBack} />;
   const i = f.cruisers.indexOf(k);
   const t = flag ? null : CRUISER_TYPES[FL.cruiserType(k)];
-  const crew = flag ? [] : k.crew.map((cid) => game.roster.find((c) => c.id === cid)).filter(Boolean);
-  const free = flag || k.op ? [] : F.crewCandidates(game).slice(0, 8);
   return (
     <div className="fl-stack">
       <Back title={`${flag ? '🚀' : t.icon} ${flag ? F.SHIP_NAME : F.cruiserName(i)}`} onBack={onBack} />
       <ShipBanner type={flag ? null : FL.cruiserType(k)} level={FL.cruiserLevel(k)} escorts={FL.escortsOf(k)} />
-      {!flag && <div className="muted">{t.name}{fleetMode ? '' : ` · Stärke ${fmt(W.groupPower(game, k.crew))}`}</div>}
+      {!flag && <div className="muted">{t.name}</div>}
       {k.op && (
         <OpBar op={k.op} label={opText(k.op) + (k.op.contested && k.op.kind !== 'retreat' && k.op.kind !== 'siege' ? ' · ohne Orbit-Vorteil' : '')}
           cancel={!flag && k.op.kind !== 'retreat' && k.op.kind !== 'siege' ? <button className="btn btn-small btn-ghost" onClick={() => actions.cancelCruiserOp(k.id)}>Abbrechen</button> : null} />
       )}
-      {!flag && !k.op && <div className="muted">{FL.cruiserPost(game, k) ? 'Als Wache stationiert.' : crew.length || fleetMode ? 'Bereit. Ziele wählst du auf der Kriegskarte (🛰️ am Gebiet).' : 'Ohne Crew bleibt der Kreuzer im Dock.'}</div>}
-      {!flag && <Segment items={[...(fleetMode ? [] : [{ id: 'crew', label: `Crew ${crew.length}/${F.FLEET.crew}` }]), { id: 'fleet', label: 'Flotte' }, { id: 'type', label: 'Typ & Wache' }]} value={tab} onChange={setTab} />}
+      {!flag && !k.op && <div className="muted">{FL.cruiserPost(game, k) ? 'Als Wache stationiert.' : 'Bereit. Ziele wählst du auf der Kriegskarte (🛰️ am Gebiet).'}</div>}
+      {!flag && <Segment items={[{ id: 'fleet', label: 'Flotte' }, { id: 'type', label: 'Typ & Wache' }]} value={tab} onChange={setTab} />}
       {(flag || tab === 'fleet') && <FleetSheet game={game} actions={actions} cruiserId={k.id} />}
-      {!flag && !fleetMode && tab === 'crew' && (
-        <>
-          {crew.length > 0 && F.trainCost(game, k.id) > 0 && (
-            <button className="btn btn-small" disabled={game.credits < F.trainCost(game, k.id)} onClick={() => actions.trainCrew(k.id)}>
-              🎓 Crew auf Lv. {F.trainLevel(game)} trainieren <Cost game={game} cost={F.trainCost(game, k.id)} />
-            </button>
-          )}
-          <div className="garrison-chips">
-            {crew.map((c) => (
-              <button key={c.id} className="chip on" disabled={!!k.op} onClick={() => actions.toggleCrew(k.id, c.id)}>
-                {CLASSES[c.classId]?.icon} {c.name} <small>Lv. {c.level}</small>
-              </button>
-            ))}
-            {crew.length < F.FLEET.crew && free.map((c) => (
-              <button key={c.id} className="chip" onClick={() => actions.toggleCrew(k.id, c.id)}>
-                + {CLASSES[c.classId]?.icon} {c.name} <small>Lv. {c.level}</small>
-              </button>
-            ))}
-          </div>
-        </>
-      )}
       {!flag && tab === 'type' && (
         <>
           <PostRow game={game} actions={actions} k={k} />
@@ -174,7 +147,7 @@ function StationBuild({ game, actions }) {
   return (
     <div className="fl-stack">
       {wreck && <div className="war-warn">🔩 Wrack von {F.STATION_NAME} über dem {sysName(wreck.system)} (Karte). Neubau {F.rebuildSystem(game) === wreck.system ? 'dort am Wrack' : `im ${sysName(F.rebuildSystem(game))}, bis du am Wrack wieder einen Planeten hältst`}.</div>}
-      <div className="muted">Koordiniert Kreuzer mit eigener Crew. Garnisonen im Stationssystem +{Math.round((F.FLEET.stationGarrison - 1) * 100)} %.</div>
+      <div className="muted">Koordiniert mehrere Kreuzer. Garnisonen im Stationssystem +{Math.round((F.FLEET.stationGarrison - 1) * 100)} %.</div>
       {ready
         ? <>
             {plan > 0 && <div className="muted">Neubau nach Bauplan: {pct(F.FLEET.rebuildStation)} des Preises, Ausbau bis Stufe {plan} zum halben Preis.</div>}

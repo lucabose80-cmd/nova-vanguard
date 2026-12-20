@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { startLoop } from './sceneLoop.js';
-import { teamMembers } from '../game/engine.js';
-import { bez, stationFor } from './space/spaceCombatFx.js';
+import { systemStage } from '../game/flagship.js';
+import { bez, stationFor, stationsOf } from './space/spaceCombatFx.js';
 import { layoutFleets, ZONE_H, MIN_W, SHIP_IMAGES, foeImg, FOE_W, terranImg } from './space/spaceLayout.js';
 
 // Raumkampf-Szene: zeigt den laufenden Kampf als Schiffsgefecht im Orbit. Die Spiellogik bleibt unverändert,
@@ -14,7 +14,6 @@ const TEAM = '#ff3b4a';
 const SH = '#4fd8ff';
 const EN = '#ffae3a';
 const R = (a, b) => a + Math.random() * (b - a);
-const MAX_CREW = 6; // höchstens so viele Bordsysteme gleichzeitig
 const DEFAULT_FLEET = [{ type: 'line' }];
 
 export default function SpaceCombat({ game, fleet = DEFAULT_FLEET, short = false }) {
@@ -75,7 +74,7 @@ export default function SpaceCombat({ game, fleet = DEFAULT_FLEET, short = false
     let lastKey = '';
     let lastHp = 0;
     const stars = Array.from({ length: 60 }, () => [R(0, 600), R(0, H), R(0.3, 1.2)]);
-    const crewTimers = {};
+    const stationTimers = {};
 
     const h = (s) => (ok(s.img) ? (s.w * IM[s.img].naturalHeight) / IM[s.img].naturalWidth : s.w * 0.4);
     const shipPt = (s, u, v) => [s.x + u * s.w * (s.sc ?? 1), s.y + v * h(s) * (s.sc ?? 1) + Math.sin(t * 1.3 + s.ph) * 3];
@@ -109,11 +108,9 @@ export default function SpaceCombat({ game, fleet = DEFAULT_FLEET, short = false
     };
     const killFoe = () => { if (!foe || foe.dead) return; foe.dead = true; boom(foe.x, foe.y, foe.big ? 1.6 : 1.1); };
 
-    const crewFire = (id) => {
-      const m = teamMembers(gameRef.current).find((c) => c.id === id);
-      if (!m) return;
-      const st = stationFor(m.classId);
-      const ct = crewTimers[id] ?? (crewTimers[id] = { c: R(1, st.cd * 0.6), idle: 0 });
+    const stationFire = (id) => {
+      const st = stationFor(id);
+      const ct = stationTimers[id] ?? (stationTimers[id] = { c: R(1, st.cd * 0.6), idle: 0 });
       if (ct.c > 0) return;
       ct.c = st.cd; ct.idle = 0;
       stationFx[st.fx]();
@@ -145,11 +142,11 @@ export default function SpaceCombat({ game, fleet = DEFAULT_FLEET, short = false
       if (foe && !foe.dead && foe.x < W + 10) { foe.cd -= dt; if (foe.cd <= 0) { foe.cd = foe.big ? 0.45 : 0.7; foeShot(); } }
       shield = Math.min(1, shield + dt * 0.04);
       hull = Math.min(1, hull + dt * 0.01);
-      // Crew-Stationen laufen von selbst, Tippen löst früher aus
-      for (const m of teamMembers(g).slice(0, MAX_CREW)) {
-        const st = stationFor(m.classId);
-        const ct = crewTimers[m.id] ?? (crewTimers[m.id] = { c: R(1, st.cd * 0.6), idle: 0 });
-        if (ct.c > 0) ct.c = Math.max(0, ct.c - dt); else { ct.idle += dt; if (ct.idle > 0.5 && foe && !foe.dead) crewFire(m.id); }
+      // Bordwirkungen der Flotte laufen von selbst
+      for (const id of stationsOf(g, systemStage(g, 'repair'))) {
+        const st = stationFor(id);
+        const ct = stationTimers[id] ?? (stationTimers[id] = { c: R(1, st.cd * 0.6), idle: 0 });
+        if (ct.c > 0) ct.c = Math.max(0, ct.c - dt); else { ct.idle += dt; if (ct.idle > 0.5 && foe && !foe.dead) stationFire(id); }
       }
       for (const f of fx) {
         if (f.l != null) f.l -= dt;

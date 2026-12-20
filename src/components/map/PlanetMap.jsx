@@ -14,7 +14,6 @@ import * as OR from '../../game/occupationRaid.js';
 import { Pill, PillRow } from '../ui.jsx';
 import * as W from '../../game/war.js';
 import { WAR } from '../../game/warData.js';
-import { CLASSES } from '../../game/data.js';
 import { fmtDuration } from '../format.js';
 
 /** Befreiung aller Gebiete eines Planeten (0..1 je Gebiet). */
@@ -206,7 +205,7 @@ function OccThreat({ game, pid, actions }) {
 function Occupation({ game, planet, actions }) {
   const [confirm, setConfirm] = useState(false);
   const pid = planet.id;
-  const garrison = game.flagship ? LGarrison(game, pid) : W.garrisonOf(game, pid);
+  const garrison = LGarrison(game, pid);
   const bonus = O.OCC_BONUS[pid] ?? {};
   const f = O.occFactor(game, pid);
   const pts = O.sacrificePoints(game, pid);
@@ -224,16 +223,7 @@ function Occupation({ game, planet, actions }) {
         {held > 0 ? ` · gehalten ${fmtDuration(held)}` : ''}
       </p>
       <div className="garrison-chips">
-        {game.flagship ? <CompanyGarrison game={game} pid={pid} actions={actions} /> : <>{game.roster.filter((c) => !game.team.includes(c.id)).map((c) => {
-          const here = garrison.includes(c.id);
-          const elsewhere = !here && W.isGarrisoned(game, c.id);
-          return (
-            <button key={c.id} className={`chip ${here ? 'on' : ''}`} disabled={elsewhere || (!here && garrison.length >= WAR.garrisonSize)} onClick={() => actions.toggleGarrison(pid, c.id)}>
-              {CLASSES[c.classId]?.icon} {c.name} <small>Lv. {c.level}</small>
-            </button>
-          );
-        })}
-        {game.roster.length === game.team.length && <span className="muted">Alle Kader sind im Einsatzteam.</span>}</>}
+        <CompanyGarrison game={game} pid={pid} actions={actions} />
       </div>
       {O.canSacrifice(game, pid) ? (
         <div className="abandon">

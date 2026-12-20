@@ -16,23 +16,15 @@ const rich = (s) => ({ ...s, credits: 1e15 });
 describe('Flottenkern: Start und Kampfwerte', () => {
   it('neues Spiel startet mit dem Outlander-Kreuzer, Systeme kaputt, ohne Begleiter', () => {
     const s = G.newGame(1);
-    expect(s.version).toBe(6);
+    expect(s.version).toBe(G.SAVE_VERSION);
     expect(F.isFleetMode(s)).toBe(true);
     expect(s.flagship.guns).toBe(1);
     for (const id of F.SYSTEM_IDS) expect(F.systemStage(s, id)).toBe(0);
     expect(s.flagship.escorts).toEqual([]);
     const ts = G.teamStats(s);
-    expect(ts.fleet).toBe(true);
     expect(ts.atk).toBeCloseTo(F.GUNS.atk, 5);
     expect(ts.hp).toBeCloseTo(F.HULL.hp, 5);
     expect(ts.barrier).toBe(0);
-  });
-
-  it('Bodentrupp zählt nicht im Orbit, aber für Bodeneinsätze', () => {
-    const s = G.newGame(1);
-    const ground = G.teamStats(s, { ground: true });
-    expect(ground.fleet).toBeUndefined();
-    expect(ground.atk).not.toBeCloseTo(G.teamStats(s).atk, 3);
   });
 
   it('Geschütze und Rumpf stufen auf und kosten mehr je Stufe', () => {
@@ -166,9 +158,9 @@ describe('Flottenkern: Auto-Upgrade, Invasion, Spielstand', () => {
   });
 
   it('Spielstand v5 beginnt neu mit Kreuzer, Test-Modus gibt einen Begleiter', () => {
-    const old = { ...G.newCrewGame(1), version: 5, credits: 999 };
+    const old = { ...G.newGame(1), version: 5, credits: 999 };
     const s = G.deserialize(JSON.stringify(old));
-    expect(s.version).toBe(6);
+    expect(s.version).toBe(G.SAVE_VERSION);
     expect(s.flagship).toBeTruthy();
     expect(s.credits).toBe(0);
     const j = D.jumpTo(G.newGame(1), 'p1', 'r2', 3);

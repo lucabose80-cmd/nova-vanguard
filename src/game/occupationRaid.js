@@ -15,7 +15,7 @@ import { garrison as landGarrison } from './landing.js';
 import { WORLD } from './data.js';
 import { frontierReward } from './engine.js';
 import { campaignCleared } from './occupation.js';
-import { aiGarrisonPower, teamPower, defendClash, underdogFactor, lootFactor, garrisonOf } from './war.js';
+import { aiGarrisonPower, teamPower, defendClash, underdogFactor, lootFactor } from './war.js';
 import { FACTIONS, WAR } from './warData.js';
 import { calmOn, phaseAt } from './season.js';
 
@@ -40,7 +40,7 @@ const emptyRaid = () => ({ t: 0, clock: OCC_RAID.interval, inc: null, day: { lef
 export const getOccRaid = (state) => ({ ...emptyRaid(), ...(state.occRaid ?? {}) });
 export const occIncoming = (state) => state.occRaid?.inc ?? null;
 
-export const postCount = (state, pid) => garrisonOf(state, pid).length + landGarrison(state, pid).length;
+export const postCount = (state, pid) => landGarrison(state, pid).length;
 /** Erobert, aber zu schwach besetzt (angreifbar)? */
 export const isWeak = (state, pid) => campaignCleared(state, pid) && postCount(state, pid) < OCC_RAID.safePosts;
 export const isHurt = (state, pid) => (getOccRaid(state).hurt[pid] ?? 0) > getOccRaid(state).t;

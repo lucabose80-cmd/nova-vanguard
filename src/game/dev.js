@@ -6,7 +6,7 @@ import * as W from './war.js';
 import * as B from './base.js';
 import * as M from './meta.js';
 import { JUMPS } from './warData.js';
-import { WORLD, VEHICLES, VEHICLE_MAX_LEVEL, ZONES_PER_REGION, WAVES_PER_ZONE, CLASSES, MARKET_SIZE, regionOrdinal } from './data.js';
+import { WORLD, ZONES_PER_REGION, WAVES_PER_ZONE, regionOrdinal } from './data.js';
 
 export const DEV_FLAG_KEY = 'nova-vanguard-dev';
 export const DEV_SETTINGS_KEY = 'nova-vanguard-dev-settings';
@@ -47,13 +47,11 @@ function clearBefore(state, planetId, regionId, index) {
   return { ...state, zones };
 }
 
-/** Schenkt alle Fahrzeuge (Level wie angegeben); ein aktives bleibt aktiv. */
-export function grantVehicles(state, level = 1) {
-  const g = G.garage(state);
-  const owned = { ...g.owned };
-  for (const id of Object.keys(VEHICLES)) owned[id] = Math.max(owned[id] ?? 0, Math.min(level, VEHICLE_MAX_LEVEL));
-  const active = g.active ?? Object.keys(VEHICLES).find((id) => VEHICLES[id].kind === 'ground');
-  return withHp({ ...state, vehicles: { owned, active } });
+/** Geschütze, Rumpf und alle Begleiter um n Stufen anheben (kostenlos). */
+export function levelAll(state, n) {
+  const f = state.flagship;
+  const flagship = { ...f, guns: Math.max(1, f.guns + n), hull: Math.max(1, f.hull + n), escorts: f.escorts.map((e) => ({ ...e, level: Math.max(1, e.level + n) })) };
+  return withHp({ ...state, flagship });
 }
 
 const withHp = (state) => (state.battle ? { ...state, battle: { ...state.battle, teamHp: G.teamStats(state).hp } } : state);
@@ -61,26 +59,21 @@ const withHp = (state) => (state.battle ? { ...state, battle: { ...state.battle,
 /** Springt direkt in eine Zone; alles davor gilt als erobert, ein Bodenfahrzeug kommt dazu. */
 export function jumpTo(state, planetId, regionId, index) {
   let s = clearBefore(state, planetId, regionId, index);
-  if (s.flagship && regionOrdinal(planetId, regionId) > 0 && !s.flagship.escorts?.length) s = grantEscort(s);
-  if (!s.flagship && !G.ownsGroundVehicle(s) && regionOrdinal(planetId, regionId) > 0) {
-    const g = G.garage(s);
-    s = { ...s, vehicles: { owned: { ...g.owned, transport: g.owned.transport ?? 1 }, active: g.active ?? 'transport' } };
-  }
+  if (regionOrdinal(planetId, regionId) > 0 && !s.flagship.escorts?.length) s = grantEscort(s);
   s = { ...s, location: { planet: planetId, region: regionId, zone: `z${index}`, zoneIndex: index } };
   return withHp(G.resetBattle(s));
 }
 
-/** Alles freischalten: alle Zonen aller Planeten erobert, alle Fahrzeuge. Ort bleibt. */
+/** Alles freischalten: alle Zonen aller Planeten erobert, Bordsysteme repariert. Ort bleibt. */
 export function unlockAll(state) {
   const last = WORLD[WORLD.length - 1];
   const lastRegion = last.regions[last.regions.length - 1];
   let s = clearBefore(state, last.id, lastRegion.id, ZONES_PER_REGION + 1);
-  s = grantVehicles(s, 1);
-  if (s.flagship) s = { ...s, flagship: { ...s.flagship, sys: Object.fromEntries(SYSTEM_IDS.map((k) => [k, MAX_STAGE])), escorts: s.flagship.escorts?.length ? s.flagship.escorts : ['fighter', 'frigate', 'bomber'].map((type, i) => ({ id: `dev${i}`, type, level: 1 })) } };
+  s = { ...s, flagship: { ...s.flagship, sys: Object.fromEntries(SYSTEM_IDS.map((k) => [k, MAX_STAGE])), escorts: s.flagship.escorts?.length ? s.flagship.escorts : ['fighter', 'frigate', 'bomber'].map((type, i) => ({ id: `dev${i}`, type, level: 1 })) } };
   return withHp(G.resetBattle(s));
 }
 
-/** Flottenkern: Hangardeck notdürftig und ein Jäger (wie früher das Bodenfahrzeug für spätere Gebiete). */
+/** Hangardeck notdürftig und ein Jäger (Begleitschiff als Schlüssel für spätere Gebiete). */
 function grantEscort(s) {
   const f = s.flagship;
   return { ...s, flagship: { ...f, sys: { ...f.sys, hangar: Math.max(1, f.sys?.hangar ?? 0) }, escorts: [{ id: 'dev0', type: 'fighter', level: Math.max(1, Math.floor(f.guns / 2)) }] } };
@@ -104,34 +97,6 @@ export function weakenEnemy(state) {
 
 export function healTeam(state) {
   return withHp({ ...state, battle: state.battle && { ...state.battle, recoverIn: 0, dot: null } });
-}
-
-/** Markt sofort neu würfeln, Kontingente zurücksetzen, ohne Kosten. */
-export function freeReroll(state, opts = {}) {
-  const offers = [];
-  for (let i = 0; i < MARKET_SIZE; i++) offers.push(G.generateCandidate(Math.random, opts));
-  return { ...state, market: { offers, refreshIn: state.market?.refreshIn ?? 600, hires: 0, rerolls: 0 } };
-}
-
-export function resetMarketLimits(state) {
-  return { ...state, market: { ...state.market, hires: 0, rerolls: 0 } };
-}
-
-/** Markt mit epischen Kandidaten jeder Klasse füllen. */
-export function epicMarket(state) {
-  const classes = Object.keys(CLASSES);
-  const offers = Array.from({ length: MARKET_SIZE }, (_, i) => G.generateCandidate(Math.random, { rarity: 'epic', classId: classes[i % classes.length] }));
-  return { ...state, market: { offers, refreshIn: state.market?.refreshIn ?? 600, hires: 0, rerolls: 0 } };
-}
-
-export function addRosterSlots(state, n) {
-  return { ...state, bonusRosterSlots: (state.bonusRosterSlots ?? 0) + n };
-}
-
-/** Alle Crewmitglieder um n Level anheben (kostenlos). */
-export function levelAll(state, n) {
-  const roster = state.roster.map((c) => ({ ...c, level: Math.max(1, c.level + n) }));
-  return withHp({ ...state, roster });
 }
 
 /** Spielstand als JSON-Text (für Export) und zurück. */

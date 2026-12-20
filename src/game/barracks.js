@@ -11,6 +11,7 @@ import { frontierReward } from './engine.js';
 import { regionsCleared } from './flagship.js';
 import { ORIGINS } from './data.js';
 import { ORIGIN_RING } from './matchup.js';
+import { skillValue } from './war.js';
 
 export const MAX_LEVEL = 3;
 export const MAX_COMPANY_LEVEL = 10;
@@ -117,7 +118,8 @@ export function upgradeKaserne(state) {
 export function trainCost(state, origin = null) {
   const n = companies(state).length;
   const base = priceOf(state, TRAIN.kills, TRAIN.min) * Math.pow(TRAIN.growth, n);
-  return Math.round(base * (origin ? FACTION.costMult : 1));
+  // Kommando-Skill Ausbildung: günstigere Kompanien
+  return Math.round(base * (origin ? FACTION.costMult : 1) * (1 - skillValue(state, 'recruiting')));
 }
 export const trainTime = (origin = null) => TRAIN.ms * (origin ? FACTION.timeMult : 1);
 

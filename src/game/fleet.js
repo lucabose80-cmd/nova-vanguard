@@ -5,12 +5,12 @@
 // parallel eigene Operationen). Station in ein anderes System verlegen bleibt sehr teuer.
 //
 // state.fleet = { ship: true|false, plans: { ship, cruiser }, station: { system, moving: { to, left, total } } | null,
-//                 cruisers: [{ id, crew: [charId], op: null | { planet, idx, left, total, travel, power, team } }] }
+//                 cruisers: [{ id, type?, op: null | { planet, idx, left, total, travel, power, landing, carrier } }] }
 // Kreuzer-Operationen laufen in war.js (advanceWar) mit, Auflösung wie beim Flaggschiff.
 // Purge: Schiffe UND Station werden zerstört (Baupläne bleiben). Neubau wie normal, aber günstiger und begrenzt:
 // Station 60 %, Ausbau bis zur alten Stufe 50 % (darüber voller Preis), Schiffe/Kreuzer 50 %.
 // Kreuzer können als Verteidigungsflotte auf einem besetzten Planeten stationiert werden (cruiser.post, flotilla.js).
-import { zoneInfo, frontierReward, hasShip, spaceUnlocked, isAway, upgradeCost as levelUpCost, upgrade, teamMembers } from './engine.js';
+import { zoneInfo, frontierReward, hasShip, spaceUnlocked } from './engine.js';
 import { WORLD } from './data.js';
 import { SECTOR, SYSTEMS, HOME_SYSTEM, JUMPS } from './warData.js';
 import * as W from './war.js';
@@ -33,7 +33,6 @@ export const FLEET = {
   rebuildUpgrade: 0.5, // Ausbau bis zur früheren Stufe: halber Ausbaupreis, darüber voller Preis
   postGarrison: 1.1, // Garnison eines Planeten mit stationierter Verteidigungsflotte
   move: { mult: 3, time: 8 * 3600 }, // Station verlegen: x Stationspreis, Flugzeit
-  crew: 3, // Crew je Kreuzer
   trainTo: 0.9, // Crew-Training: auf diesen Anteil des Einsatzteam-Durchschnittslevels
   stationGarrison: 1.15, // Garnisonen im Stationssystem
 };
@@ -214,7 +213,7 @@ export function buildCruiser(state, type = 'line') {
   if (!canBuildCruiser(state)) return state;
   const f = getFleet(state);
   const seq = (state.fleet.seq ?? 0) + 1;
-  const cruisers = [...f.cruisers, { id: `k${seq}`, crew: [], op: null, ...(CRUISER_TYPES[type] && type !== 'line' ? { type } : {}) }];
+  const cruisers = [...f.cruisers, { id: `k${seq}`, op: null, ...(CRUISER_TYPES[type] && type !== 'line' ? { type } : {}) }];
   return {
     ...state,
     credits: state.credits - cruiserCost(state),
@@ -272,67 +271,7 @@ export function refocusStation(state, focus) {
   return { ...state, credits: state.credits - refocusCost(state), fleet: { ...state.fleet, station: focus === 'standard' ? st : { ...st, focus } } };
 }
 
-/** Besetzt? Im Flottenmodus fliegt jeder Kreuzer mit eigener Besatzung (Soldaten sind keine Crew mehr), im Trupp-Spiel braucht er Crew. */
-export const cruiserManned = (state, k) => !!k && (W.fleetWar(state) || !!k.crew?.length);
-
 export const cruiserName = (i) => ['Kreuzer Speerspitze', 'Kreuzer Wachhund'][i] ?? `Kreuzer ${i + 1}`;
-export const cruiserOf = (state, charId) => getFleet(state).cruisers.find((c) => c.crew.includes(charId)) ?? null;
-export const onCruiser = (state, charId) => !!cruiserOf(state, charId);
-
-/** Figur auf einen Kreuzer setzen oder abziehen (nicht im Einsatzteam, nicht in Garnison, nicht unterwegs). */
-export function toggleCrew(state, cid, charId) {
-  const f = getFleet(state);
-  const k = f.cruisers.find((c) => c.id === cid);
-  if (!k || k.op) return state;
-  let crew;
-  if (k.crew.includes(charId)) crew = k.crew.filter((x) => x !== charId);
-  else {
-    const c = state.roster.find((x) => x.id === charId);
-    if (!c || state.team.includes(charId) || W.isGarrisoned(state, charId) || isAway(state, charId) || (state.base?.guards ?? []).includes(charId)) return state;
-    if (k.crew.length >= FLEET.crew) return state;
-    crew = [...k.crew, charId];
-  }
-  return { ...state, fleet: { ...state.fleet, cruisers: f.cruisers.map((c) => (c.id === cid ? { ...c, crew } : c)) } };
-}
-
-/** Ziel-Level fürs Crew-Training (Anteil am Durchschnitt des Einsatzteams). */
-export function trainLevel(state) {
-  const team = teamMembers(state);
-  if (!team.length) return 1;
-  return Math.max(1, Math.floor((team.reduce((n, c) => n + c.level, 0) / team.length) * FLEET.trainTo));
-}
-
-/** Kosten, um die Crew eines Kreuzers auf das Ziel-Level zu bringen (normale Upgrade-Preise). */
-export function trainCost(state, cid) {
-  const k = getFleet(state).cruisers.find((c) => c.id === cid);
-  if (!k) return 0;
-  const to = trainLevel(state);
-  return k.crew.reduce((sum, id) => {
-    const c = state.roster.find((x) => x.id === id);
-    return c && c.level < to ? sum + levelUpCost(c, to - c.level) : sum;
-  }, 0);
-}
-
-/** Crew trainieren: ein Knopf statt vieler Upgrades. Nur ganz, wenn bezahlbar. */
-export function trainCrew(state, cid) {
-  const cost = trainCost(state, cid);
-  if (cost <= 0 || state.credits < cost) return state;
-  const k = getFleet(state).cruisers.find((c) => c.id === cid);
-  const to = trainLevel(state);
-  let s = state;
-  for (const id of k.crew) {
-    const c = s.roster.find((x) => x.id === id);
-    if (c && c.level < to) s = upgrade(s, id, to - c.level);
-  }
-  return s;
-}
-
-/** Freie Figuren für die Crew (bester zuerst). */
-export function crewCandidates(state) {
-  return state.roster
-    .filter((c) => !state.team.includes(c.id) && !W.isGarrisoned(state, c.id) && !isAway(state, c.id) && !(state.base?.guards ?? []).includes(c.id))
-    .sort((a, b) => b.level - a.level);
-}
 
 const targetBusy = (state, pid, idx) => {
   const war = W.getWar(state);
@@ -343,33 +282,31 @@ const targetBusy = (state, pid, idx) => {
 /** Darf der Kreuzer dieses Gebiet angreifen? */
 export function canCruiserAttack(state, cid, pid, idx) {
   const k = getFleet(state).cruisers.find((c) => c.id === cid);
-  // Nur der Landungsträger nimmt im Flottenmodus Planeten ein (Kompanien an Bord), alte Kreuzer brauchen Crew
-  const lander = L.isLander(k);
-  if (!k || k.op || cruiserPost(state, k) || (lander ? L.landingBlock(state, cid) : W.fleetWar(state) || !cruiserManned(state, k)) || !stationSystem(state) || !cruiserReady(state, k)) return false;
+  // Nur der Landungsträger nimmt Planeten ein (Kompanien an Bord)
+  if (!k || !L.isLander(k) || k.op || cruiserPost(state, k) || L.landingBlock(state, cid) || !stationSystem(state) || !cruiserReady(state, k)) return false;
   if (!stationRange(state).includes(W.systemOf(pid))) return false;
   if (targetBusy(state, pid, idx)) return false;
   return W.canAttack({ ...state, war: { ...W.getWar(state), op: null } }, pid, idx);
 }
 
-/** Kreuzer-Operation starten (eigene Crew, parallel zum Flaggschiff). */
+/** Landung starten: der Landungsträger fliegt mit seinen Kompanien zum Ziel. */
 export function startCruiserOp(state, cid, pid, idx) {
   if (!canCruiserAttack(state, cid, pid, idx)) return state;
   const f = getFleet(state);
   const k = f.cruisers.find((c) => c.id === cid);
   const { toll } = W.routeTo(state, pid);
   const fee = toll ? W.tollCost(pid, state) : 0;
-  const lander = L.isLander(k);
-  const crew = lander ? L.aboard(state, cid).filter((c) => !String(c.loaded).startsWith('g:')) : [];
-  const total = Math.max(1, Math.round(W.opDuration(state, pid) * (lander ? L.timeFactor(state, crew) : 1)));
+  const crew = L.aboard(state, cid).filter((c) => !String(c.loaded).startsWith('g:'));
+  const total = Math.max(1, Math.round(W.opDuration(state, pid) * L.timeFactor(state, crew)));
   const p = W.planetDef(pid);
   const name = cruiserName(f.cruisers.indexOf(k));
   // Zuerst die Raumschlacht gegen die Orbitalwache (flotilla.js). Verloren: Landung trotzdem, aber ohne Orbit-Vorteil
   // (Bodenkraft x0,85, Schiffe in Reparatur). Scheitert dann auch die Bodenschlacht, zieht sich der Kreuzer mit Verlusten zurück (war.js).
   const sa = spaceAssault(state, cid, pid);
   const contested = !sa.won;
-  if (contested) sa.support = lander ? 1 - (1 - FLEET_SHIPS.contested) * (1 - Math.min(0.9, L.effects(state, cid).sabotage ?? 0)) : FLEET_SHIPS.contested; // Saboteure mildern den verlorenen Orbit
+  if (contested) sa.support = 1 - (1 - FLEET_SHIPS.contested) * (1 - Math.min(0.9, L.effects(state, cid).sabotage ?? 0)); // Saboteure mildern den verlorenen Orbit
   const after = getFleet(sa.state);
-  const op = { planet: pid, idx, left: total, total, travel: W.opTravel(state, pid), power: lander ? L.landingForce(state, crew).power : W.groupPower(state, k.crew), team: [...k.crew], toll, support: sa.support, contested, from: stationSystem(state), ...(lander ? { landing: crew.map((c) => c.id), carrier: cid } : {}) };
+  const op = { planet: pid, idx, left: total, total, travel: W.opTravel(state, pid), power: L.landingForce(state, crew).power, toll, support: sa.support, contested, from: stationSystem(state), landing: crew.map((c) => c.id), carrier: cid };
   const war = { ...sa.state.war };
   const orbit = contested ? ` ⚠️ Raumschlacht verloren: Landung ohne Orbit-Vorteil (${Math.round((sa.support - 1) * 100)} %), bei Niederlage Rückzug mit Verlusten.` : sa.support > 1 ? ` Orbit gesichert, Landung +${Math.round((sa.support - 1) * 100)} %.` : '';
   war.log = [`🚀 ${name}: Operation gegen ${idx === W.HQ ? 'das Hauptquartier' : p.regions[idx]} (${p.name}).${orbit}`, ...(war.log ?? [])].slice(0, 12);
@@ -386,11 +323,11 @@ export function cancelCruiserOp(state, cid) {
   return { ...state, fleet: { ...state.fleet, cruisers: f.cruisers.map((c) => (c.id === cid ? { ...c, op: null } : c)) } };
 }
 
-/** Bester freier Kreuzer für ein Ziel (für den Knopf auf der Karte) oder null. */
+/** Bester freier Landungsträger für ein Ziel (für den Knopf auf der Karte) oder null. */
 export function cruiserFor(state, pid, idx) {
   const f = getFleet(state);
   const ok = f.cruisers.filter((c) => canCruiserAttack(state, c.id, pid, idx));
-  ok.sort((a, b) => W.groupPower(state, b.crew) - W.groupPower(state, a.crew));
+  ok.sort((a, b) => L.landingForce(state, L.aboard(state, b.id)).power - L.landingForce(state, L.aboard(state, a.id)).power);
   return ok[0] ?? null;
 }
 

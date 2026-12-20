@@ -18,15 +18,6 @@ export function statsGroups(state) {
       ],
     },
     {
-      title: 'Crew',
-      items: [
-        { icon: '🪖', label: 'Angeworben', value: st.hired ?? 0 },
-        { icon: '⬆️', label: 'Level gekauft', value: st.levels ?? 0 },
-        { icon: '🚪', label: 'Entlassen', value: st.dismissed ?? 0 },
-        { icon: '🎖', label: 'Veteranen', value: war.retired?.length ?? 0 },
-      ],
-    },
-    {
       title: 'Fortschritt',
       items: [
         { icon: '⏱', label: 'Spielzeit', value: st.seconds ?? 0, kind: 'duration' },

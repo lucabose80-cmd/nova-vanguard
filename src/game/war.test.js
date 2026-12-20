@@ -2,15 +2,15 @@ import { describe, it, expect } from 'vitest';
 import * as G from './engine.js';
 import * as W from './war.js';
 import { WORLD } from './data.js';
+import * as LD from './landing.js';
 import { PLAYER, SECTOR, WAR, JUMPS } from './warData.js';
 
 /** Spielstand mit ganz Kepler-7 erobert und starkem Team. */
 function veteranGame(level = 200) {
-  let s = G.newCrewGame();
+  let s = G.newGame();
   const zones = {};
   for (const r of WORLD[0].regions) for (let i = 1; i <= 20; i++) zones[G.zoneKey('p1', r.id, i)] = { kills: 15, cleared: true };
-  const roster = [0, 1, 2, 3, 4, 5].map((i) => ({ ...G.makeCharacter(['soldier', 'guardian', 'medic', 'sniper', 'soldier', 'guardian'][i], 'rare'), level }));
-  s = { ...s, zones, roster, team: roster.slice(0, 4).map((c) => c.id), fleet: { ship: true } };
+  s = { ...s, zones, flagship: { ...s.flagship, guns: level, hull: level }, fleet: { ship: true }, barracks: { level: 3, companies: Array.from({ length: 6 }, (_, i) => ({ id: `k${i}`, type: ['assault', 'shield', 'medic'][i % 3], origin: null, level: Math.max(1, Math.round(level / 4)), readyAt: 0, loaded: null })) } };
   return s;
 }
 
@@ -30,9 +30,12 @@ function joinOpen(level) {
   return { ...s, war: { ...s.war, jumps: Object.fromEntries(Object.keys(JUMPS).map((j) => [j, 'gate'])) } };
 }
 
-function capture(s, pid, idx, rng = fixed(0.99)) {
-  s = W.startOperation(s, pid, idx);
-  return W.advanceWar(s, s.war.op.total + 1, rng).state;
+/** Gebiet direkt erobern (Landungsträger-Ablauf steht in landing.test.js): Eigentum und Schonschild wie nach einer Operation. */
+function capture(s, pid, idx) {
+  const war = { ...s.war };
+  W.setOwner(war, pid, idx, PLAYER);
+  war.sector = { ...war.sector, [pid]: { ...war.sector[pid], shield: WAR.captureShield } };
+  return { ...s, war };
 }
 
 /** Alle Gebiete und danach das HQ erobern. */
@@ -43,8 +46,8 @@ function conquer(s, pid) {
 
 describe('Galaxiekrieg', () => {
   it('erst nach ganz Kepler-7 freigeschaltet', () => {
-    expect(W.warUnlocked(G.newCrewGame())).toBe(false);
-    expect(W.joinWar(G.newCrewGame()).war.joined).toBeFalsy();
+    expect(W.warUnlocked(G.newGame())).toBe(false);
+    expect(W.joinWar(G.newGame()).war.joined).toBeFalsy();
     const s = joinOpen();
     expect(s.war.joined).toBe(true);
   });
@@ -56,18 +59,9 @@ describe('Galaxiekrieg', () => {
 
   it('Operation erobert ein Gebiet, bringt Beute und Schild', () => {
     let s = joinOpen();
-    const credits = s.credits;
     s = capture(s, 'w1', 0);
     expect(s.war.sector.w1.owners[0]).toBe(PLAYER);
     expect(s.war.sector.w1.shield).toBeGreaterThan(0);
-    expect(s.credits).toBeGreaterThan(credits);
-    expect(s.war.op).toBeNull();
-  });
-
-  it('zu schwaches Team scheitert', () => {
-    let s = joinOpen(1);
-    s = capture(s, 'w1', 0);
-    expect(s.war.sector.w1.owners[0]).toBe('rust');
   });
 
   it('Teilbonus pro Gebiet, HQ macht den Planeten deins, schwächer bei Verlust', () => {
@@ -125,14 +119,12 @@ describe('Galaxiekrieg', () => {
     expect(W.commandBonus(s, { pvp: true }).atk).toBe(WAR.pvpCommandCap);
   });
 
-  it('Garnison verteidigt; Garnisonierte können nicht ins Team', () => {
+  it('Garnison verteidigt', () => {
     let s = joinOpen(320);
     s = conquer(s, 'w1');
-    const reserve = s.roster.slice(4).map((c) => c.id);
-    s = W.setGarrison(s, 'w1', reserve);
-    expect(W.garrisonOf(s, 'w1')).toEqual(reserve);
-    expect(G.toggleTeam(s, reserve[0])).toBe(s);
-    expect(G.dismiss(s, reserve[0])).toBe(s);
+    const reserve = s.barracks.companies.slice(3).map((c) => c.id);
+    s = reserve.reduce((a, id) => LD.garrisonCompany(a, id, 'w1'), s);
+    expect(LD.garrison(s, 'w1').map((c) => c.id)).toEqual(reserve);
     s = { ...s, war: { ...s.war, sector: { ...s.war.sector, w1: { ...s.war.sector.w1, shield: 0 } }, aiClock: 0 } };
     s = advFlush(s, 1, fixed(0.5)).state;
     expect(W.playerRegions(s.war, 'w1')).toBe(3);
@@ -140,9 +132,9 @@ describe('Galaxiekrieg', () => {
 
   it('Überdehnung schwächt Garnisonen', () => {
     let s = joinOpen(320);
-    const reserve = s.roster.slice(4).map((c) => c.id);
+    const reserve = s.barracks.companies.slice(3).map((c) => c.id);
     s = capture(s, 'w1', 0);
-    s = W.setGarrison(s, 'w1', reserve);
+    s = reserve.reduce((a, id) => LD.garrisonCompany(a, id, 'w1'), s);
     const before = W.playerGarrisonPower(s, 'w1');
     s = capture(s, 'w2', 0);
     s = capture(s, 'w4', 0);
@@ -244,9 +236,9 @@ describe('Fairness', () => {
     let s = joinOpen(320);
     s = conquer(s, 'h1');
     // Garnison so stark wie das Team: hält gegen die gedeckelte KI immer
-    const reserve = s.roster.slice(4).map((c) => c.id);
-    s = { ...s, roster: s.roster.map((c) => (reserve.includes(c.id) ? { ...c, level: 330 } : c)) };
-    s = W.setGarrison(s, 'h1', reserve);
+    const reserve = s.barracks.companies.slice(3).map((c) => c.id);
+    s = { ...s, barracks: { ...s.barracks, companies: s.barracks.companies.map((c) => (reserve.includes(c.id) ? { ...c, level: 330 } : c)) } };
+    s = reserve.reduce((a, id) => LD.garrisonCompany(a, id, 'h1'), s);
     s = { ...s, war: { ...s.war, jumps: { j1: 'breached' }, sector: { ...s.war.sector, h1: { ...s.war.sector.h1, shield: 0, fort: 1 } }, aiClock: 0 } };
     const r = advFlush(s, 1, fixed(0.99));
     expect(r.events.defended).toBeDefined();
@@ -312,22 +304,8 @@ describe('Prestige', () => {
     expect(s.battle.teamHp).toBeLessThanOrEqual(G.teamStats(s).hp + 1e-6);
   });
 
-  it('Veteranen-Ruhestand: Punkte, Ausbilder-Bonus, Charakter weg', () => {
-    let s = veteranGame(50);
-    const vet = s.roster[5];
-    const atkBefore = G.teamStats(s).atk;
-    s = W.retireVeteran(s, vet.id);
-    expect(s.roster.find((c) => c.id === vet.id)).toBeUndefined();
-    expect(s.command.points).toBe(W.retirePoints(vet));
-    expect(s.command.mentors[vet.classId]).toBe(1);
-    expect(G.teamStats(s).atk).toBeGreaterThan(atkBefore);
-    // Team-Mitglieder und zu niedrige Level gehen nicht
-    expect(W.retireVeteran(s, s.team[0])).toBe(s);
-    expect(W.retirePoints({ level: 10, rarity: 'common' })).toBe(0);
-  });
-
   it('Kommando-Baum kauft Stufen mit Punkten', () => {
-    let s = { ...G.newCrewGame(), command: { ...W.newCommand(), points: 5 } };
+    let s = { ...G.newGame(), command: { ...W.newCommand(), points: 5 } };
     const atk = G.teamStats(s).atk;
     s = W.buySkill(s, 'firepower');
     expect(W.skillLevel(s, 'firepower')).toBe(1);
@@ -337,17 +315,12 @@ describe('Prestige', () => {
     expect(W.buySkill(s, 'firepower')).toBe(s);
   });
 
-  it('Rabatt und Offline-Zeit wirken', () => {
-    let s = G.newCrewGame();
-    const offer = s.market.offers[0];
-    const price = G.offerPrice(s, offer);
-    s = { ...s, command: { ...W.newCommand(), skills: { recruiting: 2 } } };
-    expect(G.offerPrice(s, offer)).toBeLessThan(price);
+  it('Offline-Zeit wirkt', () => {
     expect(W.offlineBonusHours({ command: { skills: { standby: 2 } } })).toBe(2);
   });
 
   it('alte Spielstände ohne Krieg laufen weiter', () => {
-    const { war, command, ...old } = G.newCrewGame();
+    const { war, command, ...old } = G.newGame();
     const s = G.tick(old, 1).state;
     expect(s.credits).toBeGreaterThanOrEqual(0);
     expect(W.heldPlanets(old)).toEqual([]);
@@ -409,8 +382,6 @@ describe('Tor-Kontrolle', () => {
     const s = atW1('rust');
     expect(W.routeTo(s, 'w1').toll).toBe('j1');
     expect(W.opDuration(s, 'w1')).toBeCloseTo((W.opDuration(own, 'w1') - W.opTravel(own, 'w1')) * WAR.toll.delay + W.opTravel(s, 'w1'));
-    const after = W.startOperation(s, 'w1', 0);
-    expect(after.credits).toBe(s.credits - W.tollCost('w1', s));
     expect(W.canAttack({ ...s, credits: 0 }, 'w1', 0)).toBe(false);
   });
 
@@ -429,151 +400,5 @@ describe('Tor-Kontrolle', () => {
     const r = advFlush(s, 1, fixed(0));
     expect(r.events.gateLost).toBe('j2');
     expect(W.gateOwner(r.state, 'j1')).toBe(PLAYER);
-  });
-});
-
-describe('Kriegskampf (Kurzsimulation)', () => {
-  function squad(classes, level = 160) {
-    let s = G.newCrewGame();
-    const zones = {};
-    for (const r of WORLD[0].regions) for (let i = 1; i <= 20; i++) zones[G.zoneKey('p1', r.id, i)] = { kills: 15, cleared: true };
-    const roster = classes.map((c) => ({ ...G.makeCharacter(c, 'rare'), level }));
-    s = W.joinWar({ ...s, zones, roster, team: roster.slice(0, 4).map((c) => c.id), fleet: { ship: true } });
-    return { ...s, war: { ...s.war, jumps: Object.fromEntries(Object.keys(JUMPS).map((j) => [j, 'gate'])) } };
-  }
-
-  it('Konter zählen: gemischter Trupp schlägt reine Soldaten gegen dieselbe Wache', () => {
-    const mixed = squad(['soldier', 'guardian', 'medic', 'sniper']);
-    const pure = squad(['soldier', 'soldier', 'soldier', 'soldier']);
-    expect(W.attackChance(mixed, 'w1', 0)).toBeGreaterThan(W.attackChance(pure, 'w1', 0));
-  });
-
-  it('HQ ist schwerer als ein Gebiet', () => {
-    const s = squad(['soldier', 'guardian', 'medic', 'sniper'], 165);
-    expect(W.attackChance(s, 'w1', W.HQ)).toBeLessThan(W.attackChance(s, 'w1', 0));
-  });
-
-  it('Garnison ohne Mitglieder verliert immer, mit starken Mitgliedern hält sie', () => {
-    let s = squad(['soldier', 'guardian', 'medic', 'sniper', 'guardian', 'medic'], 200);
-    s = conquer(s, 'h1');
-    const atk = W.aiGarrisonPower(1, 'rust');
-    expect(W.defendClash(s, 'h1', atk, 'rust').chance).toBe(1);
-    s = W.setGarrison(s, 'h1', s.roster.slice(4).map((c) => c.id));
-    expect(W.defendClash(s, 'h1', atk, 'rust').chance).toBeLessThan(0.5);
-  });
-
-  it('Siegchance ist symmetrisch: gleiche Trupps 50 %', async () => {
-    const { squadSide, clash } = await import('./warCombat.js');
-    const s = squad(['soldier', 'guardian', 'medic', 'sniper']);
-    const a = squadSide(s, s.team);
-    expect(clash(a, a).chance).toBeCloseTo(0.5);
-  });
-});
-
-describe('Zeitdehnung (Kommando-Upgrade)', () => {
-  const withWarp = (lvl, f) => ({ ...G.newCrewGame(), command: { ...W.newCommand(), skills: { timewarp: lvl } }, warp: f });
-
-  it('ohne Upgrade bleibt x1, Stufen begrenzen den Faktor', () => {
-    expect(W.warpFactor({ ...G.newCrewGame(), warp: 4 })).toBe(1);
-    expect(W.warpFactor(withWarp(1, 4))).toBe(2);
-    expect(W.warpFactor(withWarp(2, 4))).toBe(4);
-    expect(W.warpFactor({ ...withWarp(2, 4), offline: true })).toBe(1);
-    expect(W.setWarp(withWarp(2, 1), 8).warp).toBe(4);
-  });
-
-  it('Kampf läuft x4 schneller, Sturmbefehl, Abwürfe und Krieg in echter Zeit', () => {
-    const run = (s, sec) => { for (let i = 0; i < sec; i++) s = G.tick(s, 1, () => 0.5).state; return s; };
-    const base = run({ ...G.newCrewGame(), command: undefined }, 60);
-    const fast = run(withWarp(2, 4), 60);
-    expect(fast.stats.kills).toBeGreaterThan(base.stats.kills * 3);
-    let r = G.startRally(withWarp(2, 4));
-    r = G.tick(r, 10, () => 0.5).state;
-    expect(r.rally.left).toBeCloseTo(G.RALLY.duration - 10, 5);
-    const w = { ...withWarp(2, 4), war: { ...W.newWar(), joined: true } };
-    expect(G.tick(w, 10, () => 0.5).state.war.time).toBeCloseTo(10, 5);
-  });
-
-  it('Offline-Fortschritt ignoriert die Dehnung', () => {
-    const a = G.simulateOffline(withWarp(2, 4), 600, () => 0.5).summary.kills;
-    const b = G.simulateOffline(withWarp(2, 1), 600, () => 0.5).summary.kills;
-    expect(a).toBe(b);
-  });
-});
-
-describe('Reisezeit und Anflugwarnung', () => {
-  it('KI-Flotte kommt mit Vorwarnung, Alarm hilft, Ankunft löst den Kampf aus', () => {
-    let s = joinOpen();
-    const w1 = { ...s.war.sector.w1, owners: [PLAYER, PLAYER, 'rust'], shield: 0 };
-    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, w1 }, aiClock: 0, window: { left: 1e6, count: 0 } } };
-    const r = W.advanceWar(s, 1, fixed(0));
-    expect(r.events.incoming).toBeDefined();
-    expect(r.state.war.incoming).toHaveLength(1);
-    expect(r.events.lost).toBeUndefined();
-    const id = r.state.war.incoming[0].id;
-    const al = W.callAlarm(r.state, id);
-    expect(al.war.incoming[0].alarm).toBe(true);
-    // zweiter Alarm ändert nichts
-    expect(W.callAlarm(al, id)).toBe(al);
-    // Ankunft: Angriff wird ausgetragen, Warteschlange leer
-    const done = W.advanceWar(al, 10000, fixed(0.99));
-    expect(done.state.war.incoming ?? []).toHaveLength(0);
-  });
-
-  it('Ziel verloren während des Anflugs: Flotte dreht ab', () => {
-    let s = joinOpen();
-    const w1 = { ...s.war.sector.w1, owners: [PLAYER, PLAYER, 'rust'], shield: 0 };
-    s = { ...s, war: { ...s.war, sector: { ...s.war.sector, w1 }, aiClock: 0, window: { left: 1e6, count: 0 } } };
-    let r = W.advanceWar(s, 1, fixed(0));
-    const inc = r.state.war.incoming[0];
-    const sp = r.state.war.sector[inc.pid];
-    const owners = sp.owners.map((o) => (o === PLAYER ? 'rust' : o));
-    r = { ...r, state: { ...r.state, war: { ...r.state.war, sector: { ...r.state.war.sector, [inc.pid]: { ...sp, owners, hq: 'rust' } } } } };
-    const done = W.advanceWar(r.state, 10000, fixed(0));
-    expect(done.state.war.incoming ?? []).toHaveLength(0);
-    expect(done.events.lost).toBeUndefined();
-  });
-
-  it('Systemsprung kostet zusätzliche Flugzeit, im eigenen System nicht', () => {
-    const s = joinOpen();
-    expect(W.opTravel(s, W.HOME_PLANET)).toBe(0);
-    expect(W.opTravel(s, 'w1')).toBe(W.systemOf('w1') === W.systemOf(W.HOME_PLANET) ? 0 : WAR.travel.systemHop);
-  });
-});
-
-describe('Besatzung der Kampagnenplaneten', () => {
-  const clearPlanet = (s, pid) => {
-    const zones = { ...s.zones };
-    for (const r of WORLD.find((p) => p.id === pid).regions) zones[G.zoneKey(pid, r.id, 20)] = { kills: 0, cleared: true };
-    return { ...s, zones };
-  };
-  it('erobert ohne Garnison: kein Bonus; mit Garnison Bonus und Haltezeit', async () => {
-    const O = await import('./occupation.js');
-    let s = clearPlanet(G.newCrewGame(), 'p1');
-    expect(O.isUnmanned(s, 'p1')).toBe(true);
-    expect(O.occBonus(s)).toEqual({});
-    const free = s.roster.find((c) => !s.team.includes(c.id)) ?? null;
-    if (!free) {
-      s = { ...s, roster: [...s.roster, { ...s.roster[0], id: 'x1' }] };
-    }
-    const id = s.roster.find((c) => !s.team.includes(c.id)).id;
-    s = W.toggleGarrison(s, 'p1', id);
-    expect(O.isUnmanned(s, 'p1')).toBe(false);
-    expect(O.occBonus(s).credits).toBeGreaterThan(0);
-    expect(O.heldSeconds(s, 'p1', Date.now() + 1000)).toBeGreaterThan(0);
-  });
-  it('Opfern: Hyperion gibt Punkte und setzt Zonen zurück, Kepler-7 nicht', async () => {
-    const O = await import('./occupation.js');
-    let s = clearPlanet(clearPlanet(G.newCrewGame(), 'p1'), 'p2');
-    s = { ...s, roster: [...s.roster, { ...s.roster[0], id: 'x1' }] };
-    s = W.toggleGarrison(s, 'p2', 'x1');
-    const later = Date.now() + 30 * 3600 * 1000;
-    expect(O.sacrificePoints(s, 'p1', later)).toBe(0);
-    expect(O.sacrificePlanet(s, 'p1', later)).toBe(s);
-    const pts = O.sacrificePoints(s, 'p2', later);
-    expect(pts).toBeGreaterThan(0);
-    s = O.sacrificePlanet(s, 'p2', later);
-    expect(s.command.points).toBe(pts);
-    expect(G.planetCleared(s, 'p2')).toBe(false);
-    expect(W.garrisonOf(s, 'p2')).toEqual([]);
   });
 });

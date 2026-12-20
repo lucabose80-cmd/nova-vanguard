@@ -37,13 +37,6 @@ describe('Balancing Kepler-7', () => {
     for (const r of run.regions) expect(r.bossTries).toBeLessThanOrEqual(3);
   });
 
-  it('Anwerbung und Fahrzeuge werden mit dem Fortschritt teurer', () => {
-    const early = G.newGame();
-    const late = { ...early, zones: { [G.zoneKey('p1', 'r4', 20)]: { kills: 15, cleared: true } } };
-    const offer = early.market.offers[0];
-    expect(G.offerPrice(late, offer)).toBeGreaterThan(G.offerPrice(early, offer) * 100);
-    expect(G.frontierReward(late)).toBeGreaterThan(G.frontierReward(early));
-  });
 });
 
 describe('Aktiv gegen Idle', () => {
@@ -100,23 +93,6 @@ describe('Aktiv gegen Idle', () => {
     expect(casual.done).toBe(true);
     expect(casual.time).toBeGreaterThan(active.time * 1.5);
   }, 60000);
-});
-
-describe('Auto-Team', () => {
-  it('füllt freie Plätze mit Bank-Figuren und verschlechtert nie', async () => {
-    const { autoTeam, farmScore } = await import('./balance.js');
-    let s = G.newGame(1);
-    s = { ...s, credits: 1e9 };
-    for (let i = 0; i < 4; i++) {
-      const c = G.makeCharacter(['soldier', 'guardian', 'medic', 'sniper'][i] ?? 'soldier', 'common');
-      s = { ...s, roster: [...s.roster, c] };
-    }
-    const before = farmScore(s);
-    const t = autoTeam(s);
-    expect(t.team.length).toBeGreaterThan(s.team.length);
-    expect(farmScore(t)).toBeGreaterThanOrEqual(before);
-    expect(autoTeam(t).team).toEqual(t.team);
-  });
 });
 
 // ---------- Zielkurve nach dem Startplaneten (docs/progress-curve.md) ----------

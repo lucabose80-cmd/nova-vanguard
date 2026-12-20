@@ -18,8 +18,7 @@ function veteranGame(level = 200) {
   let s = G.newGame();
   const zones = {};
   for (const r of WORLD[0].regions) for (let i = 1; i <= 20; i++) zones[G.zoneKey('p1', r.id, i)] = { kills: 15, cleared: true };
-  const roster = [0, 1, 2, 3, 4, 5].map((i) => ({ ...G.makeCharacter(['soldier', 'guardian', 'medic', 'sniper', 'soldier', 'guardian'][i], 'rare'), level }));
-  return { ...s, zones, roster, team: roster.slice(0, 4).map((c) => c.id), fleet: { ship: true } };
+  return { ...s, zones, flagship: { ...s.flagship, guns: level, hull: level }, fleet: { ship: true } };
 }
 function joinOpen(level) {
   const s = W.joinWar(veteranGame(level));
@@ -71,11 +70,9 @@ describe('Monde', () => {
     let s = joinOpen();
     s = setOwner(s, 'w1', [PLAYER, 'rust', 'rust']);
     const before = W.defensePower(s, 'w2', 0);
-    const chBefore = W.attackChance(s, 'w2', 0);
     s = setOwner(s, 'w2m', [PLAYER]);
     expect(orbitOwner(s.war, 'w2')).toBe(PLAYER);
     expect(W.defensePower(s, 'w2', 0)).toBeCloseTo(before * ORBIT.attack, 5);
-    expect(W.attackChance(s, 'w2', 0)).toBeGreaterThanOrEqual(chBefore);
   });
 
   it('zählen nicht zur Überdehnung', () => {

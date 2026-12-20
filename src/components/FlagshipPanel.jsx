@@ -8,7 +8,6 @@ import ShipBanner from './ShipBanner.jsx';
 import Sheet from './Sheet.jsx';
 import DailyCard from './DailyCard.jsx';
 import ArchivePanel from './ArchivePanel.jsx';
-import CrewPanel from './CrewPanel.jsx';
 import KasernePanel from './KasernePanel.jsx';
 import * as BK from '../game/barracks.js';
 import { HubGrid, HubTile, List, ListRow, Pill, PillRow, Segment } from './ui.jsx';
@@ -26,7 +25,7 @@ const dots = (n) => '●'.repeat(n) + '○'.repeat(F.MAX_STAGE - n);
  * und die Bordsysteme als kleine Kacheln (Reparatur im Sheet). Bodentrupp, Aufträge, Forschung hinter Pillen.
  */
 export default function FlagshipPanel({ game, actions }) {
-  const [panel, setPanel] = useState(null); // 'sys:<id>' | 'esc:<id>' | 'newEscort' | 'more' | 'daily' | 'archive' | 'crew' | 'repair'
+  const [panel, setPanel] = useState(null); // 'sys:<id>' | 'esc:<id>' | 'newEscort' | 'more' | 'daily' | 'archive' | 'repair'
   const [amount, setAmountState] = useState(() => {
     try { const a = localStorage.getItem('nova-vanguard-buy-amount'); return a === 'max' ? 'max' : [1, 10, 100].includes(+a) ? +a : 1; } catch { return 1; }
   });
@@ -211,7 +210,6 @@ export default function FlagshipPanel({ game, actions }) {
       {panel === 'more' && (
         <Sheet title="Kreuzer" onClose={close}>
           <List>
-            {game.roster.length > 1 && <ListRow icon="👥" title="Alte Soldaten" sub="Nur noch für Bodeneinsätze alter Spielstände, Basis und Missionen laufen über Kompanien" value={`${game.roster.length}`} onClick={() => setPanel('crew')} />}
             {FLEET_LOOKS.length > 1 && <ListRow icon="🎨" title="Flottenlook" sub="Aussehen deiner Schiffe, rein optisch und gratis" value={F.flagshipLook(game) === 'terran' ? 'Legion' : ORIGINS[F.flagshipLook(game)].short} onClick={() => setPanel('look')} />}
             <ListRow icon="📅" title="Aufträge & Erfolge" value={dailyReady > 0 ? `${dailyReady} bereit` : ''} tone={dailyReady > 0 ? 'alert' : undefined} onClick={() => setPanel('daily')} />
             <ListRow icon="🔬" title="Forschung & Relikte" onClick={() => { setPanel('archive'); actions.seeRelics(); }} />
@@ -231,11 +229,6 @@ export default function FlagshipPanel({ game, actions }) {
       {panel === 'kaserne' && (
         <Sheet title="🎖️ Kaserne" onClose={close}>
           <KasernePanel game={game} actions={actions} />
-        </Sheet>
-      )}
-      {panel === 'crew' && (
-        <Sheet title="Bodentrupp" onClose={close}>
-          <CrewPanel game={game} actions={actions} />
         </Sheet>
       )}
       {panel === 'daily' && (

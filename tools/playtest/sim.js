@@ -1,6 +1,7 @@
 // Ein einzelner Bot-Lauf über die Engine (ohne Browser). Von run.js und dem Test genutzt.
 import * as G from '../../src/game/engine.js';
 import * as K from '../../src/game/flagship.js';
+import * as BK from '../../src/game/barracks.js';
 import { WORLD, ZONES_PER_REGION } from '../../src/game/data.js';
 import { install, restore } from './rng.js';
 import { checkState, checkRoundtrip, frontier } from './invariants.js';
@@ -88,25 +89,14 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
       lastActions.push(`${fmtH(t)} ${name}(${a.filter((x) => typeof x !== 'function').map((x) => JSON.stringify(x)).join(', ')})${next === state ? ' → nichts' : ''}`);
       if (lastActions.length > 20) lastActions.shift();
       if (next === state) run.noops[name] = (run.noops[name] ?? 0) + 1;
-      if (name === 'advanceRegion' && before && (before.kind === 'buy' || before.kind === 'travel') && next === state) {
+      if (name === 'advanceRegion' && before && (before.kind === 'escort' || before.kind === 'travel') && next === state) {
         find('advance-noop', 'hart', `Weiter-Knopf (${before.kind}) zeigt Aktion, aber advanceRegion tut nichts`);
       }
       if (next !== state) check(next, `nach ${name}`);
       return next;
     },
-    /** Nach dem Entlassen: kann man den frei gewordenen Platz sofort neu besetzen? */
-    checkRecruitAfterDismiss(state) {
-      if (state.roster.length >= G.rosterCapacity(state)) return;
-      const offers = state.market.offers.map((o, i) => o && { i, price: G.offerPrice(state, o) }).filter(Boolean);
-      const affordable = offers.filter((o) => o.price <= state.credits);
-      if (G.hiresLeft(state) <= 0 || offers.length === 0) {
-        run.recruitBlocked.count++;
-        run.recruitBlocked.waited += state.market.refreshIn;
-        // Bewusste Regel (Marktrunden begrenzen das Anwerben, Entlassen gibt schon einen Platz zurück): nur zählen, kein Befund
-      } else if (affordable.length && !affordable.some((o) => G.canBuy(state, o.i))) {
-        find('recruit-blocked', 'hart', 'Nach dem Entlassen: Platz frei, Geld da, Kontingent da, aber canBuy() = false');
-      }
-    },
+    /** Bleibt für die Bots erhalten (Kompanien kennen keinen Markt). */
+    checkRecruitAfterDismiss() {},
     /** Simulierte Uhrzeit in ms (Tagesaufträge, Expeditionen). */
     now() {
       return t * 1000;
@@ -180,7 +170,7 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
         // Softlock-Prüfung nach dem Gebietsboss
         const next = G.nextRegionOf(prevLoc.planet, prevLoc.region);
         // Flottenkern (0.9.172): Begleitschiff statt Bodenfahrzeug
-        const ride = s.flagship ? K.hasEscort(s) : G.ownsGroundVehicle(s);
+        const ride = K.hasEscort(s);
         if (next && s.autoAdvance !== false && ride && s.location.region === prevLoc.region) {
           find('boss-no-advance', 'hart', 'Nach dem Gebietsboss mit Fahrzeug und Auto-Weiter bleibt das Team im alten Gebiet');
         }
@@ -197,7 +187,7 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
         s = { ...s, lastTick: t * 1000 };
         const c = SE.checkSeason(s, t * 1000);
         if (c.purged) {
-          run.seasonLog.push({ t, purge: true, report: c.state.season.report, frontierBefore: frontier(s), roster: s.roster.length, credits: s.credits });
+          run.seasonLog.push({ t, purge: true, report: c.state.season.report, frontierBefore: frontier(s), companies: BK.companies(s).length, credits: s.credits });
           s = { ...c.state, lastTick: t * 1000 };
           check(s, 'nach dem Purge');
           for (const v of checkRoundtrip(s)) find('purge-' + v.code, 'hart', v.msg + ' (nach dem Purge)');
@@ -227,7 +217,7 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
             since: lastProgressT, frontier: zoneLabel(lastFrontier), at: `${s.location.planet}-${s.location.region}-z${s.location.zoneIndex}`,
             incomePerH: Math.round(inc), credits: Math.round(s.credits), autoAdvance: s.autoAdvance,
             bossScout: bossScout && { win: bossScout.win, left: +bossScout.left.toFixed(2) }, nextStep: st?.kind ?? null,
-            team: s.team.length, maxLevel: s.flagship ? s.flagship.guns : Math.max(...s.roster.map((c) => c.level)),
+            companies: BK.companies(s).length, maxLevel: s.flagship.guns,
           };
           run.stalls.push(stall);
           if (st?.kind === 'space') { run.contentEnd = run.contentEnd ?? lastProgressT; continue; }
@@ -260,9 +250,9 @@ export function runOne(bot, seed, { hours = 24, dt = 0.5, stallHours = 4 } = {})
 export function snapshot(s, t) {
   const f = frontier(s);
   return {
-    t, frontier: f, frontierLabel: zoneLabel(f), credits: Math.round(s.credits), roster: s.roster.length, team: s.team.length,
-    maxLevel: s.flagship ? s.flagship.guns : Math.max(...s.roster.map((c) => c.level)), avgTeamLevel: Math.round(G.teamMembers(s).reduce((a, c) => a + c.level, 0) / Math.max(1, s.team.length)),
-    vehicles: Object.keys(G.garage(s).owned), kills: s.stats.kills, bossKills: s.stats.bossKills,
+    t, frontier: f, frontierLabel: zoneLabel(f), credits: Math.round(s.credits), companies: BK.companies(s).length,
+    maxLevel: s.flagship.guns, avgTeamLevel: s.flagship.guns,
+    escorts: s.flagship.escorts.map((e) => `${e.type}:${e.level}`), kills: s.stats.kills, bossKills: s.stats.bossKills,
     power: W ? Math.round(W.teamPower(s)) : null,
     war: W && s.war?.joined ? warSnapshot(s) : null,
     ...(W ? powerSnapshot(s) : {}),

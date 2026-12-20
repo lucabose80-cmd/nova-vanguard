@@ -2,12 +2,11 @@
 // Feldlager -> Außenposten -> Festung, danach (Vorschau) Raumschiff und Raumstation.
 // Rein optisch: Gebäude sind antippbar über HTML-Flächen (hotspots), Logik bleibt in game/base.js.
 import { Bitmap } from './rig/bitmap.js';
-import { frameAt, rigFor } from './rig/rig.js';
-import { drawnVehicle } from './rig/vehicleArt.js';
 import { hash, mix } from './biomes.js';
 import { surfaceTexture, renderSphere } from './planetSurface.js';
 import { dockedShipImage } from './spaceScene.js';
-import { baseSprite, startRaid, drawRaid, BASE_COLORS as C, bmRect as rect, bmBags as bags, bmTent as tent, bmFlag as flag, bmTurret as turret, bmCrenel as crenel } from './baseScene.js';
+import { shipArt, drawArt } from './shipArt.js';
+import { baseSprite, BASE_COLORS as C, bmRect as rect, bmBags as bags, bmTent as tent, bmFlag as flag, bmTurret as turret, bmCrenel as crenel } from './baseScene.js';
 
 export const CAMP_W = 192;
 export const CAMP_H = 120;
@@ -256,10 +255,12 @@ const escortHome = (i, t) => {
 const escortFight = (i) => ({ x: 120 + (i % 3) * 11, y: 26 + ((i * 17) % 58) });
 function drawDockedFleet(ctx, fleet, t, raid) {
   (fleet.cruisers ?? []).slice(0, DOCKS.length).forEach((c, i) => {
-    const im = dockedShipImage('capital', { level: c.level, type: c.type, flip: false });
-    if (!im?.img) return;
     const [x, y] = DOCKS[i];
     const bob = Math.round(Math.sin(t * 1.4 + i * 2) * 0.6);
+    const art = shipArt('capital', { type: c.type });
+    if (art) { drawArt(ctx, { ...art, w: art.w * CR_SCALE, h: art.h * CR_SCALE }, x, y + bob); return; }
+    const im = dockedShipImage('capital', { level: c.level, type: c.type, flip: false });
+    if (!im?.img) return;
     const w = Math.round(im.w * CR_SCALE), h = Math.round(im.h * CR_SCALE);
     ctx.drawImage(im.img, Math.round(x - w / 2), Math.round(y - h / 2) + bob, w, h);
   });
@@ -268,6 +269,14 @@ function drawDockedFleet(ctx, fleet, t, raid) {
     const fight = raid && raid.t > 1.6;
     const pos = fight ? escortFight(i) : escortHome(i, t);
     const face = fight ? false : pos.face;
+    const art = shipArt(e.cls);
+    if (art) {
+      const aw = art.w * CR_SCALE;
+      ctx.fillStyle = '#9fe9ff';
+      if (Math.floor(t * 6 + i) % 2) ctx.fillRect(Math.round(pos.x + (face ? -aw / 2 - 1 : aw / 2)), Math.round(pos.y), 1, 1);
+      drawArt(ctx, { ...art, w: aw, h: art.h * CR_SCALE }, pos.x, pos.y, { flip: face });
+      return;
+    }
     const im = dockedShipImage(e.cls, { level: e.level, flip: face });
     if (!im?.img) return;
     ctx.fillStyle = '#9fe9ff';
@@ -298,46 +307,6 @@ export function drawCamp(ctx, stageId, stage, view, t) {
     ctx.fillStyle = 'rgba(255,150,60,0.12)'; ctx.beginPath(); ctx.arc(fx, fy - 4, 20, 0, Math.PI * 2); ctx.fill();
   }
 
-  // Wachen (bei einem Überfall zeichnet die Überfall-Animation die Verteidiger selbst)
-  const posts = campPosts(stageId);
-  const groundRaid = view.raid?.kind === 'ground';
-  // Im Raumschiff und in der Station stehen keine Figuren/Fahrzeuge frei im Bild: sie würden schweben
-  const inSpace = stageId === 'ship' || stageId === 'station';
-  (groundRaid || inSpace ? [] : view.guards ?? []).slice(0, posts.length).forEach((c, i) => {
-    const rig = rigFor(c);
-    drawF(ctx, frameAt(rig, 'idle', t + i * 0.37, 4), posts[i][0], posts[i][1] + 1, 0.5);
-  });
-
-  // Fahrzeuge im Hangar
-  (inSpace ? [] : view.vehicles ?? []).slice(0, sc.park.length).forEach((vid, i) => {
-    const v = drawnVehicle(vid, view.skin ?? '');
-    if (!v) return;
-    const f = v.idle[Math.floor(t * 2 + i) % v.idle.length];
-    const sc2 = 0.25;
-    const bob = v.hover || v.float ? Math.round(Math.sin(t * 2 + i) * 1) : 0;
-    if (stageId !== 'ship' && stageId !== 'station') {
-      // Bodenkontakt: weicher Schatten unter dem Fahrzeug, Schwebende werfen ihn etwas kleiner
-      ctx.fillStyle = 'rgba(0,0,0,0.3)';
-      const sw = v.hover || v.float ? 14 : 20;
-      ctx.fillRect(Math.round(sc.park[i][0] - sw / 2), sc.park[i][1] + 1, sw, 2);
-      ctx.fillStyle = 'rgba(0,0,0,0.18)';
-      ctx.fillRect(Math.round(sc.park[i][0] - sw / 2 - 2), sc.park[i][1] + 1, sw + 4, 1);
-    }
-    drawF(ctx, f, sc.park[i][0], sc.park[i][1] + bob, sc2);
-  });
-
-  // Fahrzeug-Armee (Bodenlager): Begleiter in einer Reihe vorn, größer als die Hangar-Plätze, damit man sie sieht
-  (view.army ?? []).slice(0, 3).forEach((vid, i) => {
-    const v = drawnVehicle(vid, view.skin ?? '');
-    if (!v) return;
-    const f = v.idle[Math.floor(t * 2 + i) % v.idle.length];
-    const x = 70 + i * 30;
-    const y = G + 17;
-    ctx.fillStyle = 'rgba(0,0,0,0.32)';
-    ctx.fillRect(x - 11, y + 1, 22, 2);
-    drawF(ctx, f, x, y, 0.34);
-  });
-
   // Eigene Schiffe an der Station: Kreuzer liegen in den Docks, Begleitschiffe patrouillieren (im Angriff fliegen sie raus und kämpfen)
   if ((stageId === 'station' || stageId === 'ship') && view.fleet) drawDockedFleet(ctx, view.fleet, t, view.raid?.kind === 'space' ? view.raid : null);
 
@@ -346,7 +315,7 @@ export function drawCamp(ctx, stageId, stage, view, t) {
   if (view.inc && stageId === 'station') drawIncoming(ctx, view.inc, t);
   if (view.raid) {
     const dt = view.dt ?? 0.09;
-    const alive = view.raid.kind === 'ground' ? drawCampGroundRaid(ctx, stageId, view.raid, dt) : drawSpaceRaid(ctx, view.raid, dt);
+    const alive = drawSpaceRaid(ctx, view.raid, dt);
     if (!alive) view.raid.done = true;
   }
   if (view.banner) drawBanner(ctx, view.banner, view.dt ?? 0.09);
@@ -391,39 +360,6 @@ export function drawBanner(ctx, b, dt) {
   ctx.fillStyle = { good: '#7dffb0', danger: '#ff6b6b', warn: '#ffd24d' }[b.tone] ?? '#fff';
   ctx.fillText(b.text, CAMP_W / 2, 12);
   ctx.restore();
-}
-
-// -- Bodenüberfall: Angreifer laufen durch das Tor am rechten Rand an, die Wachen schießen --
-function drawGate(ctx, t, open) {
-  const x = CAMP_W - 14;
-  rectC(ctx, x, G - 20, 3, 22, '#3a4254'); rectC(ctx, x + 11, G - 20, 3, 22, '#3a4254'); rectC(ctx, x, G - 22, 14, 3, '#566078');
-  rectC(ctx, x + 3, G - 19, 8, 21, open ? '#1a1410' : '#2a2f3c');
-  ctx.fillStyle = Math.floor(t * 4) % 2 ? '#ff4d4d' : '#7a2020'; ctx.fillRect(x + 6, G - 25, 2, 2);
-}
-const rectC = (ctx, x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
-
-/** Überfall auf die Bodenbasis. result = state.base.lastRaid, guards = Figuren der Verteidigung. */
-export function startCampGroundRaid(stageId, result, guards, approach, seed = 1) {
-  const posts = campPosts(stageId);
-  const raid = startRaid(result, guards.slice(0, posts.length), approach, seed);
-  raid.kind = 'ground';
-  raid.fx = fxNew();
-  return raid;
-}
-export function drawCampGroundRaid(ctx, stageId, raid, dt) {
-  const posts = campPosts(stageId).map(([x, y]) => ({ x, y }));
-  const right = Math.min(166, Math.max(...posts.map((p) => p.x)) + 26);
-  drawGate(ctx, raid.t, raid.t > 0.6 && raid.t < 5);
-  const env = {
-    W: CAMP_W, groundY: G + 7, posts, right,
-    burst: (x, y, cols, n, sp) => fxBurst(raid.fx, x, y, cols, n, sp),
-    say: (text, tone) => { raid.banner = newBanner(text, tone); },
-  };
-  const alive = drawRaid(ctx, raid, dt, env);
-  fxDraw(ctx, raid.fx, dt);
-  if (raid.hit > 0) { ctx.fillStyle = `rgba(255,60,30,${raid.hit * 0.14})`; ctx.fillRect(0, 0, CAMP_W, CAMP_H); }
-  if (raid.banner) drawBanner(ctx, raid.banner, dt);
-  return alive;
 }
 
 // -- Raumangriff auf die Station --

@@ -4,6 +4,8 @@ import { simulateBattle, fleetLevel, composition } from '../game/spaceBattle.js'
 import { SHIP_CLASSES, TEAM_COLORS, cruiserTypeDef } from '../game/shipData.js';
 import { startSpace, drawSpace, SPACE_W, SPACE_H } from '../pixel/spaceScene.js';
 
+const K = 4; // Auflösung der Zeichenfläche: Schiffsbilder bleiben scharf, Pixel-Effekte werden vierfach vergrößert
+
 /** Klassen als Icon-Zeile, z. B. 🛩️2 💣1. */
 export function FleetMix({ fleet }) {
   const mix = composition(fleet);
@@ -48,6 +50,7 @@ export default function SpaceBattleView({ report }) {
     return startLoop((now) => {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
+      ctx.setTransform(K, 0, 0, K, 0, 0);
       if (!drawSpace(ctx, sc, dt)) setOver(true);
     }, { onError: () => setOver(true) });
   }, [result, run, fast, palA, palB, report]);
@@ -61,7 +64,7 @@ export default function SpaceBattleView({ report }) {
         <span className="space-side foe" style={{ borderColor: TEAM_COLORS.b.rim }}>{report.bName ?? 'Feind'} · St. {fleetLevel(report.b)} <b className="space-tag" style={{ background: TEAM_COLORS.b.rim }}>GEGNER</b><br /><FleetMix fleet={report.b} /><TypeTag fleet={report.b} /></span>
       </div>
       <div className="space-canvas-wrap">
-        <canvas ref={cvs} width={SPACE_W} height={SPACE_H} className="space-canvas" />
+        <canvas ref={cvs} width={SPACE_W * K} height={SPACE_H * K} className="space-canvas" />
         {over && <div className={`space-result ${won ? 'win' : 'loss'}`}>{won ? '🏆 Sieg im Orbit' : '💥 Rückzug'}</div>}
       </div>
       <div className="space-ctrl">

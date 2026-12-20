@@ -46,11 +46,6 @@ describe('Meilenstein-Sequenzen', () => {
     g = markCutsceneSeen(g, c.id);
     expect(pendingCutscene(g, Date.now())?.id ?? '').not.toMatch(/^relic/);
   });
-  it('seltene Rekruten lösen aus', () => {
-    let g = base();
-    g = { ...g, roster: [...g.roster, { ...g.roster[0], rarity: 'epic' }] };
-    expect(pendingCutscene(g, Date.now())?.id).toBe('rare-epic');
-  });
 });
 
 describe('Ende des Purges', () => {

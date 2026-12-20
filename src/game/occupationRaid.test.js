@@ -3,6 +3,7 @@ import * as G from './engine.js';
 import * as W from './war.js';
 import * as OR from './occupationRaid.js';
 import * as O from './occupation.js';
+import * as LD from './landing.js';
 import { WORLD } from './data.js';
 
 const clearPlanet = (s, pid) => {
@@ -12,15 +13,17 @@ const clearPlanet = (s, pid) => {
 };
 const seq = (...v) => { let i = 0; return () => v[Math.min(i++, v.length - 1)]; };
 const H = 3600;
+const withCompanies = (s, n) => ({ ...s, barracks: { level: 3, companies: Array.from({ length: n }, (_, i) => ({ id: `x${i + 1}`, type: 'shield', origin: null, level: 5, readyAt: 0, loaded: null })) } });
+
 
 describe('Ereignisse bedrohen unbesetzte Planeten', () => {
   it('ohne Eroberung passiert nichts', () => {
-    const s = G.newCrewGame();
+    const s = G.newGame();
     expect(OR.advanceOccRaids(s, 10 * H, () => 0)).toBe(s);
   });
 
   it('unbesetzter Planet wird nach Schonfrist angekündigt; Alarm und Posten verbessern die Chance', () => {
-    let s = clearPlanet(G.newCrewGame(), 'p2');
+    let s = clearPlanet(G.newGame(), 'p2');
     s = OR.advanceOccRaids(s, 1, () => 0.5); // Schonfrist beginnt
     const ev = {};
     s = OR.advanceOccRaids(s, OR.OCC_RAID.interval - 10, () => 0);
@@ -35,15 +38,14 @@ describe('Ereignisse bedrohen unbesetzte Planeten', () => {
   });
 
   it('Schonfrist: direkt nach der Eroberung kein Angriff', () => {
-    let s = clearPlanet(G.newCrewGame(), 'p2');
+    let s = clearPlanet(G.newGame(), 'p2');
     s = OR.advanceOccRaids(s, 3600, () => 0); // gerade erst beobachtet, Schonfrist läuft
     expect(OR.occIncoming(s)).toBeNull();
   });
 
   it('voll besetzter Planet (2 Posten) wird nicht angegriffen', () => {
-    let s = clearPlanet(G.newCrewGame(), 'p2');
-    s = { ...s, roster: [...s.roster, { ...s.roster[0], id: 'x1' }, { ...s.roster[0], id: 'x2' }] };
-    s = W.toggleGarrison(W.toggleGarrison(s, 'p2', 'x1'), 'p2', 'x2');
+    let s = clearPlanet(G.newGame(), 'p2');
+    s = LD.garrisonCompany(LD.garrisonCompany(withCompanies(s, 2), 'x1', 'p2'), 'x2', 'p2');
     expect(OR.isWeak(s, 'p2')).toBe(false);
     s = OR.advanceOccRaids(s, 1, () => 0);
     s = OR.advanceOccRaids(s, 30 * H, () => 0);
@@ -52,9 +54,8 @@ describe('Ereignisse bedrohen unbesetzte Planeten', () => {
   });
 
   it('Niederlage plündert mild: Bonus ruht, Zonen bleiben, Opfern bleibt möglich', () => {
-    let s = clearPlanet(G.newCrewGame(), 'p2');
-    s = { ...s, credits: 1000, roster: [...s.roster, { ...s.roster[0], id: 'x1' }] };
-    s = W.toggleGarrison(s, 'p2', 'x1');
+    let s = clearPlanet(G.newGame(), 'p2');
+    s = LD.garrisonCompany(withCompanies({ ...s, credits: 1000 }, 1), 'x1', 'p2');
     expect(O.occFactor(s, 'p2')).toBeGreaterThan(0);
     s = { ...s, occRaid: { ...OR.getOccRaid(s), t: 100, seen: { p2: 0 }, inc: { id: 1, pid: 'p2', faction: 'swarm', name: 'Der Schwarm', icon: '🪲', from: 0, arrive: 50, alarm: false, roll: 1 } } };
     const out = OR.advanceOccRaids(s, 1, () => 0.999999); // rng nahe 1: Angriff gelingt
@@ -70,7 +71,7 @@ describe('Ereignisse bedrohen unbesetzte Planeten', () => {
   });
 
   it('Tagesgrenze und Pause: nie mehr als dayCap Angriffe am Tag', () => {
-    let s = clearPlanet(G.newCrewGame(), 'p2');
+    let s = clearPlanet(G.newGame(), 'p2');
     s = OR.advanceOccRaids(s, 1, () => 0.5);
     let count = 0;
     for (let i = 0; i < 48; i++) {
@@ -82,7 +83,7 @@ describe('Ereignisse bedrohen unbesetzte Planeten', () => {
   });
 
   it('Opfern des Planeten bricht den Anflug ohne Folgen ab', () => {
-    let s = clearPlanet(G.newCrewGame(), 'p2');
+    let s = clearPlanet(G.newGame(), 'p2');
     s = { ...s, occRaid: { ...OR.getOccRaid(s), t: 100, seen: { p2: 0 }, inc: { id: 1, pid: 'p2', faction: 'swarm', name: 'x', icon: '', from: 0, arrive: 50, alarm: false, roll: 1 } } };
     s = O.sacrificePlanet(s, 'p2');
     const out = OR.advanceOccRaids(s, 1, () => 0);

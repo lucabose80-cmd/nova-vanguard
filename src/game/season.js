@@ -8,9 +8,9 @@
 // Beim Laden/Tick prüft checkSeason(), ob die Saison gewechselt hat, und führt dann purgeTransition() aus.
 // Alle Zahlen zum Balancing stehen in SEASON.
 import * as G from './engine.js';
-import { newWar, isGarrisoned, anchorBoss, systemBonusList } from './war.js';
-import { squadSide, fleetSide, aiSide, clash, sidePower } from './warCombat.js';
-import { WORLD, ZONES_PER_REGION, TEAM_SLOTS, VEHICLES } from './data.js';
+import { newWar, anchorBoss, systemBonusList } from './war.js';
+import { fleetSide, aiSide, clash, sidePower } from './warCombat.js';
+import { WORLD, ZONES_PER_REGION } from './data.js';
 import { SECTOR, SYSTEMS, ALL_SYSTEMS, HOME_SYSTEM } from './warData.js';
 import { inGrace, lateEventFactor, applyArchive } from './catchup.js';
 import { PURGE_KINDS, FOCUS_MULT, allKinds, pickKind, nameFor, leaderFor } from './purgeKinds.js';
@@ -49,12 +49,8 @@ export const SEASON = {
   bunkerBase: 1, // Bunkerplätze für alle (Teil des Kontingents), dazu je Beitragsstufe einer
   levelCap: 15, // Überlebende fallen höchstens auf dieses Level (etwa Gebiet 2 der Zielkurve)
   bunkerCap: 50, // Bunkerfiguren behalten bis zu diesem Level (etwa Gebiet 4)
-  commanderSurvives: true,
-  legendLevel: 25, // Gefallene ab diesem Level werden Ausbilder
   creditKeep: 20000, // fester Höchstbetrag, der für alle gleich bleibt
   rebuildCost: 0.25, // Neubau eines Fahrzeugs nach Bauplan kostet so viel vom Preis
-  hangarTier: 1, // ab dieser Beitragsstufe bleibt ein Fahrzeug im Hangar
-  memorialMax: 200,
   // Wiederaufbau: Credit-Tempo, das über rebuild.days linear ausläuft
   // Das Credit-Tempo kommt vor allem aus Dauerfortschritt (Veteranen-Saisons, Forschung), nur wenig aus dem Beitrag der Saison.
   // Der Startplanet selbst wird nicht einfacher: Gegner und Kosten bleiben gleich.
@@ -186,10 +182,10 @@ export function newSeasonState(id, skew = 0, now = Date.now()) {
 }
 
 export function newAccount() {
-  // seasons: Archiv, memorial: Ehrenmal der Gefallenen, blueprints: Fahrzeug-Baupläne, veteran: gezählte Saisons,
+  // seasons: Archiv, veteran: gezählte Saisons,
   // titles/cosmetics: Belohnungen (nur Schmuck)
   // start: eigener Startplanet (startWorld.js), fehlt bei alten Ständen = Kepler-7
-  return { seasons: [], memorial: [], blueprints: [], veteran: 0, titles: [], cosmetics: [] };
+  return { seasons: [], veteran: 0, titles: [], cosmetics: [] };
 }
 
 export const getSeason = (state) => state.season ?? newSeasonState(1);
@@ -242,20 +238,15 @@ export function systemShield(state) {
 export const bunkerSlots = (state) => Math.min(survivorQuota(state).total, cfg(state).bunkerBase + seasonTier(state));
 
 /**
- * Einheiten, die die Invasion trifft: im Flottenmodus die Kompanien der Kaserne (der Outlander entkommt immer, flagship.js),
- * im Trupp-Spiel der Kader. Form: { id, name, level, inFight (im Einsatz: geladen, Garnison) }.
+ * Einheiten, die die Invasion trifft: die Kompanien der Kaserne (der Outlander entkommt immer, flagship.js).
+ * Form: { id, name, level, inFight (im Einsatz: geladen, Garnison) }.
  */
 export function unitsOf(state) {
-  if (state.flagship) return barracksCompanies(state).map((c) => ({ id: c.id, name: companyName(c), level: c.level, inFight: !!c.loaded, company: true }));
-  return state.roster.map((c) => ({ id: c.id, name: c.name, level: c.level, classId: c.classId, inFight: state.team.includes(c.id) || isGarrisoned(state, c.id) }));
+  return barracksCompanies(state).map((c) => ({ id: c.id, name: companyName(c), level: c.level, inFight: !!c.loaded, company: true }));
 }
 const unitIds = (state) => new Set(unitsOf(state).map((u) => u.id));
 
-export function commanderOf(state) {
-  return state.roster.find((c) => c.commander) ?? state.roster.find((c) => c.traits?.includes('leader')) ?? state.roster[0];
-}
-
-/** Gültige Bunkerfiguren (höchstens bunkerSlots, nur Figuren, die es noch gibt). */
+/** Gültige Bunker-Kompanien (höchstens bunkerSlots, nur Kompanien, die es noch gibt). */
 export function bunkerPick(state) {
   const ids = unitIds(state);
   return (getSeason(state).bunker ?? []).filter((id, i, a) => ids.has(id) && a.indexOf(id) === i).slice(0, bunkerSlots(state));
@@ -270,20 +261,18 @@ export function toggleBunker(state, charId) {
 }
 
 /**
- * Wer überlebt, wer fällt, wenn der Invasion jetzt käme. Kommandant und Bunkerfiguren zuerst, dann Figuren,
- * die nicht im Kampf standen (Trupp, Garnison), nach Level. Mindestens die Hälfte fällt.
+ * Wer überlebt, wer fällt, wenn der Invasion jetzt käme. Bunker-Kompanien zuerst, dann Kompanien,
+ * die nicht im Einsatz standen (Träger, Garnison), nach Level. Mindestens die Hälfte fällt.
  */
 export function planPurge(state) {
   const units = unitsOf(state);
   const n = units.length;
   const q = survivorQuota(state);
   const keep = n === 0 ? 0 : Math.max(1, Math.min(Math.ceil(n / 2), q.total));
-  const cmd = cfg(state).commanderSurvives && !state.flagship ? commanderOf(state) : null;
   const bunker = bunkerPick(state);
   const rest = [...units].sort((a, b) => Number(a.inFight) - Number(b.inFight) || b.level - a.level);
   const order = [];
   const add = (id) => id && !order.includes(id) && units.some((c) => c.id === id) && order.push(id);
-  add(cmd?.id);
   bunker.forEach(add);
   rest.forEach((c) => add(c.id));
   const survivors = order.slice(0, keep);
@@ -294,10 +283,8 @@ export function planPurge(state) {
     survivors,
     bunkered,
     fallen: units.filter((c) => !survivors.includes(c.id)).map((c) => c.id),
-    company: !!state.flagship,
     lossShare: n ? 1 - survivors.length / n : 0,
     grace: q.grace,
-    hangar: seasonTier(state) >= cfg(state).hangarTier,
   };
 }
 
@@ -348,7 +335,7 @@ export function waveStatus(state, now = Date.now()) {
   const d = dailyOf(state, now);
   const wait = Math.max(0, ((getSeason(state).lastWave ?? 0) + C.defense.waveCooldown * 1000 - now) / 1000);
   const w = waveWeight(d.waves, C);
-  return { n: d.waves, weight: w, full: C.defense.waveFull, max: C.defense.waveMax, wait, limit: w <= 0, ok: defenseOpen(state, now) && wait <= 0 && w > 0 && (state.flagship ? true : state.team.length > 0) };
+  return { n: d.waves, weight: w, full: C.defense.waveFull, max: C.defense.waveMax, wait, limit: w <= 0, ok: defenseOpen(state, now) && wait <= 0 && w > 0 };
 }
 
 /** Gegner, dessen Stärke so gewählt ist, dass der Trupp mit der Zielchance gewinnt (Halbierung, Chance sinkt mit der Stärke). */
@@ -375,7 +362,7 @@ export function fightWave(state, rng = Math.random, now = Date.now()) {
   const st = waveStatus(state, now);
   if (!st.ok) return { state, win: null, points: 0 };
   const C = cfg(state);
-  const me = state.flagship ? fleetSide(state) : squadSide(state, state.team);
+  const me = fleetSide(state);
   if (me.empty) return { state, win: null, points: 0 };
   const { foe, chance } = waveFoe(me, Math.min(0.95, C.defense.waveChance + systemShield(state).waveChance));
   const win = rng() < chance;
@@ -567,15 +554,6 @@ export function seedNests(state) {
   return { ...state, war: { ...state.war, sector }, season: { ...s0, nestsSeeded: true } };
 }
 
-/** Fahrzeug, das im Hangar bleibt: das teuerste, das man besaß (bei Gleichstand das höhere Level). */
-function hangarKeeper(g) {
-  const ids = Object.keys(g.owned ?? {});
-  ids.sort((a, b) => VEHICLES[b].cost - VEHICLES[a].cost || g.owned[b] - g.owned[a]);
-  return ids[0] ?? null;
-}
-
-const levelCapFor = (C, bunkered, id, grace = false) => (grace || bunkered.includes(id) ? C.bunkerCap : C.levelCap);
-
 /**
  * Die Invasion: verbucht die Saison im Archiv, lässt die Crew fallen, zerstört Fahrzeuge, befällt die Kampagne,
  * deckelt Credits und legt die Karte der neuen Saison an. Ewiges (Erfolge, Kommando, Statistik, Kosmetik) bleibt.
@@ -588,35 +566,11 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
   const C = cfg(state); // Regeln der endenden Saison (Verluste), Cn: der neuen (Wiederaufbau, Karte)
   const Cn = seasonConfig(newId);
   const plan = planPurge(state);
-  // Flottenmodus: Kompanien nach plan, die übrigen Soldaten (Startsoldat, Altlast bis Etappe 8) nach der Kader-Regel
-  const soldiers = state.flagship ? planPurge({ ...state, flagship: null }) : plan;
   const tier = seasonTier(state);
-  // Flottenmodus: Gefallene Kompanien kommen nicht ins Ehrenmal (Ehrenmal und Ausbilder gehören den Soldaten, Etappe 8)
-  const fallenChars = state.flagship ? [] : state.roster.filter((c) => plan.fallen.includes(c.id));
-
-  // Ehrenmal und Ausbilder
-  const memorial = [
-    ...fallenChars.map((c) => ({ name: c.name, classId: c.classId, rarity: c.rarity, origin: c.origin, level: c.level, season: old.id })),
-    ...(acc.memorial ?? []),
-  ].slice(0, C.memorialMax);
-  const cmd = state.command ?? undefined;
-  const legends = fallenChars.filter((c) => c.level >= C.legendLevel);
-  const mentors = { ...(cmd?.mentors ?? {}) };
-  for (const c of legends) mentors[c.classId] = (mentors[c.classId] ?? 0) + 1;
   // Belohnung: gedeckelte Kommandopunkte nach Beitragsstufe (der Baum bleibt ewig)
+  const cmd = state.command ?? undefined;
   const cp = (C.tierCommandPoints ?? 0) * tier;
-  const command = cmd ? { ...cmd, mentors, points: cmd.points + cp, earned: cmd.earned + cp } : cmd;
-
-  // Crew: Überlebende, Level-Deckel
-  const roster = state.roster
-    .filter((c) => soldiers.survivors.includes(c.id))
-    .map((c) => ({ ...c, level: Math.min(c.level, levelCapFor(C, soldiers.bunkered, c.id, plan.grace)) }));
-
-  // Fahrzeuge: Baupläne bleiben, ein Fahrzeug im Hangar (ab Beitragsstufe)
-  const g = G.garage(state);
-  const blueprints = [...new Set([...(acc.blueprints ?? []), ...Object.keys(g.owned ?? {})])];
-  const keeper = plan.hangar ? hangarKeeper(g) : null;
-  const vehicles = keeper ? { owned: { [keeper]: g.owned[keeper] }, active: keeper } : { owned: {}, active: null };
+  const command = cmd ? { ...cmd, points: cmd.points + cp, earned: cmd.earned + cp } : cmd;
 
   // Kampagne: nur Kepler-7 Gebiet 1 bleibt erobert
   const home = WORLD[0].id;
@@ -633,8 +587,8 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
   const credits = Math.min(state.credits ?? 0, C.creditKeep) + r.creditsPerTier * tier;
 
   const report = {
-    seasonId: old.id, company: !!plan.company, crew: plan.crew, kept: plan.survivors.length, fallen: plan.fallen.length, bunkered: plan.bunkered.length,
-    points: old.points ?? 0, tier, galaxyTier: old.galaxyTier ?? 0, hangar: keeper, legends: legends.length, creditsKept: credits, grace: !!plan.grace,
+    seasonId: old.id, crew: plan.crew, kept: plan.survivors.length, fallen: plan.fallen.length, bunkered: plan.bunkered.length,
+    points: old.points ?? 0, tier, galaxyTier: old.galaxyTier ?? 0, creditsKept: credits, grace: !!plan.grace,
   };
   const veteranSeason = (old.points ?? 0) > 0;
   // Kosmetik und Titel (nur Schmuck, keine Kampfkraft): Titel nach Beitragsstufe, Banner ab Stufe 1, Trophäe bei Triumph
@@ -656,8 +610,6 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
     }, ...(acc.seasons ?? [])].slice(0, 50),
     cosmetics: [...(acc.cosmetics ?? []), ...cosmetics],
     titles: title ? [...new Set([...(acc.titles ?? []), title])] : acc.titles ?? [],
-    memorial,
-    blueprints,
     veteran: (acc.veteran ?? 0) + (veteranSeason ? 1 : 0),
   };
 
@@ -678,9 +630,6 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
 
   let s = {
     ...state,
-    roster,
-    team: [],
-    vehicles,
     zones,
     credits,
     account,
@@ -699,13 +648,6 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
     location: { planet: home, region: homeRegion, zone: `z${index}`, zoneIndex: index },
     season: { ...newSeasonState(newId, skew ?? old.skew ?? 0, now), rebuild, report },
   };
-  // Trupp aus den Überlebenden, in alter Reihenfolge zuerst, danach nach Level; passend zu den Plätzen
-  const byOld = state.team.filter((id) => soldiers.survivors.includes(id));
-  const rest = roster.filter((c) => !byOld.includes(c.id)).sort((a, b) => b.level - a.level).map((c) => c.id);
-  s = { ...s, team: [...byOld, ...rest].slice(0, TEAM_SLOTS.ground + TEAM_SLOTS.air) };
-  s = { ...s, team: G.fitTeam(s) };
-  if (s.team.length === 0 && roster[0]) s = { ...s, team: [roster[0].id] };
-  s = { ...s, market: G.rollMarket(s) };
   // Kriegsarchiv der neuen Saison (Kommandopunkte-Sockel, catchup.js)
   s = applyArchive(s);
   const archived = (s.command?.archive ?? 0) - (state.command?.archive ?? 0);
