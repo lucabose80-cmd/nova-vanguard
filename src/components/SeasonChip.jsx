@@ -105,7 +105,7 @@ function SeasonSheet({ game, actions, onClose }) {
           <div className="card">
             <b><PixelIcon name="memorial" size={18} /> Rückblick: {report.eventName} (Saison {report.seasonId})</b>
             <p>
-              {report.fallen} von {report.crew} Figuren sind gefallen, {report.kept} haben überlebt
+              {report.fallen} von {report.crew} {report.company ? 'Kompanien' : 'Figuren'} sind gefallen, {report.kept} haben überlebt
               {report.bunkered > 0 ? ` (${report.bunkered} im Bunker)` : ''}. Die Gefallenen stehen im Ehrenmal.
               {report.hangar ? ' Ein Fahrzeug ist im Hangar geblieben.' : ' Alle Fahrzeuge sind zerstört, die Baupläne bleiben (Neubau 25 %).'}
               {' '}Die Kampagne ist befallen, nur {homeName()} Gebiet 1 hält. Dein Wiederaufbau-Bonus läuft einige Tage.
@@ -183,9 +183,9 @@ function SeasonSheet({ game, actions, onClose }) {
             <details open>
               <summary>Bastion besetzen ({bastion.length}/{C.defense.bastionSlots}, {Math.round(C.defense.bastionRate * S.focusMult(C, 'bastion') * 10) / 10} Punkte/Std je Figur, auch offline)</summary>
               <div className="bunker-list">
-                {game.roster.map((c) => (
+                {S.unitsOf(game).map((c) => (
                   <button key={c.id} className={`chip ${bastion.includes(c.id) ? 'on' : ''}`} disabled={!bastion.includes(c.id) && bastion.length >= C.defense.bastionSlots} onClick={() => actions.toggleBastion(c.id)}>
-                    {CLASSES[c.classId]?.icon ?? ''} {c.name} · Lv {c.level}
+                    {c.company ? '' : CLASSES[c.classId]?.icon ?? ''} {c.name} · Lv {c.level}
                   </button>
                 ))}
               </div>
@@ -195,7 +195,7 @@ function SeasonSheet({ game, actions, onClose }) {
 
         {revealed && <><h4>Erwartete Verluste</h4>
         <div className="loss">
-          <b>{plan.crew - plan.survivors.length} von {plan.crew}</b> Figuren fallen
+          <b>{plan.crew - plan.survivors.length} von {plan.crew}</b> {plan.company ? 'Kompanien' : 'Figuren'} fallen
           {' '}<span className="muted">({Math.round(plan.lossShare * 100)} %)</span>
         </div>
         <div className="muted">
@@ -218,13 +218,13 @@ function SeasonSheet({ game, actions, onClose }) {
         <h4><PixelIcon name="bunker" size={20} /> Bunker ({picked.length}/{slots})</h4>
         <div className="muted">Bunkerfiguren behalten bis Level {C.bunkerCap}, alle anderen höchstens {C.levelCap}. Plätze zählen zum Kontingent.</div>
         <div className="bunker-list">
-          {game.roster.map((c) => {
+          {S.unitsOf(game).map((c) => {
             const on = picked.includes(c.id);
             const sure = plan.survivors.includes(c.id);
             return (
               <button key={c.id} className={`chip ${on ? 'on' : ''}`} disabled={!on && picked.length >= slots} onClick={() => actions.toggleBunker(c.id)}
                 title={sure ? 'überlebt' : 'fällt'}>
-                {CLASSES[c.classId]?.icon ?? ''} {c.name} · Lv {c.level} {sure ? '✓' : '✕'}
+                {c.company ? '' : CLASSES[c.classId]?.icon ?? ''} {c.name} · Lv {c.level} {sure ? '✓' : '✕'}
               </button>
             );
           })}

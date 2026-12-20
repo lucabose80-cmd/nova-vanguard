@@ -60,7 +60,7 @@ function ShipTile({ game, k, i, onOpen }) {
     progress = 1 - k.op.left / k.op.total;
   } else if (!flag && FL.cruiserPost(game, k)) {
     sub = `Wache ${W.planetDef(FL.cruiserPost(game, k)).name}${broken}`; badge = 'Wache'; tone = 'good';
-  } else if (!flag && !k.crew.length) {
+  } else if (!flag && !F.cruiserManned(game, k)) {
     sub = `Ohne Crew${broken}`; badge = 'Leer'; tone = 'muted';
   } else {
     sub = flag ? `Flaggschiff · St. ${fleetLevel(FL.cruiserFleet(game, k))}${broken}` : `${t.name} · St. ${fleetLevel(FL.cruiserFleet(game, k))}${broken}`; badge = 'Bereit'; tone = 'good';
@@ -117,7 +117,8 @@ function ShipView({ game, actions, id, onBack }) {
   const f = F.getFleet(game);
   const flag = id === FL.FLAG_ID;
   const k = flag ? FL.getFlagship(game) : f.cruisers.find((c) => c.id === id);
-  const [tab, setTab] = useState(flag ? 'fleet' : 'crew');
+  const fleetMode = W.fleetWar(game); // Flottenmodus: Kreuzer fliegen mit eigener Besatzung, keine Soldaten-Crew
+  const [tab, setTab] = useState(flag || fleetMode ? 'fleet' : 'crew');
   if (!k) return <Back title="Schiff" onBack={onBack} />;
   const i = f.cruisers.indexOf(k);
   const t = flag ? null : CRUISER_TYPES[FL.cruiserType(k)];
@@ -127,15 +128,15 @@ function ShipView({ game, actions, id, onBack }) {
     <div className="fl-stack">
       <Back title={`${flag ? '🚀' : t.icon} ${flag ? F.SHIP_NAME : F.cruiserName(i)}`} onBack={onBack} />
       <ShipBanner type={flag ? null : FL.cruiserType(k)} level={FL.cruiserLevel(k)} escorts={FL.escortsOf(k)} />
-      {!flag && <div className="muted">{t.name} · Stärke {fmt(W.groupPower(game, k.crew))}</div>}
+      {!flag && <div className="muted">{t.name}{fleetMode ? '' : ` · Stärke ${fmt(W.groupPower(game, k.crew))}`}</div>}
       {k.op && (
         <OpBar op={k.op} label={opText(k.op) + (k.op.contested && k.op.kind !== 'retreat' && k.op.kind !== 'siege' ? ' · ohne Orbit-Vorteil' : '')}
           cancel={!flag && k.op.kind !== 'retreat' && k.op.kind !== 'siege' ? <button className="btn btn-small btn-ghost" onClick={() => actions.cancelCruiserOp(k.id)}>Abbrechen</button> : null} />
       )}
-      {!flag && !k.op && <div className="muted">{FL.cruiserPost(game, k) ? 'Als Wache stationiert.' : crew.length ? 'Bereit. Ziele wählst du auf der Kriegskarte (🛰️ am Gebiet).' : 'Ohne Crew bleibt der Kreuzer im Dock.'}</div>}
-      {!flag && <Segment items={[{ id: 'crew', label: `Crew ${crew.length}/${F.FLEET.crew}` }, { id: 'fleet', label: 'Flotte' }, { id: 'type', label: 'Typ & Wache' }]} value={tab} onChange={setTab} />}
+      {!flag && !k.op && <div className="muted">{FL.cruiserPost(game, k) ? 'Als Wache stationiert.' : crew.length || fleetMode ? 'Bereit. Ziele wählst du auf der Kriegskarte (🛰️ am Gebiet).' : 'Ohne Crew bleibt der Kreuzer im Dock.'}</div>}
+      {!flag && <Segment items={[...(fleetMode ? [] : [{ id: 'crew', label: `Crew ${crew.length}/${F.FLEET.crew}` }]), { id: 'fleet', label: 'Flotte' }, { id: 'type', label: 'Typ & Wache' }]} value={tab} onChange={setTab} />}
       {(flag || tab === 'fleet') && <FleetSheet game={game} actions={actions} cruiserId={k.id} />}
-      {!flag && tab === 'crew' && (
+      {!flag && !fleetMode && tab === 'crew' && (
         <>
           {crew.length > 0 && F.trainCost(game, k.id) > 0 && (
             <button className="btn btn-small" disabled={game.credits < F.trainCost(game, k.id)} onClick={() => actions.trainCrew(k.id)}>
