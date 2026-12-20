@@ -1,6 +1,15 @@
-export const APP_VERSION = '0.9.178';
+export const APP_VERSION = '0.9.179';
 
 export const CHANGELOG = [
+  {
+    version: '0.9.179',
+    date: '2026-12-20',
+    changes: [
+      'Galaxiekrieg ohne Trupp: Tore und Blockaden kämpft jetzt deine Flotte (Outlander mit Begleitern), Planeten nimmt nur der Landungsträger mit Kompanien ein. Soldaten zählen im Krieg nicht mehr.',
+      'Kreuzer fliegen im Flottenmodus mit eigener Besatzung: Stationsangriffe auf Rivalen, Verteidigung der Station und Wachen brauchen keine Soldaten-Crew mehr. Der Crew-Reiter im Kreuzer-Menü entfällt.',
+      'Die Invasion trifft jetzt Kompanien statt Figuren: mindestens die Hälfte fällt, Bunker-Kompanien behalten ihre Stufe, die übrigen halbe. Bastion und Bunker wählst du aus den Kompanien, Abwehrwellen kämpft die Flotte.',
+    ],
+  },
   {
     version: '0.9.177',
     date: '2026-12-19',
