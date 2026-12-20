@@ -225,10 +225,13 @@ export function unloadCompany(state, id) {
 // ---------- Saison-Ende (Invasion) ----------
 
 /** Die Kaserne überlebt beschädigt: Stufe höchstens 1, Kompanien verlieren die Hälfte ihrer Stufen, geladene werden ausgeladen. */
-export function purgeBarracks(state) {
+export function purgeBarracks(state, plan = null) {
   if (!state.barracks) return state.barracks;
   const b = getBarracks(state);
   const level = Math.min(1, b.level);
-  const companiesKept = b.companies.slice(0, KASERNE.slots[level]).map((c) => ({ ...c, level: Math.max(1, Math.ceil(c.level / 2)), loaded: null }));
+  // Plan der Invasion (season.planPurge): Überlebende nach Kontingent; Bunker-Kompanien behalten ihre Stufe, die übrigen halbe
+  const keep = plan ? b.companies.filter((c) => plan.survivors.includes(c.id)) : b.companies;
+  const bunkered = new Set(plan?.grace ? keep.map((c) => c.id) : plan?.bunkered ?? []); // Schonfrist: alle behalten die Stufe
+  const companiesKept = keep.slice(0, KASERNE.slots[level]).map((c) => ({ ...c, level: bunkered.has(c.id) ? c.level : Math.max(1, Math.ceil(c.level / 2)), loaded: null }));
   return { ...b, level, companies: companiesKept };
 }

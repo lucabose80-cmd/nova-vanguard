@@ -5,7 +5,7 @@ import * as C from './chronicle.js';
 import { WORLD } from './data.js';
 
 function veteran(level = 200) {
-  let s = G.newGame();
+  let s = G.newCrewGame();
   const zones = {};
   for (const r of WORLD[0].regions) for (let i = 1; i <= 20; i++) zones[G.zoneKey('p1', r.id, i)] = { kills: 15, cleared: true };
   const roster = [0, 1, 2, 3, 4, 5].map((i) => ({ ...G.makeCharacter(['soldier', 'guardian', 'medic', 'sniper', 'soldier', 'guardian'][i], 'rare'), level }));
@@ -75,7 +75,7 @@ describe('Kriegschronik', () => {
 describe('Angriffe auf eroberte Planeten in der Chronik', () => {
   it('Ergebnis eines Planetenangriffs steht im Kriegsbericht', async () => {
     const OR = await import('./occupationRaid.js');
-    let s = G.newGame();
+    let s = G.newCrewGame();
     const zones = {};
     for (const r of WORLD[1].regions) zones[G.zoneKey('p2', r.id, 20)] = { kills: 0, cleared: true };
     s = { ...s, zones, war: W.newWar() };

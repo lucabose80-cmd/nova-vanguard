@@ -14,7 +14,7 @@ import { orbitDefMult, interceptIncoming } from './flotilla.js';
 import { record } from './chronicle.js';
 import { FLEET as SHIPS } from './shipData.js';
 import { matchupFactor, FACTION_PROFILES } from './matchup.js';
-import { squadSide, aiSide, clash } from './warCombat.js';
+import { squadSide, fleetSide, aiSide, clash, sidePower } from './warCombat.js';
 import { WORLD, RARITIES } from './data.js';
 import { pvpOpen, calmOn } from './season.js';
 import { CATCHUP, mentorFloor } from './catchup.js';
@@ -182,7 +182,7 @@ export function startSeize(state, jid) {
   if (!canSeize(state, jid)) return state;
   const war = getWar(state);
   const total = WAR.opBaseTime * JUMPS[jid].tier * (1 - skillValue(state, 'recon'));
-  const next = { ...war, op: { jump: jid, seize: true, left: total, total, power: teamPower(state), team: [...state.team] } };
+  const next = { ...war, op: { jump: jid, seize: true, left: total, total, power: fleetWar(state) ? fleetPowerOf(state) : teamPower(state), team: opTeam(state) } };
   addWarLog(next, `🚀 Angriff auf die Torwache am ${JUMPS[jid].name} gestartet.`);
   return { ...state, war: next };
 }
@@ -192,7 +192,7 @@ export function startBreach(state, jid) {
   if (!canBreach(state, jid)) return state;
   const war = getWar(state);
   const total = WAR.opBaseTime * JUMPS[jid].tier * (1 - skillValue(state, 'recon'));
-  const next = { ...war, op: { jump: jid, left: total, total, power: teamPower(state), team: [...state.team] } };
+  const next = { ...war, op: { jump: jid, left: total, total, power: fleetWar(state) ? fleetPowerOf(state) : teamPower(state), team: opTeam(state) } };
   addWarLog(next, `🚀 Angriff auf die Blockade am ${JUMPS[jid].name} gestartet.`);
   return { ...state, war: next };
 }
@@ -398,8 +398,18 @@ export function groupPower(state, ids) {
   return powerOfStats(teamStats({ ...state, team: ids }, { ground: true }));
 }
 
-// Flottenmodus ohne Bodentrupp: die Kompanien (landing.js) sind die Bezugsgröße für KI-Stärke und Beute
-export const teamPower = (state) => (state.flagship && !state.team.length ? referencePower(state) : groupPower(state, state.team));
+/**
+ * Flottenmodus (Outlander statt Trupp, Kern-Umbau): Soldaten und Einsatzteam zählen im Krieg nicht mehr.
+ * Am Boden kämpfen Kompanien (landing.js), im Raum die Flotte (Outlander + Begleiter, warCombat.fleetSide).
+ */
+export const fleetWar = (state) => !!state.flagship;
+/** Einsatzteam für Operationen: im Flottenmodus leer (nur das alte Trupp-Spiel schickt Soldaten). */
+const opTeam = (state) => (fleetWar(state) ? [] : [...state.team]);
+
+// Flottenmodus: die Kompanien (landing.js) sind die Bezugsgröße für KI-Stärke und Beute
+export const teamPower = (state) => (fleetWar(state) ? referencePower(state) : groupPower(state, state.team));
+/** Kampfkraft der Flotte (Outlander + Begleiter), Bezug für Operationen im Raum (Tore, Blockaden). */
+export const fleetPowerOf = (state) => sidePower(fleetSide(state));
 
 /** Bezugsgröße: Kampfkraft des letzten Gebietsbosses von Kepler-7 (folgt jedem Balancing von SCALE). */
 export function anchorPower() {
@@ -413,7 +423,7 @@ export function aiGarrisonPower(tier, faction, fort = 0) {
   return anchorPower() * WAR.garrison.base * Math.pow(WAR.garrison.step, tier - 1) * (FACTIONS[faction]?.power ?? 1) * (1 + fort);
 }
 
-export const garrisonOf = (state, pid) => (getWar(state).garrisons[pid] ?? []).filter((id) => state.roster.some((c) => c.id === id));
+export const garrisonOf = (state, pid) => (fleetWar(state) ? [] : (getWar(state).garrisons[pid] ?? []).filter((id) => state.roster.some((c) => c.id === id)));
 
 export function isGarrisoned(state, charId) {
   return Object.values(getWar(state).garrisons).some((ids) => ids.includes(charId));
@@ -464,6 +474,8 @@ export function jumpChance(state, jid, seize = false, teamIds = state.team) {
   const ctl = gateOwner(state, jid);
   const faction = seize && isFaction(ctl) ? ctl : j.faction;
   const power = seize ? seizePower(state, jid) : blockadePower(jid);
+  // Flottenmodus: Tore und Blockaden liegen im Raum, dort kämpft die Flotte (kein Matchup, keine Soldaten)
+  if (fleetWar(state)) return clash(fleetSide(state), aiSide(power, faction, anchorBoss())).chance;
   return clash(squadSide(state, teamIds), aiSide(power, faction, anchorBoss()), { edge: edgeVs(membersOf(state, teamIds), faction) }).chance;
 }
 
@@ -637,7 +649,7 @@ export function canAttack(state, pid, idx) {
 }
 
 /** Flottenmodus ohne Bodentrupp: Planeten nimmt nur der Landungsträger ein (landing.js). */
-export const noGroundTeam = (state) => !!state.flagship && !state.team.length;
+export const noGroundTeam = (state) => fleetWar(state);
 
 /** Startet eine Operation mit der Stärke des aktuellen Einsatzteams. */
 export function startOperation(state, pid, idx) {
@@ -647,7 +659,7 @@ export function startOperation(state, pid, idx) {
   const p = planetDef(pid);
   const { toll } = routeTo(state, pid);
   const fee = toll ? tollCost(pid, state) : 0;
-  const next = { ...war, op: { planet: pid, idx, left: total, total, travel: opTravel(state, pid), power: teamPower(state), team: [...state.team], toll } };
+  const next = { ...war, op: { planet: pid, idx, left: total, total, travel: opTravel(state, pid), power: teamPower(state), team: opTeam(state), toll } };
   const label = idx === HQ ? 'das Hauptquartier' : p.regions[idx];
   addWarLog(next, `🚀 Operation gegen ${label} (${p.name}) gestartet.`);
   if (toll) addWarLog(next, `💸 Maut am ${JUMPS[toll].name}: ${fee} Credits an ${FACTIONS[gateOwner(state, toll)]?.name ?? 'den Torherrn'}, längere Anreise.`);
@@ -683,6 +695,7 @@ export function setGarrison(state, pid, ids) {
   const war = getWar(state);
   const campaign = campaignCleared(state, pid); // Kampagnenplanet (Kepler-7, Hyperion): erobert = besetzbar
   if (!campaign && (!war.sector[pid] || (playerRegions(war, pid) === 0 && hqOwner(war.sector[pid]) !== PLAYER))) return state;
+  if (fleetWar(state)) return state; // Flottenmodus: Garnisonen stellen Kompanien (landing.js)
   const clean = ids
     .filter((id) => state.roster.some((c) => c.id === id) && !state.team.includes(id))
     .filter((id) => !Object.entries(war.garrisons).some(([p, list]) => p !== pid && list.includes(id)))

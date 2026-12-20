@@ -272,6 +272,9 @@ export function refocusStation(state, focus) {
   return { ...state, credits: state.credits - refocusCost(state), fleet: { ...state.fleet, station: focus === 'standard' ? st : { ...st, focus } } };
 }
 
+/** Besetzt? Im Flottenmodus fliegt jeder Kreuzer mit eigener Besatzung (Soldaten sind keine Crew mehr), im Trupp-Spiel braucht er Crew. */
+export const cruiserManned = (state, k) => !!k && (W.fleetWar(state) || !!k.crew?.length);
+
 export const cruiserName = (i) => ['Kreuzer Speerspitze', 'Kreuzer Wachhund'][i] ?? `Kreuzer ${i + 1}`;
 export const cruiserOf = (state, charId) => getFleet(state).cruisers.find((c) => c.crew.includes(charId)) ?? null;
 export const onCruiser = (state, charId) => !!cruiserOf(state, charId);
@@ -342,7 +345,7 @@ export function canCruiserAttack(state, cid, pid, idx) {
   const k = getFleet(state).cruisers.find((c) => c.id === cid);
   // Nur der Landungsträger nimmt im Flottenmodus Planeten ein (Kompanien an Bord), alte Kreuzer brauchen Crew
   const lander = L.isLander(k);
-  if (!k || k.op || cruiserPost(state, k) || (lander ? L.landingBlock(state, cid) : !k.crew.length) || !stationSystem(state) || !cruiserReady(state, k)) return false;
+  if (!k || k.op || cruiserPost(state, k) || (lander ? L.landingBlock(state, cid) : W.fleetWar(state) || !cruiserManned(state, k)) || !stationSystem(state) || !cruiserReady(state, k)) return false;
   if (!stationRange(state).includes(W.systemOf(pid))) return false;
   if (targetBusy(state, pid, idx)) return false;
   return W.canAttack({ ...state, war: { ...W.getWar(state), op: null } }, pid, idx);

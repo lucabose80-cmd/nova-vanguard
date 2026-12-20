@@ -9,7 +9,7 @@
 // Alle Zahlen zum Balancing stehen in SEASON.
 import * as G from './engine.js';
 import { newWar, isGarrisoned, anchorBoss, systemBonusList } from './war.js';
-import { squadSide, aiSide, clash, sidePower } from './warCombat.js';
+import { squadSide, fleetSide, aiSide, clash, sidePower } from './warCombat.js';
 import { WORLD, ZONES_PER_REGION, TEAM_SLOTS, VEHICLES } from './data.js';
 import { SECTOR, SYSTEMS, ALL_SYSTEMS, HOME_SYSTEM } from './warData.js';
 import { inGrace, lateEventFactor, applyArchive } from './catchup.js';
@@ -21,7 +21,7 @@ import { applyWorld, collapsePreview, normalizeSector, collapseChain, setGalaxyP
 import { getPlayerCount, nextGalaxy } from './galaxySize.js';
 import { purgeFleet } from './fleet.js';
 import { purgeFlagship } from './flagship.js';
-import { purgeBarracks } from './barracks.js';
+import { purgeBarracks, companies as barracksCompanies, companyName } from './barracks.js';
 
 const DAY = 24 * 3600 * 1000;
 
@@ -241,18 +241,28 @@ export function systemShield(state) {
 /** Bunkerplätze (Teil des Kontingents, nicht zusätzlich). */
 export const bunkerSlots = (state) => Math.min(survivorQuota(state).total, cfg(state).bunkerBase + seasonTier(state));
 
+/**
+ * Einheiten, die die Invasion trifft: im Flottenmodus die Kompanien der Kaserne (der Outlander entkommt immer, flagship.js),
+ * im Trupp-Spiel der Kader. Form: { id, name, level, inFight (im Einsatz: geladen, Garnison) }.
+ */
+export function unitsOf(state) {
+  if (state.flagship) return barracksCompanies(state).map((c) => ({ id: c.id, name: companyName(c), level: c.level, inFight: !!c.loaded, company: true }));
+  return state.roster.map((c) => ({ id: c.id, name: c.name, level: c.level, classId: c.classId, inFight: state.team.includes(c.id) || isGarrisoned(state, c.id) }));
+}
+const unitIds = (state) => new Set(unitsOf(state).map((u) => u.id));
+
 export function commanderOf(state) {
   return state.roster.find((c) => c.commander) ?? state.roster.find((c) => c.traits?.includes('leader')) ?? state.roster[0];
 }
 
 /** Gültige Bunkerfiguren (höchstens bunkerSlots, nur Figuren, die es noch gibt). */
 export function bunkerPick(state) {
-  const ids = new Set(state.roster.map((c) => c.id));
+  const ids = unitIds(state);
   return (getSeason(state).bunker ?? []).filter((id, i, a) => ids.has(id) && a.indexOf(id) === i).slice(0, bunkerSlots(state));
 }
 
 export function toggleBunker(state, charId) {
-  if (!state.roster.some((c) => c.id === charId)) return state;
+  if (!unitIds(state).has(charId)) return state;
   const s = getSeason(state);
   const cur = bunkerPick(state);
   const next = cur.includes(charId) ? cur.filter((x) => x !== charId) : cur.length < bunkerSlots(state) ? [...cur, charId] : cur;
@@ -264,15 +274,15 @@ export function toggleBunker(state, charId) {
  * die nicht im Kampf standen (Trupp, Garnison), nach Level. Mindestens die Hälfte fällt.
  */
 export function planPurge(state) {
-  const n = state.roster.length;
+  const units = unitsOf(state);
+  const n = units.length;
   const q = survivorQuota(state);
   const keep = n === 0 ? 0 : Math.max(1, Math.min(Math.ceil(n / 2), q.total));
-  const cmd = cfg(state).commanderSurvives ? commanderOf(state) : null;
+  const cmd = cfg(state).commanderSurvives && !state.flagship ? commanderOf(state) : null;
   const bunker = bunkerPick(state);
-  const inFight = (c) => state.team.includes(c.id) || isGarrisoned(state, c.id);
-  const rest = [...state.roster].sort((a, b) => Number(inFight(a)) - Number(inFight(b)) || b.level - a.level);
+  const rest = [...units].sort((a, b) => Number(a.inFight) - Number(b.inFight) || b.level - a.level);
   const order = [];
-  const add = (id) => id && !order.includes(id) && state.roster.some((c) => c.id === id) && order.push(id);
+  const add = (id) => id && !order.includes(id) && units.some((c) => c.id === id) && order.push(id);
   add(cmd?.id);
   bunker.forEach(add);
   rest.forEach((c) => add(c.id));
@@ -283,7 +293,8 @@ export function planPurge(state) {
     quota: q,
     survivors,
     bunkered,
-    fallen: state.roster.filter((c) => !survivors.includes(c.id)).map((c) => c.id),
+    fallen: units.filter((c) => !survivors.includes(c.id)).map((c) => c.id),
+    company: !!state.flagship,
     lossShare: n ? 1 - survivors.length / n : 0,
     grace: q.grace,
     hangar: seasonTier(state) >= cfg(state).hangarTier,
@@ -337,7 +348,7 @@ export function waveStatus(state, now = Date.now()) {
   const d = dailyOf(state, now);
   const wait = Math.max(0, ((getSeason(state).lastWave ?? 0) + C.defense.waveCooldown * 1000 - now) / 1000);
   const w = waveWeight(d.waves, C);
-  return { n: d.waves, weight: w, full: C.defense.waveFull, max: C.defense.waveMax, wait, limit: w <= 0, ok: defenseOpen(state, now) && wait <= 0 && w > 0 && state.team.length > 0 };
+  return { n: d.waves, weight: w, full: C.defense.waveFull, max: C.defense.waveMax, wait, limit: w <= 0, ok: defenseOpen(state, now) && wait <= 0 && w > 0 && (state.flagship ? true : state.team.length > 0) };
 }
 
 /** Gegner, dessen Stärke so gewählt ist, dass der Trupp mit der Zielchance gewinnt (Halbierung, Chance sinkt mit der Stärke). */
@@ -364,7 +375,7 @@ export function fightWave(state, rng = Math.random, now = Date.now()) {
   const st = waveStatus(state, now);
   if (!st.ok) return { state, win: null, points: 0 };
   const C = cfg(state);
-  const me = squadSide(state, state.team);
+  const me = state.flagship ? fleetSide(state) : squadSide(state, state.team);
   if (me.empty) return { state, win: null, points: 0 };
   const { foe, chance } = waveFoe(me, Math.min(0.95, C.defense.waveChance + systemShield(state).waveChance));
   const win = rng() < chance;
@@ -377,12 +388,12 @@ export function fightWave(state, rng = Math.random, now = Date.now()) {
 
 // Bastion: Figuren als Garnison; Punkte pro Stunde, auch offline (settle)
 export const bastionPick = (state) => {
-  const ids = new Set(state.roster.map((c) => c.id));
+  const ids = unitIds(state);
   return (getSeason(state).garrison ?? []).filter((id) => ids.has(id)).slice(0, cfg(state).defense.bastionSlots);
 };
 
 export function toggleBastion(state, charId) {
-  if (!state.roster.some((c) => c.id === charId)) return state;
+  if (!unitIds(state).has(charId)) return state;
   const cur = bastionPick(state);
   const next = cur.includes(charId) ? cur.filter((x) => x !== charId) : cur.length < cfg(state).defense.bastionSlots ? [...cur, charId] : cur;
   return next === cur ? state : { ...state, season: { ...getSeason(state), garrison: next } };
@@ -577,8 +588,11 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
   const C = cfg(state); // Regeln der endenden Saison (Verluste), Cn: der neuen (Wiederaufbau, Karte)
   const Cn = seasonConfig(newId);
   const plan = planPurge(state);
+  // Flottenmodus: Kompanien nach plan, die übrigen Soldaten (Startsoldat, Altlast bis Etappe 8) nach der Kader-Regel
+  const soldiers = state.flagship ? planPurge({ ...state, flagship: null }) : plan;
   const tier = seasonTier(state);
-  const fallenChars = state.roster.filter((c) => plan.fallen.includes(c.id));
+  // Flottenmodus: Gefallene Kompanien kommen nicht ins Ehrenmal (Ehrenmal und Ausbilder gehören den Soldaten, Etappe 8)
+  const fallenChars = state.flagship ? [] : state.roster.filter((c) => plan.fallen.includes(c.id));
 
   // Ehrenmal und Ausbilder
   const memorial = [
@@ -595,8 +609,8 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
 
   // Crew: Überlebende, Level-Deckel
   const roster = state.roster
-    .filter((c) => plan.survivors.includes(c.id))
-    .map((c) => ({ ...c, level: Math.min(c.level, levelCapFor(C, plan.bunkered, c.id, plan.grace)) }));
+    .filter((c) => soldiers.survivors.includes(c.id))
+    .map((c) => ({ ...c, level: Math.min(c.level, levelCapFor(C, soldiers.bunkered, c.id, plan.grace)) }));
 
   // Fahrzeuge: Baupläne bleiben, ein Fahrzeug im Hangar (ab Beitragsstufe)
   const g = G.garage(state);
@@ -619,7 +633,7 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
   const credits = Math.min(state.credits ?? 0, C.creditKeep) + r.creditsPerTier * tier;
 
   const report = {
-    seasonId: old.id, crew: plan.crew, kept: plan.survivors.length, fallen: plan.fallen.length, bunkered: plan.bunkered.length,
+    seasonId: old.id, company: !!plan.company, crew: plan.crew, kept: plan.survivors.length, fallen: plan.fallen.length, bunkered: plan.bunkered.length,
     points: old.points ?? 0, tier, galaxyTier: old.galaxyTier ?? 0, hangar: keeper, legends: legends.length, creditsKept: credits, grace: !!plan.grace,
   };
   const veteranSeason = (old.points ?? 0) > 0;
@@ -674,7 +688,7 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
     war: newSeasonWar(),
     // Flottenkern: Der Outlander-Kreuzer entkommt beschädigt (Stufen-Deckel, Systeme auf Stufe 1, ein Begleiter, flagship.js)
     ...(state.flagship ? { flagship: purgeFlagship(state, C.levelCap) } : {}),
-    ...(state.barracks ? { barracks: purgeBarracks(state) } : {}),
+    ...(state.barracks ? { barracks: purgeBarracks(state, plan) } : {}),
     // Flotte: Schiffe zerstört (Baupläne bleiben), Station beschädigt im Heimatsystem (fleet.js)
     ...(state.fleet || state.war?.joined ? { fleet: purgeFleet(state) } : {}),
     // Rivalen-Stationen (siege.js): Belagerungsstand gehört zur Saison
@@ -686,7 +700,7 @@ export function purgeTransition(state, { toId, now = Date.now(), skew } = {}) {
     season: { ...newSeasonState(newId, skew ?? old.skew ?? 0, now), rebuild, report },
   };
   // Trupp aus den Überlebenden, in alter Reihenfolge zuerst, danach nach Level; passend zu den Plätzen
-  const byOld = state.team.filter((id) => plan.survivors.includes(id));
+  const byOld = state.team.filter((id) => soldiers.survivors.includes(id));
   const rest = roster.filter((c) => !byOld.includes(c.id)).sort((a, b) => b.level - a.level).map((c) => c.id);
   s = { ...s, team: [...byOld, ...rest].slice(0, TEAM_SLOTS.ground + TEAM_SLOTS.air) };
   s = { ...s, team: G.fitTeam(s) };

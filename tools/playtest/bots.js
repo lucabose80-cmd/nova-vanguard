@@ -72,14 +72,14 @@ export function seasonStep(s, ctx, mem, { donate = true, waves = 12 } = {}) {
   const now = ctx.now();
   const open = SE.defenseOpen(s, now);
   // Bunker (ab Beginn nutzbar): die höchsten Figuren
-  const want = [...s.roster].sort((a, b) => b.level - a.level).slice(0, SE.bunkerSlots(s)).map((c) => c.id);
+  const want = [...SE.unitsOf(s)].sort((a, b) => b.level - a.level).slice(0, SE.bunkerSlots(s)).map((c) => c.id);
   for (const id of want) if (!SE.bunkerPick(s).includes(id) && SE.bunkerPick(s).length < SE.bunkerSlots(s)) s = ctx.act('toggleBunker', SE.toggleBunker, s, id);
   if (!open) return s;
   // Bastion: Figuren von der Bank
   // Bastion: zuerst Figuren von der Bank, sonst auch Trupp/Garnison (die Bastion schließt nichts aus, wie im Spiel-Sheet;
   // vorher blieb sie bei Idle-Spielern mit voll besetzten Garnisonen leer, Mehr-Saisons-Sim Saison 1: 56 statt ~500 Punkte)
-  const free = (c) => !s.team.includes(c.id) && !isGarrisoned(s, c.id) && !G.isAway(s, c.id);
-  const bench = s.roster.filter((c) => !SE.bastionPick(s).includes(c.id)).sort((a, b) => Number(free(b)) - Number(free(a)) || b.level - a.level);
+  const free = (c) => !c.inFight && !G.isAway(s, c.id);
+  const bench = SE.unitsOf(s).filter((c) => !SE.bastionPick(s).includes(c.id)).sort((a, b) => Number(free(b)) - Number(free(a)) || b.level - a.level);
   while (SE.bastionPick(s).length < SE.cfg(s).defense.bastionSlots && bench.length) s = ctx.act('toggleBastion', SE.toggleBastion, s, bench.shift().id);
   s = ctx.act('scout', SE.scout, s, now);
   if (donate && s.credits > 0) s = ctx.act('donate', SE.donate, s, Math.floor(s.credits * 0.05), now);
@@ -290,17 +290,21 @@ function fleetStep(s, ctx) {
     if (k.op) continue;
     const posted = !!FL.cruiserPost(s, k);
     if (LD.isLander(k)) { s = landerStep(s, ctx, k.id); continue; }
-    for (const c of F.crewCandidates(s)) {
-      if (F.getFleet(s).cruisers.find((x) => x.id === k.id).crew.length >= F.FLEET.crew) break;
-      s = ctx.act('toggleCrew', F.toggleCrew, s, k.id, c.id);
+    // Flottenmodus: Kreuzer fliegen mit eigener Besatzung, keine Soldaten-Crew; Planeten nimmt nur der Landungsträger
+    const fleetMode = W.fleetWar(s);
+    if (!fleetMode) {
+      for (const c of F.crewCandidates(s)) {
+        if (F.getFleet(s).cruisers.find((x) => x.id === k.id).crew.length >= F.FLEET.crew) break;
+        s = ctx.act('toggleCrew', F.toggleCrew, s, k.id, c.id);
+      }
+      if (F.trainCost(s, k.id) > 0 && F.trainCost(s, k.id) < s.credits * 0.5) s = ctx.act('trainCrew', F.trainCrew, s, k.id);
     }
-    if (F.trainCost(s, k.id) > 0 && F.trainCost(s, k.id) < s.credits * 0.5) s = ctx.act('trainCrew', F.trainCrew, s, k.id);
     s = escortStep(s, ctx, k.id);
     const kk = F.getFleet(s).cruisers.find((x) => x.id === k.id);
-    if (!kk.crew.length) continue;
+    if (!fleetMode && !kk.crew.length) continue;
     let best = null;
     const probe = posted ? FL.recallCruiser(s, k.id) : s; // Ziele so prüfen, als stünde der Kreuzer im Dock
-    for (const p of ctx.SECTOR.planets) {
+    for (const p of fleetMode ? [] : ctx.SECTOR.planets) {
       for (const idx of [W.HQ, ...p.regions.map((_, i) => i)]) {
         if (!F.canCruiserAttack(probe, k.id, p.id, idx)) continue;
         if (FL.assaultChance(probe, k.id, p.id) < 0.6) continue; // erst den Orbit schlagen können
@@ -356,7 +360,8 @@ function warStep(s, ctx, { attack = true, garrison = true, skills = true } = {})
   s = fleetStep(s, ctx);
   if (attack && !s.war.op) {
     let best = null;
-    for (const p of ctx.SECTOR.planets) {
+    // Flottenmodus: keine Bodenangriffe des Trupps, Planeten nimmt der Landungsträger (landerStep); Tore kämpft die Flotte
+    for (const p of W.noGroundTeam?.(s) ? [] : ctx.SECTOR.planets) {
       // ab 0.9.8: HQ (Index W.HQ) nach Gebietsmehrheit; HQ zuerst, es macht den Planeten deins
       const idxs = W.HQ !== undefined ? [W.HQ, ...p.regions.map((_, i) => i)] : p.regions.map((_, i) => i);
       idxs.forEach((idx) => {
@@ -378,7 +383,7 @@ function warStep(s, ctx, { attack = true, garrison = true, skills = true } = {})
   }
   // Anflug auf einen schwach besetzten Planeten: Alarm geben (occupationRaid.js)
   if (OR.canAlarm(s)) s = ctx.act('occAlarm', OR.occAlarm, s);
-  if (garrison) {
+  if (garrison && !W.fleetWar(s)) {
     const bench = s.roster.filter((c) => !s.team.includes(c.id) && !isGarrisoned(s, c.id) && !G.isAway(s, c.id)).sort((a, b) => b.level - a.level);
     const camp = ['p1', 'p2'].filter((pid) => G.planetCleared(s, pid)); // Kampagnenplaneten besetzen (ab 0.9.130)
     for (const pid of [...camp, ...W.heldPlanets(s)]) {

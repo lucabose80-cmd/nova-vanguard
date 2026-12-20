@@ -7,7 +7,7 @@ import { makeCharacter } from './engine.js';
 const NOW = Date.UTC(2026, 11, 10);
 
 function bigGame(n = 16, level = 80) {
-  let g = G.newGame(NOW);
+  let g = G.newCrewGame(NOW);
   const extra = Array.from({ length: n - 1 }, (_, i) => ({ ...makeCharacter('guardian', 'rare', `Held${i}`), level: level - i }));
   g = { ...g, roster: [{ ...g.roster[0], level }, ...extra] };
   g = D.jumpTo(g, 'p1', 'r3', 5);
@@ -17,7 +17,7 @@ function bigGame(n = 16, level = 80) {
 
 describe('Saisonplan', () => {
   it('Phasen folgen dem Plan: 2 Funkstille + 21 + 4 + 3 Tage (ein Monat)', () => {
-    const g = G.newGame(NOW);
+    const g = G.newCrewGame(NOW);
     const id = S.getSeason(g).id;
     const start = S.seasonStart(id);
     const at = (days) => S.phaseAt(g, start + days * 864e5).id;
@@ -30,7 +30,7 @@ describe('Saisonplan', () => {
     expect(S.seasonEnd(id) - start).toBe(30 * 864e5);
   });
   it('Neues Spiel startet in der laufenden Saison', () => {
-    const g = G.newGame(NOW);
+    const g = G.newCrewGame(NOW);
     expect(g.version).toBe(G.SAVE_VERSION);
     expect(S.getSeason(g).id).toBe(S.seasonIdAt(NOW));
     expect(g.account.blueprints).toEqual([]);
@@ -53,7 +53,7 @@ describe('Migration v4 -> v5 -> v6', () => {
     expect(v5.credits).toBe(g.credits);
   });
   it('v5 -> v6 (Flottenkern): neuer Lauf mit Kreuzer, Konto und Kommando bleiben', () => {
-    const g = { ...bigGame(5, 10), version: 5, command: { ...(G.newGame(NOW).command), points: 7 } };
+    const g = { ...bigGame(5, 10), version: 5, command: { ...(G.newCrewGame(NOW).command), points: 7 } };
     delete g.flagship;
     const back = G.deserialize(JSON.stringify(g));
     expect(back.version).toBe(6);
@@ -138,7 +138,7 @@ describe('purgeTransition', () => {
     const s = run(g);
     expect(Object.keys(s.vehicles.owned).length).toBe(1);
     expect(G.vehicleCost('transport', s)).toBe(Math.ceil(400 * S.SEASON.rebuildCost));
-    expect(G.vehicleCost('transport', G.newGame(NOW))).toBe(400);
+    expect(G.vehicleCost('transport', G.newCrewGame(NOW))).toBe(400);
   });
   it('Kampagne befallen: nur Kepler-7 Gebiet 1 bleibt, Ort passt', () => {
     const g = bigGame(8, 50);
@@ -232,7 +232,7 @@ describe('Saisonwechsel beim Laden', () => {
 
 describe('Test-Modus', () => {
   it('Phase vorspulen springt zur nächsten Phase, in der letzten kommt der Purge', () => {
-    let g = G.newGame(Date.now());
+    let g = G.newCrewGame(Date.now());
     while (S.phaseAt(g).id !== 'omens') g = S.devNextPhase(g);
     expect(S.phaseAt(g).id).toBe('omens');
     g = S.devNextPhase(g);
@@ -383,7 +383,7 @@ describe('Eine ganze Saison (Bot)', () => {
 describe('Finale: keine Spielerkämpfe', () => {
   it('Gebiete anderer Spieler sind nur vor dem Finale angreifbar', async () => {
     const W = await import('./war.js');
-    let g = G.newGame(Date.now());
+    let g = G.newCrewGame(Date.now());
     expect(W.canTargetTerritory(g, 'w1', 0, 'u2', 100, 100)).toBe(true);
     g = S.devNextPhase(g);
     expect(S.phaseAt(g).id).toBe('omens');

@@ -8,7 +8,7 @@ import { WORLD } from './data.js';
 import { JUMPS, HOME_SYSTEM, PLAYER } from './warData.js';
 
 function kepler(level = 200) {
-  const s = G.newGame();
+  const s = G.newCrewGame();
   const zones = {};
   for (const r of WORLD[0].regions) for (let i = 1; i <= 20; i++) zones[G.zoneKey('p1', r.id, i)] = { kills: 15, cleared: true };
   const roster = Array.from({ length: 10 }, (_, i) => ({ ...G.makeCharacter(['soldier', 'guardian', 'medic', 'sniper', 'hunter'][i % 5], 'rare'), level }));
@@ -27,7 +27,7 @@ const withFleet = () => {
 
 describe('Raumschiff', () => {
   it('erst nach ganz Kepler-7, ohne Schiff kein Hyperion und kein Krieg', () => {
-    expect(F.canBuildShip({ ...G.newGame(), credits: 1e15 })).toBe(false);
+    expect(F.canBuildShip({ ...G.newCrewGame(), credits: 1e15 })).toBe(false);
     const s = kepler();
     expect(G.regionLock(s, 'p2', 'r1')).toMatch(/Raumschiff|Sprungantrieb/);
     expect(W.joinWar(s).war?.joined).toBeFalsy();

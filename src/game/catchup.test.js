@@ -10,7 +10,7 @@ const DAY = 864e5;
 const start = (id) => S.seasonStart(id);
 
 /** Neues Spiel, das `days` Tage nach Beginn von Saison `id` startet. */
-const joinAt = (id, days = 0) => G.newGame(start(id) + days * DAY);
+const joinAt = (id, days = 0) => G.newCrewGame(start(id) + days * DAY);
 
 describe('Kriegsarchiv (Kommandopunkte-Sockel)', () => {
   it('wächst mit jeder vergangenen Saison, Saison 1 hat keinen Sockel', () => {

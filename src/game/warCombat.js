@@ -25,6 +25,18 @@ export function squadSide(state, ids, opts = {}) {
   return { kind: 'squad', dps: ts.bossAtk, hp: ts.hp, pattern, atkValue: ts.bossAtk / rawPerAtk, ts, size: members.length };
 }
 
+/**
+ * Seite der Flotte (Flottenmodus): Outlander mit Begleitern wie im Raumkampf (teamStats ohne ground).
+ * Ersetzt im Krieg den Trupp bei Operationen im Raum (Tore, Blockaden) und bei Abwehrwellen der Invasion.
+ */
+export function fleetSide(state, opts = {}) {
+  const ts = teamStats(state, { ...opts, ground: false });
+  if (!ts.fleet || ts.hp <= 0) return { kind: 'fleet', empty: true, dps: 0, hp: 0, pattern: ['burst'], atkValue: 0, ts: emptyTs(), size: 0 };
+  const pattern = ['burst'];
+  const rawPerAtk = threatReport(pattern, 1, emptyTs()).rawDps || 1;
+  return { kind: 'fleet', dps: ts.bossAtk, hp: ts.hp, pattern, atkValue: ts.bossAtk / rawPerAtk, ts, size: 1 };
+}
+
 /** Seite für einen Spielerkampf: ewige Boni (Kommando, Ausbilder) nur gedeckelt, damit Späteinsteiger mithalten. */
 export const pvpSide = (state, ids) => squadSide(state, ids, { pvp: true });
 
