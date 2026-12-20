@@ -1,4 +1,4 @@
-export const APP_VERSION = '0.9.177';
+export const APP_VERSION = '0.9.178';
 
 export const CHANGELOG = [
   {
@@ -8,6 +8,14 @@ export const CHANGELOG = [
       'Lager und Missionen laufen jetzt über Kompanien statt Soldaten: Wer frei ist (fertig ausgebildet, nicht im Landungsträger, nicht in einer Garnison), hält Wache und verteidigt die Basis. Wer auf Mission ist, fehlt in der Wache.',
       'Missionen fliegen mit Begleitschiffen statt Fahrzeugen: Spähtrupp und Drill ohne Schiff, Nachschubflug (Fregatte), Vorstoß (Bomber), Bergung (Jäger, bringt eine neue Kompanie) und Luftschlag (Zerstörer). Die Schiffsstufe kürzt die Dauer. Das Schiff kämpft weiter im Verband, fliegt aber nur eine Mission zugleich.',
       'Im Lager heißt die Kachel Hangar jetzt Kaserne (Flottenmodus). Garnisonen auf der Karte stellst du direkt mit Kompanien, nicht mehr mit Soldaten. Der Menüpunkt Bodentrupp verschwindet, solange es nur den Startsoldaten gibt.',
+    ],
+  },
+  {
+    version: '0.9.178',
+    date: '2026-12-19',
+    changes: [
+      'Raumkampf: Die Gegner fliegen jetzt als eigene Schiffe, im selben handgezeichneten Stil wie deine Flotte. Jedes Gebiet hat seine Familie: Plünderer (rostige Flickschiffe), Kristall (blau-goldene Splitterschiffe), Brut (grüne Bioschiffe), Asche (glühende Tempelschiffe) und Fabrik (graue Maschinenschiffe), je klein, groß und als Boss-Flaggschiff. Am schmalen Handy ragt der Boss nicht mehr in deinen Verband.',
+      'Flottenlook vorbereitet: Kreuzer und Begleiter lassen sich später im Stil einer Fraktion zeigen (Pille Kreuzer, Weiteres, Flottenlook, gratis, nur optisch).',
     ],
   },
   {

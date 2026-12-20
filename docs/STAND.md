@@ -5,7 +5,7 @@ Sie soll so geschrieben sein, dass jemand (Mensch oder KI, auch in einer neuen S
 
 **Pflicht bei jedem PR:** Wer etwas Neues baut, ändert oder abschließt, trägt es hier ein (Abschnitt Features, Änderungen an Regeln, Offen-Liste). Siehe auch `CLAUDE.md`.
 
-- Stand dieser Datei: Version **0.9.177** (develop, 2026-12-19)
+- Stand dieser Datei: Version **0.9.178** (develop, 2026-12-19)
 - Changelog: `src/version.js` (`CHANGELOG`, neueste Version oben)
 - Detaildokumente zu einzelnen Systemen: `docs/` (Spielleiter, Fortschrittskurve, Push/APK-Anmeldung, Widgets)
 
@@ -263,7 +263,7 @@ Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16:
 - Kamera (0.9.169): Maßstab = min(Höhe/320, Breite/360), Kampfzone hochkant mittig; MIN_W 360 in `SpaceCombat.jsx` muss Kreuzer + Begleiter + Gegner fassen.
 - Aufstellung (0.9.170): `src/pixel/space/spaceLayout.js` (getestet) – `SpaceCombat` nimmt `fleets` (1-3 Hauptschiffe, je mit zwei Begleitern, gestaffelt) und `short` (kurze Quest-Variante, nur Hauptschiff). Im Spiel noch fest 1 Verband; Anbindung an Flotten-/Angriffsdaten und Quests ist offen (Owner-Wunsch: mehrere Hauptschiffe bei Angriffen).
 - Lehre (0.9.171): Die Zeichenfläche von `SpaceCombat` setzt ihre CSS-Größe selbst (inline 100 %). Ohne `ui-kampf.css` (Testseite) wurde sie mit Pixelgröße angezeigt und am Handy (dpr 2-3) stark gezoomt. Handy-Prüfung immer mit `deviceScaleFactor` 3 und `isMobile`.
-- Kreuzertypen und Begleiter (0.9.172): 8 neue Schiffsbilder (`tools/imagegen/schiffe.mjs` + `schiffe_build.py` -> `public/art/h2/raumschiff-<kreuzer-typ|schiff-klasse>.webp`, `raumschiff.json`; ~0,35 $, Anker = Pilot-Kreuzer, Bug nach rechts). `spaceLayout.js`: `ESCORTS_BY_TYPE`, Verbände bis 6 (zwei Spalten ab 4), `fleetView.js` liest echte Kreuzer (`fleet.cruisers`, Typ + `escortsOf`). `SpaceCombat` (Prop `fleet`): Begleiter wechseln angedockt/Start/Einsatz/Rückkehr am Hauptschiff (Träger-Prinzip), Schilde nur an Hauptschiffen. Gegnerschiffe noch ein Bild (Raider).
+- Kreuzertypen und Begleiter (0.9.172): 8 neue Schiffsbilder (`tools/imagegen/schiffe.mjs` + `schiffe_build.py` -> `public/art/h2/raumschiff-<kreuzer-typ|schiff-klasse>.webp`, `raumschiff.json`; ~0,35 $, Anker = Pilot-Kreuzer, Bug nach rechts). `spaceLayout.js`: `ESCORTS_BY_TYPE`, Verbände bis 6 (zwei Spalten ab 4), `fleetView.js` liest echte Kreuzer (`fleet.cruisers`, Typ + `escortsOf`). `SpaceCombat` (Prop `fleet`): Begleiter wechseln angedockt/Start/Einsatz/Rückkehr am Hauptschiff (Träger-Prinzip), Schilde nur an Hauptschiffen. Gegnerschiffe: seit 0.9.178 je Gebietsfamilie, siehe 3.27.
 - Offen für Etappe 2+: Schiffe je Fraktion/Klasse (Jäger, Bomber, Zerstörer, Fregatte aus `shipData.js`), Kreuzertyp-Rollen (Entern, Planeten einnehmen), Landungsschiffe, Gegner/Bosse als Schiffe, Szene auch für Galaxiekrieg/Stationsangriffe.
 
 ### 3.22 Flottenkern: Outlander-Kreuzer statt Trupp (0.9.173, Etappe 1 Kern-Umbau, Owner-Entscheidung 2026-12-19)
@@ -281,6 +281,12 @@ Ziel: Alle Tabs, Sheets und Panels sehen gleich aufgebaut aus (Owner 2026-12-16:
 - Missionen `FLEET_MISSIONS`: Spähtrupp (zu Fuß, Credits), Nachschubflug (Fregatte, Credits), Vorstoß (Bomber, Bresche), Bergung (Jäger, neue Kompanie über `barracks.grantCompany`, braucht freien Kasernenplatz), Luftschlag (Zerstörer, 12 h Überfallschutz), Drill (zu Fuß, Kompanie +1 Stufe). Entfallen im Flottenmodus: Stellungsbau, Pionierkonvoi, Anwerbeflug, Kopfgeldjagd, Logistikflug, Feuerleitung (Markt/Fahrzeug-Bezug). Schiff wird mit `e.ship` belegt (`freeShip`, `shipsAway`), bleibt aber im Kampfverband; Schiffsstufe kürzt Dauer wie früher der Fahrzeug-Level. `expReward` im Flottenmodus: Kompanie-Stufe x 10 als Level. Kompanie auf Mission kann nicht geladen/stationiert werden (`barracks.onMission`).
 - UI: `BasePanel.jsx` mit Kompanie-Kacheln (Bild `kompanie-<typ>.webp`), Missionsarten mit Schiff-Symbol; Lager-Kachel Hangar -> Kaserne (`CampPanel.jsx`); Garnison auf der Karte (`PlanetMap.jsx`, `WarPanel.jsx`) über `CompanyGarrison.jsx`; Bodentrupp-Zeile im Kreuzer-Menü nur noch bei mehr als einem Soldaten. Bot (`runExpeditions`) schickt Flotten-Missionen. Test `baseFleet.test.js`.
 - Offen: Soldaten/Klassen/Markt endgültig entfernen (Etappe 8), Hangar-Szene im Lager zeigt noch Fahrzeug-Plätze (im Flottenmodus leer), Balance der Flotten-Missionen nur per Bot-Lauf geprüft.
+
+### 3.27 Gegnerschiffe und Flottenlook (0.9.178, Etappe 7 Kern-Umbau)
+- Gegner im Raumkampf sind Schiffe: 5 Familien nach Gebiet (Plünderer `rust`, Kristall `crystal`, Brut `brood`, Asche `ash`, Fabrik `factory`), je `small` (Abschnitt 1-2), `large` (3-4) und `boss` (Bossschiff). Zuordnung Gegner-Sprite -> Bild in `src/pixel/space/spaceLayout.js` (`foeImg`, `FOE_W`); unbekannte Gegner fliegen als Plünderer. Bilder `public/art/h2/raumschiff-gegner-<familie>-<größe>.webp` (Bug nach rechts, die Szene spiegelt), werden erst beim ersten Bedarf geladen. Boss wird am schmalen Handy verkleinert, damit er den Verband nicht überlappt.
+- Erzeugung: `tools/imagegen/schiffe_fraktionen.mjs` (Referenz = Legion-Schiff gleicher Rolle + Fraktions-Stilblatt, 1K, ca. 0,04 $/Bild) und `schiffe_fraktionen_build.py` (freistellen, WebP, `raumschiff.json`). Rohbilder in `out/raw/schiffe2/` (nicht im Repo). `--group spieler|gegner`, `--only <id>`.
+- Flottenlook (rein optisch, gratis): `state.flagship.look`, `flagshipLook`/`setFlagshipLook` in `flagship.js`, Bildschlüssel `<herkunft>-kreuzer…`/`<herkunft>-schiff-<klasse>` (`cruiserImg`/`escortImg` mit `look`), fehlende Bilder fallen auf Legion zurück (`terranImg`). `shipData.js`: `ALL_LOOKS` (6) und `FLEET_LOOKS` (nur Looks mit vollständigem Schiffssatz, dann zeigt Kreuzer-Tab, Weiteres einen Eintrag „Flottenlook“). Testseite `raumkampf.html`: Look- und Gegnerfamilien-Knöpfe.
+- Offen: Fraktionssätze der eigenen Flotte (Androiden, Xeno, Piraten, Orden, Helix; je 10 Bilder) fertig erzeugen und in `FLEET_LOOKS` aufnehmen (Google-Ausgabenlimit hat zwischendurch geblockt), Gegnerschiffe für Raumschlachten (`spaceScene.js`, Galaxiekrieg) noch alt, Gegnerfamilie nach Fraktion statt Gebiet bei Orbitalwachen.
 
 ### 3.25 Landungsträger und Invasion (0.9.176, Etappe 4 Kern-Umbau)
 - Neuer Kreuzertyp `lander` (`shipData.js`, nur Stationskreuzer, der Outlander kann ihn nicht werden: `flagship.typeBlock`). Nur er nimmt im Flottenmodus Planeten ein (`fleet.canCruiserAttack`: Lander braucht Kompanie an Bord, alte Kreuzer weiter Crew). Bodenangriff mit Trupp ist ohne Trupp gesperrt (`war.noGroundTeam`, Knopf ausgeblendet).
@@ -446,3 +452,4 @@ Noch offen:
 - 2026-12-19 (0.9.175): Kaserne mit 8 Kompanien (eigene Effekte, Fraktions-Kompanien, Laden in Träger vorbereitet), siehe 3.24.
 - 2026-12-19 (0.9.176): Landungsträger, Invasion aus Kompanien, Garnisonen und Kompanie-Effekte in Landung/Verteidigung, siehe 3.25.
 - 2026-12-19 (0.9.177): Lager, Wache, Überfälle, Missionen und Garnison auf Kompanien/Begleitschiffe umgestellt, siehe 3.26.
+- 2026-12-19 (0.9.178): Gegnerschiffe je Gebietsfamilie im Raumkampf, Flottenlook vorbereitet, siehe 3.27.

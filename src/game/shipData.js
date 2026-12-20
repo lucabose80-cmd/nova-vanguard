@@ -26,6 +26,11 @@ export const SHIP_CLASSES = {
 export const SHIP_IDS = Object.keys(SHIP_CLASSES);
 
 /** Großkampfschiff an der Spitze jeder Flotte (eigener Kreuzer oder KI-Kommandoschiff). */
+/** Fraktions-Look der Flotte (Schiffsbilder, rein optisch): Herkunftsschlüssel wie ORIGINS, terran = Legion. */
+export const ALL_LOOKS = ['terran', 'android', 'xeno', 'pirate', 'order', 'helix'];
+/** Davon im Spiel wählbar: nur Looks mit vollständigem Schiffssatz (Kreuzer, 5 Typen, 4 Begleiter) in public/art/h2. */
+export const FLEET_LOOKS = ['terran'];
+
 export const CAPITAL = { name: 'Kreuzer', icon: '🚢', hp: 240, dps: 14 };
 
 export const FLEET = {
